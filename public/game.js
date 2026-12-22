@@ -14,6 +14,29 @@ const drag = { x: 0, y: 0, pointerId: null, startX: 0, startY: 0 };
 let viewWidth = 800, viewHeight = 550, lastFrame = performance.now();
 let game = null, mode = 'ready', runToken = null;
 let leaderboardAvailable = false;
+// Chapter I soundtrack; start only from the player's explicit start gesture.
+const thresholdMusic = new Audio('/kellepics-ghosts-or-gods-140571.mp3');
+thresholdMusic.loop = true;
+thresholdMusic.preload = 'none';
+thresholdMusic.volume = 0.15;
+let musicFade = 0;
+function playThresholdMusic(restart=false) {
+  cancelAnimationFrame(musicFade);
+  if (restart) { thresholdMusic.currentTime = 0; thresholdMusic.volume = 0; }
+  const initial = thresholdMusic.volume;
+  const started = performance.now();
+  thresholdMusic.play().catch(()=>{});
+  function fade(now) {
+    thresholdMusic.volume = Math.min(.15, initial + (.15-initial)*Math.min(1,(now-started)/2000));
+    if(now-started<2000) musicFade=requestAnimationFrame(fade);
+  }
+  musicFade=requestAnimationFrame(fade);
+}
+function pauseThresholdMusic() {
+  cancelAnimationFrame(musicFade);
+  thresholdMusic.pause();
+}
+window.addEventListener('pagehide',pauseThresholdMusic);
 const warriorImage = new Image();
 // Compact 3-view transparent WebP atlas; falls back to the vector if loading fails.
 warriorImage.src = '/warrior-views.webp';
@@ -115,7 +138,7 @@ function renderLeaderboard(scores) {
 }
 
 async function startRun() {
-  resetGame(); mode='playing'; showOnlyOverlay(null);
+  resetGame(); mode='playing'; showOnlyOverlay(null); playThresholdMusic(true);
   $('pauseBtn').disabled = false;
   $('formMessage').textContent='';
   keys.clear(); joystick.x=0;joystick.y=0;drag.x=0;drag.y=0;
@@ -125,16 +148,16 @@ async function startRun() {
 }
 function pauseRun() {
   if (mode!=='playing') return;
-  mode='paused';showOnlyOverlay('pauseOverlay');$('pauseBtn').textContent='▶';
+  mode='paused';pauseThresholdMusic();showOnlyOverlay('pauseOverlay');$('pauseBtn').textContent='▶';
   keys.clear(); joystick.x=joystick.y=0; drag.x=drag.y=0; updateJoystickKnob();
 }
 function resumeRun() {
   if (mode!=='paused') return;
-  mode='playing'; showOnlyOverlay(null);$('pauseBtn').textContent='Ⅱ';lastFrame=performance.now();
+  mode='playing'; playThresholdMusic(); showOnlyOverlay(null);$('pauseBtn').textContent='Ⅱ';lastFrame=performance.now();
 }
 function endRun() {
   if (mode!=='playing') return;
-  mode='over';game.modeIsOver=true;game.attackState=null;
+  mode='over';pauseThresholdMusic();game.modeIsOver=true;game.attackState=null;
   showOnlyOverlay('endOverlay');$('pauseBtn').disabled=true;
   $('endScore').textContent=scoreNow().toLocaleString();
   $('endTime').textContent=timeLabel(game.time);
