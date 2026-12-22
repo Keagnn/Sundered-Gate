@@ -1,6 +1,6 @@
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js';
-import { drawArenaBackdrop, drawArenaForeground } from './arena-art.js';
+import { drawArenaBackdrop, drawArenaForeground, terrainNear } from './arena-art.js';
 import { drawEnemy } from './enemy-art.js';
 // Gameplay rules, name, weapon graphics, and enemies can be swapped as the theme evolves.
 const $ = id => document.getElementById(id);
@@ -61,7 +61,7 @@ const upgrades = [
 
 function resetGame() {
   game = {
-    time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
+    terrainSeed:Math.floor(Math.random()*100000), lavaExposure:0, time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
     player:{x:0,y:0,r:15,speed:220,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,hurtTimer:0},
     enemies:[], bullets:[], hostileShots:[], drops:[], particles:[], floaters:[],
     attackCooldown:.65, damage:55, pickupRange:90,
@@ -290,6 +290,20 @@ function tickGame(dt) {
   if(keys.has('KeyD')||keys.has('ArrowRight'))dx++;
   dx+=joystick.x+drag.x;dy+=joystick.y+drag.y;
   const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*(p.moving?11:2);if(p.moving){p.x+=dx/Math.max(1,mag)*p.speed*dt;p.y+=dy/Math.max(1,mag)*p.speed*dt;if(!g.attackState)p.turn=Math.atan2(dy,dx);}
+  // Sparse rubble blocks movement with sliding; lava only burns after a short grace period.
+  const terrain=terrainNear(p.x,p.y,100,100,g.terrainSeed);
+  for(const o of terrain){
+    if(o.lava)continue;
+    const dx=p.x-o.x,dy=p.y-o.y,d=Math.hypot(dx,dy),limit=o.r+p.r;
+    if(d<limit){p.x=o.x+(d>0?dx/d:1)*limit;p.y=o.y+(d>0?dy/d:0)*limit;}
+  }
+  const inLava=terrain.some(o=>o.lava&&Math.hypot(p.x-o.x,p.y-o.y)<o.r*.88);
+  g.lavaExposure=inLava?g.lavaExposure+dt:0;
+  if(g.lavaExposure>=.65){
+    g.lavaExposure=0;
+    p.hp=Math.max(0,p.hp-3);p.hurtTimer=.18;
+    newParticle(p.x,p.y,'#ff8a35',5,3);
+  }
   g.spawnTimer-=dt;
   if(g.spawnTimer<=0&&g.enemies.length<175){spawnEnemy();g.spawnTimer=Math.max(.17,.73-g.time*.00135)*random(.73,1.2);}
   if(g.time>=g.nextBossAt){spawnEnemy(true);g.nextBossAt+=75;}
@@ -299,6 +313,17 @@ function tickGame(dt) {
     const preferred=e.kind==='celestial'?235:e.boss?56:p.r+e.r*.7;
     if(dist>preferred+12){e.x+=Math.cos(angle)*e.speed*dt;e.y+=Math.sin(angle)*e.speed*dt;}
     else if(e.kind==='celestial'&&dist<155){e.x-=Math.cos(angle)*e.speed*.4*dt;e.y-=Math.sin(angle)*e.speed*.4*dt;}
+    // Enemies slide around rubble too; lava does not affect their movement.
+    for(const o of terrainNear(e.x,e.y,55,55,g.terrainSeed)){
+      if(o.lava)continue;
+      const ox=e.x-o.x,oy=e.y-o.y,d=Math.hypot(ox,oy),limit=o.r+e.r*.65;
+      if(d<limit){
+        const a=d>0?Math.atan2(oy,ox):angle+Math.PI/2;
+        const turn=Math.sin(angle-a)>=0?1:-1;
+        const next=a+turn*e.speed*dt/limit;
+        e.x=o.x+Math.cos(next)*limit;e.y=o.y+Math.sin(next)*limit;
+      }
+    }
     if(e.kind==='celestial'&&!e.boss&&dist<460&&g.hostileShots.length<110){
       if(e.windup>0){
         e.windup-=dt;
@@ -412,7 +437,7 @@ function renderGame(timestamp){
   const cx=w/2,cy=h/2;
   const player=game?.player||{x:0,y:0};
   const time=timestamp/1000;
-  drawArenaBackdrop(ctx,{w,h},player,time);
+  drawArenaBackdrop(ctx,{w,h},player,time,game?.terrainSeed||0);
   if(!game)return;
   ctx.save();
   const shake=game.screenShake;
@@ -474,7 +499,7 @@ function renderGame(timestamp){
   ctx.restore();
   drawArenaForeground(ctx,w,h,time);
   const vignette=ctx.createRadialGradient(cx,cy,Math.min(w,h)*.14,cx,cy,Math.max(w,h)*.82);
-  vignette.addColorStop(0,'#00000000');vignette.addColorStop(1,'#030201ad');ctx.fillStyle=vignette;ctx.fillRect(0,0,w,h);
+  vignette.addColorStop(0,'#00000000');vignette.addColorStop(1,'#03020155');ctx.fillStyle=vignette;ctx.fillRect(0,0,w,h);
 }
 
 function loop(now){
