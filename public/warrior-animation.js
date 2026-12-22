@@ -8,6 +8,12 @@ const arc = (ctx,r,start,end,color,width) => {
   ctx.beginPath(); ctx.arc(0,0,r,start,end);ctx.strokeStyle=color;ctx.lineWidth=width;
   ctx.stroke();
 };
+// Atlas layout: front (0), right-side profile (1), rear (2).
+// Mirrors the side view for left-facing, preserving upright character art.
+export function warriorView(angle) {
+  const sin=Math.sin(angle),cos=Math.cos(angle);
+  return {column:sin>.5?0:sin<-.5?2:1,mirror:Math.abs(sin)<=.5 && cos<0};
+}
 export function warriorPose(player, game) {
   const attack=game.attackState;
   const skill=game.skillState;
@@ -85,11 +91,10 @@ export function drawWarrior(ctx, player, game, image, time) {
   if(atlasReady){
     // Packed 144x100 image: three transparent 48x100 portraits (front, right profile, rear).
     // Cardinal/diagonal direction is selected without altering combat hitboxes.
-    const sin=Math.sin(pose.angle),cos=Math.cos(pose.angle);
-    const col=sin>.5?0:sin<-.5?2:1;
+    const view=warriorView(pose.angle);
     ctx.save();
-    if(col===1&&cos<0)ctx.scale(-1,1);
-    ctx.drawImage(image,col*48,0,48,100,-34,-75,68,100);
+    if(view.mirror)ctx.scale(-1,1);
+    ctx.drawImage(image,view.column*48,0,48,100,-34,-75,68,100);
     ctx.restore();
   }else if(image?.complete&&image.naturalWidth){
     ctx.drawImage(image,-50,-72,100,100);
