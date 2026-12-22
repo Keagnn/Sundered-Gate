@@ -47,7 +47,7 @@ export function drawWarrior(ctx, player, game, image, time) {
   const bodyLean=attack?-.12*anticipation+.20*follow:move?stride*.05:0;
   const facing=pose.angle-Math.PI/2;
   ctx.save();ctx.translate(player.x,player.y);
-  ctx.globalAlpha=player.invulnerable>0&&Math.sin(time*32)>0?.48:1;
+  ctx.globalAlpha=(player.invulnerable>0 && Math.sin(time*32)>0) ? .48 : 1;
   // Ground contact stays fixed while the image reacts to footfalls.
   ctx.fillStyle='#05040399';ctx.beginPath();ctx.ellipse(0,11,25,10,0,0,TAU);ctx.fill();
   if(skill){ctx.save();ctx.globalAlpha=.36;ctx.strokeStyle='#ddab69';ctx.lineWidth=2;
