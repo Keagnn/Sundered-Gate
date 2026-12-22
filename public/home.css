@@ -22,3 +22,56 @@ h1{margin:20px 0 0;font-family:Georgia,'Times New Roman',serif;font-weight:400;l
 @media(max-width:420px){.top-meta{font-size:7px}.top-brand>span:last-child{max-width:175px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}h1{margin-top:17px}h1 span{font-size:clamp(41px,11.3vw,55px)}h1 strong{font-size:clamp(73px,21vw,95px)}.tagline{font-size:11px;letter-spacing:1px}.micro-copy{font-size:7px;letter-spacing:1.3px}.title-stem{margin:11px auto 8px}.crest{margin-bottom:7px}.detail-panel h2{font-size:29px}.score-row{grid-template-columns:35px 1fr auto;padding:10px 4px}.score-person strong{font-size:12px}.score-points{font-size:12px}.board-columns{padding-left:4px;padding-right:4px}.name-row{flex-direction:column}.name-row button{min-height:44px}}
 @media(max-height:700px) and (min-width:761px){.front-screen{padding-top:13px;padding-bottom:16px}.crest{margin-bottom:0}.overline{font-size:9px}h1{margin-top:12px}h1 span{font-size:clamp(48px,7vw,72px)}h1 strong{font-size:clamp(78px,11vw,114px)}.title-stem{margin:8px auto}.tagline{margin-bottom:17px}.menu-button{min-height:45px}.menu{gap:8px}.micro-copy{margin-top:15px}}
 @media(prefers-reduced-motion:reduce){.world-art,.embers i,.celestial-dust i{animation:none!important}.menu-button{transition:none!important}html{scroll-behavior:auto}}
+
+/* Version 0.3 — grounded gothic dark fantasy visual treatment. */
+:root{--gold:#b7a083;--soft-gold:#e4d2ad;--red:#b45a45;--ice:#cfcbc4;--dim:#aba59d;--ink:#0a0808;font-family:Georgia,'Times New Roman',serif}
+html,body{background:#080808}
+.landing{background:#0b0909}
+.world-art{inset:-1%;background-image:url('/sundered-gate-cinematic.webp');background-position:50% 48%;background-size:cover;transform:scale(1.015);animation:worldBreathDark 28s ease-in-out infinite alternate;will-change:transform}
+.world-shade{background:linear-gradient(90deg,#05050542 0%,#07060877 22%,#080709bd 37%,#0c0b0cc7 51%,#14090cbd 63%,#09060761 84%,#05030344 100%),linear-gradient(0deg,#050404ed 0%,#09060726 28%,#0c090a05 62%,#0605059c 100%)}
+.landing::after{border:1px solid #d3a6790b;box-shadow:inset 0 0 105px #030202c7;z-index:8}
+.topbar{height:76px;border-bottom:1px solid #b3a4891a;background:linear-gradient(#050505a3,transparent);padding:0 clamp(22px,4vw,75px)}
+.top-brand,.top-meta{font-family:Arial,sans-serif;color:#bfb4a4;font-weight:600;letter-spacing:1.7px}
+.top-meta{color:#aaa29a}.status-led{background:#9e4131;box-shadow:0 0 14px #a62c27cc}
+.sigil-mini{border-color:#a8997855;color:#d1b896;background:#08080866}
+.front-screen{width:min(740px,94vw);min-height:calc(100svh - 152px);padding:5px 0 65px}
+.crest{margin:0 0 22px;filter:drop-shadow(0 0 16px #c0934b38)}
+.halo-fracture{position:relative;display:block;width:66px;height:66px;border:2px solid #b09b77;border-radius:50%;transform:rotate(-23deg);box-shadow:0 0 28px #b9a17720,inset 0 0 20px #dbb68415}
+.halo-fracture::before{content:"";position:absolute;left:50%;top:-13px;height:90px;width:2px;background:linear-gradient(transparent 0%,#edce9544 35%,#a54639 53%,#edce9540 70%,transparent 100%);transform:rotate(30deg);box-shadow:0 0 12px #d58d5244}
+.halo-fracture::after{content:"";position:absolute;inset:9px;border-radius:50%;border:1px dashed #c9a6787e}
+.halo-fracture span{display:block;position:absolute;top:-6px;left:29px;width:9px;height:13px;background:#0c0a0a;transform:rotate(25deg)}
+.overline{color:#c2ad8e;font:600 9px Arial,sans-serif;letter-spacing:3px;opacity:.93}
+.overline span{width:45px;background:linear-gradient(90deg,transparent,#b49d7760)}
+h1{margin:17px 0 0;line-height:.81;font-family:Georgia,'Times New Roman',serif;font-weight:400;letter-spacing:.12em;filter:drop-shadow(0 6px 4px #000b)}
+h1 span{color:#d3cec5;background:linear-gradient(180deg,#f2eee4 5%,#9e9b98 48%,#ede7dc 62%,#716e6d);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+h1 strong{color:#cab29a;background:linear-gradient(180deg,#d8c4a5 5%,#8f7465 48%,#e0bfa0 62%,#9d6556);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.title-stem{color:#ad8466;margin:13px auto 8px;opacity:.75}
+.tagline{font:400 clamp(12px,1.3vw,15px) Georgia,serif;letter-spacing:2.1px;color:#d1c6ba;margin:6px 0 33px;text-shadow:0 2px 12px #000e}
+.tagline em{color:#c1a080;font-style:normal}
+.menu{width:min(335px,86vw);gap:11px}
+.menu-button{min-height:57px;background:linear-gradient(180deg,#2d2928ed 0%,#100d0edb 47%,#0d0b0bdc 100%);border:1px solid #766b5e9e;clip-path:polygon(11px 0,calc(100% - 11px) 0,100% 50%,calc(100% - 11px) 100%,11px 100%,0 50%);font:600 11px Arial,sans-serif;letter-spacing:2.7px;color:#ddd4c6;box-shadow:0 5px 17px #0009,inset 0 1px 0 #d1bba125,inset 0 -3px 7px #000a;transition:transform .18s,border-color .18s,filter .18s,background .18s}
+.menu-button::before{inset:3px;border-color:#cfc3ad22}
+.menu-button .button-icon{color:#b8a484}
+.menu-button .button-arrow{color:#9d7c69}
+.menu-button.primary{color:#f5dfcf;border-color:#b66b56;background:linear-gradient(180deg,#812f28e9 0%,#4c1614f4 48%,#2f0f10f0 100%);box-shadow:0 0 35px #b3231628,0 5px 16px #000b,inset 0 1px 0 #f2bf9a50}
+.menu-button.primary .button-icon,.menu-button.primary .button-arrow{color:#efc4a0}
+.menu-button:hover{background:linear-gradient(180deg,#413632,#1c1616);border-color:#c4a57c;transform:translateY(-2px);filter:brightness(1.1)}
+.menu-button.primary:hover{background:linear-gradient(180deg,#a13d2c,#641d18 45%,#3b1112);border-color:#e2a17d}
+.micro-copy{color:#d5c4af8f;font:600 9px Arial,sans-serif;letter-spacing:2px;margin-top:32px}
+.sight-lines{opacity:.4}.sight-lines span{background:linear-gradient(90deg,transparent,#bda68e53)}
+.embers i{background:#b44c30;box-shadow:0 0 9px #d3482d;animation-duration:13s}.celestial-dust i{background:#f8e9c8;box-shadow:0 0 8px #fcdfb0;opacity:.12}
+.page-footer{min-height:76px;padding:12px clamp(22px,4vw,75px);border-color:#b1a18b20;background:linear-gradient(transparent,#060504d5);font:600 9px Arial,sans-serif;color:#8c8072;letter-spacing:1.55px}
+.page-footer span:last-child{color:#a38e7c}
+.detail-panel{background:linear-gradient(160deg,#1c1919f4,#0a0909f7 65%,#221613f8);border-color:#9e856647;box-shadow:0 25px 95px #000f,inset 0 0 75px #000b}
+.detail-panel:before,.detail-panel:after{border-color:#8f7654}.panel-kicker{color:#a99a82}.detail-panel h2{color:#d6d0c5}.detail-panel h2 em{color:#b47c63}.panel-copy{color:#b5a99b}
+.portrait-panel{background:linear-gradient(180deg,#0c0b0b32,#080605dc),url('/sundered-gate-cinematic.webp') 19% 54%/auto 145% no-repeat,#0b0908;border-color:#8f755450}
+.portrait-panel::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 65px 38px #080707dd;pointer-events:none}
+.exile-art{filter:brightness(.45) sepia(.34) contrast(1.3) drop-shadow(0 20px 12px #000);opacity:.82}
+.portrait-halo{box-shadow:0 0 15px #aa82482c;border-color:#a28b5d50}
+.character-facts,.board-head,.score-row{border-color:#9a836d50}.board-head{background:#2b211b78;color:#c3ae96}.score-points{color:#d4a37f}.save-status{color:#b2a18d}
+.name-row button{background:linear-gradient(180deg,#73352a,#401913);color:#ead0b7;border:1px solid #ac6b4d}
+.text-button{color:#d5ad8d}
+@keyframes worldBreathDark{from{transform:scale(1.015) translateY(0)}to{transform:scale(1.045) translateY(-.3%)}}
+@media(max-width:760px){.topbar{height:63px;padding:0 16px}.top-brand{font-size:8px}.top-meta{font-size:8px}.front-screen{min-height:calc(100svh - 123px);padding:15px 0 45px}.world-art{background-position:48% center}.world-shade{background:linear-gradient(90deg,#090809a9,#080708cc 35%,#130909d9 66%,#100a0aab),linear-gradient(0deg,#050404ef,transparent 35%,#05050570)}.page-footer{min-height:60px;padding:9px 15px}.tagline{font-size:11px;letter-spacing:1.15px}.menu-button{min-height:54px}.overline{font-size:7px;letter-spacing:1.6px;gap:8px}.overline span{width:17px}.crest{margin-bottom:13px}.halo-fracture{width:48px;height:48px}.halo-fracture::before{top:-10px;height:68px}.halo-fracture span{left:20px}.detail-screen{min-height:calc(100svh - 123px)}}
+@media(max-width:400px){.menu{width:min(315px,90vw)}.micro-copy{font-size:7px;letter-spacing:1px}.overline{font-size:6.5px}.tagline{letter-spacing:.8px}}
+@media(prefers-reduced-motion:reduce){.world-art{animation:none!important}.embers i,.celestial-dust i{animation:none!important}}

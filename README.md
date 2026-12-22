@@ -29,3 +29,7 @@ The project contains a Vercel-ready static site and serverless leaderboard API. 
 ## Technical notes
 
 Native HTML, CSS, SVG and browser Canvas on the frontend, with Node HTTP in development and Vercel serverless handlers for deployed sessions and scores. Backend validates run tokens and basic plausible stats; it is not fully cheat-proof or production anti-abuse hardened.
+
+## Visual design (0.3)
+
+The browser home screen now uses an original cinematic dark-fantasy background (`public/sundered-gate-cinematic.webp`) with realistic ruined architecture, angelic light and infernal fissures. CSS/Canvas colors were shifted from neon sci-fi to charcoal, weathered stone, brass, ash and ember. Menu buttons remain real accessible HTML controls on phone and desktop. The gameplay entities are still temporary geometric prototypes; a realistic character/enemy art pass is a future phase.

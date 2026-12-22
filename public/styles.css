@@ -108,3 +108,24 @@ canvas { width:100%;height:100%;display:block;touch-action:none; }
 @media(max-width:390px){.intro h1{font-size:34px;}.leaderboard-list{grid-template-columns:1fr;}.leaderboard-list .board-entry:nth-child(n+4){display:none;}.virtual-joystick{width:112px;height:112px;left:20px;}.game-shell{min-height:420px;}.overlay-body h2{font-size:31px;}.upgrade-options{grid-template-columns:1fr;max-width:275px;}.upgrade-card{min-height:0;padding:8px 11px;display:grid;grid-template-columns:27px 1fr;column-gap:10px;row-gap:3px;}.upgrade-symbol{grid-row:span 2;}.upgrade-card small{line-height:1.25;}.overlay-body p{margin-bottom:10px;}}
 @media(pointer:coarse) and (min-width:651px){.virtual-joystick{display:block;}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;}}
+
+/* 0.3 — the same grounded, ominous material language as the home screen. */
+:root{--bg:#090807;--panel:#171311;--panel2:#201917;--border:#59493b;--muted:#a59b90;--text:#ded5ca;--accent:#bba17c;--cyan:#b5a388;--red:#b64b39;--yellow:#cfaf7a;font-family:Georgia,'Times New Roman',serif}
+body{background:#090807}.app-bg{background:linear-gradient(#090807c8,#090807e7),url('/sundered-gate-cinematic.webp') center top/cover fixed}
+.site-head{border-color:#b49c7c37}.brand-name{font-family:Georgia,serif;font-weight:600;letter-spacing:2px}.brand-name span{color:#b66b55}.brand-mark{border:1px solid #9a70566d;background:#241514;box-shadow:0 0 20px #6d281e35;border-radius:0}.brand-mark span{border-color:#bba27a;border-radius:0}
+.brand-subtitle,.head-right,.eyebrow,.tag,.overlay-kicker,.panel-heading h2,.leaderboard-title h2{font-family:Arial,sans-serif}.head-right{color:#a99e8f}.status-dot{background:#a88964;box-shadow:0 0 10px #8b6549aa}
+.intro h1{font-family:Georgia,serif;font-weight:400;letter-spacing:-.9px;text-shadow:0 3px 12px #000a}.intro h1 em{color:#bb8d70}.intro p{color:#b9ad9e}.intro-pills .feature-pill{background:#181310dd;border-color:#6a51435e;color:#d0a77d}.feature-pill span{color:#b7aca0}
+.panel-heading h2,.leaderboard-title h2{letter-spacing:1.1px;font-weight:700;color:#d3c4ad}
+.game-shell{background:#11100f;border-color:#7a644b;box-shadow:0 26px 65px #000c,inset 0 0 0 1px #ccaa7730}
+.hud-stat,.pause-btn{background:#0f0c0ae6;border:1px solid #9a79564b}.hud-stat span{color:#bca88e}.hud-stat strong{color:#ead9c1}.hp-fill{background:linear-gradient(90deg,#853024,#b85b48);box-shadow:0 0 9px #a6312d44}.xp-fill{background:linear-gradient(90deg,#917853,#d0b68b);box-shadow:0 0 8px #a4825170}.meter-track{background:#090707d9;border-color:#a189655c}
+.boss-label{color:#cf8e76}.boss-bar{background:#361813;border-color:#ae594b}.boss-bar>div{background:linear-gradient(90deg,#89281b,#c25a48)}
+.screen-overlay{background:linear-gradient(#090807d9,#0a0808eb),url('/sundered-gate-cinematic.webp') center center / cover}.overlay-pattern{background:radial-gradient(circle at center,transparent 15%,#080605d9 95%)}
+.overlay-body h2{font-family:Georgia,serif;font-weight:400;letter-spacing:-.8px;text-shadow:0 6px 22px #000}.overlay-body h2 span{color:#ca8a68}.overlay-body p{color:#c0b1a0}.hero-emblem{color:#baa17b;text-shadow:0 0 22px #a17446aa}
+.primary-btn{color:#f0d9c7;background:linear-gradient(180deg,#84372a,#481b18);border:1px solid #c37c59;box-shadow:0 8px 23px #0009,0 0 22px #8b261d33}.primary-btn:hover{background:linear-gradient(180deg,#a24b35,#652620)}
+.control-hint{color:#b1a18b}.key-graphic{background:#1d1815;border-color:#735b46;color:#d2c1a3}
+.leaderboard-panel,.info-panel{background:linear-gradient(160deg,#231b17f5,#0d0a09f6);border-color:#7f654a7a;box-shadow:0 18px 45px #0009}
+.leaderboard-intro,.info-panel p{color:#aea092}.board-topline,.board-foot{border-color:#584638;color:#bba990}.board-topline button{color:#ceb18c}.board-entry{border-color:#493a30}.rank{color:#877363}.board-entry:nth-child(1) .rank{color:#d8be86}.board-entry:nth-child(2) .rank{color:#b8ada1}.board-entry:nth-child(3) .rank{color:#bb7c66}.player-detail small{color:#948376}.player-score{color:#dfd0b7}.global-pill{border-color:#997f595c;color:#cdb38e}
+.virtual-joystick{border-color:#ad926d80;background:#30231944}.joystick-knob{background:#806445ac;border-color:#c2a47d;box-shadow:0 0 15px #a87d4c44}
+.upgrade-card,.end-stats div{background:#221815e8;border-color:#83694b69}.upgrade-card:hover{background:#3b251e;border-color:#c69e6f}.upgrade-symbol{color:#d5af80}.upgrade-card small{color:#b8ab9a}
+.score-form label{color:#beab91}.submit-group input{background:#0b0908;border-color:#806a50}.submit-group button{background:#77402e;color:#f0d5b8}.secondary-btn{color:#cda686}
+.site-footer{border-color:#9d866029;color:#c0a685}.site-footer .footer-light,.site-footer>span:last-child{color:#948474}
