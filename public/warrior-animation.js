@@ -76,21 +76,50 @@ export function drawWarrior(ctx,p,g,image,time){
  ctx.fillStyle='#08060988';ctx.beginPath();ctx.ellipse(0,9,17,7,0,0,TAU);ctx.fill();
  ctx.globalAlpha=p.invulnerable>0&&Math.sin(time*32)>0?.55:1;
  ctx.imageSmoothingEnabled=false;
- ctx.drawImage(sprite(dir,pose.name,frame),-36,-54,72,72);
+ ctx.drawImage(sprite(dir,pose.name,frame),-40,-61,80,80);
  ctx.globalAlpha=1;
  if(pose.name==='attack'||pose.name==='skill'){
  const skill=pose.name==='skill',t=pose.progress;
  if(t>.12&&t<.88){
- const a=Math.sin(Math.PI*(t-.12)/.76);
- const width=skill?Math.PI*1.5:g.cleaveAngle||TAU/3;
  const phase=clamp((t-.12)/.76,0,1);
- const start=pose.angle-width/2+phase*width*.55;
- const end=start+width*.45;
- const radius=skill?110:g.meleeRange*.9;
- ctx.globalAlpha=a;ctx.lineCap='round';
- for(const [w,color] of [[10,'#9d4c30'],[6,'#f0ad61'],[2,'#fff0c6']]){
- ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();ctx.arc(0,0,radius,start,end);ctx.stroke();
+ const a=Math.min(1,phase*8)*(1-Math.pow(phase,3));
+ const width=skill?Math.PI*1.5:g.cleaveAngle||TAU/3;
+ const start=pose.angle-width/2;
+ const end=start+width*Math.min(1,.22+phase*1.65);
+ const radius=skill?110:g.meleeRange*.95;
+ // Filled crescent: a sharp leading tip, broad belly and tapered trailing edge.
+ function crescent(scale,color,opacity){
+   ctx.globalAlpha=a*opacity;
+   ctx.fillStyle=color;ctx.beginPath();
+   const steps=32;
+   for(let i=0;i<=steps;i++){
+     const u=i/steps,ang=start+(end-start)*u;
+     const r=radius+Math.sin(Math.PI*u)*4*scale;
+     const x=Math.cos(ang)*r,y=Math.sin(ang)*r;
+     if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+   }
+   for(let i=steps;i>=0;i--){
+     const u=i/steps,ang=start+(end-start)*u;
+     const thickness=Math.pow(Math.sin(Math.PI*u),.8)*(skill?24:19)*scale;
+     const r=radius+Math.sin(Math.PI*u)*4*scale-thickness;
+     ctx.lineTo(Math.cos(ang)*r,Math.sin(ang)*r);
+   }
+   ctx.closePath();ctx.fill();
  }
+ crescent(1.35,'#a74932',.38);
+ crescent(1,'#e99a50',.95);
+ crescent(.52,'#ffe1a0',1);
+ crescent(.16,'#fff8df',1);
+ // Short-lived sparks travel outward from the cutting edge.
+ for(let i=0;i<7;i++){
+   const u=(i+1)/8,ang=start+(end-start)*u;
+   const r=radius+phase*(7+(i%3)*5);
+   ctx.globalAlpha=a*(1-phase)*.85;
+   ctx.fillStyle=i%2?'#f6b86c':'#fff1c7';
+   const size=i%3===0?3:2;
+   ctx.fillRect(Math.round(Math.cos(ang)*r),Math.round(Math.sin(ang)*r),size,size);
+ }
+ ctx.globalAlpha=1;
  }
  }
  ctx.restore();
