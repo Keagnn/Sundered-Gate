@@ -129,3 +129,66 @@ body{background:#090807}.app-bg{background:linear-gradient(#090807c8,#090807e7),
 .upgrade-card,.end-stats div{background:#221815e8;border-color:#83694b69}.upgrade-card:hover{background:#3b251e;border-color:#c69e6f}.upgrade-symbol{color:#d5af80}.upgrade-card small{color:#b8ab9a}
 .score-form label{color:#beab91}.submit-group input{background:#0b0908;border-color:#806a50}.submit-group button{background:#77402e;color:#f0d5b8}.secondary-btn{color:#cda686}
 .site-footer{border-color:#9d866029;color:#c0a685}.site-footer .footer-light,.site-footer>span:last-child{color:#948474}
+
+/* 0.5 — The Broken Threshold art pass: move the arena UI out of the neon prototype. */
+:root {
+  --bg:#0c0b0d;--panel:#191719;--panel2:#262124;
+  --border:#554438;--muted:#b2a59a;--text:#eee2d3;
+  --accent:#d7aa70;--cyan:#d4c5ad;--red:#bf6855;--yellow:#f5ce91;
+}
+body{background:radial-gradient(ellipse 65% 45% at 55% 0%,#38251f 0%,transparent 75%),#0b0a0c;}
+.app-bg{background:linear-gradient(180deg,#09080ad9,#09080cf5),url('/sundered-gate-cinematic.webp') center top/cover fixed;}
+.site-head{height:79px;border-bottom-color:#93724f55;}
+.brand-mark{border-color:#bb906b85;background:#c49a5c16;border-radius:1px;box-shadow:0 0 30px #a8633225;}
+.brand-mark span{border-color:#d3ae78;border-radius:0;}
+.brand-name{font-family:Georgia,serif;font-weight:700;letter-spacing:.08em;}
+.brand-subtitle,.head-right{color:#bfb0a0;}
+.intro{padding:21px 0 20px;gap:20px;}
+.intro h1{font-family:Georgia,serif;font-weight:500;font-size:clamp(25px,3.1vw,44px);letter-spacing:.015em;margin:7px 0 6px;}
+.intro p{color:#c5b8ab;line-height:1.5;max-width:800px;}
+.intro-pills{display:none;}
+.main-grid{grid-template-columns:minmax(0,1fr) 290px;gap:16px;}
+.panel-heading{height:52px;}
+.panel-heading h2,.leaderboard-title h2{font-family:Georgia,serif;font-weight:500;letter-spacing:.05em;}
+.tag,.eyebrow,.overlay-kicker{color:#ddae77;}
+.game-shell{height:clamp(480px,55vw,730px);background:#1c191a;border:1px solid #806347;box-shadow:0 22px 65px #000b,inset 0 0 0 1px #c7a57724;}
+.game-shell::before{border:5px solid #d6bb8510;}
+.hud-stat{background:#150f12dd;border:1px solid #a6896048;backdrop-filter:blur(5px);}
+.hud-stat span{color:#b9a38b;}
+.hud-stat strong{color:#f2dfc5;}
+.bottom-hud{max-width:400px;}
+.meter-track{background:#100d10;border-color:#97714c77;}
+.hp-fill{background:linear-gradient(90deg,#782d2f,#cf644e);}
+.xp-fill{background:linear-gradient(90deg,#74552e,#dfb06a);}
+.screen-overlay{background:radial-gradient(ellipse at 50% 35%,#382924e5 0%,#140f12ed 50%,#09080af8 100%);}
+.overlay-pattern{background:radial-gradient(ellipse at center,transparent 20%,#070509aa 100%),repeating-linear-gradient(45deg,#c19f7510 0 1px,transparent 1px 46px);}
+.overlay-kicker{color:#e4b77c;}
+.overlay-body h2{font-family:Georgia,serif;letter-spacing:.035em;}
+.primary-btn{background:linear-gradient(120deg,#b8894d,#f0c98d);color:#251915;border-color:#dfb47b;}
+.secondary-btn,.upgrade-card{border-color:#95714e;background:#211c1e;}
+.upgrade-card:hover{border-color:#e6bb7d;background:#362722;}
+.leaderboard-panel,.info-panel{background:linear-gradient(155deg,#261f20,#121013);border-color:#68513d;}
+.feature-pill,.global-pill{border-color:#7b5a41;background:#281d1a;color:#d0aa7e;}
+.warrior-skill{background:linear-gradient(125deg,#372521,#1b1517)!important;color:#f8d69c!important;border:1px solid #cb995d!important;box-shadow:0 0 30px #a34e2d30,inset 0 0 0 1px #e8be8940!important;}
+.warrior-skill:not(:disabled):hover{background:#684027!important;}
+.warrior-skill:disabled{opacity:.5!important;}
+.virtual-joystick{border-color:#c49b6c99;background:#7a4f372a;}
+.site-footer{border-color:#725a46;}
+@media(max-width:1100px){.main-grid{grid-template-columns:minmax(0,1fr)}.leaderboard-column{display:none}.intro{padding-top:16px}}
+@media(max-width:650px){
+ .site-wrap{width:calc(100% - 20px);}
+ .site-head{height:62px}
+ .brand-name{font-size:19px}
+ .head-right{font-size:9px}
+ .intro{padding:15px 0 13px}
+ .intro h1{font-size:26px}
+ .intro p{font-size:12px}
+ .game-shell{height:clamp(450px,78vh,720px)}
+ .hud{padding:8px 8px 0}
+ .hud-stat{min-width:0;padding:7px 9px}
+ .hud-stat strong{font-size:14px}
+ .hud-stat span{font-size:8px}
+ .bottom-hud{max-width:min(300px,85%);bottom:11px;left:8px}
+ .warrior-skill{right:9px;bottom:82px;min-width:120px}
+ .panel-heading h2{font-size:16px}
+}
