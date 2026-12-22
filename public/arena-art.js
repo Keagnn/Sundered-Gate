@@ -38,19 +38,11 @@ export function terrainNear(x,y,rx=100,ry=rx,seed=0){
   for(let j=Math.floor((y-ry)/CELL)-1;j<=Math.floor((y+ry)/CELL)+1;j++)
   for(let i=Math.floor((x-rx)/CELL)-1;i<=Math.floor((x+rx)/CELL)+1;i++){
     const k=hash(i+seed,j-seed);
-    if(k>.82)continue;
+    if(k>.10)continue;
     const px=i*CELL+100+hash(i+71+seed,j)*120;
     const py=j*CELL+100+hash(i,j+91+seed)*120;
     if(Math.hypot(px,py)<230)continue;
-    const lava=k<.25;
-    if(lava)items.push({x:px,y:py,r:48+hash(i+17,j+4)*15,lava,k});
-    else {
-      const vertical=hash(i+seed,j+43)>.55,count=4+Math.floor(hash(i+12,j+seed)*3);
-      for(let n=0;n<count;n++){
-        const offset=(n-(count-1)/2)*28;
-        items.push({x:px+(vertical?0:offset),y:py+(vertical?offset:0),r:17,lava:false,k,n,vertical});
-      }
-    }
+    items.push({x:px,y:py,r:48+hash(i+17,j+4)*15,lava:true,k});
   }
   return items;
 }
@@ -90,21 +82,7 @@ function drawTerrain(c,o,t){
     }
     c.restore();
     terrainShape(c,o,1.05);c.strokeStyle='#514038';c.lineWidth=4;c.stroke();
-  }else{
-    const l=x-14,top=y-14,w=28;
-    c.fillStyle='rgba(0,0,0,.35)';c.fillRect(l+5,top+5,w+5,35);
-    c.fillStyle='#211e20';c.fillRect(l,top-15,w,43);
-    for(let row=0;row<4;row++){
-      const yy=top-10+row*9,split=row%2?10:18;
-      for(const [xx,ww] of [[l,split],[l+split,w-split]]){
-        c.fillStyle=['#5c5650','#696159','#514c48'][(row+o.n)%3];
-        c.fillRect(xx+1,yy+1,ww-2,7);
-        c.fillStyle='#83776a';c.fillRect(xx+2,yy+1,ww-4,1);
-      }
-    }
-    c.fillStyle='#80766a';c.fillRect(l+1,top-17,w-2,10);
-    c.fillStyle='#a09583';c.fillRect(l+2,top-17,w-4,2);
-    c.strokeStyle='#393332';c.lineWidth=1.5;c.beginPath();c.moveTo(l+13,top-17);c.lineTo(l+16,top-12);c.lineTo(l+13,top-7);c.stroke();
+
   }c.restore();
 }
 export function drawArenaBackdrop(c,view,player,time,seed=0){
