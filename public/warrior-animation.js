@@ -17,8 +17,8 @@ export function warriorPose(p,g){
 function sprite(dir,name,frame){
  const key=dir+':'+name+':'+frame;
  if(cache.has(key))return cache.get(key);
- const c=document.createElement('canvas');c.width=48;c.height=48;
- const x=c.getContext('2d');x.imageSmoothingEnabled=false;
+ const c=document.createElement('canvas');c.width=64;c.height=64;
+ const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.translate(8,8);
  const t=frame/(counts[name]-(name==='idle'||name==='run'?0:1));
  const wave=Math.sin(t*TAU),run=name==='run',attack=name==='attack',skill=name==='skill';
  const back=dir===3,side=dir===0||dir===2;
@@ -57,6 +57,22 @@ function sprite(dir,name,frame){
  rect(a-4,y,8,11,ink);rect(a-3,y+1,6,8,dark);rect(a-3,y+1,3,6,steel);
  rect(a-4,y-3,8,5,ink);rect(a-3,y-2,6,3,light);rect(a-2,y+8,4,2,gold);
  }
+ // Cosmetic sword: a fixed blade attached to the same articulated hand in every pose.
+ // The existing arm motion carries it; no separate weapon animation or hitbox.
+ {
+   const k=1,a=side?22+k*4:24+k*10;
+   const y=20+(run?k*Math.round(step/2):0)-(attack||skill?k*strike:0);
+   const hx=a,hy=y+9;
+   // Point down and outward, with a simple steel blade and bronze crossguard.
+   x.save();x.translate(hx,hy);
+   x.rotate(-.65);
+   rect(-2,-3,4,6,ink);rect(-1,-3,2,5,gold);
+   rect(-5,2,10,3,ink);rect(-4,2,8,1,gold);
+   poly([[-3,5],[3,5],[3,16],[0,20],[-3,16]],ink);
+   poly([[-2,5],[2,5],[2,15],[0,18],[-2,15]],steel);
+   rect(-1,5,1,11,light);
+   x.restore();
+ }
  // Helmet is always upright and drawn last, including the rear view.
  rect(19,5,10,2,ink);rect(17,7,14,10,ink);rect(19,17,10,3,ink);
  rect(19,7,10,10,steel);rect(18,9,12,6,steel);rect(20,7,7,2,light);
@@ -76,7 +92,7 @@ export function drawWarrior(ctx,p,g,image,time){
  ctx.fillStyle='#08060988';ctx.beginPath();ctx.ellipse(0,9,17,7,0,0,TAU);ctx.fill();
  ctx.globalAlpha=p.invulnerable>0&&Math.sin(time*32)>0?.55:1;
  ctx.imageSmoothingEnabled=false;
- ctx.drawImage(sprite(dir,pose.name,frame),-40,-61,80,80);
+ ctx.drawImage(sprite(dir,pose.name,frame),-40-80/6,-61-80/6,80*4/3,80*4/3);
  ctx.globalAlpha=1;
  if(pose.name==='attack'||pose.name==='skill'){
  const skill=pose.name==='skill',t=pose.progress;
