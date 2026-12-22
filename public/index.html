@@ -69,14 +69,14 @@
         <div class="character-grid">
           <div class="portrait-panel" aria-label="Silhouette of the Exile">
             <div class="portrait-halo" aria-hidden="true"></div>
-            <img class="exile-art" src="/warrior-prototype.svg" alt="Portrait of the Warrior exile, clad in dark iron armor and crimson cloth" loading="lazy">
+            <canvas class="exile-art" id="warriorPreview" width="192" height="192" role="img" aria-label="Warrior in dark iron armor and crimson cloak" style="image-rendering:pixelated;object-fit:contain"></canvas>
             <span class="portrait-caption">THE ONE WHO WAS CAST OUT</span>
           </div>
           <div class="character-info">
             <p class="panel-kicker">THE EXILE’S CHRONICLE</p>
             <h2 id="characterTitle">THE <em>WARRIOR</em></h2>
             <p class="panel-copy">No halo. No crown. No master. You walk the broken threshold and take what power you can carry.</p>
-            <div class="character-facts"><div><span>ORIGIN</span><strong>THE BREACH</strong></div><div><span>ALLEGIANCE</span><strong>NONE</strong></div><div><span>STARTING WEAPON</span><strong>RELIC GREATSWORD</strong></div></div>
+            <div class="character-facts"><div><span>ORIGIN</span><strong>THE BREACH</strong></div><div><span>ALLEGIANCE</span><strong>NONE</strong></div><div><span>STARTING WEAPON</span><strong>RELIC CLEAVE</strong></div></div>
             <form id="characterForm" class="character-form">
               <label for="exileName">YOUR EXILE NAME</label>
               <div class="name-row"><input type="text" id="exileName" name="exileName" maxlength="18" minlength="2" pattern="[A-Za-z0-9 _-]{2,18}" autocomplete="nickname" spellcheck="false" placeholder="Enter a name" required><button type="submit">SAVE NAME</button></div>
@@ -90,5 +90,23 @@
 
     <footer class="page-footer"><span><i class="footer-line"></i> THE BREACH AWAITS</span><span>OPEN TO ALL TRAVELERS · NO INSTALLATION</span><span>THE CHRONICLE CONTINUES</span></footer>
   </main>
+  <script type="module">
+    import { drawWarrior } from './warrior-animation.js';
+    const canvas=document.getElementById('warriorPreview');
+    const ctx=canvas.getContext('2d');
+    const screen=document.getElementById('characterScreen');
+    const player={x:0,y:0,hp:150,turn:Math.PI/2,moving:false,animationClock:0,hurtTimer:0,invulnerable:0};
+    function preview(now){
+      if(!screen.hidden){
+        ctx.setTransform(1,0,0,1,0,0);
+        ctx.clearRect(0,0,192,192);
+        ctx.setTransform(3,0,0,3,96,144);
+        player.animationClock=now/500;
+        drawWarrior(ctx,player,{},null,now/1000);
+      }
+      requestAnimationFrame(preview);
+    }
+    requestAnimationFrame(preview);
+  </script>
 </body>
 </html>
