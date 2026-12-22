@@ -87,11 +87,16 @@ function sprite(dir,name,frame){
    }
    rect(sx-4,sy-3,8,5,ink);rect(sx-3,sy-2,6,3,light);
  }
+ if(!back){
  arm(side?18:14,19,offX,offY);
  arm(shoulderX,shoulderY,handX,handY);
- if(!back)sword();
+ sword();
  for(const [hx,hy] of [[offX,offY],[handX,handY]]){
    rect(hx-2,hy-2,5,5,ink);rect(hx-1,hy-1,3,3,steel);
+ }
+ }else{
+ // Rear view: the cloak occludes the forward-facing arms and hands.
+ cape();
  }
  // Helmet is always upright and drawn last, including the rear view.
  rect(19,5,10,2,ink);rect(17,7,14,10,ink);rect(19,17,10,3,ink);
