@@ -8,12 +8,12 @@
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="stylesheet" href="./styles.css" />
   <title>Sundered Gate — The Broken Threshold</title>
-</head>
+<style>.warrior-skill{position:absolute;right:16px;bottom:88px;z-index:10;min-height:48px;min-width:144px;padding:12px;border:1px solid #d5a86b;background:#201719e8;color:#f3d4a0;font:700 12px Arial,sans-serif;letter-spacing:.08em;cursor:pointer;touch-action:manipulation;box-shadow:0 0 24px #0008}.warrior-skill:disabled{opacity:.54;cursor:default}@media(max-width:650px){.warrior-skill{right:9px;bottom:78px;min-width:124px;font-size:11px}}</style></head>
 <body>
   <div class="app-bg" aria-hidden="true"></div>
   <div class="site-wrap">
     <header class="site-head">
-      <div class="brand"><div class="brand-mark" aria-hidden="true"><span></span></div><div><span class="brand-name">SUNDERED<span>GATE</span></span><span class="brand-subtitle">THE BREACH // EARLY BUILD 0.2</span></div></div>
+      <div class="brand"><div class="brand-mark" aria-hidden="true"><span></span></div><div><span class="brand-name">SUNDERED<span>GATE</span></span><span class="brand-subtitle">THE BREACH // WARRIOR PROTOTYPE</span></div></div>
       <div class="head-right"><a class="back-to-gate" href="/maps.html" style="color:#eac88c;text-decoration:none;margin-right:12px">← MAP SELECTION</a><span class="status-dot" aria-hidden="true"></span><span>PLAYABLE PROTOTYPE</span><span class="sep">/</span><span>FREE TO PLAY</span></div>
     </header>
 
@@ -28,7 +28,7 @@
 
     <main class="main-grid">
       <section class="arena-column" aria-label="Playable game">
-        <div class="panel-heading"><div><span class="tag">01 // THE ARENA</span><h2>THE BROKEN THRESHOLD</h2></div><span class="live-indicator"><span class="live-circle"></span> ENDLESS MODE</span></div>
+        <div class="panel-heading"><div><span class="tag">01 // THE ARENA</span><h2>THE BROKEN THRESHOLD · WARRIOR</h2></div><span class="live-indicator"><span class="live-circle"></span> ENDLESS MODE</span></div>
         <div class="game-shell" id="gameShell">
           <div class="hud" aria-live="off">
             <div class="hud-cluster"><div class="hud-stat"><span>SCORE</span><strong id="hudScore">000000</strong></div><div class="hud-stat"><span>ELIMINATIONS</span><strong id="hudKills">0</strong></div><div class="hud-stat"><span>TIME</span><strong id="hudTime">00:00</strong></div></div>
@@ -37,6 +37,7 @@
           <canvas id="gameCanvas" aria-label="Top-down survival game arena; move with arrow keys, WASD, or touch joystick"></canvas>
           <div class="boss-track hidden" id="bossTrack"><div class="boss-label"><span>THREAT DETECTED</span><span id="bossPercent">100%</span></div><div class="boss-bar"><div id="bossBar"></div></div></div>
           <div class="bottom-hud"><div class="health-row"><span class="meter-icon">✚</span><div class="meter-track hp-track"><div id="healthBar" class="meter-fill hp-fill"></div></div><span id="hpText">100 / 100</span></div><div class="xp-row"><span class="meter-icon xp-icon">✦</span><div class="meter-track xp-track"><div id="xpBar" class="meter-fill xp-fill"></div></div><span id="levelText">LVL 1</span></div></div>
+          <button id="warriorSkill" class="warrior-skill" type="button" disabled aria-label="Activate Whirlwind ability">✦ WHIRLWIND [SPACE]</button>
           <div class="virtual-joystick" id="joystick" aria-label="Touch joystick to move"><div id="joystickKnob" class="joystick-knob"></div></div>
 
           <div class="screen-overlay" id="startOverlay"><div class="overlay-pattern" aria-hidden="true"></div><div class="overlay-body"><div class="hero-emblem" aria-hidden="true">✧</div><div class="overlay-kicker">THE THRESHOLD CALLS</div><h2>ENTER THE<br /><span>BREACH.</span></h2><p>Neither Heaven nor Hell will claim you. Survive the fractured threshold.</p><button id="startBtn" class="primary-btn" type="button"><span>▶</span> START RUN <span class="btn-chevron">↗</span></button><div class="control-hint"><span class="key-graphic">W</span><span class="key-graphic">A</span><span class="key-graphic">S</span><span class="key-graphic">D</span><span class="hint-slash">/</span><span>ARROW KEYS</span><span class="hint-slash">/</span><span>TOUCH JOYSTICK</span></div></div></div>
