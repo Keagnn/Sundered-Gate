@@ -11,24 +11,27 @@ const drag = { x: 0, y: 0, pointerId: null, startX: 0, startY: 0 };
 let viewWidth = 800, viewHeight = 550, lastFrame = performance.now();
 let game = null, mode = 'ready', runToken = null;
 let leaderboardAvailable = false;
+const warriorImage = new Image();
+warriorImage.src = '/warrior-prototype.svg';
 
 const upgrades = [
   { id:'haste', symbol:'⚡', name:'RAPID CAST', detail:'Attack 18% faster.', apply:g=>g.attackCooldown *= .82 },
   { id:'damage', symbol:'✸', name:'OVERCHARGE', detail:'Projectiles deal +35% damage.', apply:g=>g.damage *= 1.35 },
-  { id:'multi', symbol:'✧', name:'DOUBLE SHOT', detail:'Fire one extra projectile.', apply:g=>g.projectilesPerShot = Math.min(5, g.projectilesPerShot + 1) },
+  { id:'multi', symbol:'✧', name:'WIDE CLEAVE', detail:'Widen sword attack arcs by 15°.', apply:g=>g.cleaveAngle=Math.min(Math.PI*1.8,g.cleaveAngle+Math.PI/12) },
   { id:'speed', symbol:'➤', name:'SWIFT STEP', detail:'Move 18% faster.', apply:g=>g.player.speed *= 1.18 },
   { id:'range', symbol:'◎', name:'GRAVITY WELL', detail:'Collect energy from farther away.', apply:g=>g.pickupRange += 38 },
   { id:'armor', symbol:'❖', name:'VITAL CORE', detail:'+25 max health and heal 35.', apply:g=>{g.player.maxHp+=25;g.player.hp=Math.min(g.player.maxHp,g.player.hp+35);} },
-  { id:'pierce', symbol:'⇢', name:'PHASE ROUNDS', detail:'Projectiles pierce an extra enemy.', apply:g=>g.pierce=Math.min(4,g.pierce+1) },
+  { id:'pierce', symbol:'⇢', name:'LONG REACH', detail:'Extend your sword reach by 12.', apply:g=>g.meleeRange=Math.min(170,g.meleeRange+12) },
   { id:'heal', symbol:'✚', name:'SECOND WIND', detail:'Restore 50 health.', apply:g=>g.player.hp=Math.min(g.player.maxHp,g.player.hp+50) }
 ];
 
 function resetGame() {
   game = {
     time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
-    player:{x:0,y:0,r:15,speed:235,hp:100,maxHp:100,invulnerable:0,turn:0},
+    player:{x:0,y:0,r:15,speed:220,hp:150,maxHp:150,invulnerable:0,turn:0,moving:false,animationClock:0},
     enemies:[], bullets:[], drops:[], particles:[],
-    attackCooldown:.45, damage:35, projectilesPerShot:1, pierce:0, pickupRange:90,
+    attackCooldown:.65, damage:55, projectilesPerShot:1, pierce:0, pickupRange:90,
+    meleeRange:100,cleaveAngle:Math.PI*2/3,attackVisual:0,skillCooldown:0,skillVisual:0,
     fireTimer:.27, spawnTimer:.8, nextBossAt:75, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
@@ -183,19 +186,40 @@ function spawnEnemy(boss=false) {
 function newParticle(x,y,color,n=5,size=3) {
   for(let i=0;i<n;i++)game.particles.push({x,y,vx:random(-150,150),vy:random(-150,150),life:random(.2,.65),maxLife:.65,size:random(1.2,size),color});
 }
+// Melee hit tests remain separate from the visual sword arc.
 function shoot() {
   const p=game.player;
-  let closest=null, shortest=480*480;
-  for(const e of game.enemies){const distance=d2(p.x,p.y,e.x,e.y);if(distance<shortest){shortest=distance;closest=e;}}
+  let closest=null,shortest=game.meleeRange*game.meleeRange;
+  for(const e of game.enemies){const d=d2(p.x,p.y,e.x,e.y);if(d<shortest){shortest=d;closest=e;}}
   if(!closest)return;
-  const angle=Math.atan2(closest.y-p.y,closest.x-p.x);
-  const count=game.projectilesPerShot;
-  for(let i=0;i<count;i++){
-    const a=angle+(i-(count-1)/2)*.16;
-    game.bullets.push({x:p.x+Math.cos(a)*20,y:p.y+Math.sin(a)*20,vx:Math.cos(a)*650,vy:Math.sin(a)*650,r:5,life:.9,damage:game.damage,remaining:game.pierce+1,hit:new Set()});
+  p.turn=Math.atan2(closest.y-p.y,closest.x-p.x);
+  game.attackVisual=.24;
+  const half=game.cleaveAngle/2;
+  for(const e of game.enemies) {
+    const distance=Math.hypot(e.x-p.x,e.y-p.y);
+    if(distance>game.meleeRange+e.r)continue;
+    const relative=Math.atan2(Math.sin(Math.atan2(e.y-p.y,e.x-p.x)-p.turn),Math.cos(Math.atan2(e.y-p.y,e.x-p.x)-p.turn));
+    if(Math.abs(relative)>half+Math.asin(Math.min(1,e.r/Math.max(distance,1))))continue;
+    e.hp-=game.damage;e.flash=.12;
+    e.x+=Math.cos(p.turn)*16;e.y+=Math.sin(p.turn)*16;
+    newParticle(e.x,e.y,'#f2b56d',5,4);
+    if(e.hp<=0)killEnemy(e);
   }
-  game.player.turn=angle;
-  newParticle(p.x+Math.cos(angle)*23,p.y+Math.sin(angle)*23,'#d8b37c',2,3);
+}
+function warriorWhirlwind(){
+  if(mode!=='playing'||!game||game.skillCooldown>0)return;
+  const g=game,p=g.player;
+  g.skillCooldown=12;g.skillVisual=.5;
+  for(const e of g.enemies){
+    const distance=Math.hypot(e.x-p.x,e.y-p.y);
+    if(distance>135+e.r)continue;
+    const angle=Math.atan2(e.y-p.y,e.x-p.x);
+    e.hp-=g.damage*2.2;e.flash=.2;
+    e.x+=Math.cos(angle)*42;e.y+=Math.sin(angle)*42;
+    newParticle(e.x,e.y,'#f4ba68',9,5);
+    if(e.hp<=0)killEnemy(e);
+  }
+  g.screenShake=Math.max(g.screenShake,6);
 }
 function dropLoot(enemy) {
   const xp=enemy.boss?15:enemy.elite?4:Math.random()<.25?2:1;
@@ -213,13 +237,16 @@ function tickGame(dt) {
   g.time+=dt;
   if(p.invulnerable>0)p.invulnerable-=dt;
   g.screenShake=Math.max(0,g.screenShake-dt*22);
+  g.attackVisual=Math.max(0,g.attackVisual-dt);
+  g.skillVisual=Math.max(0,g.skillVisual-dt);
+  g.skillCooldown=Math.max(0,g.skillCooldown-dt);
   let dx=0,dy=0;
   if(keys.has('KeyW')||keys.has('ArrowUp'))dy--;
   if(keys.has('KeyS')||keys.has('ArrowDown'))dy++;
   if(keys.has('KeyA')||keys.has('ArrowLeft'))dx--;
   if(keys.has('KeyD')||keys.has('ArrowRight'))dx++;
   dx+=joystick.x+drag.x;dy+=joystick.y+drag.y;
-  const mag=Math.hypot(dx,dy);if(mag>.01){p.x+=dx/Math.max(1,mag)*p.speed*dt;p.y+=dy/Math.max(1,mag)*p.speed*dt;}
+  const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*(p.moving?11:2);if(p.moving){p.x+=dx/Math.max(1,mag)*p.speed*dt;p.y+=dy/Math.max(1,mag)*p.speed*dt;}
   g.spawnTimer-=dt;
   if(g.spawnTimer<=0&&g.enemies.length<175){spawnEnemy();g.spawnTimer=Math.max(.17,.73-g.time*.00135)*random(.73,1.2);}
   if(g.time>=g.nextBossAt){spawnEnemy(true);g.nextBossAt+=75;}
@@ -235,7 +262,7 @@ function tickGame(dt) {
     }
   }
   g.fireTimer-=dt;
-  if(g.fireTimer<=0){shoot();g.fireTimer=Math.max(.065,g.attackCooldown);}
+  if(g.fireTimer<=0){shoot();g.fireTimer=Math.max(.18,g.attackCooldown);}
   for(const bullet of g.bullets){
     bullet.x+=bullet.vx*dt;bullet.y+=bullet.vy*dt;bullet.life-=dt;
     for(const e of g.enemies){
@@ -291,6 +318,8 @@ function updateHud(){
   $('hpText').textContent=`${Math.ceil(game.player.hp)} / ${game.player.maxHp}`;
   $('xpBar').style.width=`${clamp(100*game.xp/game.xpRequired,0,100)}%`;
   $('levelText').textContent=`LVL ${game.level}`;
+  const skill=$('warriorSkill');
+  if(skill){skill.disabled=mode!=='playing'||game.skillCooldown>0;skill.textContent=game.skillCooldown>0?'WHIRLWIND '+Math.ceil(game.skillCooldown)+'s':'✦ WHIRLWIND [SPACE]';}
   const boss=game.enemies.find(e=>e.boss);
   isVisible('bossTrack',Boolean(boss));
   if(boss){const percent=100*boss.hp/boss.maxHp;$('bossBar').style.width=`${percent}%`;$('bossPercent').textContent=`${Math.ceil(percent)}%`;}
@@ -370,15 +399,38 @@ function renderGame(timestamp){
     ctx.globalAlpha=Math.max(0,particle.life/particle.maxLife);
     ctx.fillStyle=particle.color;ctx.fillRect(particle.x,particle.y,particle.size,particle.size);
   }ctx.globalAlpha=1;
+  // Temporary Warrior visual; animation-ready rendered atlases are a later asset milestone.
   ctx.save();ctx.translate(player.x,player.y);
   const flicker=player.invulnerable>0&&Math.sin(time*32)>0;
   ctx.globalAlpha=flicker?.45:1;
-  ctx.shadowBlur=25;ctx.shadowColor='#aa8c6b';
-  ctx.strokeStyle='#c8a988';ctx.lineWidth=2;
-  ctx.fillStyle='#38332c';poly(0,0,player.r+1,6,Math.PI/6);ctx.fill();ctx.stroke();
-  ctx.fillStyle='#bba487';poly(0,0,9,4,Math.PI/4);ctx.fill();
-  ctx.fillStyle='#eee0c1';ctx.beginPath();ctx.arc(0,0,3,0,Math.PI*2);ctx.fill();
-  ctx.rotate(game.player.turn);ctx.fillStyle='#bd9b70';ctx.fillRect(10,-3.5,18,7);ctx.fillStyle='#f8ead2';ctx.fillRect(25,-2,6,4);
+  ctx.fillStyle='#05040383';ctx.beginPath();ctx.ellipse(0,10,29,13,0,0,Math.PI*2);ctx.fill();
+  const walk=player.moving?Math.sin(player.animationClock)*2.5:Math.sin(player.animationClock)*.7;
+  ctx.save();ctx.translate(0,walk);
+  if(warriorImage.complete&&warriorImage.naturalWidth){
+    ctx.save();ctx.rotate(player.turn-Math.PI/2);
+    ctx.drawImage(warriorImage,-37,-63,74,74);
+    ctx.restore();
+  }else{
+    ctx.fillStyle='#55474a';ctx.strokeStyle='#dfb88e';ctx.lineWidth=2;
+    poly(0,-15,20,6,Math.PI/6);ctx.fill();ctx.stroke();
+  }
+  ctx.restore();
+  if(game.attackVisual>0){
+    ctx.save();ctx.rotate(player.turn);
+    const progress=1-game.attackVisual/.24;
+    const start=-game.cleaveAngle/2+progress*.35;
+    const end=game.cleaveAngle/2-progress*.2;
+    ctx.strokeStyle='rgba(247,196,119,'+Math.min(1,game.attackVisual*5)+')';
+    ctx.shadowColor='#f4a45e';ctx.shadowBlur=15;ctx.lineWidth=8;
+    ctx.beginPath();ctx.arc(0,0,game.meleeRange*.85,start,end);ctx.stroke();
+    ctx.strokeStyle='#f9e6bf';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,game.meleeRange*.85,start,end);ctx.stroke();
+    ctx.restore();
+  }
+  if(game.skillVisual>0){
+    ctx.save();ctx.strokeStyle='rgba(250,186,102,'+(game.skillVisual*1.4)+')';
+    ctx.lineWidth=12*game.skillVisual+2;ctx.shadowBlur=25;ctx.shadowColor='#ed873e';
+    ctx.beginPath();ctx.arc(0,0,135*(1-game.skillVisual*.45),0,Math.PI*2);ctx.stroke();ctx.restore();
+  }
   ctx.restore();ctx.restore();
   const vignette=ctx.createRadialGradient(cx,cy,Math.min(w,h)*.14,cx,cy,Math.max(w,h)*.82);
   vignette.addColorStop(0,'#00000000');vignette.addColorStop(1,'#030201ad');ctx.fillStyle=vignette;ctx.fillRect(0,0,w,h);
@@ -429,6 +481,7 @@ window.addEventListener('keydown',e=>{
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
   if((e.code==='KeyP'||e.code==='Escape')&&!e.repeat){if(mode==='playing')pauseRun();else if(mode==='paused')resumeRun();return;}
   if(e.code==='Enter'&&mode==='ready'){startRun();return;}
+  if(e.code==='Space'&&mode==='playing'&&!e.repeat){warriorWhirlwind();return;}
   keys.add(e.code);
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
@@ -440,6 +493,7 @@ $('resumeBtn').addEventListener('click',resumeRun);
 $('pauseBtn').addEventListener('click',()=>mode==='playing'?pauseRun():mode==='paused'?resumeRun():null);
 $('refreshBoardBtn').addEventListener('click',loadLeaderboard);
 $('scoreForm').addEventListener('submit',saveScore);
+$('warriorSkill')?.addEventListener('click',warriorWhirlwind);
 
 resetGame();showOnlyOverlay('startOverlay');resizeCanvas();loadLeaderboard();
 requestAnimationFrame(loop);
