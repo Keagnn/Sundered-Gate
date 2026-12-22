@@ -32,7 +32,7 @@ function resetGame() {
   game = {
     time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
     player:{x:0,y:0,r:15,speed:220,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,hurtTimer:0},
-    enemies:[], bullets:[], drops:[], particles:[], floaters:[],
+    enemies:[], bullets:[], hostileShots:[], drops:[], particles:[], floaters:[],
     attackCooldown:.65, damage:55, projectilesPerShot:1, pierce:0, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,attackVisual:0,skillCooldown:0,skillVisual:0,
     attackState:null,skillState:null,modeIsOver:false,
@@ -187,6 +187,7 @@ function spawnEnemy(boss=false) {
   game.enemies.push({x:p.x+Math.cos(angle)*distance,y:p.y+Math.sin(angle)*distance,
     r:boss?36:elite?21:random(11,16),speed:boss?44:elite?65:random(65,88)+Math.min(80,game.time*.12),
     kind:boss?'boss':Math.random()<.28?'celestial':'infernal',
+    rangedCooldown:random(2,3.8),windup:0,slamCooldown:boss?4:0,slamWindup:0,
     hp,maxHp:hp,boss,elite,spin:random(0,Math.PI*2),flash:0,contact:0 });
 }
 function newParticle(x,y,color,n=5,size=3) {
@@ -292,7 +293,34 @@ function tickGame(dt) {
   if(g.time>=g.nextBossAt){spawnEnemy(true);g.nextBossAt+=75;}
   for(const e of g.enemies){
     const angle=Math.atan2(p.y-e.y,p.x-e.x),dist=Math.hypot(p.x-e.x,p.y-e.y);
-    if(dist>p.r+e.r*.7){e.x+=Math.cos(angle)*e.speed*dt;e.y+=Math.sin(angle)*e.speed*dt;}
+    // Demons rush, angels hold distance and fire readable projectiles.
+    const preferred=e.kind==='celestial'?235:e.boss?56:p.r+e.r*.7;
+    if(dist>preferred+12){e.x+=Math.cos(angle)*e.speed*dt;e.y+=Math.sin(angle)*e.speed*dt;}
+    else if(e.kind==='celestial'&&dist<155){e.x-=Math.cos(angle)*e.speed*.4*dt;e.y-=Math.sin(angle)*e.speed*.4*dt;}
+    if(e.kind==='celestial'&&!e.boss&&dist<460&&g.hostileShots.length<110){
+      if(e.windup>0){
+        e.windup-=dt;
+        if(e.windup<=0){
+          const shotAngle=Math.atan2(p.y-e.y,p.x-e.x);
+          g.hostileShots.push({x:e.x,y:e.y,vx:Math.cos(shotAngle)*235,vy:Math.sin(shotAngle)*235,r:6,life:2.3,kind:'celestial'});
+        }
+      }else{
+        e.rangedCooldown-=dt;
+        if(e.rangedCooldown<=0){e.windup=.6;e.rangedCooldown=random(2.6,3.6);}
+      }
+    }
+    if(e.boss){
+      if(e.slamWindup>0){
+        e.slamWindup-=dt;
+        if(e.slamWindup<=0 && dist<112){
+          if(p.invulnerable<=0){p.hp=Math.max(0,p.hp-24);p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=9;}
+          newParticle(e.x,e.y,'#ed7c49',20,6);
+        }
+      }else{
+        e.slamCooldown-=dt;
+        if(e.slamCooldown<=0){e.slamWindup=1.15;e.slamCooldown=5.2;}
+      }
+    }
     e.flash=Math.max(0,e.flash-dt);
     e.spin+=dt*(e.boss?-.65:1);
     if(dist<p.r+e.r*.75&&p.invulnerable<=0){
@@ -316,6 +344,15 @@ function tickGame(dt) {
     }
   }
   g.bullets=g.bullets.filter(b=>b.life>0);
+  for(const shot of g.hostileShots){
+    shot.x+=shot.vx*dt;shot.y+=shot.vy*dt;shot.life-=dt;
+    if(shot.life>0 && d2(shot.x,shot.y,p.x,p.y)<(p.r+shot.r)**2){
+      shot.life=0;
+      if(p.invulnerable<=0){p.hp=Math.max(0,p.hp-9);p.invulnerable=.7;p.hurtTimer=.28;
+        g.screenShake=Math.max(g.screenShake,4);newParticle(p.x,p.y,'#f0dba8',8,4);}
+    }
+  }
+  g.hostileShots=g.hostileShots.filter(shot=>shot.life>0);
   g.enemies=g.enemies.filter(e=>e.hp>0);
   for(const drop of g.drops){
     drop.bob+=dt*5;
@@ -398,9 +435,29 @@ function renderGame(timestamp){
     ctx.beginPath();ctx.moveTo(bullet.x,bullet.y);ctx.lineTo(bullet.x-bullet.vx*.027,bullet.y-bullet.vy*.027);ctx.stroke();
     ctx.fillStyle='#f1dbc0';ctx.beginPath();ctx.arc(bullet.x,bullet.y,3.5,0,Math.PI*2);ctx.fill();ctx.restore();
   }
+  // Danger indicators are readable even over complex ground textures.
+  for(const e of game.enemies){
+    if(e.slamWindup>0){
+      ctx.save();ctx.strokeStyle='rgba(241,100,65,'+(.5+.45*Math.sin(time*18))+')';
+      ctx.fillStyle='rgba(185,54,34,.12)';ctx.lineWidth=4;
+      ctx.beginPath();ctx.arc(e.x,e.y,112,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
+    }
+    if(e.windup>0){
+      ctx.save();ctx.strokeStyle='#f4d49b';ctx.lineWidth=2;
+      ctx.setLineDash([4,6]);ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(game.player.x,game.player.y);ctx.stroke();
+      ctx.setLineDash([]);ctx.restore();
+    }
+  }
   for(const e of game.enemies){
     if(e.x<minX-25||e.x>maxX+25||e.y<minY-25||e.y>maxY+25)continue;
     drawEnemy(ctx,e,time);
+  }
+  for(const shot of game.hostileShots){
+    ctx.save();ctx.shadowBlur=15;ctx.shadowColor='#f5dba6';
+    ctx.strokeStyle='#efcc91';ctx.lineWidth=3.5;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(shot.x,shot.y);
+    ctx.lineTo(shot.x-shot.vx*.055,shot.y-shot.vy*.055);ctx.stroke();
+    ctx.fillStyle='#fff4cf';ctx.beginPath();ctx.arc(shot.x,shot.y,shot.r*.62,0,Math.PI*2);ctx.fill();ctx.restore();
   }
   for(const particle of game.particles){
     ctx.globalAlpha=Math.max(0,particle.life/particle.maxLife);
