@@ -64,7 +64,7 @@ export function drawWarrior(ctx, player, game, image, time) {
   // Walking legs emerge from armor below its hip plate, with alternating strides.
   ctx.save();ctx.fillStyle='#29282d';ctx.strokeStyle='#aa9476';ctx.lineWidth=2;
   for(const side of [-1,1]){
-    const kick=move?stride*side*6:0;
+    const kick=move?stride*side*7:0;
     ctx.save();ctx.translate(side*10,23+kick*.38);ctx.rotate(kick*.027);
     ctx.beginPath();ctx.roundRect(-7,-4,14,21,3);ctx.fill();ctx.stroke();
     ctx.fillStyle='#47454a';ctx.fillRect(-7,12,14,8);ctx.restore();
@@ -79,7 +79,7 @@ export function drawWarrior(ctx, player, game, image, time) {
   if(image?.complete&&image.naturalWidth){
     // Cropped sprite keeps its natural silhouette. Rotation is a temporary
     // eight-direction facing approximation, NOT a final eight-render turnaround.
-    ctx.drawImage(image,-36,-49,72,72);
+    ctx.drawImage(image,-50,-72,100,100);
   }else{
     ctx.fillStyle='#5d5e61';ctx.strokeStyle='#d5b184';ctx.lineWidth=2;
     ctx.beginPath();ctx.ellipse(0,-16,21,24,0,0,TAU);ctx.fill();ctx.stroke();
