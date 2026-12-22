@@ -1,5 +1,5 @@
 // Broken Threshold environment — deterministic world-space set dressing.
-// Rendering only; never alters combat hit boxes or movement.
+// Shared world-space terrain geometry for rendering and collision.
 const TAU=Math.PI*2;
 const hash=(x,y)=>{let n=Math.imul(x,374761393)+Math.imul(y,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295};
 const wrap=(a,m)=>((a%m)+m)%m;
@@ -32,7 +32,54 @@ function embers(c,w,h,px,py,t){
     c.fillRect(x,y,i%7===0?2:1,i%7===0?2:1);
   }
 }
-export function drawArenaBackdrop(c,view,player,time){
+const CELL=320;
+export function terrainNear(x,y,rx=100,ry=rx,seed=0){
+  const items=[];
+  for(let j=Math.floor((y-ry)/CELL)-1;j<=Math.floor((y+ry)/CELL)+1;j++)
+  for(let i=Math.floor((x-rx)/CELL)-1;i<=Math.floor((x+rx)/CELL)+1;i++){
+    const k=hash(i+seed,j-seed);
+    if(k>.78)continue;
+    const px=i*CELL+100+hash(i+71+seed,j)*120;
+    const py=j*CELL+100+hash(i,j+91+seed)*120;
+    if(Math.hypot(px,py)<230)continue;
+    const lava=k<.25;
+    items.push({x:px,y:py,r:lava?36+hash(i+17,j+4)*16:19+hash(i,j+23)*10,lava,k});
+  }
+  return items;
+}
+function terrainShape(c,o,scale=1){
+  c.beginPath();
+  for(let i=0;i<12;i++){
+    const a=i*TAU/12,r=o.r*scale*(.9+.1*Math.sin(i*4.7+o.k*19));
+    const x=o.x+Math.cos(a)*r,y=o.y+Math.sin(a)*r;
+    if(i===0)c.moveTo(x,y);else c.lineTo(x,y);
+  }
+  c.closePath();
+}
+function drawTerrain(c,o,t){
+  const {x,y,r}=o;
+  c.save();
+  if(o.lava){
+    const glow=c.createRadialGradient(x,y,r*.3,x,y,r*2.1);
+    glow.addColorStop(0,'rgba(255,91,24,.32)');glow.addColorStop(1,'rgba(255,70,15,0)');
+    c.fillStyle=glow;c.fillRect(x-r*2.1,y-r*2.1,r*4.2,r*4.2);
+    terrainShape(c,o,1.16);c.fillStyle='#181316';c.fill();c.strokeStyle='#674135';c.lineWidth=3;c.stroke();
+    terrainShape(c,o);c.fillStyle='#b73c16';c.fill();c.strokeStyle='#ff963e';c.lineWidth=2;c.stroke();
+    c.save();c.clip();
+    for(let i=0;i<7;i++){
+      const a=i*2.4+t*.28, d=r*(.2+.55*(i%3)/2);
+      c.fillStyle=i%2?'#ffb344':'#ed671e';c.globalAlpha=.55+.2*Math.sin(t*2+i);
+      c.beginPath();c.ellipse(x+Math.cos(a)*d,y+Math.sin(a)*d,7+i%3*3,3+i%2*2,a,0,TAU);c.fill();
+    }c.restore();
+  }else{
+    c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(x+5,y+7,r*1.2,r*.8,0,0,TAU);c.fill();
+    terrainShape(c,o);c.fillStyle='#514945';c.fill();c.strokeStyle='#242022';c.lineWidth=3;c.stroke();
+    c.beginPath();c.moveTo(x-r*.8,y);c.lineTo(x-r*.45,y-r*.85);c.lineTo(x+r*.45,y-r*.75);c.lineTo(x+r*.7,y-r*.1);c.lineTo(x,y+r*.2);c.closePath();c.fillStyle='#84766a';c.fill();
+    c.strokeStyle='#a49681';c.lineWidth=2;c.beginPath();c.moveTo(x-r*.45,y-r*.85);c.lineTo(x+r*.45,y-r*.75);c.stroke();
+    c.strokeStyle='#342e2d';c.beginPath();c.moveTo(x,y-r*.8);c.lineTo(x-r*.15,y-r*.25);c.lineTo(x+r*.2,y+r*.2);c.stroke();
+  }c.restore();
+}
+export function drawArenaBackdrop(c,view,player,time,seed=0){
   const {w,h}=view,cx=w/2,cy=h/2;
   c.fillStyle='#1a1718';c.fillRect(0,0,w,h);
   const ambient=c.createLinearGradient(0,0,w,h);
@@ -70,19 +117,17 @@ export function drawArenaBackdrop(c,view,player,time){
     }
   }
   c.restore();
-  // Overlay atmospheric god-rays; keep subtle to protect enemies/attacks.
-  c.save();c.globalCompositeOperation='screen';
-  const light=c.createLinearGradient(w*.1,0,w*.76,h);
-  light.addColorStop(0,'rgba(210,185,147,.1)');
-  light.addColorStop(1,'rgba(210,185,147,0)');
-  c.fillStyle=light;c.beginPath();c.moveTo(w*.09,0);c.lineTo(w*.28,0);
-  c.lineTo(w*.79,h);c.lineTo(w*.57,h);c.closePath();c.fill();c.restore();
+  c.save();c.translate(cx-player.x,cy-player.y);
+  for(const o of terrainNear(player.x,player.y,w/2+100,h/2+100,seed))drawTerrain(c,o,time);
+  c.restore();
+  // Soft local illumination varies as the player travels through the world.
+  const warmth=.07+.035*Math.sin(player.x/310)*Math.cos(player.y/270);
+  const light=c.createRadialGradient(cx,cy,0,cx,cy,Math.max(180,Math.min(w,h)*.7));
+  light.addColorStop(0,'rgba(235,190,130,'+warmth+')');
+  light.addColorStop(1,'rgba(235,190,130,0)');
+  c.fillStyle=light;c.fillRect(0,0,w,h);
   embers(c,w,h,player.x,player.y,time);
 }
 export function drawArenaForeground(c,w,h,time){
-  // No world-space actor occlusion; a light atmosphere pass only.
-  const fog=c.createLinearGradient(0,h*.5,0,h);
-  fog.addColorStop(0,'rgba(26,22,23,0)');
-  fog.addColorStop(1,'rgba(37,21,19,.1)');
-  c.fillStyle=fog;c.fillRect(0,h*.5,w,h*.5);
+  // Keep the actor layer clear of screen-wide lighting overlays.
 }
