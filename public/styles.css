@@ -192,3 +192,128 @@ body{background:radial-gradient(ellipse 65% 45% at 55% 0%,#38251f 0%,transparent
  .warrior-skill{right:9px;bottom:82px;min-width:120px}
  .panel-heading h2{font-size:16px}
 }
+
+/* The Living Gate — organic, integrated game surfaces.
+   The playfield stays dominant; HUD surfaces fade into its edges. */
+:root {
+ --bg:#100d0d;--panel:#211913;--panel2:#2b2019;--border:#866549;
+ --muted:#c2ab91;--text:#f1dfc1;--accent:#e2b878;
+}
+html{scroll-behavior:smooth}
+body{background:#0c0a0a;color:var(--text)}
+.site-wrap{width:min(1550px,calc(100% - 50px))}
+.site-head{border:0;height:69px;position:relative}
+.site-head:after{content:"";position:absolute;bottom:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,#c69d6949 38%,#c69d6960 65%,transparent)}
+.brand-mark{border:1px solid #bc996c6b;border-radius:47% 53% 44% 56% / 57% 44% 56% 43%;background:radial-gradient(#b68b5733,#15101144);box-shadow:0 0 26px #bd8b3b25;transform:rotate(18deg)}
+.brand-mark span{border:2px solid #dec093;border-radius:55% 45% 52% 48%;transform:rotate(22deg)}
+.brand-name{font:500 24px Georgia,serif;letter-spacing:.07em}
+.brand-name span{color:#ecc68b}
+.brand-subtitle{letter-spacing:.12em}
+.head-right{color:#c3aa88;gap:12px}
+.back-to-gate{border-radius:999px;padding:9px 14px;background:#1c1515b8;transition:background .2s}
+.back-to-gate:hover{background:#563929b8}
+.intro{padding:12px 0 10px}
+.intro h1{font:400 clamp(22px,2.8vw,39px) Georgia,serif;letter-spacing:.01em;line-height:1.03}
+.intro p{max-width:780px;color:#c9b39b;font:13px/1.45 Georgia,serif}
+.eyebrow{letter-spacing:.2em;font-size:9px}
+.main-grid{gap:8px;grid-template-columns:minmax(0,1fr) 270px}
+.panel-heading{height:46px;align-items:center;padding:0 12px}
+.panel-heading h2{font:400 18px Georgia,serif;letter-spacing:.08em;margin:3px 0}
+.panel-heading .tag,.live-indicator{letter-spacing:.13em;font-size:9px}
+.live-indicator{padding-top:0}
+.game-shell{
+ height:clamp(510px,58vw,785px);
+ border:0;border-radius:42px 37px 47px 39px / 34px 46px 38px 50px;
+ overflow:hidden;background:#191413;
+ box-shadow:0 15px 70px #000b,0 0 0 1px #a67c4b51,0 0 0 7px #1c15143d,inset 0 0 55px #0005;
+}
+.game-shell:before{
+ border:0;inset:0;border-radius:inherit;
+ box-shadow:inset 0 0 0 1px #d8ae7761,inset 0 0 38px #0705089e;
+ background:radial-gradient(ellipse at 50% 45%,transparent 45%,#0706081c 88%,#0906087e 100%);
+}
+.hud{padding:13px 18px 0;align-items:center;gap:12px}
+.hud-cluster{gap:0;border-radius:0 0 23px 23px;background:linear-gradient(180deg,#110b0bcf,#160f0f90 65%,transparent);padding:4px 6px 12px;backdrop-filter:blur(2px)}
+.hud-stat{background:none!important;backdrop-filter:none!important;border:0!important;box-shadow:none!important;min-width:100px;padding:5px 10px;text-align:center;gap:5px;position:relative}
+.hud-stat:not(:last-child):after{content:"✦";position:absolute;right:-3px;top:14px;font:9px Georgia,serif;color:#b3906e80}
+.hud-stat span{color:#b9a183;font:600 9px Georgia,serif;letter-spacing:.18em}
+.hud-stat strong{font:500 23px Georgia,serif;color:#f1dcba;letter-spacing:.03em;font-variant-numeric:tabular-nums}
+.pause-btn{width:43px;height:43px;border-radius:50%;border:1px solid #c9a47794;background:radial-gradient(circle at 45% 30%,#644834ec,#211514df);color:#f3d7a9;box-shadow:0 3px 18px #0009;display:grid;place-items:center}
+.pause-btn:hover{background:#62402c}
+.bottom-hud{max-width:355px;bottom:14px;left:18px;gap:10px;border-radius:23px;background:linear-gradient(90deg,#130b0bdc,#160f0fa8 78%,transparent);padding:12px 15px 12px 10px}
+.health-row,.xp-row{font-family:Georgia,serif;font-size:12px;letter-spacing:.02em;font-weight:500;gap:9px}
+.meter-icon{color:#d97766}.xp-icon{color:#e0bf83}
+.meter-track{height:14px;background:#100c0ba8;border:1px solid #a0835d6c;border-radius:999px;transform:none!important;padding:2px;overflow:hidden;box-shadow:inset 0 2px 5px #000a}
+.meter-fill{border-radius:999px;box-shadow:0 0 9px currentColor}
+.hp-fill{background:linear-gradient(90deg,#75372d,#d66b51,#ecae7e)}
+.xp-fill{background:linear-gradient(90deg,#75603d,#cead74,#f4d69a)}
+.boss-track{border-radius:18px;background:linear-gradient(90deg,transparent,#150b0cde 17%,#150b0cde 83%,transparent);border:0;box-shadow:none;padding:8px 18px}
+.boss-bar,#bossBar{border-radius:999px}
+.virtual-joystick{border:1px solid #d6b78a80;border-radius:50%;background:radial-gradient(circle,#bd9d6a20,#2f211b6d);box-shadow:inset 0 0 20px #0009,0 0 16px #0005}
+.joystick-knob{background:radial-gradient(circle at 35% 30%,#dcc49d,#745136);border:1px solid #e7caa4;box-shadow:0 3px 17px #0009;border-radius:50%}
+.screen-overlay{border-radius:inherit;background:radial-gradient(ellipse at 50% 48%,#3b2726e8,#1c1212ef 64%,#0b090bf8);padding:30px 18px}
+.overlay-pattern{background:radial-gradient(ellipse at center,transparent 16%,#08050899 90%);opacity:.8}
+.overlay-body{padding:17px 23px;border-radius:48% 52% 45% 55% / 5% 5% 6% 6%;max-width:540px}
+.hero-emblem{color:#e3c58e;font-size:54px;text-shadow:0 0 22px #d3ac7363}
+.overlay-body h2{font:400 clamp(35px,4vw,61px) Georgia,serif;letter-spacing:.015em;line-height:1.04}
+.overlay-body h2 span{color:#edc28b}
+.overlay-body p{font:15px/1.6 Georgia,serif;color:#d4bea6}
+.overlay-kicker{color:#d9b07a;font:600 11px Georgia,serif;letter-spacing:.2em}
+.primary-btn,.secondary-btn,.submit-group button,.refreshBoardBtn{
+ border-radius:999px!important;
+}
+.primary-btn{border:1px solid #e9c998;background:linear-gradient(180deg,#d9b380,#9a683d);color:#24170e;box-shadow:0 6px 22px #0009,inset 0 2px 0 #fff5;min-height:52px;font-family:Georgia,serif;font-weight:700;letter-spacing:.1em}
+.primary-btn:hover{filter:brightness(1.1)}
+.secondary-btn{border:1px solid #be966d;background:#30211de0;padding:13px 22px}
+.key-graphic{border-radius:9px;background:#281c19;border-color:#9c7553}
+.control-hint{color:#b4a087}
+.upgrade-options{gap:12px}
+.upgrade-card{border:1px solid #a9896166;border-radius:24px 29px 20px 28px;background:radial-gradient(circle at 50% 0%,#54403388,#201613e8 80%);box-shadow:inset 0 1px 0 #e6caa624,0 11px 25px #0005;padding:20px 14px;transition:background .18s,transform .18s,border-color .18s}
+.upgrade-card:hover,.upgrade-card:focus-visible{background:radial-gradient(circle at 50% 0%,#765038aa,#2e1e17ed 80%);border-color:#edbe83}
+.upgrade-card strong{font:600 14px Georgia,serif;letter-spacing:.03em}
+.upgrade-card small{color:#d2bba2;font:12px/1.5 Georgia,serif}
+.upgrade-symbol{color:#edc28b}
+.end-stats div{border-radius:22px;background:#2a1b1b9c;border:1px solid #b7926b4d}
+.submit-group input{border-radius:999px 0 0 999px;background:#160e0ded}
+.submit-group button{border-radius:0 999px 999px 0!important}
+.leaderboard-panel,.info-panel{border:1px solid #a17f5557;border-radius:30px 24px 33px 26px;background:radial-gradient(circle at 50% 0%,#49312562,#1a1311ef 70%);box-shadow:0 15px 28px #0005}
+.leaderboard-title h2{font:400 22px Georgia,serif}
+.leaderboard-intro,.player-detail small,.info-panel p{color:#ccb69b}
+.board-topline button{border-radius:999px;padding:8px 12px;background:#3a271d77}
+.global-pill{border-radius:999px;border:1px solid #a58b625c;background:#3d2c2266}
+.board-entry{border-radius:13px}
+.info-panel h3{font-family:Georgia,serif}
+.under-arena{margin:12px 6px 0;color:#baa58e}
+.controls-description strong,.controls-description small{font-family:Georgia,serif}
+.site-footer{border:0;margin-top:20px;position:relative}
+.site-footer:before{content:"";height:1px;position:absolute;top:0;left:0;right:0;background:linear-gradient(90deg,transparent,#a3825a55,transparent)}
+@media(max-width:1100px){.main-grid{grid-template-columns:minmax(0,1fr)}.leaderboard-column{display:none}}
+@media(max-width:650px){
+ .site-wrap{width:calc(100% - 16px)}
+ .site-head{height:61px}
+ .brand-name{font-size:19px}
+ .head-right .status-dot,.head-right .sep,.head-right>span{display:none}
+ .intro{padding:10px 6px 8px}
+ .intro h1{font-size:25px}
+ .intro p{font:12px/1.45 Georgia,serif}
+ .panel-heading{height:44px;padding:0 8px}
+ .panel-heading h2{font-size:15px}
+ .live-indicator{font-size:9px}
+ .game-shell{height:clamp(460px,75svh,720px);border-radius:28px 30px 27px 32px / 35px 29px 31px 27px}
+ .hud{padding:9px 8px 0}
+ .hud-cluster{padding:0 2px 8px}
+ .hud-stat{min-width:73px;padding:6px 5px}
+ .hud-stat strong{font-size:17px}
+ .hud-stat span{font-size:8px}
+ .pause-btn{width:40px;height:40px}
+ .bottom-hud{bottom:12px;left:8px;max-width:min(320px,calc(100% - 20px));padding:10px}
+ .virtual-joystick{left:17px;bottom:84px}
+ .upgrade-options{gap:7px}
+ .upgrade-card{padding:12px 9px;min-height:135px;border-radius:18px}
+ .upgrade-card strong{font-size:12px}
+ .upgrade-card small{font-size:10px}
+ .overlay-body{padding:10px}
+}
+@media(prefers-reduced-motion:reduce){
+ .upgrade-card,.primary-btn{transition:none!important}
+}
