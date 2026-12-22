@@ -23,35 +23,17 @@ export function warriorPose(player, game) {
   if (player.hurtTimer>0) return {name:'hurt',progress:1-clamp(player.hurtTimer/.28,0,1),angle:player.turn};
   return {name:player.moving?'run':'idle',progress:player.animationClock,angle:player.turn};
 }
-function drawSword(ctx,angle,lean=0){
-  // Dynamic greatsword is drawn separately from armor so it actually swings.
-  ctx.save();ctx.rotate(angle);
-  ctx.translate(33,-5+lean);
-  ctx.shadowColor='#d08a42';ctx.shadowBlur=5;
-  const steel=ctx.createLinearGradient(0,-52,12,15);
-  steel.addColorStop(0,'#f1e8d7');steel.addColorStop(.28,'#9b9aa2');
-  steel.addColorStop(.7,'#4a4651');steel.addColorStop(1,'#dfb987');
-  ctx.fillStyle=steel;ctx.strokeStyle='#c9b398';ctx.lineWidth=1.2;
-  ctx.beginPath();ctx.moveTo(-5,-10);ctx.lineTo(-8,-47);ctx.lineTo(0,-61);
-  ctx.lineTo(8,-47);ctx.lineTo(5,-10);ctx.closePath();ctx.fill();ctx.stroke();
-  ctx.strokeStyle='#da864b';ctx.lineWidth=1.5;
-  ctx.beginPath();ctx.moveTo(0,-13);ctx.lineTo(0,-52);ctx.stroke();
-  ctx.fillStyle='#a68a62';ctx.fillRect(-13,-11,26,5);
-  ctx.fillStyle='#332a24';ctx.fillRect(-3,-6,6,19);
-  ctx.fillStyle='#d6b47b';ctx.fillRect(-5,12,10,4);
-  ctx.restore();
-}
 export function drawWarrior(ctx, player, game, image, time) {
   const pose=warriorPose(player,game);
   const move=pose.name==='run';
   const stride=move?Math.sin(player.animationClock):0;
-  const bob=move?Math.abs(Math.sin(player.animationClock))*2.2:Math.sin(time*2)*.7;
+  const bob=move?Math.abs(Math.sin(player.animationClock))*1.1:Math.sin(time*2)*.35;
   const attack=pose.name==='attack',skill=pose.name==='skill';
   const anticipation=attack&&pose.progress<.3?smooth(pose.progress/.3):0;
   const follow=attack?smooth((pose.progress-.28)/.48):0;
   const spin=skill?pose.progress*TAU*1.35:0;
-  const bodyLean=attack?-.12*anticipation+.20*follow:move?stride*.05:0;
-  const facing=pose.angle-Math.PI/2;
+  const bodyLean=attack?-.035*anticipation+.055*follow:move?stride*.018:0;
+
   const atlasReady=Boolean(image?.complete&&image.naturalWidth===144&&image.naturalHeight===100);
   ctx.save();ctx.translate(player.x,player.y);
   ctx.globalAlpha=(player.invulnerable>0 && Math.sin(time*32)>0) ? .48 : 1;
@@ -59,9 +41,10 @@ export function drawWarrior(ctx, player, game, image, time) {
   ctx.fillStyle='#05040399';ctx.beginPath();ctx.ellipse(0,11,25,10,0,0,TAU);ctx.fill();
   if(skill){ctx.save();ctx.globalAlpha=.36;ctx.strokeStyle='#ddab69';ctx.lineWidth=2;
     ctx.beginPath();ctx.ellipse(0,8,36+Math.sin(time*18)*3,14,0,0,TAU);ctx.stroke();ctx.restore();}
+  ctx.save();
   ctx.translate(0,-16+bob);
   // Directional rendered sprites stay upright; never rotate the portrait like a flat card.
-  ctx.rotate((atlasReady?0:facing)+bodyLean+spin);
+  ctx.rotate(bodyLean);
   if(pose.name==='death'){
     ctx.rotate(-1.1);ctx.scale(1,.62);ctx.translate(0,6);
   }
@@ -75,14 +58,14 @@ export function drawWarrior(ctx, player, game, image, time) {
   // Walking legs emerge from armor below its hip plate, with alternating strides.
   ctx.save();ctx.fillStyle='#29282d';ctx.strokeStyle='#aa9476';ctx.lineWidth=2;
   for(const side of [-1,1]){
-    const kick=move?stride*side*7:0;
+    const kick=move?stride*side*4:0;
     ctx.save();ctx.translate(side*10,23+kick*.38);ctx.rotate(kick*.027);
     ctx.beginPath();ctx.roundRect(-7,-4,14,21,3);ctx.fill();ctx.stroke();
     ctx.fillStyle='#47454a';ctx.fillRect(-7,12,14,8);ctx.restore();
   }
   ctx.restore();
   // Cloak: contrasting crimsons, fabric lag during locomotion and turns.
-  const sway=move?stride*4:Math.sin(time*1.7)*1.5;
+  const sway=move?stride*2:Math.sin(time*1.7)*.8;
   ctx.fillStyle='#5d2229';ctx.strokeStyle='#a45e56';ctx.lineWidth=1.4;
   ctx.beginPath();ctx.moveTo(-18,-10);ctx.quadraticCurveTo(-27,18,-23+sway,37);
   ctx.lineTo(-10+sway*.6,30);ctx.lineTo(1,38);ctx.lineTo(15+sway*.5,29);
@@ -94,7 +77,21 @@ export function drawWarrior(ctx, player, game, image, time) {
     const view=warriorView(pose.angle);
     ctx.save();
     if(view.mirror)ctx.scale(-1,1);
-    ctx.drawImage(image,view.column*48,0,48,100,-34,-75,68,100);
+    // The rear atlas portrait has a missing head; use an upright rear rig instead.
+    if(view.column===2){
+      ctx.fillStyle='#29282d';ctx.strokeStyle='#9c866d';ctx.lineWidth=1.4;
+      for(const side of [-1,1]){
+        ctx.beginPath();ctx.roundRect(side*9-6,14+(move?stride*side*3:0),12,18,3);ctx.fill();ctx.stroke();
+      }
+      ctx.fillStyle='#35343b';ctx.beginPath();ctx.roundRect(-24,-27,48,40,10);ctx.fill();ctx.stroke();
+      const cloak=ctx.createLinearGradient(-18,0,18,0);cloak.addColorStop(0,'#38171e');cloak.addColorStop(.5,'#743039');cloak.addColorStop(1,'#38171e');
+      ctx.fillStyle=cloak;ctx.beginPath();ctx.moveTo(-17,-25);ctx.quadraticCurveTo(-24,1,-20+stride*1.5,27);ctx.lineTo(0,30);ctx.lineTo(20+stride*1.5,27);ctx.quadraticCurveTo(24,1,17,-25);ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.fillStyle='#77757a';for(const side of [-1,1]){ctx.beginPath();ctx.ellipse(side*20,-24,9,8,0,0,TAU);ctx.fill();ctx.stroke();}
+      ctx.fillStyle='#30292b';ctx.beginPath();ctx.ellipse(0,-38,11,14,0,0,TAU);ctx.fill();ctx.stroke();
+      ctx.strokeStyle='#786457';ctx.beginPath();ctx.moveTo(-7,-43);ctx.quadraticCurveTo(0,-49,7,-43);ctx.stroke();
+    }else{
+      ctx.drawImage(image,view.column*48,0,48,100,-34,-75,68,100);
+    }
     ctx.restore();
   }else if(image?.complete&&image.naturalWidth){
     ctx.drawImage(image,-50,-72,100,100);
@@ -102,24 +99,18 @@ export function drawWarrior(ctx, player, game, image, time) {
     ctx.fillStyle='#5d5e61';ctx.strokeStyle='#d5b184';ctx.lineWidth=2;
     ctx.beginPath();ctx.ellipse(0,-16,21,24,0,0,TAU);ctx.fill();ctx.stroke();
   }
-  // The sword hand follows distinct anticipation, active slash and recovery arcs.
-  let swordAngle=.52;
-  if(attack){
-    swordAngle=pose.progress<.3? .52-1.08*smooth(pose.progress/.3)
-      :-.56+2.7*smooth((pose.progress-.3)/.58);
-  }else if(skill){swordAngle=spin*.8-.8;}
-  else if(move){swordAngle=.48+stride*.12;}
-  drawSword(ctx,swordAngle,move?stride:0);
   ctx.restore();
-  if(attack&&pose.progress>.23&&pose.progress<.85){
+  if(attack&&pose.progress>.20&&pose.progress<.78){
     ctx.save();ctx.rotate(pose.angle);
-    const phase=smooth((pose.progress-.23)/.62);
+    const phase=smooth((pose.progress-.20)/.58);
     const width=game.cleaveAngle||Math.PI*2/3;
-    const start=-width*.55+phase*width*.76;
+    const start=-width*.5+phase*width*.60;
+    const end=Math.min(width*.5,start+width*.40);
+    const alpha=Math.sin(Math.PI*clamp((pose.progress-.20)/.58,0,1));
     ctx.shadowBlur=14;ctx.shadowColor='#e69d51';
-    arc(ctx,game.meleeRange*.85,start,start+width*.3,
-      'rgba(250,194,116,'+(1-Math.abs(phase-.5)*1.15)+')',7);
-    arc(ctx,game.meleeRange*.85,start,start+width*.3,'#f3e3bf',1.5);
+    arc(ctx,game.meleeRange*.85,start,end,
+      'rgba(250,194,116,'+alpha+')',7);
+    arc(ctx,game.meleeRange*.85,start,end,'rgba(243,227,191,'+alpha+')',1.5);
     ctx.restore();
   }
   if(skill){
