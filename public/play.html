@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#080e1b" />
+  <meta name="description" content="Sundered Gate — a free, mobile-friendly browser action roguelite. Survive, upgrade and climb the global leaderboard." />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+  <title>Sundered Gate — The Broken Threshold</title>
+</head>
+<body>
+  <div class="app-bg" aria-hidden="true"></div>
+  <div class="site-wrap">
+    <header class="site-head">
+      <div class="brand"><div class="brand-mark" aria-hidden="true"><span></span></div><div><span class="brand-name">SUNDERED<span>GATE</span></span><span class="brand-subtitle">THE BREACH // EARLY BUILD 0.2</span></div></div>
+      <div class="head-right"><a class="back-to-gate" href="/" style="color:#eac88c;text-decoration:none;margin-right:12px">← MAIN MENU</a><span class="status-dot" aria-hidden="true"></span><span>PLAYABLE PROTOTYPE</span><span class="sep">/</span><span>FREE TO PLAY</span></div>
+    </header>
+
+    <section class="intro" aria-label="Welcome to Sundered Gate">
+      <div class="intro-left">
+        <div class="eyebrow"><span class="eyebrow-line"></span> CROSS THE BREACH. CLAIM YOUR PLACE.</div>
+        <h1>AN EXILE.<br /><em>BETWEEN</em> TWO REALMS.</h1>
+        <p>Move. Your weapon fires automatically. Defeat waves, collect energy, choose upgrades, and fight for the top of the leaderboard.</p>
+      </div>
+      <div class="intro-pills" aria-label="Features"><div class="feature-pill">✦ <span>AUTO-COMBAT</span></div><div class="feature-pill">◈ <span>ROGUELITE UPGRADES</span></div><div class="feature-pill">◎ <span>PHONE + DESKTOP</span></div></div>
+    </section>
+
+    <main class="main-grid">
+      <section class="arena-column" aria-label="Playable game">
+        <div class="panel-heading"><div><span class="tag">01 // THE ARENA</span><h2>THE BROKEN THRESHOLD</h2></div><span class="live-indicator"><span class="live-circle"></span> ENDLESS MODE</span></div>
+        <div class="game-shell" id="gameShell">
+          <div class="hud" aria-live="off">
+            <div class="hud-cluster"><div class="hud-stat"><span>SCORE</span><strong id="hudScore">000000</strong></div><div class="hud-stat"><span>ELIMINATIONS</span><strong id="hudKills">0</strong></div><div class="hud-stat"><span>TIME</span><strong id="hudTime">00:00</strong></div></div>
+            <button type="button" class="pause-btn" id="pauseBtn" aria-label="Pause game" title="Pause (P)" disabled>Ⅱ</button>
+          </div>
+          <canvas id="gameCanvas" aria-label="Top-down survival game arena; move with arrow keys, WASD, or touch joystick"></canvas>
+          <div class="boss-track hidden" id="bossTrack"><div class="boss-label"><span>THREAT DETECTED</span><span id="bossPercent">100%</span></div><div class="boss-bar"><div id="bossBar"></div></div></div>
+          <div class="bottom-hud"><div class="health-row"><span class="meter-icon">✚</span><div class="meter-track hp-track"><div id="healthBar" class="meter-fill hp-fill"></div></div><span id="hpText">100 / 100</span></div><div class="xp-row"><span class="meter-icon xp-icon">✦</span><div class="meter-track xp-track"><div id="xpBar" class="meter-fill xp-fill"></div></div><span id="levelText">LVL 1</span></div></div>
+          <div class="virtual-joystick" id="joystick" aria-label="Touch joystick to move"><div id="joystickKnob" class="joystick-knob"></div></div>
+
+          <div class="screen-overlay" id="startOverlay"><div class="overlay-pattern" aria-hidden="true"></div><div class="overlay-body"><div class="hero-emblem" aria-hidden="true">✧</div><div class="overlay-kicker">THE THRESHOLD CALLS</div><h2>ENTER THE<br /><span>BREACH.</span></h2><p>Neither Heaven nor Hell will claim you. Survive the fractured threshold.</p><button id="startBtn" class="primary-btn" type="button"><span>▶</span> START RUN <span class="btn-chevron">↗</span></button><div class="control-hint"><span class="key-graphic">W</span><span class="key-graphic">A</span><span class="key-graphic">S</span><span class="key-graphic">D</span><span class="hint-slash">/</span><span>ARROW KEYS</span><span class="hint-slash">/</span><span>TOUCH JOYSTICK</span></div></div></div>
+          <div class="screen-overlay hidden" id="upgradeOverlay"><div class="overlay-body wide-overlay"><div class="overlay-kicker">POWER STOLEN FROM THE BREACH</div><h2>LEVEL <span id="upgradeLevel">2</span> REACHED</h2><p>Choose one upgrade for this run.</p><div class="upgrade-options" id="upgradeOptions"></div></div></div>
+          <div class="screen-overlay hidden" id="pauseOverlay"><div class="overlay-body"><div class="overlay-kicker">THE BREACH</div><h2>GAME <span>PAUSED</span></h2><p>Resume when you're ready.</p><button id="resumeBtn" class="primary-btn" type="button">▶ RESUME RUN <span class="btn-chevron">↗</span></button></div></div>
+          <div class="screen-overlay hidden" id="endOverlay"><div class="overlay-body end-content"><div class="overlay-kicker">RUN COMPLETE</div><h2>AN EXILE <span>FALLS.</span></h2><div class="end-stats"><div><span>FINAL SCORE</span><strong id="endScore">0</strong></div><div><span>TIME</span><strong id="endTime">00:00</strong></div><div><span>KILLS</span><strong id="endKills">0</strong></div></div><form id="scoreForm" class="score-form"><label for="playerName">ENTER YOUR NAME TO SAVE YOUR SCORE</label><div class="submit-group"><input id="playerName" name="playerName" maxlength="18" minlength="2" autocomplete="nickname" spellcheck="false" placeholder="Your name" required pattern="[A-Za-z0-9 _-]{2,18}" /><button type="submit" id="submitScoreBtn">SAVE SCORE ↗</button></div><div class="form-message" id="formMessage" aria-live="polite"></div></form><button id="restartBtn" class="secondary-btn" type="button">↻ PLAY AGAIN</button></div></div>
+        </div>
+        <div class="under-arena"><div class="controls-description"><span class="controls-icon">⌘</span><div><strong>MOVE TO SURVIVE</strong><small>WASD / arrow keys · Touch joystick · Weapons fire automatically</small></div></div><div class="server-status"><span id="connectionDot" class="connection-dot"></span><span id="connectionLabel">Connecting to leaderboard…</span></div></div>
+      </section>
+
+      <aside class="leaderboard-column" aria-label="Public leaderboard">
+        <div class="leaderboard-panel"><div class="leaderboard-title"><div><span class="tag">02 // HALL OF FAME</span><h2>LEADERBOARD<span class="trophy">✦</span></h2></div><span class="global-pill" id="boardScope">GLOBAL</span></div><p class="leaderboard-intro">The highest scores, for everyone to see.</p><div class="board-topline"><span>TOP SURVIVORS</span><button type="button" id="refreshBoardBtn" aria-label="Refresh leaderboard" title="Refresh leaderboard">↻ REFRESH</button></div><div class="leaderboard-list" id="leaderboardList" aria-live="polite"><div class="board-empty">Retrieving survivors…</div></div><div class="board-foot"><span>RANKINGS BY HIGHEST SCORE</span><span>ALL TIME</span></div></div>
+        <div class="info-panel"><div class="info-symbol">✳</div><div><h3>THE GATE IS BROKEN.</h3><p>An exile crosses a broken border, caught between harsh celestial judgment and infernal violence.</p><span>FOUNDATION BUILD // 0.2</span></div></div>
+      </aside>
+    </main>
+    <footer class="site-footer"><span>SUNDERED GATE <span class="footer-light">/ AN ACTION ROGUELITE IN DEVELOPMENT</span></span><span>BUILT FOR YOUR BROWSER · NO INSTALL REQUIRED</span></footer>
+  </div>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>

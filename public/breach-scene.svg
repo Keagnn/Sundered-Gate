@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Shattered gate between a pale celestial cathedral and a molten infernal citadel">
+<defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="1" y2=".6"><stop stop-color="#637078"/><stop offset=".25" stop-color="#b6a890"/><stop offset=".49" stop-color="#46404a"/><stop offset=".62" stop-color="#2c252c"/><stop offset="1" stop-color="#511c1d"/></linearGradient>
+  <radialGradient id="light" cx=".28" cy=".24" r=".68"><stop stop-color="#fff5c6" stop-opacity=".84"/><stop offset=".36" stop-color="#e7d09c" stop-opacity=".24"/><stop offset="1" stop-color="#e2a36a" stop-opacity="0"/></radialGradient>
+  <radialGradient id="ember" cx=".85" cy=".76" r=".72"><stop stop-color="#f77736" stop-opacity=".72"/><stop offset=".38" stop-color="#9e3527" stop-opacity=".3"/><stop offset="1" stop-color="#331519" stop-opacity="0"/></radialGradient>
+  <linearGradient id="stone" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#c7ba9e"/><stop offset=".44" stop-color="#777982"/><stop offset="1" stop-color="#23242d"/></linearGradient>
+  <linearGradient id="char" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#5a3a34"/><stop offset=".52" stop-color="#2b2126"/><stop offset="1" stop-color="#100e14"/></linearGradient>
+  <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#30292e"/><stop offset="1" stop-color="#100b13"/></linearGradient>
+  <linearGradient id="rift" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#e7cb92"/><stop offset=".5" stop-color="#ffdf96"/><stop offset=".55" stop-color="#f94f33"/><stop offset="1" stop-color="#b8231a"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="12"/></filter>
+  <filter id="soft"><feGaussianBlur stdDeviation="5"/></filter>
+  <pattern id="stoneGrid" width="180" height="100" patternUnits="userSpaceOnUse" patternTransform="skewX(-22)"><path d="M0 0H180 M90 0V100 M0 100H180" stroke="#dbcaab" stroke-opacity=".08" fill="none" stroke-width="2"/></pattern>
+</defs>
+<!-- a sky divided by the fracture -->
+<path d="M0 0H1600V900H0Z" fill="url(#sky)"/>
+<path d="M0 0H820V900H0Z" fill="url(#light)"/>
+<path d="M750 0H1600V900H750Z" fill="url(#ember)"/>
+<g opacity=".4" stroke="#f4dcad" fill="none"><path d="M110 0L380 840 M340 0L520 750 M540 0L620 690" stroke-width="27" opacity=".18"/><path d="M190 0L400 700 M490 0L560 660" stroke-width="7" opacity=".23"/></g>
+<!-- distant winged celestial ruins -->
+<g opacity=".79" fill="#343b43"><path d="M0 380L89 220 132 271 190 120 228 275 286 165 370 354 422 290 495 412 540 350 590 440 650 405 720 530 720 780H0Z"/></g>
+<g opacity=".65" fill="#b2aca0">
+  <path d="M26 452V228l23-36 21 36v224zm95-38V142l35-40 29 40v272zm100 12V238l30-51 21 51v188zm148 77V298l25-47 22 47v205zm106 0V372l21-38 22 38v131z"/>
+</g>
+<g opacity=".85" stroke="#d7c7a7" stroke-width="10" fill="none"><path d="M-65 558V285Q-30 125 115 125Q260 130 270 275V558"/><path d="M225 585V286Q258 112 401 112Q522 110 573 265V585"/></g>
+<g fill="#64636b" opacity=".84"><path d="M-35 455H295V500H-35Z M0 495H340V526H0Z M200 420H535V459H200Z M225 465H560V492H225Z"/></g>
+<g opacity=".65" stroke="#e7d8b6" stroke-width="4"><path d="M35 245V448 M164 170V416 M251 257V429 M396 307V503 M499 390V501"/></g>
+<!-- infernal outcroppings, spires and horned chains -->
+<g fill="#18161d" stroke="#8f4430" stroke-width="3">
+ <path d="M1010 580L1035 302 1074 334 1113 230 1141 305 1170 250 1200 460 1250 324 1305 465 1340 190 1361 354 1400 290 1460 420 1480 150 1513 420 1560 300 1600 440V850H970Z"/>
+ <path d="M970 570L1017 445 1045 478 1098 370 1130 460 1182 350 1220 475 1270 398 1300 495 1370 345 1430 481 1490 392 1550 520 1600 460V900H960Z" fill="#352128"/>
+</g>
+<g fill="#7d382b" opacity=".85"><path d="M1070 420l14-101 13 118z M1280 432l13-171 14 170z M1450 385l22-195 9 205z M1565 450l8-135 15 150z"/></g>
+<g fill="none" stroke="#a85b39" stroke-width="7" opacity=".55"><path d="M1290 -30q-70 220 27 270t-10 300 M1490 -40q-100 160-54 270t-35 290" stroke-dasharray="15 9"/><path d="M1200 0q-53 120 45 217t45 180" stroke-dasharray="18 9"/></g>
+<g fill="#f16638" opacity=".7"><path d="M1101 580l12-139 9 138z M1377 582l18-142 7 138z M1517 580l15-202 13 188z"/></g>
+<!-- distant gate arches and floating masonry -->
+<g opacity=".76"><path d="M560 617V285Q600 60 791 62Q1017 55 1069 285V617H984V304Q958 150 795 151Q644 148 642 306V617Z" fill="url(#stone)" stroke="#d9b88a" stroke-width="8"/>
+ <path d="M605 604V301Q647 120 791 120Q985 128 1024 304V605" fill="none" stroke="#25252a" stroke-width="19"/>
+ <path d="M562 300l92 22 45-86 48 25 50-107 48 86 46-18 85 85 52-24" fill="none" stroke="#322c2b" stroke-width="22"/>
+ <path d="M551 289l88 12 42-70 47 19 59-109 48 83 43-11 86 85 85-27" fill="none" stroke="#f2d6aa" stroke-opacity=".5" stroke-width="4"/>
+</g>
+<!-- the rupture cleaves the arch -->
+<path d="M805 -50L765 74l36 59-49 111 43 82-44 95 31 123-68 114 46 242" stroke="#100e15" stroke-width="49" fill="none" opacity=".95"/>
+<path d="M805 -50L765 74l36 59-49 111 43 82-44 95 31 123-68 114 46 242" stroke="url(#rift)" stroke-width="6" fill="none" opacity=".9" filter="url(#glow)"/>
+<path d="M805 -50L765 74l36 59-49 111 43 82-44 95 31 123-68 114 46 242" stroke="url(#rift)" stroke-width="2" fill="none"/>
+<g fill="url(#stone)" stroke="#16151b" stroke-width="4" opacity=".82"><path d="M700 310l-42-72-69 27 15 54z M911 300l40-88 49 51-20 56z M680 454l-30-47-79 40 27 47z M924 435l45-40 72 36-34 48z M713 550l-27-36-73 31 26 38z M911 555l35-55 81 58-44 34z"/></g>
+<!-- fractured halo circle behind middle -->
+<g opacity=".58" fill="none" stroke="#ead3a4"><path d="M626 426a175 175 0 0 1 113-161 M853 256a175 175 0 0 1 132 174 M960 520a175 175 0 0 1-114 89 M720 604a175 175 0 0 1-92-115" stroke-width="11"/><path d="M602 427a196 196 0 0 1 128-182 M873 241a196 196 0 0 1 125 187" stroke-width="2"/></g>
+<!-- foreground broken floor -->
+<path d="M0 648Q330 580 660 674l98-12Q1050 578 1600 652V900H0Z" fill="url(#floor)"/>
+<path d="M0 665Q330 606 660 695L759 686Q1040 602 1600 665V900H0Z" fill="url(#stoneGrid)"/>
+<g fill="#1b1920" stroke="#7a7271" stroke-opacity=".35" stroke-width="3"><path d="M-80 743l440-40 192 34-250 160H-80z"/><path d="M520 734l265-39 240 90-180 120-490 12z"/><path d="M1030 725l380-64 280 63v190h-620z"/></g>
+<!-- molten cracks: all on hell side and under center -->
+<g fill="none" stroke="#b34b32" stroke-width="17" opacity=".3" filter="url(#soft)"><path d="M800 676l86 86 156-5 85 132 M800 676l-84 105 65 112 M1130 703l-16 86 87 31 34 73 M1400 700l-78 68 22 136"/></g>
+<g fill="none" stroke="#e16a3b" stroke-width="4" opacity=".85"><path d="M800 676l86 86 156-5 85 132 M800 676l-84 105 65 112 M1130 703l-16 86 87 31 34 73 M1400 700l-78 68 22 136"/></g>
+<g fill="#dfaf80" opacity=".8"><path d="M470 425l35-17 28 21-40 12z M560 475l27-20 30 24-31 17z M893 192l34-20 26 12-23 34z"/></g>
+<!-- black high foreground arches frame the scene -->
+<g fill="#17141a" opacity=".9"><path d="M0 0h50l28 235-25 390L0 900z M1600 0h-38l-48 300 16 360 70 240z"/></g>
+<path d="M0 0H1600V900H0Z" fill="#101019" opacity=".08"/>
+</svg>

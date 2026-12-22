@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100d0f">
+  <meta name="description" content="Sundered Gate — an action roguelite. An exile. Two warring realms. One broken threshold.">
+  <meta property="og:title" content="Sundered Gate — Enter the Breach">
+  <meta property="og:description" content="Neither Heaven nor Hell will claim you. Cross the breach.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/home.css">
+  <script src="/home.js" defer></script>
+  <title>Sundered Gate — Enter the Breach</title>
+</head>
+<body>
+  <main class="landing" id="landing">
+    <div class="world-art" aria-hidden="true"></div>
+    <div class="world-shade" aria-hidden="true"></div>
+    <div class="embers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="celestial-dust" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="sight-lines" aria-hidden="true"><span></span><span></span></div>
+
+    <header class="topbar">
+      <div class="top-brand"><span class="sigil-mini" aria-hidden="true">✦</span><span>THE SUNDERED REALMS <b>/</b> CHRONICLE 01</span></div>
+      <div class="top-meta"><span class="status-led" aria-hidden="true"></span> PRE-ALPHA <span class="top-divider">/</span> BROWSER EDITION</div>
+    </header>
+
+    <section class="front-screen" id="homeScreen" aria-labelledby="mainTitle">
+      <div class="crest" aria-hidden="true"><span class="crest-wings">❮</span><span class="crest-core">✶</span><span class="crest-wings">❯</span></div>
+      <div class="overline"><span></span> HEAVEN FELL. HELL ANSWERED. <span></span></div>
+      <h1 id="mainTitle"><span>SUNDERED</span><strong>GATE</strong></h1>
+      <div class="title-stem" aria-hidden="true"><span></span>✧<span></span></div>
+      <p class="tagline">THE GATE IS BROKEN. <em>CHOOSE NO SIDE.</em></p>
+      <nav class="menu" aria-label="Main menu">
+        <a class="menu-button primary" href="/play.html"><span class="button-icon" aria-hidden="true">✦</span><span>PLAY</span><span class="button-arrow" aria-hidden="true">↗</span></a>
+        <button class="menu-button" type="button" data-open="scores"><span class="button-icon" aria-hidden="true">♜</span><span>HIGH SCORES</span><span class="button-arrow" aria-hidden="true">↗</span></button>
+        <button class="menu-button" type="button" data-open="character"><span class="button-icon" aria-hidden="true">◇</span><span>MY CHARACTER</span><span class="button-arrow" aria-hidden="true">↗</span></button>
+      </nav>
+      <p class="micro-copy"><span class="thin-diamond" aria-hidden="true">◆</span> AN EXILE BETWEEN TWO ETERNITIES <span class="thin-diamond" aria-hidden="true">◆</span></p>
+    </section>
+
+    <section class="detail-screen" id="scoresScreen" aria-labelledby="scoresTitle" hidden>
+      <div class="detail-panel">
+        <button class="back-button" type="button" data-back aria-label="Back to main menu">‹ &nbsp; BACK TO GATE</button>
+        <div class="panel-crest" aria-hidden="true">♜</div>
+        <p class="panel-kicker">THE NAMES THAT ENDURED</p>
+        <h2 id="scoresTitle">HALL OF THE <em>FALLEN</em></h2>
+        <p class="panel-copy">Every exile has a story. Only the strongest runs are written here.</p>
+        <div class="board-head"><span>ALL-TIME RANKINGS</span><span id="boardScope">CHECKING…</span></div>
+        <div class="board-columns" aria-hidden="true"><span>RANK / EXILE</span><span>SCORE</span></div>
+        <div id="leaderboardList" class="score-list" aria-live="polite" aria-busy="true"><p class="board-message">Opening the chronicle…</p></div>
+        <div class="board-bottom"><span id="boardMessage">Connecting to leaderboard</span><button type="button" id="refreshBoardBtn" class="text-button">↻ REFRESH</button></div>
+      </div>
+    </section>
+
+    <section class="detail-screen" id="characterScreen" aria-labelledby="characterTitle" hidden>
+      <div class="detail-panel character-panel">
+        <button class="back-button" type="button" data-back aria-label="Back to main menu">‹ &nbsp; BACK TO GATE</button>
+        <div class="character-grid">
+          <div class="portrait-panel" aria-label="Silhouette of the Exile">
+            <div class="portrait-halo" aria-hidden="true"></div>
+            <svg class="exile-art" viewBox="0 0 290 360" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="cloak" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3e3c40"/><stop offset=".6" stop-color="#18151d"/><stop offset="1" stop-color="#080709"/></linearGradient></defs><path d="M143 34c-28 2-49 22-61 62-10 32-4 54-31 90L8 340h274l-44-144c-18-44-13-67-30-104-16-35-38-57-65-58Z" fill="url(#cloak)" stroke="#a28b69" stroke-width="2"/><path d="M142 46c-43 3-54 61-45 111 11 30 24 44 46 45 21-1 33-16 46-45 5-52-7-108-47-111Z" fill="#0b0a0e"/><path d="M106 132l24 4-24 6m74-10-24 4 24 6" fill="none" stroke="#e7ae6c" stroke-width="3" stroke-linecap="round"/><path d="M91 209q52 28 105 0M74 268q70 33 143 0" stroke="#6c4b42" stroke-width="2" fill="none"/><path d="m145 210-11 122m11-122 11 122" stroke="#b18752" stroke-width="2"/></svg>
+            <span class="portrait-caption">THE ONE WHO WAS CAST OUT</span>
+          </div>
+          <div class="character-info">
+            <p class="panel-kicker">YOUR BEGINNING</p>
+            <h2 id="characterTitle">THE <em>EXILE</em></h2>
+            <p class="panel-copy">No halo. No crown. No master. You walk the broken threshold and take what power you can carry.</p>
+            <div class="character-facts"><div><span>ORIGIN</span><strong>THE BREACH</strong></div><div><span>ALLEGIANCE</span><strong>NONE</strong></div><div><span>STARTING WEAPON</span><strong>GATE SHARD</strong></div></div>
+            <form id="characterForm" class="character-form">
+              <label for="exileName">YOUR EXILE NAME</label>
+              <div class="name-row"><input type="text" id="exileName" name="exileName" maxlength="18" minlength="2" pattern="[A-Za-z0-9 _-]{2,18}" autocomplete="nickname" spellcheck="false" placeholder="Enter a name" required><button type="submit">SAVE NAME</button></div>
+              <p class="save-status" id="saveStatus" role="status">Saved on this device. Use this name when submitting a run.</p>
+            </form>
+            <p class="coming-soon">✦ CHARACTER CUSTOMIZATION &amp; EQUIPMENT COMING LATER</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="page-footer"><span><i class="footer-line"></i> THE BREACH AWAITS</span><span>BUILT FOR DESKTOP &amp; MOBILE <span class="footer-split">/</span> NO DOWNLOAD</span><span>V 0.2 — FOUNDATION</span></footer>
+  </main>
+</body>
+</html>
