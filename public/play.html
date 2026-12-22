@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="stylesheet" href="./styles.css" />
   <title>Sundered Gate — The Broken Threshold</title>
-<style>.warrior-skill{position:absolute;right:16px;bottom:88px;z-index:10;min-height:48px;min-width:144px;padding:12px;border:1px solid #d5a86b;background:#201719e8;color:#f3d4a0;font:700 12px Arial,sans-serif;letter-spacing:.08em;cursor:pointer;touch-action:manipulation;box-shadow:0 0 24px #0008}.warrior-skill:disabled{opacity:.54;cursor:default}@media(max-width:650px){.warrior-skill{right:9px;bottom:78px;min-width:124px;font-size:11px}}</style></head>
+<style>.warrior-skill{position:absolute;right:16px;bottom:88px;z-index:5;min-height:48px;min-width:144px;padding:12px;border:1px solid #d5a86b;background:#201719e8;color:#f3d4a0;font:700 12px Arial,sans-serif;letter-spacing:.08em;cursor:pointer;touch-action:manipulation;box-shadow:0 0 24px #0008}.warrior-skill:disabled{opacity:.54;cursor:default}@media(max-width:650px){.warrior-skill{right:9px;bottom:78px;min-width:124px;font-size:11px}}</style></head>
 <body>
   <div class="app-bg" aria-hidden="true"></div>
   <div class="site-wrap">
@@ -36,7 +36,7 @@
           </div>
           <canvas id="gameCanvas" aria-label="Top-down survival game arena; move with arrow keys, WASD, or touch joystick"></canvas>
           <div class="boss-track hidden" id="bossTrack"><div class="boss-label"><span>THREAT DETECTED</span><span id="bossPercent">100%</span></div><div class="boss-bar"><div id="bossBar"></div></div></div>
-          <div class="bottom-hud"><div class="health-row"><span class="meter-icon">✚</span><div class="meter-track hp-track"><div id="healthBar" class="meter-fill hp-fill"></div></div><span id="hpText">100 / 100</span></div><div class="xp-row"><span class="meter-icon xp-icon">✦</span><div class="meter-track xp-track"><div id="xpBar" class="meter-fill xp-fill"></div></div><span id="levelText">LVL 1</span></div></div>
+          <div class="bottom-hud"><div class="health-row"><span class="meter-icon">✚</span><div class="meter-track hp-track"><div id="healthBar" class="meter-fill hp-fill"></div></div><span id="hpText">150 / 150</span></div><div class="xp-row"><span class="meter-icon xp-icon">✦</span><div class="meter-track xp-track"><div id="xpBar" class="meter-fill xp-fill"></div></div><span id="levelText">LVL 1</span></div></div>
           <button id="warriorSkill" class="warrior-skill" type="button" disabled aria-label="Activate Whirlwind ability">✦ WHIRLWIND [SPACE]</button>
           <div class="virtual-joystick" id="joystick" aria-label="Touch joystick to move"><div id="joystickKnob" class="joystick-knob"></div></div>
 
