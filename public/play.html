@@ -9,8 +9,26 @@
   <link rel="stylesheet" href="./styles.css" />
   <link rel="stylesheet" href="/antiquity.css" />
   <title>Sundered Gate — The Broken Threshold</title>
+  <style>
+    body.breach-play { margin:0; overflow:hidden; background:#100d0d; }
+    .breach-play .site-wrap { width:100%; max-width:none; margin:0; padding:0; }
+    .breach-play .site-head, .breach-play .intro, .breach-play .panel-heading,
+    .breach-play .under-arena, .breach-play .leaderboard-column, .breach-play .site-footer { display:none; }
+    .breach-play .main-grid { display:block; margin:0; padding:0; }
+    .breach-play .arena-column { width:100%; margin:0; padding:0; min-width:0; }
+    .breach-play .game-shell { width:100%; height:100vh; height:100dvh; min-height:0; max-height:none; border:0; border-radius:0; box-shadow:none; }
+    .breach-play .game-shell::before { display:none; }
+    .breach-play .hud { padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)); }
+    .breach-play .hud-cluster { padding:2px 4px 5px; border-radius:0 0 8px 8px; }
+    .breach-play .hud-stat { min-width:0; padding:3px 10px; gap:2px; }
+    .breach-play .hud-stat strong { font-size:clamp(14px,2vw,19px); }
+    .breach-play .hud-stat span { font-size:9px; letter-spacing:.05em; }
+    .breach-play .bottom-hud { max-width:min(300px,85%); padding:6px 9px; gap:5px; bottom:max(8px,env(safe-area-inset-bottom)); border-radius:8px; }
+    .breach-play .overlay-exit { display:block; margin-top:16px; color:#d4b78e; font-size:13px; }
+    @media (pointer:coarse) { .breach-play .virtual-joystick { bottom:calc(78px + env(safe-area-inset-bottom)); } }
+  </style>
 </head>
-<body>
+<body class="breach-play">
   <div class="app-bg" aria-hidden="true"></div>
   <div class="site-wrap">
     <header class="site-head">
@@ -41,10 +59,10 @@
           
           <div class="virtual-joystick" id="joystick" aria-label="Touch joystick to move"><div id="joystickKnob" class="joystick-knob"></div></div>
 
-          <div class="screen-overlay" id="startOverlay"><div class="overlay-pattern" aria-hidden="true"></div><div class="overlay-body"><div class="hero-emblem" aria-hidden="true">✧</div><div class="overlay-kicker">THE THRESHOLD CALLS</div><h2>ENTER THE<br /><span>BREACH.</span></h2><p>Neither Heaven nor Hell will claim you. Move to survive. Your Warrior automatically slashes nearby enemies. Strengthen your sword as you level up.</p><button id="startBtn" class="primary-btn" type="button"><span>▶</span> START RUN <span class="btn-chevron">↗</span></button><div class="control-hint"><span class="key-graphic">W</span><span class="key-graphic">A</span><span class="key-graphic">S</span><span class="key-graphic">D</span><span class="hint-slash">/</span><span>ARROW KEYS</span><span class="hint-slash">/</span><span>TOUCH JOYSTICK</span></div></div></div>
+          <div class="screen-overlay" id="startOverlay"><div class="overlay-pattern" aria-hidden="true"></div><div class="overlay-body"><div class="hero-emblem" aria-hidden="true">✧</div><div class="overlay-kicker">THE THRESHOLD CALLS</div><h2>ENTER THE<br /><span>BREACH.</span></h2><p>Neither Heaven nor Hell will claim you. Move to survive. Your Warrior automatically slashes nearby enemies. Strengthen your sword as you level up.</p><button id="startBtn" class="primary-btn" type="button"><span>▶</span> START RUN <span class="btn-chevron">↗</span></button><div class="control-hint"><span class="key-graphic">W</span><span class="key-graphic">A</span><span class="key-graphic">S</span><span class="key-graphic">D</span><span class="hint-slash">/</span><span>ARROW KEYS</span><span class="hint-slash">/</span><span>TOUCH JOYSTICK</span></div><a class="overlay-exit" href="/maps.html">Return to map selection</a></div></div>
           <div class="screen-overlay hidden" id="upgradeOverlay"><div class="overlay-body wide-overlay"><div class="overlay-kicker">POWER STOLEN FROM THE BREACH</div><h2>LEVEL <span id="upgradeLevel">2</span> REACHED</h2><p>Choose one upgrade for this run.</p><div class="upgrade-options" id="upgradeOptions"></div></div></div>
-          <div class="screen-overlay hidden" id="pauseOverlay"><div class="overlay-body"><div class="overlay-kicker">THE BREACH</div><h2>GAME <span>PAUSED</span></h2><p>Resume when you're ready.</p><button id="resumeBtn" class="primary-btn" type="button">▶ RESUME RUN <span class="btn-chevron">↗</span></button></div></div>
-          <div class="screen-overlay hidden" id="endOverlay"><div class="overlay-body end-content"><div class="overlay-kicker">RUN COMPLETE</div><h2>AN EXILE <span>FALLS.</span></h2><div class="end-stats"><div><span>FINAL SCORE</span><strong id="endScore">0</strong></div><div><span>TIME</span><strong id="endTime">00:00</strong></div><div><span>KILLS</span><strong id="endKills">0</strong></div></div><form id="scoreForm" class="score-form"><label for="playerName">ENTER YOUR NAME TO SAVE YOUR SCORE</label><div class="submit-group"><input id="playerName" name="playerName" maxlength="18" minlength="2" autocomplete="nickname" spellcheck="false" placeholder="Your name" required pattern="[A-Za-z0-9 _-]{2,18}" /><button type="submit" id="submitScoreBtn">SAVE SCORE ↗</button></div><div class="form-message" id="formMessage" aria-live="polite"></div></form><button id="restartBtn" class="secondary-btn" type="button">↻ PLAY AGAIN</button></div></div>
+          <div class="screen-overlay hidden" id="pauseOverlay"><div class="overlay-body"><div class="overlay-kicker">THE BREACH</div><h2>GAME <span>PAUSED</span></h2><p>Resume when you're ready.</p><button id="resumeBtn" class="primary-btn" type="button">▶ RESUME RUN <span class="btn-chevron">↗</span></button><a class="overlay-exit" href="/maps.html">Return to map selection</a></div></div>
+          <div class="screen-overlay hidden" id="endOverlay"><div class="overlay-body end-content"><div class="overlay-kicker">RUN COMPLETE</div><h2>AN EXILE <span>FALLS.</span></h2><div class="end-stats"><div><span>FINAL SCORE</span><strong id="endScore">0</strong></div><div><span>TIME</span><strong id="endTime">00:00</strong></div><div><span>KILLS</span><strong id="endKills">0</strong></div></div><form id="scoreForm" class="score-form"><label for="playerName">ENTER YOUR NAME TO SAVE YOUR SCORE</label><div class="submit-group"><input id="playerName" name="playerName" maxlength="18" minlength="2" autocomplete="nickname" spellcheck="false" placeholder="Your name" required pattern="[A-Za-z0-9 _-]{2,18}" /><button type="submit" id="submitScoreBtn">SAVE SCORE ↗</button></div><div class="form-message" id="formMessage" aria-live="polite"></div></form><button id="restartBtn" class="secondary-btn" type="button">↻ PLAY AGAIN</button><a class="overlay-exit" href="/maps.html">Return to map selection</a></div></div>
         </div>
         <div class="under-arena"><div class="controls-description"><span class="controls-icon">⌘</span><div><strong>MOVE TO SURVIVE</strong><small>WASD / arrow keys · Touch joystick · Your sword slashes automatically</small></div></div><div class="server-status"><span id="connectionDot" class="connection-dot"></span><span id="connectionLabel">Connecting to leaderboard…</span></div></div>
       </section>
