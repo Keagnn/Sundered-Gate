@@ -14,41 +14,6 @@ const drag = { x: 0, y: 0, pointerId: null, startX: 0, startY: 0 };
 let viewWidth = 800, viewHeight = 550, lastFrame = performance.now();
 let game = null, mode = 'ready', runToken = null;
 let leaderboardAvailable = false;
-// Chapter I music: use a media element for streaming, with Web Audio gain for consistent volume.
-const thresholdMusic = new Audio();
-thresholdMusic.preload='auto';
-thresholdMusic.loop=true;
-thresholdMusic.src='/kellepics-ghosts-or-gods-140571.mp3';
-thresholdMusic.volume=.15;
-let musicGain=null, musicSource=null, musicWanted=false;
-function playThresholdMusic(restart=false){
-  musicWanted=true;
-  if(restart && thresholdMusic.readyState>0) thresholdMusic.currentTime=0;
-  // Reuse the audio context unlocked by Start Run for both music and combat.
-  if(combatAudio && !musicSource){
-    try{
-      musicGain=combatAudio.createGain();
-      musicGain.gain.value=.15;
-      musicSource=combatAudio.createMediaElementSource(thresholdMusic);
-      musicSource.connect(musicGain);
-      musicGain.connect(combatAudio.destination);
-      thresholdMusic.volume=1;
-    }catch(error){console.warn('Music gain setup:',error);thresholdMusic.volume=.15;}
-  }
-  if(combatAudio && combatAudio.state==='suspended')combatAudio.resume().catch(console.warn);
-  thresholdMusic.play().catch(error=>console.warn('Broken Threshold music playback:',error));
-}
-function pauseThresholdMusic(){
-  musicWanted=false;
-  thresholdMusic.pause();
-}
-thresholdMusic.addEventListener('error',()=>console.warn('Broken Threshold music asset error:',thresholdMusic.error));
-function retryThresholdMusic(){
-  if(musicWanted && mode==='playing' && thresholdMusic.paused)playThresholdMusic();
-}
-window.addEventListener('pointerdown',retryThresholdMusic);
-window.addEventListener('keydown',retryThresholdMusic);
-window.addEventListener('pagehide',pauseThresholdMusic);
 // Decode once, then reuse the buffer for responsive automatic melee attacks.
 let combatAudio=null, swordBuffer=null, swordLoading=null;
 function prepareSwordAudio(){
@@ -180,7 +145,7 @@ function renderLeaderboard(scores) {
 
 async function startRun() {
   prepareSwordAudio();
-  resetGame(); mode='playing'; showOnlyOverlay(null); playThresholdMusic(true);
+  resetGame(); mode='playing'; showOnlyOverlay(null);
   $('pauseBtn').disabled = false;
   $('formMessage').textContent='';
   keys.clear(); joystick.x=0;joystick.y=0;drag.x=0;drag.y=0;
@@ -190,17 +155,17 @@ async function startRun() {
 }
 function pauseRun() {
   if (mode!=='playing') return;
-  mode='paused';pauseThresholdMusic();showOnlyOverlay('pauseOverlay');$('pauseBtn').textContent='▶';
+  mode='paused';showOnlyOverlay('pauseOverlay');$('pauseBtn').textContent='▶';
   keys.clear(); joystick.x=joystick.y=0; drag.x=drag.y=0; updateJoystickKnob();
 }
 function resumeRun() {
   if (mode!=='paused') return;
   prepareSwordAudio();
-  mode='playing'; playThresholdMusic(); showOnlyOverlay(null);$('pauseBtn').textContent='Ⅱ';lastFrame=performance.now();
+  mode='playing'; showOnlyOverlay(null);$('pauseBtn').textContent='Ⅱ';lastFrame=performance.now();
 }
 function endRun() {
   if (mode!=='playing') return;
-  mode='over';pauseThresholdMusic();game.modeIsOver=true;game.attackState=null;
+  mode='over';game.modeIsOver=true;game.attackState=null;
   showOnlyOverlay('endOverlay');$('pauseBtn').disabled=true;
   $('endScore').textContent=scoreNow().toLocaleString();
   $('endTime').textContent=timeLabel(game.time);
