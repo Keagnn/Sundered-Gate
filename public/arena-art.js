@@ -106,13 +106,6 @@ function drawTerrain(c,o,t){
     c.fillStyle='#a09583';c.fillRect(l+2,top-17,w-4,2);
     c.strokeStyle='#393332';c.lineWidth=1.5;c.beginPath();c.moveTo(l+13,top-17);c.lineTo(l+16,top-12);c.lineTo(l+13,top-7);c.stroke();
   }c.restore();
-  }else{
-    c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(x+5,y+7,r*1.2,r*.8,0,0,TAU);c.fill();
-    terrainShape(c,o);c.fillStyle='#514945';c.fill();c.strokeStyle='#242022';c.lineWidth=3;c.stroke();
-    c.beginPath();c.moveTo(x-r*.8,y);c.lineTo(x-r*.45,y-r*.85);c.lineTo(x+r*.45,y-r*.75);c.lineTo(x+r*.7,y-r*.1);c.lineTo(x,y+r*.2);c.closePath();c.fillStyle='#84766a';c.fill();
-    c.strokeStyle='#a49681';c.lineWidth=2;c.beginPath();c.moveTo(x-r*.45,y-r*.85);c.lineTo(x+r*.45,y-r*.75);c.stroke();
-    c.strokeStyle='#342e2d';c.beginPath();c.moveTo(x,y-r*.8);c.lineTo(x-r*.15,y-r*.25);c.lineTo(x+r*.2,y+r*.2);c.stroke();
-  }c.restore();
 }
 export function drawArenaBackdrop(c,view,player,time,seed=0){
   const {w,h}=view,cx=w/2,cy=h/2;
