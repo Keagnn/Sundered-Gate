@@ -57,24 +57,34 @@ function sprite(dir,name,frame){
  rect(a-4,y,8,11,ink);rect(a-3,y+1,6,8,dark);rect(a-3,y+1,3,6,steel);
  rect(a-4,y-3,8,5,ink);rect(a-3,y-2,6,3,light);rect(a-2,y+8,4,2,gold);
  }
- // Pixel-aligned sword, using the same hard edges and palette as the armor.
+ // Hand-drawn diagonal pixel sword: stepped silhouette, crossguard, tapered point.
  {
    const k=1,a=side?22+k*4:24+k*10;
    const y=20+(run?k*Math.round(step/2):0)-(attack||skill?k*strike:0);
-   const hx=a+1,hy=y+8;
-   // Integer coordinates only: no rotated or antialiased weapon geometry.
-   rect(hx-1,hy-2,4,7,ink);
-   rect(hx,hy-1,2,4,shade);
-   rect(hx-3,hy+3,8,4,ink);
-   rect(hx-2,hy+4,6,2,gold);
-   rect(hx,hy+7,5,10,ink);
-   rect(hx+1,hy+7,3,9,steel);
-   rect(hx+1,hy+7,1,8,light);
-   rect(hx+1,hy+17,3,2,ink);
-   rect(hx+2,hy+17,1,1,steel);
-   // Glove overlaps the grip so the weapon reads as held, not floating.
-   rect(hx-2,hy-2,4,4,ink);
-   rect(hx-1,hy-1,3,2,steel);
+   const hx=a,hy=y+8;
+   const pixels=[
+     "oo..........",
+     "ogo.........",
+     ".ogo........",
+     "..ogoo......",
+     ".ooogoo.....",
+     "oggooso.....",
+     ".oogoLso....",
+     "..ooosLso...",
+     ".....osLso..",
+     "......osLso.",
+     ".......osLso",
+     "........osso",
+     ".........oso",
+     "..........oo"
+   ];
+   const colors={o:ink,g:gold,s:steel,L:light};
+   for(let row=0;row<pixels.length;row++)for(let col=0;col<pixels[row].length;col++){
+     const color=colors[pixels[row][col]];
+     if(color)rect(hx-2+col,hy-3+row,1,1,color);
+   }
+   rect(hx-2,hy-3,3,3,ink);
+   rect(hx-2,hy-3,2,2,steel);
  }
  // Helmet is always upright and drawn last, including the rear view.
  rect(19,5,10,2,ink);rect(17,7,14,10,ink);rect(19,17,10,3,ink);
