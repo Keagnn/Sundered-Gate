@@ -1,125 +1,97 @@
-// Sundered Gate: procedural Warrior animation controller (interim visual rig).
-// Every pose is derived from simulation time, never from requestAnimationFrame count.
-// Final 3D-rendered sprite atlases can replace this renderer without changing combat.
-const TAU = Math.PI * 2;
-const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
-const smooth = t => { const v=clamp(t,0,1); return v*v*(3-2*v); };
-const arc = (ctx,r,start,end,color,width) => {
-  ctx.beginPath(); ctx.arc(0,0,r,start,end);ctx.strokeStyle=color;ctx.lineWidth=width;
-  ctx.stroke();
-};
-// Atlas layout: front (0), right-side profile (1), rear (2).
-// Mirrors the side view for left-facing, preserving upright character art.
-export function warriorView(angle) {
-  const sin=Math.sin(angle),cos=Math.cos(angle);
-  return {column:sin>.5?0:sin<-.5?2:1,mirror:Math.abs(sin)<=.5 && cos<0};
+// Shared pixel-art rig. Rasterized once per pose/direction, not per render.
+const TAU=Math.PI*2;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const counts={idle:8,run:12,attack:12,skill:16,hurt:6,death:12};
+const cache=new Map();
+export function warriorView(angle){
+ const d=Math.round(angle/(Math.PI/2));
+ return {column:((d%4)+4)%4,mirror:false};
 }
-export function warriorPose(player, game) {
-  const attack=game.attackState;
-  const skill=game.skillState;
-  if (game.modeIsOver || player.hp<=0) return {name:'death',progress:1,angle:player.turn};
-  if (skill) return {name:'skill',progress:clamp(skill.t/.53,0,1),angle:player.turn};
-  if (attack) return {name:'attack',progress:clamp(attack.t/.36,0,1),angle:attack.angle};
-  if (player.hurtTimer>0) return {name:'hurt',progress:1-clamp(player.hurtTimer/.28,0,1),angle:player.turn};
-  return {name:player.moving?'run':'idle',progress:player.animationClock,angle:player.turn};
+export function warriorPose(p,g){
+ if(g.modeIsOver||p.hp<=0)return {name:'death',progress:1,angle:p.turn};
+ if(g.skillState)return {name:'skill',progress:clamp(g.skillState.t/.53,0,1),angle:p.turn};
+ if(g.attackState)return {name:'attack',progress:clamp(g.attackState.t/g.attackState.duration,0,1),angle:g.attackState.angle};
+ if(p.hurtTimer>0)return {name:'hurt',progress:1-clamp(p.hurtTimer/.28,0,1),angle:p.turn};
+ return {name:p.moving?'run':'idle',progress:p.animationClock/TAU,angle:p.turn};
 }
-export function drawWarrior(ctx, player, game, image, time) {
-  const pose=warriorPose(player,game);
-  const move=pose.name==='run';
-  const stride=move?Math.sin(player.animationClock):0;
-  const bob=move?Math.abs(Math.sin(player.animationClock))*1.1:Math.sin(time*2)*.35;
-  const attack=pose.name==='attack',skill=pose.name==='skill';
-  const anticipation=attack&&pose.progress<.3?smooth(pose.progress/.3):0;
-  const follow=attack?smooth((pose.progress-.28)/.48):0;
-  const spin=skill?pose.progress*TAU*1.35:0;
-  const bodyLean=attack?-.035*anticipation+.055*follow:move?stride*.018:0;
-
-  const atlasReady=Boolean(image?.complete&&image.naturalWidth===144&&image.naturalHeight===100);
-  ctx.save();ctx.translate(player.x,player.y);
-  ctx.globalAlpha=(player.invulnerable>0 && Math.sin(time*32)>0) ? .48 : 1;
-  // Ground contact stays fixed while the image reacts to footfalls.
-  ctx.fillStyle='#05040399';ctx.beginPath();ctx.ellipse(0,11,25,10,0,0,TAU);ctx.fill();
-  if(skill){ctx.save();ctx.globalAlpha=.36;ctx.strokeStyle='#ddab69';ctx.lineWidth=2;
-    ctx.beginPath();ctx.ellipse(0,8,36+Math.sin(time*18)*3,14,0,0,TAU);ctx.stroke();ctx.restore();}
-  ctx.save();
-  ctx.translate(0,-16+bob);
-  // Directional rendered sprites stay upright; never rotate the portrait like a flat card.
-  ctx.rotate(bodyLean);
-  if(pose.name==='death'){
-    ctx.rotate(-1.1);ctx.scale(1,.62);ctx.translate(0,6);
-  }
-  if(pose.name==='hurt'){
-    ctx.translate(0,4*Math.sin((1-pose.progress)*Math.PI));
-    ctx.rotate(.12*Math.sin(pose.progress*Math.PI));
-  }
-  // The three-view rendered atlas contains its own cloak and boots.
-  // The fallback illustrated rig keeps its procedural clothing layers.
-  if(!atlasReady){
-  // Walking legs emerge from armor below its hip plate, with alternating strides.
-  ctx.save();ctx.fillStyle='#29282d';ctx.strokeStyle='#aa9476';ctx.lineWidth=2;
-  for(const side of [-1,1]){
-    const kick=move?stride*side*4:0;
-    ctx.save();ctx.translate(side*10,23+kick*.38);ctx.rotate(kick*.027);
-    ctx.beginPath();ctx.roundRect(-7,-4,14,21,3);ctx.fill();ctx.stroke();
-    ctx.fillStyle='#47454a';ctx.fillRect(-7,12,14,8);ctx.restore();
-  }
-  ctx.restore();
-  // Cloak: contrasting crimsons, fabric lag during locomotion and turns.
-  const sway=move?stride*2:Math.sin(time*1.7)*.8;
-  ctx.fillStyle='#5d2229';ctx.strokeStyle='#a45e56';ctx.lineWidth=1.4;
-  ctx.beginPath();ctx.moveTo(-18,-10);ctx.quadraticCurveTo(-27,18,-23+sway,37);
-  ctx.lineTo(-10+sway*.6,30);ctx.lineTo(1,38);ctx.lineTo(15+sway*.5,29);
-  ctx.lineTo(26+sway,35);ctx.quadraticCurveTo(23,7,17,-11);ctx.closePath();ctx.fill();ctx.stroke();
-  }
-  if(atlasReady){
-    // Packed 144x100 image: three transparent 48x100 portraits (front, right profile, rear).
-    // Cardinal/diagonal direction is selected without altering combat hitboxes.
-    const view=warriorView(pose.angle);
-    ctx.save();
-    if(view.mirror)ctx.scale(-1,1);
-    // The rear atlas portrait has a missing head; use an upright rear rig instead.
-    if(view.column===2){
-      ctx.fillStyle='#29282d';ctx.strokeStyle='#9c866d';ctx.lineWidth=1.4;
-      for(const side of [-1,1]){
-        ctx.beginPath();ctx.roundRect(side*9-6,14+(move?stride*side*3:0),12,18,3);ctx.fill();ctx.stroke();
-      }
-      ctx.fillStyle='#35343b';ctx.beginPath();ctx.roundRect(-24,-27,48,40,10);ctx.fill();ctx.stroke();
-      const cloak=ctx.createLinearGradient(-18,0,18,0);cloak.addColorStop(0,'#38171e');cloak.addColorStop(.5,'#743039');cloak.addColorStop(1,'#38171e');
-      ctx.fillStyle=cloak;ctx.beginPath();ctx.moveTo(-17,-25);ctx.quadraticCurveTo(-24,1,-20+stride*1.5,27);ctx.lineTo(0,30);ctx.lineTo(20+stride*1.5,27);ctx.quadraticCurveTo(24,1,17,-25);ctx.closePath();ctx.fill();ctx.stroke();
-      ctx.fillStyle='#77757a';for(const side of [-1,1]){ctx.beginPath();ctx.ellipse(side*20,-24,9,8,0,0,TAU);ctx.fill();ctx.stroke();}
-      ctx.fillStyle='#30292b';ctx.beginPath();ctx.ellipse(0,-38,11,14,0,0,TAU);ctx.fill();ctx.stroke();
-      ctx.strokeStyle='#786457';ctx.beginPath();ctx.moveTo(-7,-43);ctx.quadraticCurveTo(0,-49,7,-43);ctx.stroke();
-    }else{
-      ctx.drawImage(image,view.column*48,0,48,100,-34,-75,68,100);
-    }
-    ctx.restore();
-  }else if(image?.complete&&image.naturalWidth){
-    ctx.drawImage(image,-50,-72,100,100);
-  }else{
-    ctx.fillStyle='#5d5e61';ctx.strokeStyle='#d5b184';ctx.lineWidth=2;
-    ctx.beginPath();ctx.ellipse(0,-16,21,24,0,0,TAU);ctx.fill();ctx.stroke();
-  }
-  ctx.restore();
-  if(attack&&pose.progress>.20&&pose.progress<.78){
-    ctx.save();ctx.rotate(pose.angle);
-    const phase=smooth((pose.progress-.20)/.58);
-    const width=game.cleaveAngle||Math.PI*2/3;
-    const start=-width*.5+phase*width*.60;
-    const end=Math.min(width*.5,start+width*.40);
-    const alpha=Math.sin(Math.PI*clamp((pose.progress-.20)/.58,0,1));
-    ctx.shadowBlur=14;ctx.shadowColor='#e69d51';
-    arc(ctx,game.meleeRange*.85,start,end,
-      'rgba(250,194,116,'+alpha+')',7);
-    arc(ctx,game.meleeRange*.85,start,end,'rgba(243,227,191,'+alpha+')',1.5);
-    ctx.restore();
-  }
-  if(skill){
-    ctx.save();ctx.rotate(spin);
-    ctx.shadowColor='#e59a4d';ctx.shadowBlur=18;
-    const opacity=.2+.65*(1-Math.abs(pose.progress-.55)*1.2);
-    arc(ctx,110,-1.45,1.45,'rgba(251,184,96,'+clamp(opacity,0,1)+')',8);
-    arc(ctx,122,1.7,4.35,'rgba(245,210,153,'+clamp(opacity*.7,0,1)+')',3);
-    ctx.restore();
-  }
-  ctx.restore();
+function sprite(dir,name,frame){
+ const key=dir+':'+name+':'+frame;
+ if(cache.has(key))return cache.get(key);
+ const c=document.createElement('canvas');c.width=48;c.height=48;
+ const x=c.getContext('2d');x.imageSmoothingEnabled=false;
+ const t=frame/(counts[name]-(name==='idle'||name==='run'?0:1));
+ const wave=Math.sin(t*TAU),run=name==='run',attack=name==='attack',skill=name==='skill';
+ const back=dir===3,side=dir===0||dir===2;
+ const step=run?Math.round(wave*4):0;
+ const bob=run?Math.round(Math.abs(wave)):name==='idle'?Math.round(Math.sin(t*TAU)*.6):0;
+ const strike=attack?Math.round(Math.sin(t*Math.PI)*5):skill?Math.round(Math.sin(t*TAU)*4):0;
+ const ink='#17151e',dark='#33303c',steel='#62616e',light='#a19b9a',gold='#bd9160',red='#87303e',shade='#48202d';
+ function rect(a,b,w,h,col){x.fillStyle=col;x.fillRect(a,b,w,h);}
+ function poly(points,col){x.fillStyle=col;x.beginPath();points.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();x.fill();}
+ x.save();
+ if(dir===2){x.translate(48,0);x.scale(-1,1);}
+ x.translate(0,-bob);
+ if(name==='hurt')x.translate(Math.round(Math.sin(t*Math.PI)*2),0);
+ if(name==='death'){x.translate(24,36);x.rotate(t*1.35);x.scale(1,1-t*.3);x.translate(-24,-36);}
+ // Cloak, boots, armor and helmet share the same palette and dimensions in every view.
+ const sway=run?Math.round(wave*2):Math.round(Math.sin(t*TAU));
+ function cape(){poly([[15,16],[31,16],[34+sway,36],[27+sway,34],[23+sway,38],[12+sway,35]],ink);
+ poly([[17,18],[29,18],[32+sway,34],[25+sway,32],[22+sway,36],[14+sway,33]],red);
+ poly([[19,19],[22,20],[19+sway,33],[15+sway,33]],shade);}
+ if(!back)cape();
+ for(const k of [-1,1]){
+ const a=side?20+k*3:24+k*5;
+ const y=30+k*step;
+ rect(a-4,y,8,10,ink);rect(a-3,y+1,6,7,dark);rect(a-2,y+1,3,5,steel);
+ rect(a-4+(side?2:0),y+7,9,4,ink);rect(a-3+(side?2:0),y+7,7,2,light);
+ }
+ // torso and articulated arms
+ rect(side?17:14,16,side?15:20,16,ink);
+ rect(side?19:16,17,side?11:16,13,steel);
+ rect(side?20:17,19,side?9:14,10,dark);
+ rect(side?19:16,28,side?11:16,3,gold);
+ if(back)cape();
+ for(const k of [-1,1]){
+ const a=side?22+k*4:24+k*10;
+ const y=20+(run?k*Math.round(step/2):0)-(attack||skill?k*strike:0);
+ rect(a-4,y,8,11,ink);rect(a-3,y+1,6,8,dark);rect(a-3,y+1,3,6,steel);
+ rect(a-4,y-3,8,5,ink);rect(a-3,y-2,6,3,light);rect(a-2,y+8,4,2,gold);
+ }
+ // Helmet is always upright and drawn last, including the rear view.
+ rect(19,5,10,2,ink);rect(17,7,14,10,ink);rect(19,17,10,3,ink);
+ rect(19,7,10,10,steel);rect(18,9,12,6,steel);rect(20,7,7,2,light);
+ rect(19,10,2,5,light);rect(27,10,2,6,dark);
+ if(back){rect(23,9,2,8,dark);rect(20,16,8,2,gold);}
+ else if(side){rect(25,11,6,3,ink);rect(27,11,3,1,gold);rect(26,15,4,2,light);}
+ else{rect(19,11,10,3,ink);rect(20,11,3,1,gold);rect(25,11,3,1,gold);rect(23,14,2,3,light);}
+ x.restore();
+ cache.set(key,c);return c;
+}
+export function drawWarrior(ctx,p,g,image,time){
+ const pose=warriorPose(p,g),n=counts[pose.name];
+ const loop=pose.name==='idle'||pose.name==='run';
+ const frame=loop?Math.floor(((pose.progress%1+1)%1)*n):Math.min(n-1,Math.floor(pose.progress*n));
+ const dir=warriorView(pose.angle).column;
+ ctx.save();ctx.translate(p.x,p.y);
+ ctx.fillStyle='#08060988';ctx.beginPath();ctx.ellipse(0,9,17,7,0,0,TAU);ctx.fill();
+ ctx.globalAlpha=p.invulnerable>0&&Math.sin(time*32)>0?.55:1;
+ ctx.imageSmoothingEnabled=false;
+ ctx.drawImage(sprite(dir,pose.name,frame),-36,-54,72,72);
+ ctx.globalAlpha=1;
+ if(pose.name==='attack'||pose.name==='skill'){
+ const skill=pose.name==='skill',t=pose.progress;
+ if(t>.12&&t<.88){
+ const a=Math.sin(Math.PI*(t-.12)/.76);
+ const width=skill?Math.PI*1.5:g.cleaveAngle||TAU/3;
+ const phase=clamp((t-.12)/.76,0,1);
+ const start=pose.angle-width/2+phase*width*.55;
+ const end=start+width*.45;
+ const radius=skill?110:g.meleeRange*.9;
+ ctx.globalAlpha=a;ctx.lineCap='round';
+ for(const [w,color] of [[10,'#9d4c30'],[6,'#f0ad61'],[2,'#fff0c6']]){
+ ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();ctx.arc(0,0,radius,start,end);ctx.stroke();
+ }
+ }
+ }
+ ctx.restore();
 }
