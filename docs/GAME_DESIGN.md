@@ -40,3 +40,10 @@ An always-visible **public global leaderboard** is a first-class feature. It req
 
 ## Open creative decisions
 Character identity, exact weapon roster, run duration, meta-progression, final art assets and audio remain open. Keep code/data modular so these decisions do not block the foundation.
+
+## December 2026 gameplay/UI simplification
+- The first playable Warrior begins with **one auto-targeted sword slash**. No manually activated Whirlwind or extra attacks in the starting loadout.
+- Level-up choices upgrade damage, attack frequency, swing width, reach, speed, durability, pickup range or healing. Add other weapon attacks later as separate unlockable content rather than front-loading controls.
+- Reference the accessible starting-weapon/build-progression feel of survival roguelites such as Megabonk, but keep all characters, visuals, level designs, sound and code original to Sundered Gate.
+- Visual design is **organic dark fantasy**: translucent in-world HUD gradients, rounded/irregular stone-like panels, naturally curved controls, amber and brass highlights, subdued edges, fewer dashboard-like cards, and an unobstructed arena.
+- Retain keyboard and touch controls. Browser playability, performance and readability take priority over high-polygon rendering or extra effects.
