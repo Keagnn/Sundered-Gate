@@ -54,6 +54,24 @@ body.atlas-page{background:#10120e;color:#e9d7ac}
  .atlas-details{padding:19px 13px}.atlas-details p{font-size:14px}
  .atlas-actions a{width:min(100%,310px)}
 }
+
+/* Direct-click destinations with unambiguous sealed states */
+.realm-marker{display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:192px;min-height:150px;padding:15px 14px;text-decoration:none;border-radius:50%;background:radial-gradient(ellipse at center,#111817bb 0%,#1017166f 49%,transparent 75%);touch-action:manipulation}
+.realm-marker:before{top:16px}
+.realm-marker.current{min-width:236px;min-height:174px;background:radial-gradient(ellipse,#4d3826c9 0%,#231c17a1 52%,transparent 77%);outline:1px solid #d9ab5955;outline-offset:-19px}
+.realm-marker.current:hover,.realm-marker.current:focus-visible{background:radial-gradient(ellipse,#76502bdd,#332416c0 50%,transparent 78%)}
+.realm-marker.current .place-status{font-size:12px;background:#352112e8;border:1px solid #e2bb758f;padding:5px 10px}
+.realm-marker.locked{min-width:205px;min-height:154px;cursor:not-allowed;color:#b7b0a3;background:radial-gradient(ellipse,#151719dc 0%,#121516a9 55%,transparent 79%);filter:grayscale(.5)}
+.realm-marker.locked:after{content:"";position:absolute;inset:17px;border:2px solid #b9aea056;border-radius:50%;pointer-events:none;box-shadow:inset 0 0 20px #07090abd}
+.realm-marker.locked .place-emblem{font-size:32px;filter:grayscale(1);line-height:1.2;text-shadow:0 2px 10px #000}
+.realm-marker.locked .place-status{color:#f0d7bb;background:#431e1ce6;border:1px solid #b5735e8a;padding:5px 9px;font-size:11px}
+.realm-marker.locked:hover,.realm-marker.locked:focus-visible{filter:grayscale(.3) brightness(1.12)}
+.sealed-warning{color:#f0c5ac!important;border-color:#be755b!important;background:#491b1a69;font-size:17px!important}
+.entry-hint{color:#ebd0a0;font-style:italic}
+.chapter-index button[data-realm]:not([data-realm="threshold"]):before{content:"🔒 ";font-size:12px}
+.chapter-index button[data-realm="threshold"]{color:#f4d59e}
+@media(max-width:750px){.realm-marker.current{min-width:225px}.realm-marker.locked{min-width:195px}.realm-marker strong{font-size:24px}}
+
 @media(prefers-reduced-motion:reduce){.realm-marker{transition:none}}
 </style>
 </head>
@@ -63,32 +81,32 @@ body.atlas-page{background:#10120e;color:#e9d7ac}
 <header class="atlas-intro">
  <span class="tome-eyebrow">THE CARTOGRAPHER'S RECORD · VOLUME I</span>
  <h1>Atlas of the Broken Realms</h1>
- <p>From the gilded heights to the fields of ash, the Gate has sundered a once-unbroken world.</p>
+ <p>Choose a destination on the map. Enter the Broken Threshold directly; the other realms remain sealed.</p>
 </header>
 <main>
  <div class="atlas-scroll" id="atlasScroll" aria-label="Scrollable illustrated world map with four realm locations" tabindex="0">
   <div class="atlas-canvas">
-   <button type="button" class="realm-marker current r-threshold" data-realm="threshold" aria-pressed="true" aria-label="The Broken Threshold, playable realm">
-     <span class="place-emblem" aria-hidden="true">✧</span><strong>The Broken<br>Threshold</strong><span class="place-status">I · THE FIRST BREACH</span>
-   </button>
+   <a class="realm-marker current r-threshold" href="/play.html?map=broken-threshold" data-realm="threshold" aria-label="Enter The Broken Threshold, playable realm">
+     <span class="place-emblem" aria-hidden="true">✧</span><strong>The Broken<br>Threshold</strong><span class="place-status">✦ CLICK TO ENTER</span>
+   </a>
    <button type="button" class="realm-marker locked r-ashen" data-realm="ashen" aria-pressed="false" aria-label="The Ashen Wastes, locked">
-     <span class="place-emblem" aria-hidden="true">♜</span><strong>The Ashen<br>Wastes</strong><span class="place-status">II · SEALED</span>
+     <span class="place-emblem" aria-hidden="true">🔒</span><strong>The Ashen<br>Wastes</strong><span class="place-status">II · REALM SEALED</span>
    </button>
    <button type="button" class="realm-marker locked r-gilded" data-realm="gilded" aria-pressed="false" aria-label="The Gilded Bastion, locked">
-     <span class="place-emblem" aria-hidden="true">♜</span><strong>The Gilded<br>Bastion</strong><span class="place-status">III · SEALED</span>
+     <span class="place-emblem" aria-hidden="true">🔒</span><strong>The Gilded<br>Bastion</strong><span class="place-status">III · REALM SEALED</span>
    </button>
    <button type="button" class="realm-marker locked r-hollow" data-realm="hollow" aria-pressed="false" aria-label="The Hollow Cathedral, locked">
-     <span class="place-emblem" aria-hidden="true">♜</span><strong>The Hollow<br>Cathedral</strong><span class="place-status">IV · SEALED</span>
+     <span class="place-emblem" aria-hidden="true">🔒</span><strong>The Hollow<br>Cathedral</strong><span class="place-status">IV · REALM SEALED</span>
    </button>
    <div class="atlas-compass" aria-hidden="true">✦ N</div>
   </div>
  </div>
- <div class="atlas-footer"><span>✧ The known world, as it survived the Sundering</span><span>Drag sideways to explore on smaller screens</span></div>
+ <div class="atlas-footer"><span>✧ Select a realm directly on the map · 🔒 means unavailable</span><span>Drag sideways to explore on smaller screens</span></div>
  <section class="atlas-details" aria-live="polite" aria-labelledby="realmName">
   <span class="atlas-detail-meta" id="realmChapter">CHAPTER I · THE FIRST BREACH</span>
   <h2 id="realmName">The Broken Threshold</h2>
   <p id="realmDescription">Where cracked marble meets ash. Here the Exile takes their first stand against Heaven and Hell.</p>
-  <div class="atlas-actions" id="realmAction"><a class="tome-action" href="/play.html?map=broken-threshold">Enter the Threshold <span aria-hidden="true">✦</span></a></div>
+  <div class="atlas-actions" id="realmAction"><span class="tome-sealed entry-hint">✦ Click The Broken Threshold on the map to begin</span></div>
  </section>
  <nav class="chapter-index" aria-label="Realm index">
   <button data-realm="threshold" type="button" aria-pressed="true">I. The Broken Threshold</button>
@@ -96,7 +114,7 @@ body.atlas-page{background:#10120e;color:#e9d7ac}
   <button data-realm="gilded" type="button" aria-pressed="false">III. The Gilded Bastion</button>
   <button data-realm="hollow" type="button" aria-pressed="false">IV. The Hollow Cathedral</button>
  </nav>
- <p class="atlas-note">Only the first realm can be entered in this build. The others are shown for future journeys.</p>
+ <p class="atlas-note">🔒 Sealed realms cannot be entered yet. New locations will open in future updates.</p>
 </main>
 </div>
 <script>
@@ -109,19 +127,18 @@ const realms={
 const action=document.getElementById('realmAction');
 function selectRealm(id){
  const realm=realms[id];if(!realm)return;
- document.getElementById('realmChapter').textContent=realm.chapter;
+ if(realm.playable){window.location.assign('/play.html?map=broken-threshold');return;}
+ document.getElementById('realmChapter').textContent=realm.chapter+' · 🔒 SEALED';
  document.getElementById('realmName').textContent=realm.title;
  document.getElementById('realmDescription').textContent=realm.description;
  action.replaceChildren();
- if(realm.playable){
-  const link=document.createElement('a');link.href='/play.html?map=broken-threshold';
-  link.className='tome-action';link.textContent='Enter the Threshold ✦';action.append(link);
- }else{
-  const text=document.createElement('span');text.className='tome-sealed';text.textContent='♜  This realm remains sealed';action.append(text);
- }
- document.querySelectorAll('[data-realm]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.realm===id)));
+ const notice=document.createElement('span');
+ notice.className='tome-sealed sealed-warning';
+ notice.textContent='🔒 REALM SEALED — NOT YET AVAILABLE';
+ action.append(notice);
+ document.querySelectorAll('button[data-realm]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.realm===id)));
 }
-document.querySelectorAll('[data-realm]').forEach(button=>button.addEventListener('click',()=>selectRealm(button.dataset.realm)));
+document.querySelectorAll('button[data-realm]').forEach(button=>button.addEventListener('click',()=>selectRealm(button.dataset.realm)));
 const atlas=document.getElementById('atlasScroll');
 function centerStartingRealm(){if(atlas.scrollWidth>atlas.clientWidth){const marker=atlas.querySelector('.r-threshold');atlas.scrollLeft=marker.offsetLeft-atlas.clientWidth/2;}}
 window.addEventListener('load',centerStartingRealm,{once:true});
