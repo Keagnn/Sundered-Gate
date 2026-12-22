@@ -3,75 +3,186 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#15140f">
-<meta name="description" content="Choose the Exile's path in Sundered Gate. Warrior is playable; Ranger and Sorcerer are in development.">
+<meta name="theme-color" content="#151511">
+<meta name="description" content="Choose your Exile in Sundered Gate: Warrior, Ranger, or Sorcerer.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/tome.css">
-<title>Sundered Gate — Choose Your Exile</title>
+<title>Sundered Gate — Book of Exiles</title>
 <style>
-body{background:linear-gradient(#0c0c0db8,#10100feb),url('/sundered-gate-cinematic.webp') center/cover fixed}
-.class-layout{width:min(1320px,95vw);margin:auto;padding:21px 0 55px}
-.class-intro{text-align:center;margin:36px auto 42px}
-.class-intro h1{font:400 clamp(40px,5vw,70px) Georgia,serif;font-variant:small-caps;letter-spacing:.04em;margin:8px 0 12px;text-shadow:0 4px 17px #000}
-.class-intro p{font:italic 18px/1.55 Georgia,serif;color:#d3b99b;margin:0}
-.class-runes{display:flex;align-items:center;justify-content:center;gap:23px;color:#b08c57;margin-top:20px}
-.class-runes:before,.class-runes:after{content:"";width:110px;height:1px;background:linear-gradient(90deg,transparent,#b89261)}
-.class-runes:after{transform:rotate(180deg)}
-.class-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;align-items:stretch}
-.path-panel{position:relative;min-height:570px;text-align:center;overflow:hidden;border:1px solid #9d815875;background:linear-gradient(170deg,#5547355c,#151414ea 47%,#24170fef);box-shadow:0 20px 45px #000a;display:flex;flex-direction:column}
-.path-panel:before{content:"";position:absolute;inset:8px;pointer-events:none;border:1px solid #ceb17a2c}
-.path-panel:after{content:"✧";position:absolute;top:4px;left:50%;transform:translateX(-50%);font-size:19px;color:#e7c892;z-index:3}
-.path-panel.sealed{filter:saturate(.67);border-color:#7368515c}
-.path-portrait{height:300px;position:relative;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 70%,#ad846541,transparent 61%),linear-gradient(#26211d44,#0e121000);border-bottom:1px solid #a78a5542}
-.path-portrait img{width:260px;height:260px;object-fit:contain;filter:drop-shadow(0 12px 20px #000b)}
-.path-portrait .shadow-crest{font-size:145px;color:#786c60;text-shadow:0 6px 21px #000;opacity:.55}
-.path-seal{position:absolute;top:16px;right:13px;font:italic 15px Georgia,serif;color:#e5c79f;text-shadow:0 2px 6px #000}
-.path-panel.sealed .path-seal{color:#bba98e}
-.path-copy{padding:22px 21px 28px;flex:1;display:flex;flex-direction:column;align-items:center}
-.path-chapter{color:#c8ab7e;font:small-caps 14px Georgia,serif;letter-spacing:.14em}
-.path-copy h2{font:400 41px Georgia,serif;margin:8px 0 13px;color:#f5debd}
-.path-copy p{font:italic 16px/1.55 Georgia,serif;color:#cdbba4;max-width:310px;margin:0 0 21px}
-.path-foot{margin-top:auto;width:100%;border-top:1px solid #8e754d55;padding-top:20px}
-.path-foot .status{font:italic 16px Georgia,serif;color:#bfae98}
-.path-foot .tome-action{width:100%}
-.class-note{text-align:center;font:italic 14px Georgia,serif;color:#baa991;margin-top:26px}
-@media(max-width:900px){.class-choices{grid-template-columns:1fr;max-width:560px;margin:auto}.path-panel{min-height:0}.path-portrait{height:250px}.path-copy{padding:19px 23px 27px}.class-intro{margin:25px auto 30px}}
+:root { color-scheme:dark; font-family:Georgia,'Times New Roman',serif; }
+* { box-sizing:border-box; }
+body { margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 5%,#4a392d8a,transparent 54%),linear-gradient(#0a0b0ce0,#0a0b0ceb),url('/sundered-gate-cinematic.webp') center/cover fixed;color:#ebdbbb; }
+a { color:inherit; }
+.page { width:min(1560px,calc(100% - 44px));margin:auto;padding:20px 0 40px; }
+.heading { text-align:center;padding:15px 0 26px; }
+.heading h1 { font:400 clamp(33px,4vw,54px)/1.05 Georgia,serif;font-variant:small-caps;letter-spacing:.04em;margin:9px 0 8px;text-shadow:0 4px 19px #000; }
+.heading p { font:italic 16px Georgia,serif;color:#c1ac8a;margin:0; }
+.selection { display:grid;grid-template-columns:minmax(238px,.82fr) minmax(350px,1.75fr) minmax(284px,1fr);gap:12px;min-height:640px;align-items:stretch; }
+.framed { position:relative;border:1px solid #927b56;background:linear-gradient(145deg,#342b23ee,#171616f5 70%);box-shadow:0 17px 35px #000a,inset 0 0 0 5px #ba9a5e10;min-width:0; }
+.framed:before {content:"";position:absolute;inset:7px;border:1px solid #c8af7b2b;pointer-events:none;z-index:2;}
+.panel-head { text-align:center;padding:21px 12px 14px;border-bottom:1px solid #a88c5c6b;position:relative; }
+.panel-head:after {content:"✧";position:absolute;bottom:-11px;left:50%;transform:translateX(-50%);padding:0 9px;background:#28231d;color:#ccaf77;}
+.panel-head h2 {font:small-caps 24px Georgia,serif;letter-spacing:.055em;margin:4px 0;color:#f0d9af;}
+.panel-head small {font:italic 13px Georgia,serif;color:#b9a68e;}
+.roster {padding:21px 13px 12px;}
+.roster-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;}
+.roster-tile {min-width:0;min-height:105px;position:relative;padding:5px 4px 8px;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:flex-end;background:radial-gradient(ellipse at 50% 25%,#6b584260,#1a1919 73%);border:1px solid #8f7a5d8c;color:#e1ccaa;cursor:pointer;transition:border-color .18s,background .18s,transform .18s;}
+.roster-tile:before {content:"";position:absolute;inset:3px;border:1px solid #b9a47c24;pointer-events:none;}
+.roster-tile .portrait {height:67px;width:100%;display:grid;place-items:center;overflow:hidden;position:relative;}
+.roster-tile .portrait img {height:73px;width:73px;object-fit:contain;filter:drop-shadow(0 3px 5px #000c);}
+.roster-tile .portrait .glyph {font:41px Georgia,serif;color:#7c7568;line-height:1;text-shadow:0 3px 12px #000;}
+.roster-tile .tile-name {font:small-caps 12px Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;letter-spacing:.02em;}
+.roster-tile[data-selected="true"] {border-color:#f2d49a;background:radial-gradient(ellipse at 50% 25%,#866b436a,#2d261e 80%);box-shadow:inset 0 0 0 1px #e3bf795e,0 0 18px #c4984c27;}
+.roster-tile[data-selected="true"] .tile-name {color:#ffdf9f;}
+.roster-tile.locked .portrait {opacity:.5;filter:grayscale(1);}
+.roster-tile.locked .tile-name {color:#a49a89;}
+.roster-tile:hover,.roster-tile:focus-visible {border-color:#ecc58c;transform:translateY(-1px);}
+.roster-tile .lock-mark {position:absolute;top:5px;right:6px;font-size:12px;color:#d7be91;}
+.roster-foot {font:italic 13px/1.6 Georgia,serif;color:#a99a82;text-align:center;padding:0 16px 22px;}
+.preview {position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 55%,#7e694958,#1e1b1b 62%,#131617 95%);isolation:isolate;min-height:590px;display:flex;flex-direction:column;}
+.preview:after {content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#100e0c86,transparent 22%,transparent 64%,#100d0aba);z-index:0;}
+.preview-art {position:absolute;inset:0;z-index:-1;background:linear-gradient(#0d1212bd,#14131096),url('/realm-atlas.svg') center/cover;opacity:.47;filter:saturate(.7);}
+.preview-light {position:absolute;inset:6% 12% 0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,#bd8f5544,transparent 56%);z-index:0;}
+.preview-title {position:relative;z-index:1;text-align:center;padding:23px 16px 2px;font:small-caps 13px Georgia,serif;letter-spacing:.17em;color:#ddbf89;}
+.stage {flex:1;min-height:430px;position:relative;display:grid;place-items:center;padding:0 12px 36px;z-index:1;}
+.stage:before {content:"";position:absolute;bottom:44px;left:12%;right:12%;height:66px;border-radius:50%;background:radial-gradient(ellipse,#060809d5,transparent 72%);filter:blur(7px);}
+.stage:after {content:"";position:absolute;bottom:48px;width:58%;height:26px;border:1px solid #b89a6880;border-radius:50%;background:radial-gradient(ellipse,#c69a5745,transparent 65%);transform:rotateX(55deg);}
+.figure {position:relative;z-index:1;width:min(80%,360px);height:min(64vh,440px);object-fit:contain;filter:drop-shadow(0 16px 12px #000e) drop-shadow(0 0 22px #b58b3a2d);animation:figure-breathe 4.2s ease-in-out infinite;}
+.figure.hidden {display:none;}
+.silhouette {position:relative;z-index:1;font:clamp(145px,22vw,250px) Georgia,serif;color:#7c6d5f;text-shadow:0 14px 25px #000b;filter:grayscale(1);opacity:.5;}
+.silhouette.hidden {display:none;}
+.stage-caption {position:absolute;bottom:22px;left:0;right:0;text-align:center;font:italic 14px Georgia,serif;color:#c6ac83;z-index:2;}
+.details {padding:0 21px 24px;display:flex;flex-direction:column;}
+.details-header {padding:24px 0 16px;text-align:center;border-bottom:1px solid #af936a5f;}
+.details-header h2 {font:small-caps 39px Georgia,serif;margin:7px 0 5px;color:#eed8b4;}
+.path {font:small-caps 13px Georgia,serif;letter-spacing:.13em;color:#bf9c6a;}
+.role {font:italic 15px Georgia,serif;color:#cab9a0;}
+.lore {font:italic 15px/1.6 Georgia,serif;color:#dcc8a9;margin:17px 0;}
+.detail-section {margin:8px 0 14px;}
+.section-name {font:small-caps 14px Georgia,serif;letter-spacing:.1em;color:#e2ba7e;margin-bottom:10px;display:block;}
+.attack {display:flex;gap:11px;align-items:flex-start;padding:12px;background:#181716b0;border-top:1px solid #a98e6547;border-bottom:1px solid #a98e6547;}
+.attack-symbol,.slot {display:grid;place-items:center;flex-shrink:0;width:42px;height:42px;background:linear-gradient(#58452f,#241e1b);border:1px solid #aa8a5a;font:25px Georgia,serif;color:#e9c28a;}
+.attack strong {display:block;font:small-caps 17px Georgia,serif;color:#eed4a8;margin-bottom:4px;}
+.attack small {display:block;font:italic 13px/1.35 Georgia,serif;color:#b9a68f;}
+.slots {display:flex;gap:9px;flex-wrap:wrap;}
+.slot {position:relative;width:49px;height:49px;background:#141413bf;color:#958c7b;border-color:#665e4e;}
+.slot .slot-lock {font-size:20px;}
+.slot small {position:absolute;top:100%;margin-top:4px;font:10px Georgia,serif;color:#a99a7e;white-space:nowrap;}
+.details-foot {margin-top:auto;padding-top:27px;text-align:center;}
+.details-foot .tome-action {width:100%;min-height:55px;}
+.sealed-message {display:block;color:#d3ba91;font:italic 16px Georgia,serif;border-top:1px solid #99805b;border-bottom:1px solid #99805b;padding:16px;}
+.roster-legend {padding:16px 0 0;text-align:center;color:#b09d82;font:italic 13px Georgia,serif;}
+@keyframes figure-breathe {0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-5px) scale(1.012)}}
+@media(max-width:1150px){.selection{grid-template-columns:minmax(205px,.78fr) minmax(285px,1.5fr) minmax(250px,1fr);gap:8px}.details{padding-left:14px;padding-right:14px}.roster{padding-left:8px;padding-right:8px}.roster-grid{gap:6px}.roster-tile{min-height:93px}.roster-tile .portrait{height:60px}.details-header h2{font-size:34px}}
+@media(max-width:800px){
+ .page{width:calc(100% - 22px);padding:12px 0 26px}
+ .heading{padding:12px 0 18px}.heading h1{font-size:34px}.heading p{font-size:14px}
+ .selection{display:flex;flex-direction:column;gap:10px;min-height:0}
+ .preview{order:1;min-height:410px}.preview-title{padding-top:17px}
+ .stage{min-height:325px;padding-bottom:20px}.figure{height:305px;max-width:250px}
+ .stage-caption{bottom:14px}
+ .details{order:2;padding:0 20px 20px}
+ .details-header{padding-top:18px}
+ .roster{order:3;padding:16px 10px 10px}
+ .roster .panel-head{padding-top:14px}
+ .roster-grid{grid-template-columns:repeat(6,minmax(95px,1fr));overflow-x:auto;scroll-snap-type:x proximity;gap:8px;padding-bottom:9px}
+ .roster-tile{scroll-snap-align:start;min-height:100px}
+ .roster-tile .portrait{height:60px}
+ .roster-foot{padding:6px 12px 12px}
+ .details-foot{padding-top:27px}
+}
+@media(max-width:480px){.preview{min-height:370px}.stage{min-height:285px}.figure{height:275px}.heading h1{font-size:29px}.details-header h2{font-size:33px}.lore{margin:14px 0}.roster-grid{grid-template-columns:repeat(6,100px)}}
+@media(prefers-reduced-motion:reduce){.figure{animation:none}.roster-tile{transition:none}}
 </style>
 </head>
 <body>
-<div class="class-layout">
-<nav class="tome-top" aria-label="Character navigation"><a class="tome-wordmark" href="/">✦ Sundered Gate</a><a class="tome-back" href="/">← Return to the Gate</a></nav>
-<header class="class-intro">
- <span class="tome-eyebrow">THE CHRONICLE OF THE EXILED</span>
- <h1>Choose Thy Path</h1>
- <p>Three souls stand before the breach. Only one has answered its call.</p>
- <div class="class-runes" aria-hidden="true">✧</div>
-</header>
-<main class="class-choices" aria-label="Choose a character class">
- <article class="path-panel">
-  <div class="path-portrait"><span class="path-seal">I · Awakened</span><img src="/warrior-prototype.svg" alt="Warrior wearing worn dark iron armor with crimson cloth and a greatsword" loading="eager"></div>
-  <div class="path-copy"><span class="path-chapter">The Way of Steel</span><h2>Warrior</h2>
-   <p>Bound by no oath, the Warrior survives with battered iron, steady feet, and the edge of a greatsword. Begin with a single automatic slash.</p>
-   <div class="path-foot"><a href="/maps.html?class=warrior" class="tome-action" id="chooseWarrior">Take Up the Blade <span aria-hidden="true">✦</span></a></div>
-  </div>
- </article>
- <article class="path-panel sealed">
-  <div class="path-portrait"><span class="path-seal">II · Sealed</span><span class="shadow-crest" aria-hidden="true">♐</span></div>
-  <div class="path-copy"><span class="path-chapter">The Way of the Hunt</span><h2>Ranger</h2>
-   <p>A wanderer beneath a weathered hood. From the distance, a bound bow and keen eye will answer the forces of Heaven and Hell.</p>
-   <div class="path-foot"><span class="status">✧ This path is not yet open</span></div>
-  </div>
- </article>
- <article class="path-panel sealed">
-  <div class="path-portrait"><span class="path-seal">III · Sealed</span><span class="shadow-crest" aria-hidden="true">✵</span></div>
-  <div class="path-copy"><span class="path-chapter">The Way of the Rift</span><h2>Sorcerer</h2>
-   <p>A scholar of forbidden powers who wrests flame from the abyss and light from the heavens, answering neither master.</p>
-   <div class="path-foot"><span class="status">✧ This path is not yet open</span></div>
-  </div>
- </article>
-</main>
-<p class="class-note">A chosen class is remembered on this device. Further paths will awaken in later chapters.</p>
+<div class="page">
+ <nav class="tome-top" aria-label="Character navigation">
+  <a class="tome-wordmark" href="/">✦ Sundered Gate</a>
+  <a class="tome-back" href="/">← Return to the Gate</a>
+ </nav>
+ <header class="heading"><span class="tome-eyebrow">THE CHRONICLE OF THE EXILED</span><h1>Book of Exiles</h1><p>Choose the soul who shall brave the Sundering.</p></header>
+ <main class="selection" aria-label="Character selection">
+  <section class="roster framed" aria-labelledby="rosterHeading">
+   <div class="panel-head"><h2 id="rosterHeading">The Exiles</h2><small>Choose a portrait to inspect</small></div>
+   <div class="roster-grid" role="group" aria-label="Available and future classes">
+    <button type="button" class="roster-tile" data-class="warrior" data-selected="true" aria-pressed="true"><span class="portrait"><img src="/warrior-prototype.svg" alt=""></span><span class="tile-name">Warrior</span></button>
+    <button type="button" class="roster-tile locked" data-class="ranger" data-selected="false" aria-pressed="false"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">♐</span></span><span class="tile-name">Ranger</span></button>
+    <button type="button" class="roster-tile locked" data-class="sorcerer" data-selected="false" aria-pressed="false"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">✵</span></span><span class="tile-name">Sorcerer</span></button>
+    <button type="button" class="roster-tile locked" data-class="future-1" data-selected="false" aria-pressed="false" aria-label="Unknown exile 4, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
+    <button type="button" class="roster-tile locked" data-class="future-2" data-selected="false" aria-pressed="false" aria-label="Unknown exile 5, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
+    <button type="button" class="roster-tile locked" data-class="future-3" data-selected="false" aria-pressed="false" aria-label="Unknown exile 6, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
+    <button type="button" class="roster-tile locked" data-class="future-4" data-selected="false" aria-pressed="false" aria-label="Unknown exile 7, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
+    <button type="button" class="roster-tile locked" data-class="future-5" data-selected="false" aria-pressed="false" aria-label="Unknown exile 8, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
+    <button type="button" class="roster-tile locked" data-class="future-6" data-selected="false" aria-pressed="false" aria-label="Unknown exile 9, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
+   </div>
+   <p class="roster-foot">Only the Warrior has awakened. Other paths will open as their powers are forged.</p>
+  </section>
+  <section class="preview framed" aria-label="Selected character preview">
+   <div class="preview-art" aria-hidden="true"></div><div class="preview-light" aria-hidden="true"></div>
+   <div class="preview-title" id="previewHeading">THE CHOSEN EXILE</div>
+   <div class="stage">
+    <img class="figure" id="previewFigure" src="/warrior-prototype.svg" alt="Warrior clad in dark iron and crimson cloth with a greatsword">
+    <div class="silhouette hidden" id="previewSilhouette" aria-hidden="true">♐</div>
+    <div class="stage-caption" id="stageCaption">The Way of Steel · First among the Exiled</div>
+   </div>
+  </section>
+  <section class="details framed" aria-labelledby="className">
+   <div class="details-header"><span class="path" id="classPath">THE WAY OF STEEL</span><h2 id="className">Warrior</h2><span class="role" id="classRole">Melee · Endurance</span></div>
+   <p class="lore" id="classLore">Bound by no oath, the Warrior survives with battered iron, steady feet, and the edge of a greatsword.</p>
+   <div class="detail-section">
+    <span class="section-name">Starting Weapon</span>
+    <div class="attack"><span class="attack-symbol" id="attackIcon" aria-hidden="true">⚔</span><div><strong id="attackName">Basic Slash</strong><small id="attackText">Automatically strikes nearby enemies with a sweeping sword attack.</small></div></div>
+   </div>
+   <div class="detail-section"><span class="section-name">Unawakened Powers</span>
+    <div class="slots" aria-label="Four locked future skill slots">
+     <span class="slot" title="Skill slot 1, locked"><span class="slot-lock" aria-hidden="true">♜</span></span>
+     <span class="slot" title="Skill slot 2, locked"><span class="slot-lock" aria-hidden="true">♜</span></span>
+     <span class="slot" title="Passive slot, locked"><span class="slot-lock" aria-hidden="true">♜</span></span>
+     <span class="slot" title="Ultimate slot, locked"><span class="slot-lock" aria-hidden="true">♜</span></span>
+    </div>
+   </div>
+   <div class="details-foot" id="confirmArea"><a href="/maps.html?class=warrior" id="confirmClass" class="tome-action">Confirm Warrior ✦</a></div>
+  </section>
+ </main>
+ <p class="roster-legend">Choose a class · Confirm your selection · Cross into the atlas of realms</p>
 </div>
-<script>document.getElementById('chooseWarrior').addEventListener('click',()=>{try{localStorage.setItem('sg-selected-class','warrior')}catch{}});</script>
+<script>
+const options={
+ warrior:{name:'Warrior',path:'THE WAY OF STEEL',role:'Melee · Endurance',lore:'Bound by no oath, the Warrior survives with battered iron, steady feet, and the edge of a greatsword.',attack:'Basic Slash',attackText:'Automatically strikes nearby enemies with a sweeping sword attack.',icon:'⚔',caption:'The Way of Steel · First among the Exiled',available:true},
+ ranger:{name:'Ranger',path:'THE WAY OF THE HUNT',role:'Ranged · Mobility',lore:'A hooded wanderer who will one day loose enchanted arrows at the armies of Heaven and Hell.',attack:'Bow Shot',attackText:'A ranged starting attack planned for a later release.',icon:'➶',caption:'The Way of the Hunt · Yet to Awaken',symbol:'♐',available:false},
+ sorcerer:{name:'Sorcerer',path:'THE WAY OF THE RIFT',role:'Magic · Area Damage',lore:'A scholar of forbidden power who would seize light and flame without kneeling before either throne.',attack:'Arcane Bolt',attackText:'A magical starting attack planned for a later release.',icon:'✵',caption:'The Way of the Rift · Yet to Awaken',symbol:'✵',available:false}
+};
+function inspectClass(id){
+ const selected=options[id]||{name:'Unknown Exile',path:'THE UNWRITTEN CHAPTER',role:'Unknown · Sealed',lore:'This path has not yet been revealed in the chronicle.',attack:'Not Revealed',attackText:'This class has no available starting attack.',icon:'✧',caption:'An Untold Legend · Sealed',symbol:'?',available:false};
+ for(const tile of document.querySelectorAll('[data-class]')){
+  const active=tile.dataset.class===id;
+  tile.dataset.selected=String(active);tile.setAttribute('aria-pressed',String(active));
+ }
+ document.getElementById('classPath').textContent=selected.path;
+ document.getElementById('className').textContent=selected.name;
+ document.getElementById('classRole').textContent=selected.role;
+ document.getElementById('classLore').textContent=selected.lore;
+ document.getElementById('attackIcon').textContent=selected.icon;
+ document.getElementById('attackName').textContent=selected.attack;
+ document.getElementById('attackText').textContent=selected.attackText;
+ document.getElementById('stageCaption').textContent=selected.caption;
+ document.getElementById('previewHeading').textContent=selected.available?'THE CHOSEN EXILE':'A SEALED PATH';
+ document.getElementById('previewFigure').classList.toggle('hidden',!selected.available);
+ const silhouette=document.getElementById('previewSilhouette');
+ silhouette.classList.toggle('hidden',selected.available);silhouette.textContent=selected.symbol||'';
+ const area=document.getElementById('confirmArea');
+ area.replaceChildren();
+ if(selected.available){
+  const a=document.createElement('a');a.id='confirmClass';a.className='tome-action';a.href='/maps.html?class=warrior';a.textContent='Confirm Warrior ✦';
+  a.addEventListener('click',saveSelection);area.append(a);
+ }else{
+  const message=document.createElement('span');message.className='sealed-message';message.textContent='♜ This exile remains sealed';area.append(message);
+ }
+}
+function saveSelection(){try{localStorage.setItem('sg-selected-class','warrior');}catch{}}
+document.querySelectorAll('[data-class]').forEach(tile=>tile.addEventListener('click',()=>inspectClass(tile.dataset.class)));
+document.getElementById('confirmClass').addEventListener('click',saveSelection);
+</script>
 </body>
 </html>
