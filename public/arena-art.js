@@ -32,18 +32,25 @@ function embers(c,w,h,px,py,t){
     c.fillRect(x,y,i%7===0?2:1,i%7===0?2:1);
   }
 }
-const CELL=320;
+const CELL=400;
 export function terrainNear(x,y,rx=100,ry=rx,seed=0){
   const items=[];
   for(let j=Math.floor((y-ry)/CELL)-1;j<=Math.floor((y+ry)/CELL)+1;j++)
   for(let i=Math.floor((x-rx)/CELL)-1;i<=Math.floor((x+rx)/CELL)+1;i++){
     const k=hash(i+seed,j-seed);
-    if(k>.78)continue;
+    if(k>.82)continue;
     const px=i*CELL+100+hash(i+71+seed,j)*120;
     const py=j*CELL+100+hash(i,j+91+seed)*120;
     if(Math.hypot(px,py)<230)continue;
     const lava=k<.25;
-    items.push({x:px,y:py,r:lava?36+hash(i+17,j+4)*16:19+hash(i,j+23)*10,lava,k});
+    if(lava)items.push({x:px,y:py,r:48+hash(i+17,j+4)*15,lava,k});
+    else {
+      const vertical=hash(i+seed,j+43)>.55,count=4+Math.floor(hash(i+12,j+seed)*3);
+      for(let n=0;n<count;n++){
+        const offset=(n-(count-1)/2)*28;
+        items.push({x:px+(vertical?0:offset),y:py+(vertical?offset:0),r:17,lava:false,k,n,vertical});
+      }
+    }
   }
   return items;
 }
@@ -60,17 +67,45 @@ function drawTerrain(c,o,t){
   const {x,y,r}=o;
   c.save();
   if(o.lava){
-    const glow=c.createRadialGradient(x,y,r*.3,x,y,r*2.1);
-    glow.addColorStop(0,'rgba(255,91,24,.32)');glow.addColorStop(1,'rgba(255,70,15,0)');
-    c.fillStyle=glow;c.fillRect(x-r*2.1,y-r*2.1,r*4.2,r*4.2);
-    terrainShape(c,o,1.16);c.fillStyle='#181316';c.fill();c.strokeStyle='#674135';c.lineWidth=3;c.stroke();
-    terrainShape(c,o);c.fillStyle='#b73c16';c.fill();c.strokeStyle='#ff963e';c.lineWidth=2;c.stroke();
-    c.save();c.clip();
-    for(let i=0;i<7;i++){
-      const a=i*2.4+t*.28, d=r*(.2+.55*(i%3)/2);
-      c.fillStyle=i%2?'#ffb344':'#ed671e';c.globalAlpha=.55+.2*Math.sin(t*2+i);
-      c.beginPath();c.ellipse(x+Math.cos(a)*d,y+Math.sin(a)*d,7+i%3*3,3+i%2*2,a,0,TAU);c.fill();
-    }c.restore();
+    terrainShape(c,o,1.4);c.fillStyle='#211b1b';c.fill();
+    for(let i=0;i<9;i++){
+      const a=i*TAU/9+o.k,d=r*(1.35+.35*Math.sin(i*9));
+      c.beginPath();c.moveTo(x+Math.cos(a)*r*.9,y+Math.sin(a)*r*.9);
+      c.lineTo(x+Math.cos(a+.12)*d,y+Math.sin(a+.12)*d);
+      c.lineTo(x+Math.cos(a-.09)*d*1.18,y+Math.sin(a-.09)*d*1.18);
+      c.strokeStyle='#100e10';c.lineWidth=3;c.stroke();
+      c.strokeStyle='#773522';c.lineWidth=1;c.stroke();
+    }
+    terrainShape(c,o,1.13);c.fillStyle='#100c0e';c.fill();
+    terrainShape(c,o,.96);c.save();c.clip();
+    const heat=c.createRadialGradient(x,y,r*.08,x,y,r);
+    heat.addColorStop(0,'#e88a29');heat.addColorStop(.65,'#bc4319');heat.addColorStop(1,'#6e2117');
+    c.fillStyle=heat;c.fillRect(x-r,y-r,r*2,r*2);
+    for(let i=0;i<12;i++){
+      const a=i*2.399+t*.035,d=r*(.15+.7*((i*7)%11)/11);
+      const xx=x+Math.cos(a)*d,yy=y+Math.sin(a)*d;
+      c.beginPath();for(let j=0;j<6;j++){const b=j*TAU/6,rr=7+4*Math.sin(i*3+j*7);const X=xx+Math.cos(b)*rr*1.5,Y=yy+Math.sin(b)*rr;if(!j)c.moveTo(X,Y);else c.lineTo(X,Y);}c.closePath();
+      c.fillStyle=i%3?'#71301f':'#4d2922';c.fill();
+      c.strokeStyle='rgba(255,164,55,'+(.25+.15*Math.sin(t*1.7+i))+')';c.lineWidth=1.3;c.stroke();
+    }
+    c.restore();
+    terrainShape(c,o,1.05);c.strokeStyle='#514038';c.lineWidth=4;c.stroke();
+  }else{
+    const l=x-14,top=y-14,w=28;
+    c.fillStyle='rgba(0,0,0,.35)';c.fillRect(l+5,top+5,w+5,35);
+    c.fillStyle='#211e20';c.fillRect(l,top-15,w,43);
+    for(let row=0;row<4;row++){
+      const yy=top-10+row*9,split=row%2?10:18;
+      for(const [xx,ww] of [[l,split],[l+split,w-split]]){
+        c.fillStyle=['#5c5650','#696159','#514c48'][(row+o.n)%3];
+        c.fillRect(xx+1,yy+1,ww-2,7);
+        c.fillStyle='#83776a';c.fillRect(xx+2,yy+1,ww-4,1);
+      }
+    }
+    c.fillStyle='#80766a';c.fillRect(l+1,top-17,w-2,10);
+    c.fillStyle='#a09583';c.fillRect(l+2,top-17,w-4,2);
+    c.strokeStyle='#393332';c.lineWidth=1.5;c.beginPath();c.moveTo(l+13,top-17);c.lineTo(l+16,top-12);c.lineTo(l+13,top-7);c.stroke();
+  }c.restore();
   }else{
     c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(x+5,y+7,r*1.2,r*.8,0,0,TAU);c.fill();
     terrainShape(c,o);c.fillStyle='#514945';c.fill();c.strokeStyle='#242022';c.lineWidth=3;c.stroke();
