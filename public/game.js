@@ -15,7 +15,9 @@ let viewWidth = 800, viewHeight = 550, lastFrame = performance.now();
 let game = null, mode = 'ready', runToken = null;
 let leaderboardAvailable = false;
 const warriorImage = new Image();
-warriorImage.src = '/warrior-prototype.svg';
+// Compact 3-view transparent WebP atlas; falls back to the vector if loading fails.
+warriorImage.src = '/warrior-views.webp';
+warriorImage.onerror = () => { warriorImage.onerror=null; warriorImage.src='/warrior-prototype.svg'; };
 
 const upgrades = [
   { id:'haste', symbol:'⚡', name:'RAPID CAST', detail:'Attack 18% faster.', apply:g=>g.attackCooldown *= .82 },
