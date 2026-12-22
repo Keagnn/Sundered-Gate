@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100d0d">
+  <meta name="description" content="Choose your battleground in Sundered Gate, a browser roguelite set between fractured Heaven and Hell.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <title>Sundered Gate — Choose Your Realm</title>
+  <style>
+    :root { color-scheme:dark; font-family:Georgia,'Times New Roman',serif; background:#0c0b0d; color:#eee3d4; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:linear-gradient(180deg,rgba(8,8,12,.78),rgba(8,8,10,.96)),url('/sundered-gate-cinematic.webp') center 30%/cover fixed; }
+    body:before { content:'';position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 0%,rgba(175,123,71,.17),transparent 65%); }
+    a { color:inherit; }
+    .wrap { position:relative; max-width:1210px; margin:auto; padding:28px clamp(18px,4vw,56px) 65px; }
+    .top { display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:1px solid #68543b80;padding-bottom:19px; }
+    .brand { color:#e5c68f;letter-spacing:.24em;font-size:12px;font-weight:bold;text-decoration:none; }
+    .back { font:600 11px Arial,sans-serif;text-decoration:none;letter-spacing:.17em;color:#e2d5c1;padding:12px 16px;border:1px solid #82674475;background:#110f11aa; }
+    .back:hover,.back:focus-visible { border-color:#e6bc83; }
+    header { text-align:center; padding:49px 0 36px; }
+    .eyebrow,.chapter,.status,.foot,.number { font-family:Arial,sans-serif;letter-spacing:.19em;font-weight:700;font-size:11px; }
+    .eyebrow { color:#d6aa76; }
+    h1 { font-size:clamp(39px,6vw,74px);font-weight:400;line-height:1.05;letter-spacing:.07em;margin:15px 0 16px;text-shadow:0 3px 20px #000; }
+    h1 em { font-style:normal;color:#edc38a; }
+    header p { max-width:570px;margin:0 auto;color:#bcb3a9;font:15px/1.7 Arial,sans-serif; }
+    .map-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px; }
+    .map { position:relative;min-height:390px;border:1px solid #82674470;background:#151316;overflow:hidden;display:flex;flex-direction:column;isolation:isolate; }
+    .art { position:absolute;inset:0;z-index:-2;transition:transform .4s; }
+    .map:hover .art { transform:scale(1.035); }
+    .art:after { content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,8,10,.07) 5%,rgba(7,7,9,.53) 43%,rgba(7,7,9,.98) 100%); }
+    .threshold { background:radial-gradient(ellipse at 50% 24%,#e4c48c99,transparent 28%),linear-gradient(140deg,#4f4541 5%,#16181b 52%,#743322 100%); }
+    .threshold:before { content:'';position:absolute;left:29%;top:12%;width:42%;height:62%;border:16px solid #a19a89;border-bottom:0;border-radius:48% 48% 0 0;box-shadow:0 0 70px #c69f6c77,inset 0 0 52px #ddab6866;transform:perspective(300px) rotateX(5deg); }
+    .wastes { background:radial-gradient(circle at 75% 30%,#c05b2f 0%,transparent 28%),repeating-linear-gradient(155deg,#5a2926 0 12px,#391e22 12px 26px,#1b171b 26px 39px); }
+    .wastes:before {content:'';position:absolute;left:-10%;right:-10%;bottom:18%;height:35%;background:#1a1214;clip-path:polygon(0 70%,12% 24%,20% 57%,35% 13%,48% 70%,60% 27%,72% 64%,88% 8%,100% 65%,100% 100%,0 100%);}
+    .bastion { background:radial-gradient(circle at 50% 14%,#fff5c78c,transparent 33%),linear-gradient(140deg,#b9b6aa,#6d777f 43%,#292d39); }
+    .bastion:before {content:'';position:absolute;left:25%;top:13%;width:50%;height:63%;border:16px double #ebe6d7;box-shadow:0 0 50px #ece1bd70;clip-path:polygon(50% 0,100% 27%,100% 100%,0 100%,0 27%);}
+    .cathedral { background:radial-gradient(ellipse at 50% 16%,#825f9e9a,transparent 42%),linear-gradient(125deg,#24232d,#14131e 65%,#42323b); }
+    .cathedral:before {content:'';position:absolute;left:28%;top:8%;height:70%;width:44%;border:12px solid #777181;border-radius:50% 50% 0 0;box-shadow:inset 0 0 60px #bb7dab77,0 0 40px #9f7d9966;}
+    .map-content { margin-top:auto;padding:32px 28px 27px; }
+    .map-top {display:flex;align-items:center;justify-content:space-between;padding:21px 24px;gap:12px;}
+    .number { color:#f0d4a6; }
+    .status { color:#ded1b7;background:#0c0c0ddd;border:1px solid #bda47d6b;padding:10px 12px;display:inline-flex;align-items:center;gap:8px; }
+    .locked .status {color:#d0c4c1;border-color:#8177817d;}
+    .chapter {color:#e3b580;}
+    h2 {font-size:clamp(27px,3vw,39px);font-weight:400;margin:10px 0;letter-spacing:.04em;}
+    .description { color:#d0c7bd;font:14px/1.65 Arial,sans-serif;max-width:440px;margin:0 0 23px;}
+    .action {display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:13px 20px;background:#e7c18a;color:#211914;font:700 12px Arial,sans-serif;letter-spacing:.13em;text-decoration:none;border:1px solid #e7c18a; }
+    .action:hover,.action:focus-visible {background:#f6d6a7;}
+    .locked .action {background:#242127;color:#c5b9b1;border-color:#716568;cursor:not-allowed;}
+    .locked .art {filter:saturate(.55) brightness(.7);}
+    .lock-symbol {width:17px;height:17px;vertical-align:middle;}
+    .foot {text-align:center;margin:37px auto 0;color:#b5a498;line-height:1.8;font-size:10px;}
+    @media(max-width:740px){.map-grid{grid-template-columns:1fr}.map{min-height:350px}.wrap{padding-top:19px}header{padding-top:37px}.map-content{padding:26px 22px 23px}}
+    @media(prefers-reduced-motion:reduce){.art{transition:none}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="top"><a href="/" class="brand">✦ &nbsp; SUNDERED GATE</a><a class="back" href="/">← MAIN MENU</a></div>
+    <header>
+      <div class="eyebrow">✦ &nbsp; THE PATH OF THE EXILE &nbsp; ✦</div>
+      <h1>CHOOSE YOUR <em>REALM</em></h1>
+      <p>Every world beyond the Gate holds a different trial. Begin at the broken threshold. More battlegrounds will open as the game evolves.</p>
+    </header>
+    <section class="map-grid" aria-label="Choose a map">
+      <article class="map">
+        <div class="art threshold" aria-hidden="true"></div>
+        <div class="map-top"><span class="number">01 / 04</span><span class="status">✦ AVAILABLE</span></div>
+        <div class="map-content">
+          <div class="chapter">CHAPTER I · THE FIRST BREACH</div>
+          <h2>The Broken Threshold</h2>
+          <p class="description">Where marble meets ash and the two realms bleed together. Your first battle for survival begins here.</p>
+          <a class="action" href="/play.html?map=broken-threshold" aria-label="Play The Broken Threshold">ENTER THE THRESHOLD ↗</a>
+        </div>
+      </article>
+      <article class="map locked">
+        <div class="art wastes" aria-hidden="true"></div>
+        <div class="map-top"><span class="number">02 / 04</span><span class="status"><svg class="lock-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> LOCKED</span></div>
+        <div class="map-content"><div class="chapter">CHAPTER II · THE INFERNAL FRONTIER</div><h2>The Ashen Wastes</h2><p class="description">A scorched frontier of buried kingdoms and restless demons. This realm is not yet unlocked.</p><button class="action" type="button" disabled>🔒 UNLOCK COMING SOON</button></div>
+      </article>
+      <article class="map locked">
+        <div class="art bastion" aria-hidden="true"></div>
+        <div class="map-top"><span class="number">03 / 04</span><span class="status"><svg class="lock-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> LOCKED</span></div>
+        <div class="map-content"><div class="chapter">CHAPTER III · THE CELESTIAL ORDER</div><h2>The Gilded Bastion</h2><p class="description">White-gold ramparts and merciless judgment await among the sentinels of Heaven.</p><button class="action" type="button" disabled>🔒 UNLOCK COMING SOON</button></div>
+      </article>
+      <article class="map locked">
+        <div class="art cathedral" aria-hidden="true"></div>
+        <div class="map-top"><span class="number">04 / 04</span><span class="status"><svg class="lock-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> LOCKED</span></div>
+        <div class="map-content"><div class="chapter">CHAPTER IV · THE FORGOTTEN SANCTUM</div><h2>The Hollow Cathedral</h2><p class="description">A forsaken sanctuary where the remnants of both armies have lost their purpose.</p><button class="action" type="button" disabled>🔒 UNLOCK COMING SOON</button></div>
+      </article>
+    </section>
+    <p class="foot">ONE REALM PLAYABLE IN THIS BUILD · FUTURE MAPS AND PROGRESSION IN DEVELOPMENT<br>PLAY IN YOUR BROWSER · NO DOWNLOAD REQUIRED</p>
+  </main>
+</body>
+</html>
