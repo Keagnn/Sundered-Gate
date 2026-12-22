@@ -1,107 +1,130 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#100d0d">
-  <meta name="description" content="Choose your battleground in Sundered Gate, a browser roguelite set between fractured Heaven and Hell.">
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <title>Sundered Gate — Choose Your Realm</title>
-  <style>
-    :root { color-scheme:dark; font-family:Georgia,'Times New Roman',serif; background:#0c0b0d; color:#eee3d4; }
-    * { box-sizing:border-box; }
-    body { margin:0; min-height:100vh; background:linear-gradient(180deg,rgba(8,8,12,.78),rgba(8,8,10,.96)),url('/sundered-gate-cinematic.webp') center 30%/cover fixed; }
-    body:before { content:'';position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 0%,rgba(175,123,71,.17),transparent 65%); }
-    a { color:inherit; }
-    .wrap { position:relative; max-width:1210px; margin:auto; padding:28px clamp(18px,4vw,56px) 65px; }
-    .top { display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:1px solid #68543b80;padding-bottom:19px; }
-    .brand { color:#e5c68f;letter-spacing:.24em;font-size:12px;font-weight:bold;text-decoration:none; }
-    .back { font:600 11px Arial,sans-serif;text-decoration:none;letter-spacing:.17em;color:#e2d5c1;padding:12px 16px;border:1px solid #82674475;background:#110f11aa; }
-    .back:hover,.back:focus-visible { border-color:#e6bc83; }
-    header { text-align:center; padding:49px 0 36px; }
-    .eyebrow,.chapter,.status,.foot,.number { font-family:Arial,sans-serif;letter-spacing:.19em;font-weight:700;font-size:11px; }
-    .eyebrow { color:#d6aa76; }
-    h1 { font-size:clamp(39px,6vw,74px);font-weight:400;line-height:1.05;letter-spacing:.07em;margin:15px 0 16px;text-shadow:0 3px 20px #000; }
-    h1 em { font-style:normal;color:#edc38a; }
-    header p { max-width:570px;margin:0 auto;color:#bcb3a9;font:15px/1.7 Arial,sans-serif; }
-    .map-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px; }
-    .map { position:relative;min-height:390px;border:1px solid #82674470;background:#151316;overflow:hidden;display:flex;flex-direction:column;isolation:isolate; }
-    .art { position:absolute;inset:0;z-index:-2;transition:transform .4s; }
-    .map:hover .art { transform:scale(1.035); }
-    .art:after { content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,8,10,.07) 5%,rgba(7,7,9,.53) 43%,rgba(7,7,9,.98) 100%); }
-    .threshold { background:radial-gradient(ellipse at 50% 24%,#e4c48c99,transparent 28%),linear-gradient(140deg,#4f4541 5%,#16181b 52%,#743322 100%); }
-    .threshold:before { content:'';position:absolute;left:29%;top:12%;width:42%;height:62%;border:16px solid #a19a89;border-bottom:0;border-radius:48% 48% 0 0;box-shadow:0 0 70px #c69f6c77,inset 0 0 52px #ddab6866;transform:perspective(300px) rotateX(5deg); }
-    .wastes { background:radial-gradient(circle at 75% 30%,#c05b2f 0%,transparent 28%),repeating-linear-gradient(155deg,#5a2926 0 12px,#391e22 12px 26px,#1b171b 26px 39px); }
-    .wastes:before {content:'';position:absolute;left:-10%;right:-10%;bottom:18%;height:35%;background:#1a1214;clip-path:polygon(0 70%,12% 24%,20% 57%,35% 13%,48% 70%,60% 27%,72% 64%,88% 8%,100% 65%,100% 100%,0 100%);}
-    .bastion { background:radial-gradient(circle at 50% 14%,#fff5c78c,transparent 33%),linear-gradient(140deg,#b9b6aa,#6d777f 43%,#292d39); }
-    .bastion:before {content:'';position:absolute;left:25%;top:13%;width:50%;height:63%;border:16px double #ebe6d7;box-shadow:0 0 50px #ece1bd70;clip-path:polygon(50% 0,100% 27%,100% 100%,0 100%,0 27%);}
-    .cathedral { background:radial-gradient(ellipse at 50% 16%,#825f9e9a,transparent 42%),linear-gradient(125deg,#24232d,#14131e 65%,#42323b); }
-    .cathedral:before {content:'';position:absolute;left:28%;top:8%;height:70%;width:44%;border:12px solid #777181;border-radius:50% 50% 0 0;box-shadow:inset 0 0 60px #bb7dab77,0 0 40px #9f7d9966;}
-    .map-content { margin-top:auto;padding:32px 28px 27px; }
-    .map-top {display:flex;align-items:center;justify-content:space-between;padding:21px 24px;gap:12px;}
-    .number { color:#f0d4a6; }
-    .status { color:#ded1b7;background:#0c0c0ddd;border:1px solid #bda47d6b;padding:10px 12px;display:inline-flex;align-items:center;gap:8px; }
-    .locked .status {color:#d0c4c1;border-color:#8177817d;}
-    .chapter {color:#e3b580;}
-    h2 {font-size:clamp(27px,3vw,39px);font-weight:400;margin:10px 0;letter-spacing:.04em;}
-    .description { color:#d0c7bd;font:14px/1.65 Arial,sans-serif;max-width:440px;margin:0 0 23px;}
-    .action {display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:13px 20px;background:#e7c18a;color:#211914;font:700 12px Arial,sans-serif;letter-spacing:.13em;text-decoration:none;border:1px solid #e7c18a; }
-    .action:hover,.action:focus-visible {background:#f6d6a7;}
-    .locked .action {background:#242127;color:#c5b9b1;border-color:#716568;cursor:not-allowed;}
-    .locked .art {filter:saturate(.55) brightness(.7);}
-    .lock-symbol {width:17px;height:17px;vertical-align:middle;}
-    .foot {text-align:center;margin:37px auto 0;color:#b5a498;line-height:1.8;font-size:10px;}
-    @media(max-width:740px){.map-grid{grid-template-columns:1fr}.map{min-height:350px}.wrap{padding-top:19px}header{padding-top:37px}.map-content{padding:26px 22px 23px}}
-    @media(prefers-reduced-motion:reduce){.art{transition:none}}
-  
-/* Organic realm tiles and navigation in the same visual system. */
-.top{border:0;position:relative}.top:after{content:"";position:absolute;bottom:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,#d4ad7566,transparent)}
-.back,.action{border-radius:999px}
-.map{border-radius:36px 28px 39px 31px / 30px 40px 30px 38px;background:#191417;border:1px solid #b18e655e;box-shadow:0 15px 32px #0007}
-.art{border-radius:inherit}
-.status{border-radius:999px;border-color:#bd9e7580}
-.action{background:linear-gradient(#f0d4a5,#bf945e);font-family:Georgia,serif;transition:filter .2s}
-.action:hover{filter:brightness(1.12)}
-.locked .action{background:#292122a8;border-color:#826a6180}
-.map-content{background:linear-gradient(0deg,#0e0a0cea,transparent);border-radius:inherit}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#171813">
+<meta name="description" content="Explore the fractured world of Sundered Gate. Choose an unlocked realm on the illustrated world map.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/tome.css">
+<title>Sundered Gate — Atlas of the Broken Realms</title>
+<style>
+body.atlas-page{background:#10120e;color:#e9d7ac}
+.atlas-layout{width:min(1550px,96vw);margin:auto;padding:22px 0 50px}
+.atlas-intro{text-align:center;padding:16px 12px 20px}
+.atlas-intro h1{font:400 clamp(34px,5vw,64px)/1.04 Georgia,serif;letter-spacing:.03em;margin:7px auto 8px;text-shadow:0 4px 18px #090909}
+.atlas-intro p{margin:0 auto;max-width:650px;font:italic 17px/1.6 Georgia,serif;color:#cbb99b}
+.atlas-scroll{position:relative;overflow-x:auto;overflow-y:hidden;scrollbar-color:#9b815a #171b19;scrollbar-width:thin;border:3px ridge #927952;box-shadow:0 24px 75px #000d,0 0 0 7px #0c0f0d}
+.atlas-canvas{position:relative;min-width:900px;aspect-ratio:1400/820;background:#1b2929 url('/realm-atlas.svg') center/100% 100% no-repeat;isolation:isolate;overflow:hidden}
+.atlas-canvas:after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;box-shadow:inset 0 0 38px 10px #0a1112,inset 0 0 0 1px #d9c19a38}
+.realm-marker{appearance:none;position:absolute;z-index:2;transform:translate(-50%,-50%);min-width:145px;max-width:265px;border:0;background:none;color:#f1e3c7;cursor:pointer;text-align:center;padding:14px 10px;line-height:1.15;text-shadow:0 3px 3px #070808,0 1px 12px #060707,-2px 0 8px #070808;font-family:Georgia,serif;transition:filter .18s,transform .18s}
+.realm-marker:hover,.realm-marker:focus-visible,.realm-marker[aria-pressed="true"]{filter:brightness(1.25);transform:translate(-50%,-50%) scale(1.07)}
+.realm-marker:focus-visible{outline:2px solid #e8cb97;outline-offset:1px}
+.realm-marker strong{display:block;font-weight:400;font-size:clamp(18px,2.05vw,32px);font-style:italic;letter-spacing:.015em}
+.realm-marker .place-emblem{display:block;font-size:21px;color:#d7b57f;margin-bottom:3px}
+.realm-marker .place-status{display:inline-block;font:600 10px/1.4 Georgia,serif;color:#ded2b3;letter-spacing:.12em;margin-top:7px;background:#121816ad;padding:2px 9px;border-top:1px solid #ab96686b;border-bottom:1px solid #ab96686b}
+.realm-marker.locked{color:#c9c0ab}
+.realm-marker.locked .place-emblem{color:#a9a398;font-size:19px}
+.realm-marker.locked .place-status{color:#b8b2a3}
+.realm-marker.current .place-emblem{color:#f7cb80;text-shadow:0 0 18px #efac60,0 1px 4px #050505}
+.realm-marker.current .place-status{color:#ffdfa1}
+.realm-marker:before{content:"";position:absolute;top:0;left:50%;width:3px;height:3px;border-radius:50%;background:#f0cd88;box-shadow:0 0 0 5px #ad83572e,0 0 22px 7px #bc88583d}
+.realm-marker.locked:before{background:#a39e84;box-shadow:0 0 0 5px #77746733}
+.r-threshold{left:49%;top:67%}.r-ashen{left:79%;top:63%}.r-gilded{left:73%;top:18%}.r-hollow{left:29.5%;top:79%}
+.atlas-compass{position:absolute;right:3%;bottom:5%;z-index:1;color:#d5c7a8;font-size:24px;text-shadow:0 1px 5px #000}
+.atlas-footer{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:11px 3px 0;font:italic 13px Georgia,serif;color:#b6a58b}
+.atlas-details{position:relative;margin:23px auto 12px;max-width:850px;padding:18px 30px 22px;text-align:center;border-top:1px solid #ac8f60;border-bottom:1px solid #9a7d52;background:radial-gradient(ellipse at center,#47332170,#1815101b 70%)}
+.atlas-details:before,.atlas-details:after{content:"✧";position:absolute;top:-12px;color:#d8b880;font-size:20px}.atlas-details:before{left:10%}.atlas-details:after{right:10%}
+.atlas-details h2{font:400 clamp(27px,3vw,40px) Georgia,serif;margin:5px 0 9px;color:#ecd2a3}
+.atlas-details p{font:italic 16px/1.5 Georgia,serif;color:#c6b7a0;margin:0 auto 16px;max-width:630px}
+.atlas-detail-meta{font:12px Georgia,serif;letter-spacing:.15em;color:#c5a979}
+.atlas-actions{display:flex;align-items:center;justify-content:center;gap:20px;flex-wrap:wrap}
+.atlas-actions a,.atlas-actions span{min-width:205px;display:inline-block}
+.chapter-index{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 22px;margin-top:22px}
+.chapter-index button{background:none;border:0;border-bottom:1px solid transparent;color:#b3a188;font:italic 15px Georgia,serif;padding:8px;cursor:pointer}
+.chapter-index button:hover,.chapter-index button[aria-pressed="true"]{color:#f5d6a5;border-bottom-color:#ba9a6e}
+.atlas-note{font:italic 13px Georgia,serif;color:#afa38f;text-align:center;margin:17px auto}
+@media(max-width:750px){
+ .atlas-layout{width:100%;padding:12px 10px 32px}
+ .atlas-intro{padding:11px 4px 17px}.atlas-intro h1{font-size:35px}.atlas-intro p{font-size:14px}
+ .atlas-canvas{min-width:860px}
+ .atlas-scroll{border-width:2px}
+ .realm-marker strong{font-size:25px}.realm-marker{min-width:165px}
+ .atlas-footer{font-size:12px}
+ .atlas-details{padding:19px 13px}.atlas-details p{font-size:14px}
+ .atlas-actions a{width:min(100%,310px)}
+}
+@media(prefers-reduced-motion:reduce){.realm-marker{transition:none}}
 </style>
 </head>
-<body>
-  <main class="wrap">
-    <div class="top"><a href="/" class="brand">✦ &nbsp; SUNDERED GATE</a><a class="back" href="/classes.html">← CHOOSE CLASS</a></div>
-    <header>
-      <div class="eyebrow">✦ &nbsp; THE PATH OF THE EXILE &nbsp; ✦</div>
-      <h1>CHOOSE YOUR <em>REALM</em></h1>
-      <p>Every world beyond the Gate holds a different trial. Begin at the broken threshold. More battlegrounds will open as the game evolves.</p>
-    </header>
-    <section class="map-grid" aria-label="Choose a map">
-      <article class="map">
-        <div class="art threshold" aria-hidden="true"></div>
-        <div class="map-top"><span class="number">01 / 04</span><span class="status">✦ AVAILABLE</span></div>
-        <div class="map-content">
-          <div class="chapter">CHAPTER I · THE FIRST BREACH</div>
-          <h2>The Broken Threshold</h2>
-          <p class="description">Where marble meets ash and the two realms bleed together. Your first battle for survival begins here.</p>
-          <a class="action" href="/play.html?map=broken-threshold" aria-label="Play The Broken Threshold">ENTER THE THRESHOLD ↗</a>
-        </div>
-      </article>
-      <article class="map locked">
-        <div class="art wastes" aria-hidden="true"></div>
-        <div class="map-top"><span class="number">02 / 04</span><span class="status"><svg class="lock-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> LOCKED</span></div>
-        <div class="map-content"><div class="chapter">CHAPTER II · THE INFERNAL FRONTIER</div><h2>The Ashen Wastes</h2><p class="description">A scorched frontier of buried kingdoms and restless demons. This realm is not yet unlocked.</p><button class="action" type="button" disabled>🔒 UNLOCK COMING SOON</button></div>
-      </article>
-      <article class="map locked">
-        <div class="art bastion" aria-hidden="true"></div>
-        <div class="map-top"><span class="number">03 / 04</span><span class="status"><svg class="lock-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> LOCKED</span></div>
-        <div class="map-content"><div class="chapter">CHAPTER III · THE CELESTIAL ORDER</div><h2>The Gilded Bastion</h2><p class="description">White-gold ramparts and merciless judgment await among the sentinels of Heaven.</p><button class="action" type="button" disabled>🔒 UNLOCK COMING SOON</button></div>
-      </article>
-      <article class="map locked">
-        <div class="art cathedral" aria-hidden="true"></div>
-        <div class="map-top"><span class="number">04 / 04</span><span class="status"><svg class="lock-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> LOCKED</span></div>
-        <div class="map-content"><div class="chapter">CHAPTER IV · THE FORGOTTEN SANCTUM</div><h2>The Hollow Cathedral</h2><p class="description">A forsaken sanctuary where the remnants of both armies have lost their purpose.</p><button class="action" type="button" disabled>🔒 UNLOCK COMING SOON</button></div>
-      </article>
-    </section>
-    <p class="foot">ONE REALM PLAYABLE IN THIS BUILD · FUTURE MAPS AND PROGRESSION IN DEVELOPMENT<br>PLAY IN YOUR BROWSER · NO DOWNLOAD REQUIRED</p>
-  </main>
+<body class="atlas-page">
+<div class="atlas-layout">
+<nav class="tome-top" aria-label="Realm navigation"><a href="/" class="tome-wordmark">✦ Sundered Gate</a><a href="/classes.html" class="tome-back">← Return to the Exiles</a></nav>
+<header class="atlas-intro">
+ <span class="tome-eyebrow">THE CARTOGRAPHER'S RECORD · VOLUME I</span>
+ <h1>Atlas of the Broken Realms</h1>
+ <p>From the gilded heights to the fields of ash, the Gate has sundered a once-unbroken world.</p>
+</header>
+<main>
+ <div class="atlas-scroll" id="atlasScroll" aria-label="Scrollable illustrated world map with four realm locations" tabindex="0">
+  <div class="atlas-canvas">
+   <button type="button" class="realm-marker current r-threshold" data-realm="threshold" aria-pressed="true" aria-label="The Broken Threshold, playable realm">
+     <span class="place-emblem" aria-hidden="true">✧</span><strong>The Broken<br>Threshold</strong><span class="place-status">I · THE FIRST BREACH</span>
+   </button>
+   <button type="button" class="realm-marker locked r-ashen" data-realm="ashen" aria-pressed="false" aria-label="The Ashen Wastes, locked">
+     <span class="place-emblem" aria-hidden="true">♜</span><strong>The Ashen<br>Wastes</strong><span class="place-status">II · SEALED</span>
+   </button>
+   <button type="button" class="realm-marker locked r-gilded" data-realm="gilded" aria-pressed="false" aria-label="The Gilded Bastion, locked">
+     <span class="place-emblem" aria-hidden="true">♜</span><strong>The Gilded<br>Bastion</strong><span class="place-status">III · SEALED</span>
+   </button>
+   <button type="button" class="realm-marker locked r-hollow" data-realm="hollow" aria-pressed="false" aria-label="The Hollow Cathedral, locked">
+     <span class="place-emblem" aria-hidden="true">♜</span><strong>The Hollow<br>Cathedral</strong><span class="place-status">IV · SEALED</span>
+   </button>
+   <div class="atlas-compass" aria-hidden="true">✦ N</div>
+  </div>
+ </div>
+ <div class="atlas-footer"><span>✧ The known world, as it survived the Sundering</span><span>Drag sideways to explore on smaller screens</span></div>
+ <section class="atlas-details" aria-live="polite" aria-labelledby="realmName">
+  <span class="atlas-detail-meta" id="realmChapter">CHAPTER I · THE FIRST BREACH</span>
+  <h2 id="realmName">The Broken Threshold</h2>
+  <p id="realmDescription">Where cracked marble meets ash. Here the Exile takes their first stand against Heaven and Hell.</p>
+  <div class="atlas-actions" id="realmAction"><a class="tome-action" href="/play.html?map=broken-threshold">Enter the Threshold <span aria-hidden="true">✦</span></a></div>
+ </section>
+ <nav class="chapter-index" aria-label="Realm index">
+  <button data-realm="threshold" type="button" aria-pressed="true">I. The Broken Threshold</button>
+  <button data-realm="ashen" type="button" aria-pressed="false">II. The Ashen Wastes</button>
+  <button data-realm="gilded" type="button" aria-pressed="false">III. The Gilded Bastion</button>
+  <button data-realm="hollow" type="button" aria-pressed="false">IV. The Hollow Cathedral</button>
+ </nav>
+ <p class="atlas-note">Only the first realm can be entered in this build. The others are shown for future journeys.</p>
+</main>
+</div>
+<script>
+const realms={
+ threshold:{title:'The Broken Threshold',chapter:'CHAPTER I · THE FIRST BREACH',description:'Where cracked marble meets ash. Here the Exile takes their first stand against Heaven and Hell.',playable:true},
+ ashen:{title:'The Ashen Wastes',chapter:'CHAPTER II · THE INFERNAL FRONTIER',description:'A scorched frontier of fallen kingdoms, ruined fortresses, and restless infernal armies.',playable:false},
+ gilded:{title:'The Gilded Bastion',chapter:'CHAPTER III · THE CELESTIAL ORDER',description:'Cold white-gold walls and stern celestial sentinels keep watch over this lofty stronghold.',playable:false},
+ hollow:{title:'The Hollow Cathedral',chapter:'CHAPTER IV · THE FORGOTTEN SANCTUM',description:'An abandoned sanctuary where echoes of the Sundering still haunt the old stone.',playable:false}
+};
+const action=document.getElementById('realmAction');
+function selectRealm(id){
+ const realm=realms[id];if(!realm)return;
+ document.getElementById('realmChapter').textContent=realm.chapter;
+ document.getElementById('realmName').textContent=realm.title;
+ document.getElementById('realmDescription').textContent=realm.description;
+ action.replaceChildren();
+ if(realm.playable){
+  const link=document.createElement('a');link.href='/play.html?map=broken-threshold';
+  link.className='tome-action';link.textContent='Enter the Threshold ✦';action.append(link);
+ }else{
+  const text=document.createElement('span');text.className='tome-sealed';text.textContent='♜  This realm remains sealed';action.append(text);
+ }
+ document.querySelectorAll('[data-realm]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.realm===id)));
+}
+document.querySelectorAll('[data-realm]').forEach(button=>button.addEventListener('click',()=>selectRealm(button.dataset.realm)));
+const atlas=document.getElementById('atlasScroll');
+function centerStartingRealm(){if(atlas.scrollWidth>atlas.clientWidth){const marker=atlas.querySelector('.r-threshold');atlas.scrollLeft=marker.offsetLeft-atlas.clientWidth/2;}}
+window.addEventListener('load',centerStartingRealm,{once:true});
+</script>
 </body>
 </html>
