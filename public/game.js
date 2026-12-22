@@ -1,5 +1,7 @@
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js';
+import { drawArenaBackdrop, drawArenaForeground } from './arena-art.js';
+import { drawEnemy } from './enemy-art.js';
 // Gameplay rules, name, weapon graphics, and enemies can be swapped as the theme evolves.
 const $ = id => document.getElementById(id);
 const canvas = $('gameCanvas');
@@ -30,7 +32,7 @@ function resetGame() {
   game = {
     time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
     player:{x:0,y:0,r:15,speed:220,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,hurtTimer:0},
-    enemies:[], bullets:[], drops:[], particles:[],
+    enemies:[], bullets:[], drops:[], particles:[], floaters:[],
     attackCooldown:.65, damage:55, projectilesPerShot:1, pierce:0, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,attackVisual:0,skillCooldown:0,skillVisual:0,
     attackState:null,skillState:null,modeIsOver:false,
@@ -184,6 +186,7 @@ function spawnEnemy(boss=false) {
   const hp=boss ? 680+game.time*4.1 : elite ? 115+game.time*.55 : 43+game.time*.20;
   game.enemies.push({x:p.x+Math.cos(angle)*distance,y:p.y+Math.sin(angle)*distance,
     r:boss?36:elite?21:random(11,16),speed:boss?44:elite?65:random(65,88)+Math.min(80,game.time*.12),
+    kind:boss?'boss':Math.random()<.28?'celestial':'infernal',
     hp,maxHp:hp,boss,elite,spin:random(0,Math.PI*2),flash:0,contact:0 });
 }
 function newParticle(x,y,color,n=5,size=3) {
@@ -209,6 +212,7 @@ function resolveCleave(angle){
     const relative=Math.atan2(Math.sin(bearing-angle),Math.cos(bearing-angle));
     if(Math.abs(relative)>half+Math.asin(Math.min(1,e.r/Math.max(distance,1))))continue;
     e.hp-=g.damage;e.flash=.12;
+    damageNumber(e,g.damage);
     e.x+=Math.cos(angle)*16;e.y+=Math.sin(angle)*16;
     newParticle(e.x,e.y,'#f2b56d',5,4);
     if(e.hp<=0)killEnemy(e);
@@ -231,6 +235,7 @@ function resolveWhirlwind(){
     if(distance>135+e.r)continue;
     const angle=Math.atan2(e.y-p.y,e.x-p.x);
     e.hp-=g.damage*2.2;e.flash=.2;
+    damageNumber(e,g.damage*2.2,true);
     e.x+=Math.cos(angle)*42;e.y+=Math.sin(angle)*42;
     newParticle(e.x,e.y,'#f4ba68',9,5);
     if(e.hp<=0)killEnemy(e);
@@ -254,6 +259,11 @@ function dropLoot(enemy) {
   const xp=enemy.boss?15:enemy.elite?4:Math.random()<.25?2:1;
   game.drops.push({x:enemy.x,y:enemy.y,r:enemy.boss?10:7,type:'xp',value:xp,bob:random(0,6)});
   if((enemy.elite||enemy.boss)&&Math.random()<.7)game.drops.push({x:enemy.x+19,y:enemy.y-16,r:9,type:'heal',value:enemy.boss?35:14,bob:random(0,6)});
+}
+function damageNumber(e,amount,critical=false){
+  const g=game;
+  if(g.floaters.length>80)g.floaters.shift();
+  g.floaters.push({x:e.x+random(-8,8),y:e.y-e.r-8,amount:Math.round(amount),life:.7,maxLife:.7,critical});
 }
 function killEnemy(enemy) {
   enemy.hp=0;game.kills++;
@@ -320,6 +330,8 @@ function tickGame(dt) {
   g.drops=g.drops.filter(d=>!d.collected);
   for(const particle of g.particles){particle.x+=particle.vx*dt;particle.y+=particle.vy*dt;particle.life-=dt;particle.vx*=.97;particle.vy*=.97;}
   g.particles=g.particles.filter(p=>p.life>0).slice(-500);
+  for(const f of g.floaters){f.y-=dt*27;f.life-=dt;}
+  g.floaters=g.floaters.filter(f=>f.life>0);
   if(p.hp<=0){updateHud();endRun();return;}
   if(g.xp>=g.xpRequired){g.xp-=g.xpRequired;g.level++;g.xpRequired=Math.ceil(8+g.level*5.5);triggerUpgrade();}
   g.lastUiRefresh+=dt;
@@ -361,37 +373,9 @@ function renderGame(timestamp){
   resizeCanvas();
   const w=viewWidth,h=viewHeight;
   const cx=w/2,cy=h/2;
-  ctx.fillStyle='#171410';ctx.fillRect(0,0,w,h);
   const player=game?.player||{x:0,y:0};
-  const sx=-player.x%55,sy=-player.y%55;
-  ctx.beginPath();ctx.strokeStyle='#ae95721c';ctx.lineWidth=1;
-  for(let x=sx-55;x<w+55;x+=55){ctx.moveTo(x,0);ctx.lineTo(x,h);}
-  for(let y=sy-55;y<h+55;y+=55){ctx.moveTo(0,y);ctx.lineTo(w,y);}ctx.stroke();
-  // Grounded broken-marble texture: tile luminance is deterministic in world coordinates.
-  for(let y=sy-55;y<h+55;y+=55){
-    for(let x=sx-55;x<w+55;x+=55){
-      const tx=Math.round((x+player.x)/55),ty=Math.round((y+player.y)/55);
-      const grain=Math.abs((tx*73856093 ^ ty*19349663)>>>0)%7;
-      ctx.fillStyle=['#2d2922','#29261f','#29241e','#302920','#29251f','#24221d','#2b2721'][grain];
-      ctx.globalAlpha=.27;ctx.fillRect(x+1,y+1,53,53);ctx.globalAlpha=1;
-      if(grain===0 || grain===5){
-        ctx.beginPath();ctx.strokeStyle=grain===0?'#a254342c':'#8e79622c';ctx.lineWidth=1;
-        ctx.moveTo(x+7,y+2);ctx.lineTo(x+21,y+17);ctx.lineTo(x+15,y+33);ctx.lineTo(x+43,y+53);ctx.stroke();
-      }
-    }
-  }
-  const largeOffsetX=-player.x%275,largeOffsetY=-player.y%275;
-  ctx.beginPath();ctx.strokeStyle='#c19f7017';
-  for(let x=largeOffsetX-275;x<w+275;x+=275){ctx.moveTo(x,0);ctx.lineTo(x,h);}
-  for(let y=largeOffsetY-275;y<h+275;y+=275){ctx.moveTo(0,y);ctx.lineTo(w,y);}ctx.stroke();
   const time=timestamp/1000;
-  for(let i=0;i<38;i++){
-    const a=(i*73.13+17-player.x*.025)%w;
-    const b=(i*137.73+27-player.y*.025)%h;
-    const x=(a+w)%w,y=(b+h)%h;
-    ctx.fillStyle=`rgba(197,155,94,${.10+.13*Math.sin(time*.8+i)**2})`;
-    ctx.fillRect(x,y,i%5===0?2:1,i%5===0?2:1);
-  }
+  drawArenaBackdrop(ctx,{w,h},player,time);
   if(!game)return;
   ctx.save();
   const shake=game.screenShake;
@@ -415,23 +399,23 @@ function renderGame(timestamp){
     ctx.fillStyle='#f1dbc0';ctx.beginPath();ctx.arc(bullet.x,bullet.y,3.5,0,Math.PI*2);ctx.fill();ctx.restore();
   }
   for(const e of game.enemies){
-    if(e.x<minX||e.x>maxX||e.y<minY||e.y>maxY)continue;
-    ctx.save();ctx.translate(e.x,e.y);ctx.rotate(e.spin);
-    ctx.shadowBlur=e.boss?23:e.elite?13:7;ctx.shadowColor=e.boss?'#9b3127':e.elite?'#c18a50':'#8e3829';
-    ctx.fillStyle=e.flash>0?'#ffffff':e.boss?'#692920':e.elite?'#8e6645':'#60362d';
-    ctx.strokeStyle=e.boss?'#ba5c49':e.elite?'#c6a16a':'#9b5444';ctx.lineWidth=e.boss?3:2;
-    poly(0,0,e.r,e.boss?8:e.elite?6:5,0);ctx.fill();ctx.stroke();
-    ctx.fillStyle=e.boss?'#ef9f82':'#dbb4a0';ctx.shadowBlur=0;
-    ctx.beginPath();ctx.arc(0,0,e.r*.37,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#34251c';ctx.beginPath();ctx.arc(0,0,e.r*.16,0,Math.PI*2);ctx.fill();ctx.restore();
-    if(e.boss||e.elite){ctx.fillStyle='#20130f';ctx.fillRect(e.x-e.r,e.y-e.r-11,e.r*2,4);ctx.fillStyle=e.boss?'#b44837':'#c7a066';ctx.fillRect(e.x-e.r,e.y-e.r-11,2*e.r*(e.hp/e.maxHp),4);}
+    if(e.x<minX-25||e.x>maxX+25||e.y<minY-25||e.y>maxY+25)continue;
+    drawEnemy(ctx,e,time);
   }
   for(const particle of game.particles){
     ctx.globalAlpha=Math.max(0,particle.life/particle.maxLife);
     ctx.fillStyle=particle.color;ctx.fillRect(particle.x,particle.y,particle.size,particle.size);
   }ctx.globalAlpha=1;
   drawWarrior(ctx,game.player,game,warriorImage,time);
+  for(const f of game.floaters){
+    if(f.x<minX||f.x>maxX||f.y<minY||f.y>maxY)continue;
+    ctx.save();ctx.globalAlpha=Math.min(1,f.life/.24);
+    ctx.textAlign='center';ctx.font=(f.critical?'bold 21px':'bold 15px')+' system-ui, sans-serif';
+    ctx.strokeStyle='#1b1010';ctx.lineWidth=3.5;ctx.strokeText(f.amount,f.x,f.y);
+    ctx.fillStyle=f.critical?'#ffe0a0':'#f3cb94';ctx.fillText(f.amount,f.x,f.y);ctx.restore();
+  }
   ctx.restore();
+  drawArenaForeground(ctx,w,h,time);
   const vignette=ctx.createRadialGradient(cx,cy,Math.min(w,h)*.14,cx,cy,Math.max(w,h)*.82);
   vignette.addColorStop(0,'#00000000');vignette.addColorStop(1,'#030201ad');ctx.fillStyle=vignette;ctx.fillRect(0,0,w,h);
 }
