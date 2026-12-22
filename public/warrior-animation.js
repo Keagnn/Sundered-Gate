@@ -57,21 +57,24 @@ function sprite(dir,name,frame){
  rect(a-4,y,8,11,ink);rect(a-3,y+1,6,8,dark);rect(a-3,y+1,3,6,steel);
  rect(a-4,y-3,8,5,ink);rect(a-3,y-2,6,3,light);rect(a-2,y+8,4,2,gold);
  }
- // Cosmetic sword: a fixed blade attached to the same articulated hand in every pose.
- // The existing arm motion carries it; no separate weapon animation or hitbox.
+ // Pixel-aligned sword, using the same hard edges and palette as the armor.
  {
    const k=1,a=side?22+k*4:24+k*10;
    const y=20+(run?k*Math.round(step/2):0)-(attack||skill?k*strike:0);
-   const hx=a,hy=y+9;
-   // Point down and outward, with a simple steel blade and bronze crossguard.
-   x.save();x.translate(hx,hy);
-   x.rotate(-.65);
-   rect(-2,-3,4,6,ink);rect(-1,-3,2,5,gold);
-   rect(-5,2,10,3,ink);rect(-4,2,8,1,gold);
-   poly([[-3,5],[3,5],[3,16],[0,20],[-3,16]],ink);
-   poly([[-2,5],[2,5],[2,15],[0,18],[-2,15]],steel);
-   rect(-1,5,1,11,light);
-   x.restore();
+   const hx=a+1,hy=y+8;
+   // Integer coordinates only: no rotated or antialiased weapon geometry.
+   rect(hx-1,hy-2,4,7,ink);
+   rect(hx,hy-1,2,4,shade);
+   rect(hx-3,hy+3,8,4,ink);
+   rect(hx-2,hy+4,6,2,gold);
+   rect(hx,hy+7,5,10,ink);
+   rect(hx+1,hy+7,3,9,steel);
+   rect(hx+1,hy+7,1,8,light);
+   rect(hx+1,hy+17,3,2,ink);
+   rect(hx+2,hy+17,1,1,steel);
+   // Glove overlaps the grip so the weapon reads as held, not floating.
+   rect(hx-2,hy-2,4,4,ink);
+   rect(hx-1,hy-1,3,2,steel);
  }
  // Helmet is always upright and drawn last, including the rear view.
  rect(19,5,10,2,ink);rect(17,7,14,10,ink);rect(19,17,10,3,ink);
