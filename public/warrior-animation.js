@@ -17,8 +17,8 @@ export function warriorPose(p,g){
 function sprite(dir,name,frame){
  const key=dir+':'+name+':'+frame;
  if(cache.has(key))return cache.get(key);
- const c=document.createElement('canvas');c.width=64;c.height=64;
- const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.translate(8,8);
+ const c=document.createElement('canvas');c.width=112;c.height=112;
+ const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.translate(32,32);
  const t=frame/(counts[name]-(name==='idle'||name==='run'?0:1));
  const wave=Math.sin(t*TAU),run=name==='run',attack=name==='attack',skill=name==='skill';
  const back=dir===3,side=dir===0||dir===2;
@@ -38,45 +38,7 @@ function sprite(dir,name,frame){
  function cape(){poly([[15,16],[31,16],[34+sway,36],[27+sway,34],[23+sway,38],[12+sway,35]],ink);
  poly([[17,18],[29,18],[32+sway,34],[25+sway,32],[22+sway,36],[14+sway,33]],red);
  poly([[19,19],[22,20],[19+sway,33],[15+sway,33]],shade);}
- // Fixed back-mounted sword, pixel aligned in every direction.
- function backSword(){
-   const px=side?14:16,py=2;
-   const pixels=[
-     "ogo...............",
-     "oggo..............",
-     ".oggo.............",
-     "..oggo............",
-     "...oggo...........",
-     "..ooogoo..........",
-     ".oggoosoo.........",
-     "..ooosLsoo........",
-     "....oosLsoo.......",
-     ".....oosLsoo......",
-     "......oosLsoo.....",
-     ".......oosLsoo....",
-     "........oosLsoo...",
-     ".........oosLsoo..",
-     "..........oosLsoo.",
-     "...........oosLsoo",
-     "............oosLso",
-     ".............oosso",
-     "..............ooso",
-     "...............ooo",
-     "................oo"
-   ];
-   const colors={o:ink,g:gold,s:steel,L:light};
-   for(let row=0;row<pixels.length;row++)for(let col=0;col<pixels[row].length;col++){
-     const color=colors[pixels[row][col]];
-     if(color)rect(px+col,py+row,1,1,color);
-   }
-   // Extend the blade down the back with the same stepped steel edge.
-   for(let i=0;i<10;i++){
-     const xx=px+16+Math.floor(i/2),yy=py+19+i;
-     rect(xx,yy,5,1,ink);rect(xx+1,yy,3,1,steel);rect(xx+1,yy,1,1,light);
-   }
-   rect(px+21,py+29,3,1,ink);rect(px+22,py+30,1,1,ink);
- }
- if(!back){backSword();cape();}
+ if(!back)cape();
  for(const k of [-1,1]){
  const a=side?20+k*3:24+k*5;
  const y=30+k*step;
@@ -88,13 +50,51 @@ function sprite(dir,name,frame){
  rect(side?19:16,17,side?11:16,13,steel);
  rect(side?20:17,19,side?9:14,10,dark);
  rect(side?19:16,28,side?11:16,3,gold);
- if(back){cape();backSword();}
+ if(back)cape();
+ // Weapon and gauntlet share a single articulated grip. Rasterize the blade
+ // by sampling pixel centers, keeping the same hard pixel edges as the armor.
+ const swing=attack||skill;
+ const progress=swing?(t<.18?-.95-.5*t/.18:t<.52?-1.45+2.85*(t-.18)/.34:1.4*(1-(t-.52)/.48)):0;
+ const base=side?-.52:back?-1.12:.9;
+ const angle=base+progress;
+ const shoulderX=side?26:34,shoulderY=19;
+ const handX=swing?Math.round(shoulderX+Math.cos(angle)*10):shoulderX;
+ const handY=swing?Math.round(shoulderY+Math.sin(angle)*10):29+(run?Math.round(step/2):0);
+ function sword(){
+   const ux=Math.cos(angle),uy=Math.sin(angle),vx=-uy,vy=ux;
+   for(let yy=handY-34;yy<=handY+34;yy++)for(let xx=handX-34;xx<=handX+34;xx++){
+     const dx=xx+.5-handX,dy=yy+.5-handY;
+     const along=dx*ux+dy*uy,across=dx*vx+dy*vy,abs=Math.abs(across);
+     let color=null;
+     if(along>=-7&&along<4&&abs<2.4)color=abs>1.3?ink:shade;
+     if(along>=-8&&along<-5&&abs<3)color=abs>2?ink:gold;
+     if(along>=3&&along<7&&abs<7)color=along<4||along>6||abs>5.7?ink:gold;
+     if(along>=7&&along<32){
+       const half=along<26?4.5:4.5*(32-along)/6;
+       if(abs<half)color=abs>half-1.1||along<8?ink:across<-.7?light:across>1.5?dark:steel;
+     }
+     if(color)rect(xx,yy,1,1,color);
+   }
+ }
+ if(back)sword();
  for(const k of [-1,1]){
  const a=side?22+k*4:24+k*10;
  const y=20+(run?k*Math.round(step/2):0)-(attack||skill?k*strike:0);
+ if(k===1){
+   // Shoulder, forearm and glove move together through the swing.
+   const ax=handX-shoulderX,ay=handY-shoulderY;
+   for(let j=0;j<=10;j++){
+     const xx=Math.round(shoulderX+ax*j/10),yy=Math.round(shoulderY+ay*j/10);
+     rect(xx-3,yy-3,7,7,ink);rect(xx-2,yy-2,5,5,dark);rect(xx-2,yy-2,2,4,steel);
+   }
+   rect(shoulderX-4,shoulderY-3,8,5,ink);rect(shoulderX-3,shoulderY-2,6,3,light);
+ }else{
  rect(a-4,y,8,11,ink);rect(a-3,y+1,6,8,dark);rect(a-3,y+1,3,6,steel);
  rect(a-4,y-3,8,5,ink);rect(a-3,y-2,6,3,light);rect(a-2,y+8,4,2,gold);
  }
+ }
+ if(!back)sword();
+ rect(handX-2,handY-2,5,5,ink);rect(handX-1,handY-1,3,3,steel);
  // Helmet is always upright and drawn last, including the rear view.
  rect(19,5,10,2,ink);rect(17,7,14,10,ink);rect(19,17,10,3,ink);
  rect(19,7,10,10,steel);rect(18,9,12,6,steel);rect(20,7,7,2,light);
@@ -114,7 +114,7 @@ export function drawWarrior(ctx,p,g,image,time){
  ctx.fillStyle='#08060988';ctx.beginPath();ctx.ellipse(0,9,17,7,0,0,TAU);ctx.fill();
  ctx.globalAlpha=p.invulnerable>0&&Math.sin(time*32)>0?.55:1;
  ctx.imageSmoothingEnabled=false;
- ctx.drawImage(sprite(dir,pose.name,frame),-40-80/6,-61-80/6,80*4/3,80*4/3);
+ ctx.drawImage(sprite(dir,pose.name,frame),-40-32*80/48,-61-32*80/48,112*80/48,112*80/48);
  ctx.globalAlpha=1;
  if(pose.name==='attack'||pose.name==='skill'){
  const skill=pose.name==='skill',t=pose.progress;
