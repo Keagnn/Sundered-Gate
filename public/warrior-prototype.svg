@@ -35,11 +35,5 @@
 <!-- cloak fastening -->
 <path d="M72 74 Q96 84 119 74" fill="none" stroke="#8c302e" stroke-width="8"/>
 <circle cx="72" cy="75" r="4" fill="#c0a073"/><circle cx="119" cy="75" r="4" fill="#c0a073"/>
-<!-- sword on back; diagonal silhouette -->
-<g transform="rotate(29 126 82)">
- <rect x="121" y="17" width="10" height="21" rx="2" fill="#45352a" stroke="#ccaa77" stroke-width="2"/>
- <path d="M112 37H139L133 44H118Z" fill="#aa895c" stroke="#e0c398" stroke-width="2"/>
- <path d="M119 44L132 44L130 120L126 135L121 120Z" fill="url(#metal)" stroke="#d1b99a" stroke-width="2"/>
- <path d="M125 47L125 118" stroke="#d27c4b" stroke-width="2"/>
- </g>
+<!-- Sword is now animated as an independent weapon layer in warrior-animation.js. -->
 </svg>
