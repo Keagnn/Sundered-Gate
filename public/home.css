@@ -85,3 +85,15 @@ h1 strong{color:#cab29a;background:linear-gradient(180deg,#d8c4a5 5%,#8f7465 48%
 .music-credit a{color:#c2b19d;text-decoration:underline;text-decoration-color:#b19a7955;text-underline-offset:2px}.music-credit a:hover{color:#f4d5aa}
 @media(max-width:760px){.soundtrack-panel{top:70px;right:16px;gap:4px;max-width:210px}.music-toggle{min-height:36px;padding:7px 10px;font-size:9px;letter-spacing:1px}.music-credit{font-size:8px;max-width:205px}}
 @media(prefers-reduced-motion:reduce){.music-toggle{transition:none}}
+
+/* Living Gate menu design: weathered, curved, organic surfaces rather than beveled UI. */
+.menu-button{clip-path:none!important;border-radius:34px 27px 38px 31px / 30px 37px 28px 39px!important;background:linear-gradient(115deg,#261b1bcf,#120e11d9)!important;border:1px solid #b5976b7e!important;box-shadow:0 9px 30px #0008,inset 0 1px 0 #d6b68a24;transition:transform .2s ease,background .2s ease,border-color .2s ease}
+.menu-button:before{clip-path:none!important;border-radius:inherit;border:0!important;inset:0;background:radial-gradient(ellipse at 50% -10%,#c7a77e1c,transparent 74%)}
+.menu-button:hover{background:linear-gradient(115deg,#493027e6,#261a1de9)!important;border-color:#e4bb84!important;transform:translateY(-2px)}
+.menu-button.primary{background:linear-gradient(120deg,#e7ca9a,#be965b)!important;color:#26170f;border-color:#f6dcb6!important}
+.menu-button.primary:hover{background:linear-gradient(120deg,#f3dbb0,#d6ab72)!important}
+.music-toggle,.back-button,.character-form button,.text-button,.name-row input{border-radius:999px}
+.detail-panel,.portrait-panel,.character-facts>div,.score-row{border-radius:26px 21px 30px 24px / 23px 30px 21px 27px}
+.detail-panel{border-color:#8d6a4d8c;background:radial-gradient(ellipse at 45% 0%,#5540314a,#140f12ee 72%);box-shadow:0 22px 70px #000a}
+.portrait-panel{overflow:hidden}
+.music-toggle{background:#1c1516d9}
