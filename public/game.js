@@ -14,28 +14,40 @@ const drag = { x: 0, y: 0, pointerId: null, startX: 0, startY: 0 };
 let viewWidth = 800, viewHeight = 550, lastFrame = performance.now();
 let game = null, mode = 'ready', runToken = null;
 let leaderboardAvailable = false;
-// Chapter I soundtrack; start only from the player's explicit start gesture.
-const thresholdMusic = new Audio('/kellepics-ghosts-or-gods-140571.mp3');
-thresholdMusic.loop = true;
-thresholdMusic.preload = 'none';
-thresholdMusic.volume = 0.15;
-let musicFade = 0;
-function playThresholdMusic(restart=false) {
-  cancelAnimationFrame(musicFade);
-  if (restart) { thresholdMusic.currentTime = 0; thresholdMusic.volume = 0; }
-  const initial = thresholdMusic.volume;
-  const started = performance.now();
-  thresholdMusic.play().catch(()=>{});
-  function fade(now) {
-    thresholdMusic.volume = Math.min(.15, initial + (.15-initial)*Math.min(1,(now-started)/2000));
-    if(now-started<2000) musicFade=requestAnimationFrame(fade);
+// Chapter I music: use a media element for streaming, with Web Audio gain for consistent volume.
+const thresholdMusic = new Audio();
+thresholdMusic.preload='auto';
+thresholdMusic.loop=true;
+thresholdMusic.src='/kellepics-ghosts-or-gods-140571.mp3';
+thresholdMusic.volume=.15;
+let musicGain=null, musicSource=null, musicWanted=false;
+function playThresholdMusic(restart=false){
+  musicWanted=true;
+  if(restart && thresholdMusic.readyState>0) thresholdMusic.currentTime=0;
+  // Reuse the audio context unlocked by Start Run for both music and combat.
+  if(combatAudio && !musicSource){
+    try{
+      musicGain=combatAudio.createGain();
+      musicGain.gain.value=.15;
+      musicSource=combatAudio.createMediaElementSource(thresholdMusic);
+      musicSource.connect(musicGain);
+      musicGain.connect(combatAudio.destination);
+      thresholdMusic.volume=1;
+    }catch(error){console.warn('Music gain setup:',error);thresholdMusic.volume=.15;}
   }
-  musicFade=requestAnimationFrame(fade);
+  if(combatAudio && combatAudio.state==='suspended')combatAudio.resume().catch(console.warn);
+  thresholdMusic.play().catch(error=>console.warn('Broken Threshold music playback:',error));
 }
-function pauseThresholdMusic() {
-  cancelAnimationFrame(musicFade);
+function pauseThresholdMusic(){
+  musicWanted=false;
   thresholdMusic.pause();
 }
+thresholdMusic.addEventListener('error',()=>console.warn('Broken Threshold music asset error:',thresholdMusic.error));
+function retryThresholdMusic(){
+  if(musicWanted && mode==='playing' && thresholdMusic.paused)playThresholdMusic();
+}
+window.addEventListener('pointerdown',retryThresholdMusic);
+window.addEventListener('keydown',retryThresholdMusic);
 window.addEventListener('pagehide',pauseThresholdMusic);
 // Decode once, then reuse the buffer for responsive automatic melee attacks.
 let combatAudio=null, swordBuffer=null, swordLoading=null;
