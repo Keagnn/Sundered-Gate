@@ -37,6 +37,35 @@ function pauseThresholdMusic() {
   thresholdMusic.pause();
 }
 window.addEventListener('pagehide',pauseThresholdMusic);
+// Decode once, then reuse the buffer for responsive automatic melee attacks.
+let combatAudio=null, swordBuffer=null, swordLoading=null;
+function prepareSwordAudio(){
+  try {
+    const AudioEngine=window.AudioContext||window.webkitAudioContext;
+    if(!AudioEngine)return;
+    if(!combatAudio)combatAudio=new AudioEngine();
+    combatAudio.resume().catch(()=>{});
+    if(!swordLoading&&!swordBuffer){
+      swordLoading=fetch('/musicholder-sword-sound-260274.mp3')
+        .then(response=>{if(!response.ok)throw new Error('Sword audio unavailable');return response.arrayBuffer();})
+        .then(bytes=>combatAudio.decodeAudioData(bytes))
+        .then(buffer=>{swordBuffer=buffer;})
+        .catch(()=>{}).finally(()=>{swordLoading=null;});
+    }
+  }catch{}
+}
+function playSwordAttack(){
+  if(!swordBuffer||!combatAudio||combatAudio.state!=='running')return;
+  try{
+    const source=combatAudio.createBufferSource(),gain=combatAudio.createGain();
+    source.buffer=swordBuffer;
+    source.playbackRate.value=.96+Math.random()*.08;
+    gain.gain.value=.45;
+    source.connect(gain);gain.connect(combatAudio.destination);
+    source.onended=()=>{source.disconnect();gain.disconnect();};
+    source.start();
+  }catch{}
+}
 const warriorImage = new Image();
 // Compact 3-view transparent WebP atlas; falls back to the vector if loading fails.
 warriorImage.src = '/warrior-views.webp';
@@ -138,6 +167,7 @@ function renderLeaderboard(scores) {
 }
 
 async function startRun() {
+  prepareSwordAudio();
   resetGame(); mode='playing'; showOnlyOverlay(null); playThresholdMusic(true);
   $('pauseBtn').disabled = false;
   $('formMessage').textContent='';
@@ -153,6 +183,7 @@ function pauseRun() {
 }
 function resumeRun() {
   if (mode!=='paused') return;
+  prepareSwordAudio();
   mode='playing'; playThresholdMusic(); showOnlyOverlay(null);$('pauseBtn').textContent='Ⅱ';lastFrame=performance.now();
 }
 function endRun() {
@@ -227,6 +258,7 @@ function shoot(){
   if(!closest)return;
   p.turn=Math.atan2(closest.y-p.y,closest.x-p.x);
   g.attackState={t:0,hitAt:.105,duration:.36,resolved:false,angle:p.turn};
+  playSwordAttack();
 }
 function resolveCleave(angle){
   const g=game,p=g.player,half=g.cleaveAngle/2;
