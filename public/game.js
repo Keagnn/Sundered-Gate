@@ -20,13 +20,13 @@ warriorImage.src = '/warrior-views.webp';
 warriorImage.onerror = () => { warriorImage.onerror=null; warriorImage.src='/warrior-prototype.svg'; };
 
 const upgrades = [
-  { id:'haste', symbol:'⚡', name:'RAPID CAST', detail:'Attack 18% faster.', apply:g=>g.attackCooldown *= .82 },
-  { id:'damage', symbol:'✸', name:'OVERCHARGE', detail:'Projectiles deal +35% damage.', apply:g=>g.damage *= 1.35 },
+  { id:'haste', symbol:'⚡', name:'QUICK STRIKES', detail:'Attack 18% faster.', apply:g=>g.attackCooldown *= .82 },
+  { id:'damage', symbol:'✸', name:'SHARPENED STEEL', detail:'Sword slashes deal +35% damage.', apply:g=>g.damage *= 1.35 },
   { id:'multi', symbol:'✧', name:'WIDE CLEAVE', detail:'Widen sword attack arcs by 15°.', apply:g=>g.cleaveAngle=Math.min(Math.PI*1.8,g.cleaveAngle+Math.PI/12) },
   { id:'speed', symbol:'➤', name:'SWIFT STEP', detail:'Move 18% faster.', apply:g=>g.player.speed *= 1.18 },
   { id:'range', symbol:'◎', name:'GRAVITY WELL', detail:'Collect energy from farther away.', apply:g=>g.pickupRange += 38 },
   { id:'armor', symbol:'❖', name:'VITAL CORE', detail:'+25 max health and heal 35.', apply:g=>{g.player.maxHp+=25;g.player.hp=Math.min(g.player.maxHp,g.player.hp+35);} },
-  { id:'pierce', symbol:'⇢', name:'LONG REACH', detail:'Extend your sword reach by 12.', apply:g=>g.meleeRange=Math.min(170,g.meleeRange+12) },
+  { id:'pierce', symbol:'⇢', name:'EXTENDED BLADE', detail:'Increase slash reach by 12.', apply:g=>g.meleeRange=Math.min(170,g.meleeRange+12) },
   { id:'heal', symbol:'✚', name:'SECOND WIND', detail:'Restore 50 health.', apply:g=>g.player.hp=Math.min(g.player.maxHp,g.player.hp+50) }
 ];
 
@@ -35,9 +35,9 @@ function resetGame() {
     time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
     player:{x:0,y:0,r:15,speed:220,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,hurtTimer:0},
     enemies:[], bullets:[], hostileShots:[], drops:[], particles:[], floaters:[],
-    attackCooldown:.65, damage:55, projectilesPerShot:1, pierce:0, pickupRange:90,
-    meleeRange:100,cleaveAngle:Math.PI*2/3,attackVisual:0,skillCooldown:0,skillVisual:0,
-    attackState:null,skillState:null,modeIsOver:false,
+    attackCooldown:.65, damage:55, pickupRange:90,
+    meleeRange:100,cleaveAngle:Math.PI*2/3,
+    attackState:null,modeIsOver:false,
     fireTimer:.27, spawnTimer:.8, nextBossAt:75, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
@@ -134,7 +134,7 @@ function resumeRun() {
 }
 function endRun() {
   if (mode!=='playing') return;
-  mode='over';game.modeIsOver=true;game.attackState=null;game.skillState=null;
+  mode='over';game.modeIsOver=true;game.attackState=null;
   showOnlyOverlay('endOverlay');$('pauseBtn').disabled=true;
   $('endScore').textContent=scoreNow().toLocaleString();
   $('endTime').textContent=timeLabel(game.time);
@@ -198,7 +198,7 @@ function newParticle(x,y,color,n=5,size=3) {
 // Warrior clip events are authoritative: the damage lands on the animation impact frame.
 function shoot(){
   const g=game,p=g.player;
-  if(g.attackState||g.skillState)return;
+  if(g.attackState)return;
   let closest=null,shortest=g.meleeRange*g.meleeRange;
   for(const e of g.enemies){const d=d2(p.x,p.y,e.x,e.y);if(d<shortest){shortest=d;closest=e;}}
   if(!closest)return;
@@ -222,41 +222,12 @@ function resolveCleave(angle){
   }
   g.screenShake=Math.max(g.screenShake,2.5);
 }
-function warriorWhirlwind(){
-  if(mode!=='playing'||!game||game.skillCooldown>0||game.skillState)return;
-  const g=game;
-  g.attackState=null;g.skillCooldown=12;
-  g.skillState={t:0,hitAt:.18,duration:.53,resolved:false};
-  g.fireTimer=Math.max(g.fireTimer,.35);
-  updateHud();
-}
-function resolveWhirlwind(){
-  const g=game,p=g.player;
-  for(const e of g.enemies){
-    if(e.hp<=0)continue;
-    const distance=Math.hypot(e.x-p.x,e.y-p.y);
-    if(distance>135+e.r)continue;
-    const angle=Math.atan2(e.y-p.y,e.x-p.x);
-    e.hp-=g.damage*2.2;e.flash=.2;
-    damageNumber(e,g.damage*2.2,true);
-    e.x+=Math.cos(angle)*42;e.y+=Math.sin(angle)*42;
-    newParticle(e.x,e.y,'#f4ba68',9,5);
-    if(e.hp<=0)killEnemy(e);
-  }
-  g.screenShake=Math.max(g.screenShake,6);
-}
 function advanceWarriorCombat(dt){
   const g=game;
-  if(g.skillState){
-    const c=g.skillState;c.t+=dt;
-    if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;resolveWhirlwind();}
-    if(c.t>=c.duration)g.skillState=null;
-  }
-  if(g.attackState){
-    const c=g.attackState;c.t+=dt;
-    if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;resolveCleave(c.angle);}
-    if(c.t>=c.duration)g.attackState=null;
-  }
+  if(!g.attackState)return;
+  const c=g.attackState;c.t+=dt;
+  if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;resolveCleave(c.angle);}
+  if(c.t>=c.duration)g.attackState=null;
 }
 function dropLoot(enemy) {
   const xp=enemy.boss?15:enemy.elite?4:Math.random()<.25?2:1;
@@ -280,9 +251,6 @@ function tickGame(dt) {
   if(p.invulnerable>0)p.invulnerable-=dt;
   p.hurtTimer=Math.max(0,p.hurtTimer-dt);
   g.screenShake=Math.max(0,g.screenShake-dt*22);
-  g.attackVisual=Math.max(0,g.attackVisual-dt);
-  g.skillVisual=Math.max(0,g.skillVisual-dt);
-  g.skillCooldown=Math.max(0,g.skillCooldown-dt);
   let dx=0,dy=0;
   if(keys.has('KeyW')||keys.has('ArrowUp'))dy--;
   if(keys.has('KeyS')||keys.has('ArrowDown'))dy++;
@@ -400,8 +368,6 @@ function updateHud(){
   $('hpText').textContent=`${Math.ceil(game.player.hp)} / ${game.player.maxHp}`;
   $('xpBar').style.width=`${clamp(100*game.xp/game.xpRequired,0,100)}%`;
   $('levelText').textContent=`LVL ${game.level}`;
-  const skill=$('warriorSkill');
-  if(skill){skill.disabled=mode!=='playing'||game.skillCooldown>0;skill.textContent=game.skillCooldown>0?'WHIRLWIND '+Math.ceil(game.skillCooldown)+'s':'✦ WHIRLWIND [SPACE]';}
   const boss=game.enemies.find(e=>e.boss);
   isVisible('bossTrack',Boolean(boss));
   if(boss){const percent=100*boss.hp/boss.maxHp;$('bossBar').style.width=`${percent}%`;$('bossPercent').textContent=`${Math.ceil(percent)}%`;}
@@ -524,7 +490,6 @@ window.addEventListener('keydown',e=>{
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
   if((e.code==='KeyP'||e.code==='Escape')&&!e.repeat){if(mode==='playing')pauseRun();else if(mode==='paused')resumeRun();return;}
   if(e.code==='Enter'&&mode==='ready'){startRun();return;}
-  if(e.code==='Space'&&mode==='playing'&&!e.repeat){warriorWhirlwind();return;}
   keys.add(e.code);
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
@@ -536,7 +501,6 @@ $('resumeBtn').addEventListener('click',resumeRun);
 $('pauseBtn').addEventListener('click',()=>mode==='playing'?pauseRun():mode==='paused'?resumeRun():null);
 $('refreshBoardBtn').addEventListener('click',loadLeaderboard);
 $('scoreForm').addEventListener('submit',saveScore);
-$('warriorSkill')?.addEventListener('click',warriorWhirlwind);
 
 resetGame();showOnlyOverlay('startOverlay');resizeCanvas();loadLeaderboard();
 requestAnimationFrame(loop);
