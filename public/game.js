@@ -1,4 +1,5 @@
-// SUNDERED GATE 0.2 — standalone HTML Canvas roguelite; no frameworks or art dependencies.
+// SUNDERED GATE — Warrior animated combat vertical slice.
+import { drawWarrior } from './warrior-animation.js';
 // Gameplay rules, name, weapon graphics, and enemies can be swapped as the theme evolves.
 const $ = id => document.getElementById(id);
 const canvas = $('gameCanvas');
@@ -28,10 +29,11 @@ const upgrades = [
 function resetGame() {
   game = {
     time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
-    player:{x:0,y:0,r:15,speed:220,hp:150,maxHp:150,invulnerable:0,turn:0,moving:false,animationClock:0},
+    player:{x:0,y:0,r:15,speed:220,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,hurtTimer:0},
     enemies:[], bullets:[], drops:[], particles:[],
     attackCooldown:.65, damage:55, projectilesPerShot:1, pierce:0, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,attackVisual:0,skillCooldown:0,skillVisual:0,
+    attackState:null,skillState:null,modeIsOver:false,
     fireTimer:.27, spawnTimer:.8, nextBossAt:75, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
@@ -128,7 +130,8 @@ function resumeRun() {
 }
 function endRun() {
   if (mode!=='playing') return;
-  mode='over';showOnlyOverlay('endOverlay');$('pauseBtn').disabled=true;
+  mode='over';game.modeIsOver=true;game.attackState=null;game.skillState=null;
+  showOnlyOverlay('endOverlay');$('pauseBtn').disabled=true;
   $('endScore').textContent=scoreNow().toLocaleString();
   $('endTime').textContent=timeLabel(game.time);
   $('endKills').textContent=game.kills.toLocaleString();
@@ -186,31 +189,44 @@ function spawnEnemy(boss=false) {
 function newParticle(x,y,color,n=5,size=3) {
   for(let i=0;i<n;i++)game.particles.push({x,y,vx:random(-150,150),vy:random(-150,150),life:random(.2,.65),maxLife:.65,size:random(1.2,size),color});
 }
-// Melee hit tests remain separate from the visual sword arc.
-function shoot() {
-  const p=game.player;
-  let closest=null,shortest=game.meleeRange*game.meleeRange;
-  for(const e of game.enemies){const d=d2(p.x,p.y,e.x,e.y);if(d<shortest){shortest=d;closest=e;}}
+// Warrior clip events are authoritative: the damage lands on the animation impact frame.
+function shoot(){
+  const g=game,p=g.player;
+  if(g.attackState||g.skillState)return;
+  let closest=null,shortest=g.meleeRange*g.meleeRange;
+  for(const e of g.enemies){const d=d2(p.x,p.y,e.x,e.y);if(d<shortest){shortest=d;closest=e;}}
   if(!closest)return;
   p.turn=Math.atan2(closest.y-p.y,closest.x-p.x);
-  game.attackVisual=.24;
-  const half=game.cleaveAngle/2;
-  for(const e of game.enemies) {
+  g.attackState={t:0,hitAt:.105,duration:.36,resolved:false,angle:p.turn};
+}
+function resolveCleave(angle){
+  const g=game,p=g.player,half=g.cleaveAngle/2;
+  for(const e of g.enemies){
+    if(e.hp<=0)continue;
     const distance=Math.hypot(e.x-p.x,e.y-p.y);
-    if(distance>game.meleeRange+e.r)continue;
-    const relative=Math.atan2(Math.sin(Math.atan2(e.y-p.y,e.x-p.x)-p.turn),Math.cos(Math.atan2(e.y-p.y,e.x-p.x)-p.turn));
+    if(distance>g.meleeRange+e.r)continue;
+    const bearing=Math.atan2(e.y-p.y,e.x-p.x);
+    const relative=Math.atan2(Math.sin(bearing-angle),Math.cos(bearing-angle));
     if(Math.abs(relative)>half+Math.asin(Math.min(1,e.r/Math.max(distance,1))))continue;
-    e.hp-=game.damage;e.flash=.12;
-    e.x+=Math.cos(p.turn)*16;e.y+=Math.sin(p.turn)*16;
+    e.hp-=g.damage;e.flash=.12;
+    e.x+=Math.cos(angle)*16;e.y+=Math.sin(angle)*16;
     newParticle(e.x,e.y,'#f2b56d',5,4);
     if(e.hp<=0)killEnemy(e);
   }
+  g.screenShake=Math.max(g.screenShake,2.5);
 }
 function warriorWhirlwind(){
-  if(mode!=='playing'||!game||game.skillCooldown>0)return;
+  if(mode!=='playing'||!game||game.skillCooldown>0||game.skillState)return;
+  const g=game;
+  g.attackState=null;g.skillCooldown=12;
+  g.skillState={t:0,hitAt:.18,duration:.53,resolved:false};
+  g.fireTimer=Math.max(g.fireTimer,.35);
+  updateHud();
+}
+function resolveWhirlwind(){
   const g=game,p=g.player;
-  g.skillCooldown=12;g.skillVisual=.5;
   for(const e of g.enemies){
+    if(e.hp<=0)continue;
     const distance=Math.hypot(e.x-p.x,e.y-p.y);
     if(distance>135+e.r)continue;
     const angle=Math.atan2(e.y-p.y,e.x-p.x);
@@ -220,6 +236,19 @@ function warriorWhirlwind(){
     if(e.hp<=0)killEnemy(e);
   }
   g.screenShake=Math.max(g.screenShake,6);
+}
+function advanceWarriorCombat(dt){
+  const g=game;
+  if(g.skillState){
+    const c=g.skillState;c.t+=dt;
+    if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;resolveWhirlwind();}
+    if(c.t>=c.duration)g.skillState=null;
+  }
+  if(g.attackState){
+    const c=g.attackState;c.t+=dt;
+    if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;resolveCleave(c.angle);}
+    if(c.t>=c.duration)g.attackState=null;
+  }
 }
 function dropLoot(enemy) {
   const xp=enemy.boss?15:enemy.elite?4:Math.random()<.25?2:1;
@@ -236,6 +265,7 @@ function tickGame(dt) {
   const g=game,p=g.player;
   g.time+=dt;
   if(p.invulnerable>0)p.invulnerable-=dt;
+  p.hurtTimer=Math.max(0,p.hurtTimer-dt);
   g.screenShake=Math.max(0,g.screenShake-dt*22);
   g.attackVisual=Math.max(0,g.attackVisual-dt);
   g.skillVisual=Math.max(0,g.skillVisual-dt);
@@ -246,7 +276,7 @@ function tickGame(dt) {
   if(keys.has('KeyA')||keys.has('ArrowLeft'))dx--;
   if(keys.has('KeyD')||keys.has('ArrowRight'))dx++;
   dx+=joystick.x+drag.x;dy+=joystick.y+drag.y;
-  const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*(p.moving?11:2);if(p.moving){p.x+=dx/Math.max(1,mag)*p.speed*dt;p.y+=dy/Math.max(1,mag)*p.speed*dt;}
+  const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*(p.moving?11:2);if(p.moving){p.x+=dx/Math.max(1,mag)*p.speed*dt;p.y+=dy/Math.max(1,mag)*p.speed*dt;if(!g.attackState&&!g.skillState)p.turn=Math.atan2(dy,dx);}
   g.spawnTimer-=dt;
   if(g.spawnTimer<=0&&g.enemies.length<175){spawnEnemy();g.spawnTimer=Math.max(.17,.73-g.time*.00135)*random(.73,1.2);}
   if(g.time>=g.nextBossAt){spawnEnemy(true);g.nextBossAt+=75;}
@@ -257,12 +287,13 @@ function tickGame(dt) {
     e.spin+=dt*(e.boss?-.65:1);
     if(dist<p.r+e.r*.75&&p.invulnerable<=0){
       const damage=e.boss?24:e.elite?16:12;
-      p.hp=Math.max(0,p.hp-damage);p.invulnerable=.75;
+      p.hp=Math.max(0,p.hp-damage);p.invulnerable=.75;p.hurtTimer=.28;
       g.screenShake=8;newParticle(p.x,p.y,'#cc6545',12,4);
     }
   }
   g.fireTimer-=dt;
   if(g.fireTimer<=0){shoot();g.fireTimer=Math.max(.18,g.attackCooldown);}
+  advanceWarriorCombat(dt);
   for(const bullet of g.bullets){
     bullet.x+=bullet.vx*dt;bullet.y+=bullet.vy*dt;bullet.life-=dt;
     for(const e of g.enemies){
@@ -399,39 +430,8 @@ function renderGame(timestamp){
     ctx.globalAlpha=Math.max(0,particle.life/particle.maxLife);
     ctx.fillStyle=particle.color;ctx.fillRect(particle.x,particle.y,particle.size,particle.size);
   }ctx.globalAlpha=1;
-  // Temporary Warrior visual; animation-ready rendered atlases are a later asset milestone.
-  ctx.save();ctx.translate(player.x,player.y);
-  const flicker=player.invulnerable>0&&Math.sin(time*32)>0;
-  ctx.globalAlpha=flicker?.45:1;
-  ctx.fillStyle='#05040383';ctx.beginPath();ctx.ellipse(0,10,29,13,0,0,Math.PI*2);ctx.fill();
-  const walk=player.moving?Math.sin(player.animationClock)*2.5:Math.sin(player.animationClock)*.7;
-  ctx.save();ctx.translate(0,walk);
-  if(warriorImage.complete&&warriorImage.naturalWidth){
-    ctx.save();ctx.rotate(player.turn-Math.PI/2);
-    ctx.drawImage(warriorImage,-37,-63,74,74);
-    ctx.restore();
-  }else{
-    ctx.fillStyle='#55474a';ctx.strokeStyle='#dfb88e';ctx.lineWidth=2;
-    poly(0,-15,20,6,Math.PI/6);ctx.fill();ctx.stroke();
-  }
+  drawWarrior(ctx,game.player,game,warriorImage,time);
   ctx.restore();
-  if(game.attackVisual>0){
-    ctx.save();ctx.rotate(player.turn);
-    const progress=1-game.attackVisual/.24;
-    const start=-game.cleaveAngle/2+progress*.35;
-    const end=game.cleaveAngle/2-progress*.2;
-    ctx.strokeStyle='rgba(247,196,119,'+Math.min(1,game.attackVisual*5)+')';
-    ctx.shadowColor='#f4a45e';ctx.shadowBlur=15;ctx.lineWidth=8;
-    ctx.beginPath();ctx.arc(0,0,game.meleeRange*.85,start,end);ctx.stroke();
-    ctx.strokeStyle='#f9e6bf';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,game.meleeRange*.85,start,end);ctx.stroke();
-    ctx.restore();
-  }
-  if(game.skillVisual>0){
-    ctx.save();ctx.strokeStyle='rgba(250,186,102,'+(game.skillVisual*1.4)+')';
-    ctx.lineWidth=12*game.skillVisual+2;ctx.shadowBlur=25;ctx.shadowColor='#ed873e';
-    ctx.beginPath();ctx.arc(0,0,135*(1-game.skillVisual*.45),0,Math.PI*2);ctx.stroke();ctx.restore();
-  }
-  ctx.restore();ctx.restore();
   const vignette=ctx.createRadialGradient(cx,cy,Math.min(w,h)*.14,cx,cy,Math.max(w,h)*.82);
   vignette.addColorStop(0,'#00000000');vignette.addColorStop(1,'#030201ad');ctx.fillStyle=vignette;ctx.fillRect(0,0,w,h);
 }
