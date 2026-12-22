@@ -257,7 +257,7 @@ function tickGame(dt) {
   if(keys.has('KeyA')||keys.has('ArrowLeft'))dx--;
   if(keys.has('KeyD')||keys.has('ArrowRight'))dx++;
   dx+=joystick.x+drag.x;dy+=joystick.y+drag.y;
-  const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*(p.moving?11:2);if(p.moving){p.x+=dx/Math.max(1,mag)*p.speed*dt;p.y+=dy/Math.max(1,mag)*p.speed*dt;if(!g.attackState&&!g.skillState)p.turn=Math.atan2(dy,dx);}
+  const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*(p.moving?11:2);if(p.moving){p.x+=dx/Math.max(1,mag)*p.speed*dt;p.y+=dy/Math.max(1,mag)*p.speed*dt;if(!g.attackState)p.turn=Math.atan2(dy,dx);}
   g.spawnTimer-=dt;
   if(g.spawnTimer<=0&&g.enemies.length<175){spawnEnemy();g.spawnTimer=Math.max(.17,.73-g.time*.00135)*random(.73,1.2);}
   if(g.time>=g.nextBossAt){spawnEnemy(true);g.nextBossAt+=75;}
