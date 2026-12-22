@@ -46,6 +46,7 @@ export function drawWarrior(ctx, player, game, image, time) {
   const spin=skill?pose.progress*TAU*1.35:0;
   const bodyLean=attack?-.12*anticipation+.20*follow:move?stride*.05:0;
   const facing=pose.angle-Math.PI/2;
+  const atlasReady=Boolean(image?.complete&&image.naturalWidth===144&&image.naturalHeight===100);
   ctx.save();ctx.translate(player.x,player.y);
   ctx.globalAlpha=(player.invulnerable>0 && Math.sin(time*32)>0) ? .48 : 1;
   // Ground contact stays fixed while the image reacts to footfalls.
@@ -53,7 +54,8 @@ export function drawWarrior(ctx, player, game, image, time) {
   if(skill){ctx.save();ctx.globalAlpha=.36;ctx.strokeStyle='#ddab69';ctx.lineWidth=2;
     ctx.beginPath();ctx.ellipse(0,8,36+Math.sin(time*18)*3,14,0,0,TAU);ctx.stroke();ctx.restore();}
   ctx.translate(0,-16+bob);
-  ctx.rotate(facing+bodyLean+spin);
+  // Directional rendered sprites stay upright; never rotate the portrait like a flat card.
+  ctx.rotate((atlasReady?0:facing)+bodyLean+spin);
   if(pose.name==='death'){
     ctx.rotate(-1.1);ctx.scale(1,.62);ctx.translate(0,6);
   }
@@ -61,6 +63,9 @@ export function drawWarrior(ctx, player, game, image, time) {
     ctx.translate(0,4*Math.sin((1-pose.progress)*Math.PI));
     ctx.rotate(.12*Math.sin(pose.progress*Math.PI));
   }
+  // The three-view rendered atlas contains its own cloak and boots.
+  // The fallback illustrated rig keeps its procedural clothing layers.
+  if(!atlasReady){
   // Walking legs emerge from armor below its hip plate, with alternating strides.
   ctx.save();ctx.fillStyle='#29282d';ctx.strokeStyle='#aa9476';ctx.lineWidth=2;
   for(const side of [-1,1]){
@@ -76,9 +81,17 @@ export function drawWarrior(ctx, player, game, image, time) {
   ctx.beginPath();ctx.moveTo(-18,-10);ctx.quadraticCurveTo(-27,18,-23+sway,37);
   ctx.lineTo(-10+sway*.6,30);ctx.lineTo(1,38);ctx.lineTo(15+sway*.5,29);
   ctx.lineTo(26+sway,35);ctx.quadraticCurveTo(23,7,17,-11);ctx.closePath();ctx.fill();ctx.stroke();
-  if(image?.complete&&image.naturalWidth){
-    // Cropped sprite keeps its natural silhouette. Rotation is a temporary
-    // eight-direction facing approximation, NOT a final eight-render turnaround.
+  }
+  if(atlasReady){
+    // Packed 144x100 image: three transparent 48x100 portraits (front, right profile, rear).
+    // Cardinal/diagonal direction is selected without altering combat hitboxes.
+    const sin=Math.sin(pose.angle),cos=Math.cos(pose.angle);
+    const col=sin>.5?0:sin<-.5?2:1;
+    ctx.save();
+    if(col===1&&cos<0)ctx.scale(-1,1);
+    ctx.drawImage(image,col*48,0,48,100,-34,-75,68,100);
+    ctx.restore();
+  }else if(image?.complete&&image.naturalWidth){
     ctx.drawImage(image,-50,-72,100,100);
   }else{
     ctx.fillStyle='#5d5e61';ctx.strokeStyle='#d5b184';ctx.lineWidth=2;
