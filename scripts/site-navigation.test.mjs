@@ -14,7 +14,16 @@ test('Main menu preserves all interactive screens and links', async()=>{
 });
 test('Class selection and realm atlas maintain browser play path',async()=>{
  const classes=await read('classes.html'),map=await read('maps.html');
- assert.match(classes,/id="chooseWarrior"/);
+ assert.match(classes,/id="confirmClass"/);
+ assert.match(classes,/class="selection"/);
+ assert.equal((classes.match(/class="roster-tile/g)||[]).length,9);
+ assert.match(classes,/id="previewFigure"/);
+ assert.match(classes,/id="classLore"/);
+ assert.match(classes,/id="attackName"/);
+ assert.match(classes,/sg-selected-class/);
+ const selectScript=classes.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+ assert.ok(selectScript,'Class selector has interactive code');
+ assert.doesNotThrow(()=>new Function(selectScript));
  assert.match(classes,/href="\/maps\.html\?class=warrior"/);
  assert.match(map,/realm-atlas\.svg/);
  assert.match(map,/\/play\.html\?map=broken-threshold/);
