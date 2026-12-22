@@ -58,16 +58,18 @@ function sprite(dir,name,frame){
  const base=side?-.52:back?-1.12:.9;
  const angle=base+progress;
  const shoulderX=side?26:34,shoulderY=19;
- const handX=swing?Math.round(shoulderX+Math.cos(angle)*10):shoulderX;
- const handY=swing?Math.round(shoulderY+Math.sin(angle)*10):29+(run?Math.round(step/2):0);
+ const handX=Math.round((side?27:28)+Math.cos(angle)*(swing?9:5));
+ const handY=Math.round((swing?24:27)+Math.sin(angle)*(swing?7:3))+(run?Math.round(step/3):0);
+ const offX=Math.round(handX-Math.cos(angle)*6);
+ const offY=Math.round(handY-Math.sin(angle)*6);
  function sword(){
    const ux=Math.cos(angle),uy=Math.sin(angle),vx=-uy,vy=ux;
    for(let yy=handY-34;yy<=handY+34;yy++)for(let xx=handX-34;xx<=handX+34;xx++){
      const dx=xx+.5-handX,dy=yy+.5-handY;
      const along=dx*ux+dy*uy,across=dx*vx+dy*vy,abs=Math.abs(across);
      let color=null;
-     if(along>=-7&&along<4&&abs<2.4)color=abs>1.3?ink:shade;
-     if(along>=-8&&along<-5&&abs<3)color=abs>2?ink:gold;
+     if(along>=-11&&along<4&&abs<2.4)color=abs>1.3?ink:shade;
+     if(along>=-12&&along<-9&&abs<3)color=abs>2?ink:gold;
      if(along>=3&&along<7&&abs<7)color=along<4||along>6||abs>5.7?ink:gold;
      if(along>=7&&along<32){
        const half=along<26?4.5:4.5*(32-along)/6;
@@ -77,24 +79,20 @@ function sprite(dir,name,frame){
    }
  }
  if(back)sword();
- for(const k of [-1,1]){
- const a=side?22+k*4:24+k*10;
- const y=20+(run?k*Math.round(step/2):0)-(attack||skill?k*strike:0);
- if(k===1){
-   // Shoulder, forearm and glove move together through the swing.
-   const ax=handX-shoulderX,ay=handY-shoulderY;
-   for(let j=0;j<=10;j++){
-     const xx=Math.round(shoulderX+ax*j/10),yy=Math.round(shoulderY+ay*j/10);
+ // Both arms reach the same hilt; the support hand stays six pixels behind the lead hand.
+ function arm(sx,sy,hx,hy){
+   for(let j=0;j<=12;j++){
+     const xx=Math.round(sx+(hx-sx)*j/12),yy=Math.round(sy+(hy-sy)*j/12);
      rect(xx-3,yy-3,7,7,ink);rect(xx-2,yy-2,5,5,dark);rect(xx-2,yy-2,2,4,steel);
    }
-   rect(shoulderX-4,shoulderY-3,8,5,ink);rect(shoulderX-3,shoulderY-2,6,3,light);
- }else{
- rect(a-4,y,8,11,ink);rect(a-3,y+1,6,8,dark);rect(a-3,y+1,3,6,steel);
- rect(a-4,y-3,8,5,ink);rect(a-3,y-2,6,3,light);rect(a-2,y+8,4,2,gold);
+   rect(sx-4,sy-3,8,5,ink);rect(sx-3,sy-2,6,3,light);
  }
- }
+ arm(side?18:14,19,offX,offY);
+ arm(shoulderX,shoulderY,handX,handY);
  if(!back)sword();
- rect(handX-2,handY-2,5,5,ink);rect(handX-1,handY-1,3,3,steel);
+ for(const [hx,hy] of [[offX,offY],[handX,handY]]){
+   rect(hx-2,hy-2,5,5,ink);rect(hx-1,hy-1,3,3,steel);
+ }
  // Helmet is always upright and drawn last, including the rear view.
  rect(19,5,10,2,ink);rect(17,7,14,10,ink);rect(19,17,10,3,ink);
  rect(19,7,10,10,steel);rect(18,9,12,6,steel);rect(20,7,7,2,light);
