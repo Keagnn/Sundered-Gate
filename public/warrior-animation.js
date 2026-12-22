@@ -38,7 +38,45 @@ function sprite(dir,name,frame){
  function cape(){poly([[15,16],[31,16],[34+sway,36],[27+sway,34],[23+sway,38],[12+sway,35]],ink);
  poly([[17,18],[29,18],[32+sway,34],[25+sway,32],[22+sway,36],[14+sway,33]],red);
  poly([[19,19],[22,20],[19+sway,33],[15+sway,33]],shade);}
- if(!back)cape();
+ // Fixed back-mounted sword, pixel aligned in every direction.
+ function backSword(){
+   const px=side?14:16,py=2;
+   const pixels=[
+     "ogo...............",
+     "oggo..............",
+     ".oggo.............",
+     "..oggo............",
+     "...oggo...........",
+     "..ooogoo..........",
+     ".oggoosoo.........",
+     "..ooosLsoo........",
+     "....oosLsoo.......",
+     ".....oosLsoo......",
+     "......oosLsoo.....",
+     ".......oosLsoo....",
+     "........oosLsoo...",
+     ".........oosLsoo..",
+     "..........oosLsoo.",
+     "...........oosLsoo",
+     "............oosLso",
+     ".............oosso",
+     "..............ooso",
+     "...............ooo",
+     "................oo"
+   ];
+   const colors={o:ink,g:gold,s:steel,L:light};
+   for(let row=0;row<pixels.length;row++)for(let col=0;col<pixels[row].length;col++){
+     const color=colors[pixels[row][col]];
+     if(color)rect(px+col,py+row,1,1,color);
+   }
+   // Extend the blade down the back with the same stepped steel edge.
+   for(let i=0;i<10;i++){
+     const xx=px+16+Math.floor(i/2),yy=py+19+i;
+     rect(xx,yy,5,1,ink);rect(xx+1,yy,3,1,steel);rect(xx+1,yy,1,1,light);
+   }
+   rect(px+21,py+29,3,1,ink);rect(px+22,py+30,1,1,ink);
+ }
+ if(!back){backSword();cape();}
  for(const k of [-1,1]){
  const a=side?20+k*3:24+k*5;
  const y=30+k*step;
@@ -50,41 +88,12 @@ function sprite(dir,name,frame){
  rect(side?19:16,17,side?11:16,13,steel);
  rect(side?20:17,19,side?9:14,10,dark);
  rect(side?19:16,28,side?11:16,3,gold);
- if(back)cape();
+ if(back){cape();backSword();}
  for(const k of [-1,1]){
  const a=side?22+k*4:24+k*10;
  const y=20+(run?k*Math.round(step/2):0)-(attack||skill?k*strike:0);
  rect(a-4,y,8,11,ink);rect(a-3,y+1,6,8,dark);rect(a-3,y+1,3,6,steel);
  rect(a-4,y-3,8,5,ink);rect(a-3,y-2,6,3,light);rect(a-2,y+8,4,2,gold);
- }
- // Hand-drawn diagonal pixel sword: stepped silhouette, crossguard, tapered point.
- {
-   const k=1,a=side?22+k*4:24+k*10;
-   const y=20+(run?k*Math.round(step/2):0)-(attack||skill?k*strike:0);
-   const hx=a,hy=y+8;
-   const pixels=[
-     "oo..........",
-     "ogo.........",
-     ".ogo........",
-     "..ogoo......",
-     ".ooogoo.....",
-     "oggooso.....",
-     ".oogoLso....",
-     "..ooosLso...",
-     ".....osLso..",
-     "......osLso.",
-     ".......osLso",
-     "........osso",
-     ".........oso",
-     "..........oo"
-   ];
-   const colors={o:ink,g:gold,s:steel,L:light};
-   for(let row=0;row<pixels.length;row++)for(let col=0;col<pixels[row].length;col++){
-     const color=colors[pixels[row][col]];
-     if(color)rect(hx-2+col,hy-3+row,1,1,color);
-   }
-   rect(hx-2,hy-3,3,3,ink);
-   rect(hx-2,hy-3,2,2,steel);
  }
  // Helmet is always upright and drawn last, including the rear view.
  rect(19,5,10,2,ink);rect(17,7,14,10,ink);rect(19,17,10,3,ink);
