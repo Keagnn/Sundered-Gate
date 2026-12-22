@@ -106,7 +106,7 @@ a { color:inherit; }
   <section class="roster framed" aria-labelledby="rosterHeading">
    <div class="panel-head"><h2 id="rosterHeading">The Exiles</h2><small>Choose a portrait to inspect</small></div>
    <div class="roster-grid" role="group" aria-label="Available and future classes">
-    <button type="button" class="roster-tile" data-class="warrior" data-selected="true" aria-pressed="true"><span class="portrait"><img src="/warrior-prototype.svg" alt=""></span><span class="tile-name">Warrior</span></button>
+    <button type="button" class="roster-tile" data-class="warrior" data-selected="true" aria-pressed="true"><span class="portrait"><canvas id="warriorTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Warrior</span></button>
     <button type="button" class="roster-tile locked" data-class="ranger" data-selected="false" aria-pressed="false"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">♐</span></span><span class="tile-name">Ranger</span></button>
     <button type="button" class="roster-tile locked" data-class="sorcerer" data-selected="false" aria-pressed="false"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">✵</span></span><span class="tile-name">Sorcerer</span></button>
     <button type="button" class="roster-tile locked" data-class="future-1" data-selected="false" aria-pressed="false" aria-label="Unknown exile 4, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
@@ -122,14 +122,14 @@ a { color:inherit; }
    <div class="preview-art" aria-hidden="true"></div><div class="preview-light" aria-hidden="true"></div>
    <div class="preview-title" id="previewHeading">THE CHOSEN EXILE</div>
    <div class="stage">
-    <img class="figure" id="previewFigure" src="/warrior-prototype.svg" alt="Warrior clad in dark iron and crimson cloth with a greatsword">
+    <canvas class="figure" id="previewFigure" width="96" height="96" role="img" aria-label="Actual in-game Warrior wearing a steel helmet and crimson cloak" style="image-rendering:pixelated;object-fit:contain;animation:none"></canvas>
     <div class="silhouette hidden" id="previewSilhouette" aria-hidden="true">♐</div>
     <div class="stage-caption" id="stageCaption">The Way of Steel · First among the Exiled</div>
    </div>
   </section>
   <section class="details framed" aria-labelledby="className">
    <div class="details-header"><span class="path" id="classPath">THE WAY OF STEEL</span><h2 id="className">Warrior</h2><span class="role" id="classRole">Melee · Endurance</span></div>
-   <p class="lore" id="classLore">Bound by no oath, the Warrior survives with battered iron, steady feet, and the edge of a greatsword.</p>
+   <p class="lore" id="classLore">Bound by no oath, the Warrior survives with battered iron, steady feet, and relentless sweeping strikes.</p>
    <div class="detail-section">
     <span class="section-name">Starting Weapon</span>
     <div class="attack"><span class="attack-symbol" id="attackIcon" aria-hidden="true">⚔</span><div><strong id="attackName">Basic Slash</strong><small id="attackText">Automatically strikes nearby enemies with a sweeping sword attack.</small></div></div>
@@ -149,7 +149,7 @@ a { color:inherit; }
 </div>
 <script>
 const options={
- warrior:{name:'Warrior',path:'THE WAY OF STEEL',role:'Melee · Endurance',lore:'Bound by no oath, the Warrior survives with battered iron, steady feet, and the edge of a greatsword.',attack:'Basic Slash',attackText:'Automatically strikes nearby enemies with a sweeping sword attack.',icon:'⚔',caption:'The Way of Steel · First among the Exiled',available:true},
+ warrior:{name:'Warrior',path:'THE WAY OF STEEL',role:'Melee · Endurance',lore:'Bound by no oath, the Warrior survives with battered iron, steady feet, and relentless sweeping strikes.',attack:'Basic Slash',attackText:'Automatically strikes nearby enemies with a sweeping sword attack.',icon:'⚔',caption:'The Way of Steel · First among the Exiled',available:true},
  ranger:{name:'Ranger',path:'THE WAY OF THE HUNT',role:'Ranged · Mobility',lore:'A hooded wanderer who will one day loose enchanted arrows at the armies of Heaven and Hell.',attack:'Bow Shot',attackText:'A ranged starting attack planned for a later release.',icon:'➶',caption:'The Way of the Hunt · Yet to Awaken',symbol:'♐',available:false},
  sorcerer:{name:'Sorcerer',path:'THE WAY OF THE RIFT',role:'Magic · Area Damage',lore:'A scholar of forbidden power who would seize light and flame without kneeling before either throne.',attack:'Arcane Bolt',attackText:'A magical starting attack planned for a later release.',icon:'✵',caption:'The Way of the Rift · Yet to Awaken',symbol:'✵',available:false}
 };
@@ -183,6 +183,28 @@ function inspectClass(id){
 function saveSelection(){try{localStorage.setItem('sg-selected-class','warrior');}catch{}}
 document.querySelectorAll('[data-class]').forEach(tile=>tile.addEventListener('click',()=>inspectClass(tile.dataset.class)));
 document.getElementById('confirmClass').addEventListener('click',saveSelection);
+</script>
+<script type="module">
+import { drawWarrior } from './warrior-animation.js';
+const figure=document.getElementById('previewFigure');
+const tile=document.getElementById('warriorTile');
+const player={x:0,y:0,hp:150,turn:Math.PI/2,moving:false,animationClock:0,hurtTimer:0,invulnerable:0};
+const game={};
+function paint(canvas,now){
+ const ctx=canvas.getContext('2d'),size=canvas.width;
+ ctx.setTransform(1,0,0,1,0,0);
+ ctx.clearRect(0,0,size,size);
+ const scale=size/80;
+ ctx.setTransform(scale,0,0,scale,size/2,size*.76);
+ player.animationClock=now/500;
+ drawWarrior(ctx,player,game,null,now/1000);
+}
+paint(tile,0);
+function animate(now){
+ if(!figure.classList.contains('hidden'))paint(figure,now);
+ requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
 </script>
 </body>
 </html>
