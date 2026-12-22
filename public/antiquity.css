@@ -1,0 +1,122 @@
+/* SUNDERED GATE — old-world edition.
+   Applied after legacy styles so every live interface belongs to the same world. */
+:root{--bg:#0e0e0d;--panel:#241f19;--panel2:#2b241c;--border:#8e7757;--muted:#c6b49b;--text:#f3e3c4;--accent:#e1c08d;--cyan:#e1c08d;--red:#b35b4d;--yellow:#dfb779}
+body{color:#ebddc2;font-family:Georgia,'Times New Roman',serif}
+button, input{font-family:Georgia,'Times New Roman',serif}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #efd9a5;outline-offset:3px}
+/* Home: cinematic world with an antique title-page menu, not app-like buttons */
+.landing{background:#0b0d0d}
+.world-art{background-image:url('/sundered-gate-cinematic.webp')!important;background-position:center 40%}
+.world-shade{background:radial-gradient(ellipse at 50% 38%,#14141055,#08090ccc 70%),linear-gradient(180deg,#07090ab5,transparent 24%,#070607c5 88%)}
+.topbar{background:none;border:0;height:74px}
+.top-brand,.top-meta{font:small-caps 14px Georgia,serif;letter-spacing:.11em;color:#d4bd94}
+.sigil-mini{font-family:Georgia,serif}
+.front-screen{width:min(800px,95vw);padding:25px 0 80px}
+.overline{font:small-caps 14px Georgia,serif;letter-spacing:.2em;color:#d8b681;gap:17px}
+h1#mainTitle{font-family:Georgia,serif;font-weight:400;letter-spacing:.025em;line-height:.9;margin-top:17px}
+h1#mainTitle span{font-size:clamp(55px,9vw,114px);letter-spacing:.045em}
+h1#mainTitle strong{font-weight:400;font-size:clamp(81px,13.4vw,165px);letter-spacing:.075em}
+.tagline{font:italic clamp(15px,1.8vw,22px) Georgia,serif;letter-spacing:.025em;color:#f2e6d1;margin:13px 0 23px}
+.tagline em{font-style:italic;color:#edc68f}
+.menu{width:min(450px,85vw);gap:2px;position:relative;padding:9px 31px 16px}
+.menu:before,.menu:after{content:"❧";display:block;font:28px Georgia,serif;color:#dfbc83a8;margin:0 auto 3px;text-align:center}
+.menu:after{transform:rotate(180deg);margin:3px auto 0}
+.menu-button,.menu-button.primary{
+ width:100%;min-height:59px;border:0!important;border-radius:0!important;clip-path:none!important;
+ background:none!important;color:#ecd5ae!important;box-shadow:none!important;
+ font:400 25px Georgia,serif;letter-spacing:.065em;text-transform:none;position:relative;
+ text-shadow:0 2px 10px #050504,0 0 25px #050504;
+ transition:color .2s,transform .2s;
+}
+.menu-button:before{content:"";inset:auto 13% 6px!important;height:1px;border:0!important;border-radius:0!important;clip-path:none;background:linear-gradient(90deg,transparent,#d8b47e6e,transparent);opacity:.8}
+.menu-button:hover,.menu-button.primary:hover{color:#fff2d1!important;background:none!important;transform:scale(1.04);filter:none!important}
+.button-icon{position:absolute;left:6%;color:#cbaa77!important;font-size:16px}.button-arrow{right:6%;font-size:14px;opacity:.5}
+.micro-copy{font:small-caps 13px Georgia,serif;letter-spacing:.12em;color:#d3b48b}
+.crest{margin-bottom:17px}
+.soundtrack-panel{max-width:260px}
+.music-toggle{border:0;border-bottom:1px solid #c8a36a91;background:#100d0a9e;font:italic 14px Georgia,serif;letter-spacing:0;box-shadow:none}
+.music-toggle:hover{background:#3b2c217d}
+.music-credit{font:italic 11px/1.4 Georgia,serif}
+.page-footer{background:linear-gradient(0deg,#08080999,transparent);border:0;font:small-caps 12px Georgia,serif;letter-spacing:.1em}
+.page-footer span:last-child{color:#d2b58e}
+.detail-panel{background:linear-gradient(150deg,#372a20f7,#191611fa 50%,#30241df8);border:2px solid #ae93675c;border-radius:4px!important;box-shadow:0 22px 80px #000d,inset 0 0 0 8px #c9ad6b0e,inset 0 0 0 9px #d6ba7a25;padding:39px clamp(22px,4vw,55px)}
+.detail-panel:before,.detail-panel:after{width:27px;height:27px;border-color:#c5a36e}
+.panel-kicker,.back-button{font:small-caps 15px Georgia,serif;letter-spacing:.11em;color:#cdb189}
+.detail-panel h2{font-family:Georgia,serif;font-weight:400;letter-spacing:.02em}
+.panel-copy{font:italic 17px/1.6 Georgia,serif;color:#d8c5a7}
+.board-head,.board-columns,.board-bottom{font:small-caps 13px Georgia,serif;letter-spacing:.07em;background:none;border:0;border-bottom:1px solid #c6aa794e}
+.score-row{border-radius:0!important;border-bottom-color:#bb996846;font-family:Georgia,serif}
+.score-points{color:#e7c58b}
+.name-row button,.text-button,.back-button{font:small-caps 14px Georgia,serif;letter-spacing:.09em}
+.name-row input{background:#171310a9;border:1px solid #9d805d;color:#f0dbba}
+.character-facts>div{border-radius:0!important;background:#211810a3;border-top:1px solid #aa926d}
+.portrait-panel{border-radius:0!important;background:radial-gradient(ellipse at 50% 48%,#8d6b4655,transparent 65%),#191613;box-shadow:inset 0 0 0 7px #b5965b19}
+.exile-art{object-fit:contain}
+/* Gameplay: medieval inscription overlays instead of a web dashboard */
+.site-wrap{width:min(1580px,calc(100% - 32px))}
+.app-bg{background:linear-gradient(#080b0be5,#0d0e0df2),url('/sundered-gate-cinematic.webp') center/cover fixed}
+.site-head{border:0;min-height:68px;height:auto;padding:10px 8px}
+.brand-mark{border:1px solid #c2a37585;background:#46311a7a;border-radius:50%;transform:rotate(15deg)}
+.brand-name{font:small-caps 26px Georgia,serif;letter-spacing:.04em}
+.brand-subtitle,.head-right{font:small-caps 12px Georgia,serif;letter-spacing:.09em}
+.back-to-gate{background:none!important;border:0!important;border-bottom:1px solid #c0a57966!important;border-radius:0!important}
+.intro{padding:5px 10px 9px;min-height:0}
+.intro h1{font:small-caps 33px/1 Georgia,serif;letter-spacing:.04em;margin:6px 0}
+.intro p{font:italic 14px/1.45 Georgia,serif}
+.eyebrow,.tag,.overlay-kicker{font:small-caps 13px Georgia,serif;letter-spacing:.1em}
+.panel-heading{height:44px}
+.panel-heading h2{font:small-caps 20px Georgia,serif;letter-spacing:.05em}
+.game-shell{border:2px solid #8e7751!important;border-radius:8px!important;background:#191c18;box-shadow:0 14px 50px #000c,inset 0 0 0 5px #c8a5781f}
+.game-shell:before{border:0;box-shadow:inset 0 0 0 2px #c6a67650,inset 0 0 35px #050707;pointer-events:none}
+.hud{padding:10px 14px 0}
+.hud-cluster{border-radius:0!important;background:linear-gradient(#160e0ce3,#190f0bd2 75%,transparent);border-bottom:1px solid #ba9e7066}
+.hud-stat{background:none;border:0;border-radius:0;padding:6px 12px}
+.hud-stat span{font:small-caps 12px Georgia,serif;letter-spacing:.05em}
+.hud-stat strong{font:23px Georgia,serif}
+.pause-btn{border-radius:50%;background:#241a14;border:1px solid #b99a71}
+.bottom-hud{border-radius:0!important;border-top:1px solid #b99a7155;background:linear-gradient(90deg,#160d0ce3,#1c1311cc 80%,transparent);padding:10px}
+.health-row,.xp-row{font:14px Georgia,serif}
+.meter-track{border-radius:3px!important;height:13px;transform:none!important}
+.meter-fill{border-radius:2px!important}
+.screen-overlay{border-radius:0!important;background:radial-gradient(ellipse at 50% 45%,#3b2a21f0,#181310f5 68%,#09090a)}
+.overlay-pattern{background:radial-gradient(ellipse at center,transparent 22%,#090806b3),repeating-linear-gradient(45deg,#dac2950b 0 1px,transparent 1px 34px)}
+.overlay-body h2{font:small-caps clamp(40px,4.2vw,64px) Georgia,serif;letter-spacing:.03em}
+.overlay-body p{font:italic 16px/1.55 Georgia,serif;color:#dfceb0}
+.primary-btn{border-radius:3px!important;clip-path:polygon(0 13%,5% 0,95% 0,100% 13%,100% 87%,95% 100%,5% 100%,0 87%);font:small-caps 19px Georgia,serif;background:linear-gradient(#eed5a2,#a77a46);color:#25170b;padding:13px 27px;letter-spacing:.04em}
+.secondary-btn{border-radius:3px!important;font:small-caps 16px Georgia,serif}
+.upgrade-card{border-radius:4px!important;background:linear-gradient(#55412d,#221a16);border:1px solid #a5895e;box-shadow:inset 0 0 0 4px #d4b68111}
+.upgrade-card strong{font:small-caps 17px Georgia,serif;letter-spacing:.04em}
+.upgrade-card small{font:italic 13px Georgia,serif}
+.leaderboard-panel,.info-panel{border-radius:4px!important;background:linear-gradient(150deg,#30271de8,#171512f4);border:1px solid #a0845e75;box-shadow:inset 0 0 0 5px #c9a56f12}
+.leaderboard-title h2{font:small-caps 25px Georgia,serif}
+.global-pill{border-radius:1px}
+.board-topline button{background:none;border-radius:0;border-bottom:1px solid #b49a6d}
+.board-entry{border-radius:0!important}
+.under-arena,.controls-description strong,.controls-description small{font:italic 13px Georgia,serif}
+.site-footer{font:small-caps 13px Georgia,serif;border:0}
+@media(max-width:760px){
+ .topbar{height:61px;padding:0 15px}
+ .top-brand,.top-meta{font-size:10px}
+ .front-screen{padding-bottom:95px}
+ .overline{font-size:10px;letter-spacing:.04em}
+ .menu{padding:8px 20px;width:min(380px,90vw)}
+ .menu-button,.menu-button.primary{font-size:22px;min-height:56px}
+ .page-footer{font-size:9px}
+ .soundtrack-panel{top:68px;right:11px}
+ .site-wrap{width:calc(100% - 12px)}
+ .site-head{padding:8px 6px}
+ .brand-name{font-size:20px}
+ .head-right .status-dot,.head-right .sep,.head-right>span{display:none}
+ .intro{padding:5px 8px}
+ .intro h1{font-size:25px}
+ .intro p{font-size:12px}
+ .panel-heading h2{font-size:16px}
+ .game-shell{height:clamp(470px,76svh,720px);border-radius:5px!important}
+ .hud{padding:7px 7px 0}
+ .hud-stat{padding:6px}
+ .hud-stat span{font-size:10px}
+ .hud-stat strong{font-size:17px}
+ .bottom-hud{padding:9px;max-width:310px}
+ .upgrade-card{padding:12px 9px}
+}
+@media(prefers-reduced-motion:reduce){.world-art{animation:none!important}}
