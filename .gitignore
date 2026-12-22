@@ -3,3 +3,6 @@
 node_modules/
 .DS_Store
 .vercel/
+
+# Generated from public/audio/parts at build or local dev startup
+public/audio/juggernaut-scott-buckley.mp3

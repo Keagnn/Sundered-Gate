@@ -15,6 +15,7 @@
 </head>
 <body>
   <main class="landing" id="landing">
+    <audio id="menuSoundtrack" src="/audio/juggernaut-scott-buckley.mp3" loop preload="none"></audio>
     <div class="world-art" aria-hidden="true"></div>
     <div class="world-shade" aria-hidden="true"></div>
     <div class="embers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -25,6 +26,13 @@
       <div class="top-brand"><span class="sigil-mini" aria-hidden="true">✦</span><span>THE SUNDERED REALMS <b>/</b> THE FIRST BREACH</span></div>
       <div class="top-meta"><span class="status-led" aria-hidden="true"></span> PRE-ALPHA <span class="top-divider">/</span> BROWSER EDITION</div>
     </header>
+
+    <aside class="soundtrack-panel" aria-label="Menu music controls">
+      <button type="button" class="music-toggle" id="musicToggle" aria-pressed="false" aria-label="Play menu music">
+        <span class="music-glyph" aria-hidden="true">♫</span><span id="musicToggleText">ENABLE MUSIC</span>
+      </button>
+      <span class="music-credit"><a href="https://www.scottbuckley.com.au/library/juggernaut/" target="_blank" rel="noopener noreferrer">“Juggernaut” — Scott Buckley</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></span>
+    </aside>
 
     <section class="front-screen" id="homeScreen" aria-labelledby="mainTitle">
       <div class="crest" aria-hidden="true"><span class="halo-fracture"><span></span></span></div>

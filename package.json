@@ -7,7 +7,11 @@
   "scripts": {
     "dev": "node server/dev.mjs",
     "dev:cloud": "node --env-file=.env server/dev.mjs",
-    "check": "node --check public/home.js && node --check public/game.js && node --check server/core.mjs && node --check server/dev.mjs && node --check api/leaderboard.js && node --check api/run/start.js && node --check api/run/finish.js"
+    "check": "node --check public/home.js && node --check public/game.js && node --check server/core.mjs && node --check server/dev.mjs && node --check api/leaderboard.js && node --check api/run/start.js && node --check api/run/finish.js",
+    "predev": "node scripts/assemble-audio.mjs",
+    "build": "node scripts/assemble-audio.mjs"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

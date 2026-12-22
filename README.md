@@ -33,3 +33,12 @@ Native HTML, CSS, SVG and browser Canvas on the frontend, with Node HTTP in deve
 ## Visual design (0.3)
 
 The browser home screen now uses an original cinematic dark-fantasy background (`public/sundered-gate-cinematic.webp`) with realistic ruined architecture, angelic light and infernal fissures. CSS/Canvas colors were shifted from neon sci-fi to charcoal, weathered stone, brass, ash and ember. Menu buttons remain real accessible HTML controls on phone and desktop. The gameplay entities are still temporary geometric prototypes; a realistic character/enemy art pass is a future phase.
+
+
+## Menu soundtrack
+
+The home screen uses **“Juggernaut” by Scott Buckley** (3:42) as a looping, local MP3 file at `public/audio/juggernaut-scott-buckley.mp3` (generated from repository audio parts by `npm run build` or `npm run dev`). A visible music toggle controls playback, and a saved mute preference is respected across visits. Browsers may prevent audio autoplay; the first user interaction or the **Enable Music** button starts playback.
+
+Attribution: **“Juggernaut” by Scott Buckley** — https://www.scottbuckley.com.au/library/juggernaut/ — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The supplied 320 kbps file was re-encoded to 128 kbps MP3 for web delivery; no changes were made to the composition.
+
+This is the user's chosen soundtrack; no YouTube embed, player, or API is used.

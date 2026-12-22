@@ -75,3 +75,13 @@ h1 strong{color:#cab29a;background:linear-gradient(180deg,#d8c4a5 5%,#8f7465 48%
 @media(max-width:760px){.topbar{height:63px;padding:0 16px}.top-brand{font-size:8px}.top-meta{font-size:8px}.front-screen{min-height:calc(100svh - 123px);padding:15px 0 45px}.world-art{background-position:48% center}.world-shade{background:linear-gradient(90deg,#090809a9,#080708cc 35%,#130909d9 66%,#100a0aab),linear-gradient(0deg,#050404ef,transparent 35%,#05050570)}.page-footer{min-height:60px;padding:9px 15px}.tagline{font-size:11px;letter-spacing:1.15px}.menu-button{min-height:54px}.overline{font-size:7px;letter-spacing:1.6px;gap:8px}.overline span{width:17px}.crest{margin-bottom:13px}.halo-fracture{width:48px;height:48px}.halo-fracture::before{top:-10px;height:68px}.halo-fracture span{left:20px}.detail-screen{min-height:calc(100svh - 123px)}}
 @media(max-width:400px){.menu{width:min(315px,90vw)}.micro-copy{font-size:7px;letter-spacing:1px}.overline{font-size:6.5px}.tagline{letter-spacing:.8px}}
 @media(prefers-reduced-motion:reduce){.world-art{animation:none!important}.embers i,.celestial-dust i{animation:none!important}}
+
+/* Soundtrack — compact controls, legible over the cinematic background. */
+.soundtrack-panel{position:absolute;top:88px;right:clamp(22px,4vw,75px);z-index:10;display:flex;flex-direction:column;align-items:flex-end;gap:7px;max-width:290px}
+.music-toggle{min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:8px 16px;background:linear-gradient(150deg,#211d1de8,#0b0909eb);border:1px solid #ad90728c;color:#e0d0b8;font:700 10px Arial,sans-serif;letter-spacing:1.4px;box-shadow:0 3px 18px #000b;transition:border-color .15s ease,background .15s ease}
+.music-toggle:hover{border-color:#dfc39d;background:#302521ec}.music-toggle:focus-visible{outline:2px solid #eed5ac;outline-offset:3px}
+.music-toggle[aria-pressed="true"]{border-color:#b99a72;color:#ffdfb2}.music-glyph{font:19px Georgia,serif;line-height:1}
+.music-credit{font:10px Arial,sans-serif;color:#b4aaa0;text-align:right;line-height:1.5;text-shadow:0 2px 9px #000;letter-spacing:.15px}
+.music-credit a{color:#c2b19d;text-decoration:underline;text-decoration-color:#b19a7955;text-underline-offset:2px}.music-credit a:hover{color:#f4d5aa}
+@media(max-width:760px){.soundtrack-panel{top:70px;right:16px;gap:4px;max-width:210px}.music-toggle{min-height:36px;padding:7px 10px;font-size:9px;letter-spacing:1px}.music-credit{font-size:8px;max-width:205px}}
+@media(prefers-reduced-motion:reduce){.music-toggle{transition:none}}

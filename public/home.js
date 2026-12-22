@@ -96,3 +96,70 @@ $('characterForm').addEventListener('submit', e => {
   try { localStorage.setItem('sg-player-name', name); $('saveStatus').textContent = `Name saved: ${name}. Your legend begins in the breach.`; }
   catch { $('saveStatus').textContent = 'This browser blocked saving. You can still play.'; }
 });
+
+
+// Native, locally hosted menu soundtrack. Browser autoplay policies may require a gesture.
+// Respect the player's explicit mute choice on future visits.
+const soundtrack = $('menuSoundtrack');
+const musicToggle = $('musicToggle');
+const musicLabel = $('musicToggleText');
+const SOUND_SETTING = 'sg-menu-music-off';
+let musicAllowed = true;
+let musicFailed = false;
+let playerInteracted = false;
+try { musicAllowed = localStorage.getItem(SOUND_SETTING) !== 'true'; } catch { /* private browsing */ }
+soundtrack.volume = 0.32;
+
+function updateMusicControl() {
+  const playing = !soundtrack.paused && !soundtrack.ended;
+  musicToggle.setAttribute('aria-pressed', String(playing));
+  musicLabel.textContent = musicFailed ? 'MUSIC UNAVAILABLE' : playing ? 'MUSIC ON' : musicAllowed ? 'ENABLE MUSIC' : 'MUSIC OFF';
+  musicToggle.setAttribute('aria-label', playing ? 'Pause menu music' : 'Play menu music');
+  musicToggle.disabled = musicFailed;
+}
+
+async function startMenuMusic() {
+  if (!musicAllowed || musicFailed || document.hidden) return;
+  try {
+    // Calling play() after a click or touch meets mobile autoplay restrictions.
+    await soundtrack.play();
+  } catch (err) {
+    // NotAllowedError is normal before a browser has registered user interaction.
+    if (err?.name !== 'NotAllowedError' && err?.name !== 'AbortError') {
+      console.warn('Menu music could not start', err);
+    }
+  } finally { updateMusicControl(); }
+}
+
+musicToggle.addEventListener('click', () => {
+  playerInteracted = true;
+  if (!soundtrack.paused) {
+    musicAllowed = false;
+    soundtrack.pause();
+  } else {
+    musicAllowed = true;
+    void startMenuMusic();
+  }
+  try { localStorage.setItem(SOUND_SETTING, String(!musicAllowed)); } catch { /* private browsing */ }
+  updateMusicControl();
+});
+
+// Resume when a player uses the site for the first time, even if autoplay was blocked.
+function unlockSoundtrack(event) {
+  if (event.target instanceof Element && event.target.closest('#musicToggle')) return;
+  playerInteracted = true;
+  if (musicAllowed && soundtrack.paused) void startMenuMusic();
+}
+document.addEventListener('pointerdown', unlockSoundtrack, {passive:true});
+document.addEventListener('keydown', unlockSoundtrack);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) soundtrack.pause();
+  else if (playerInteracted && musicAllowed) void startMenuMusic();
+  updateMusicControl();
+});
+soundtrack.addEventListener('play', updateMusicControl);
+soundtrack.addEventListener('pause', updateMusicControl);
+soundtrack.addEventListener('error', () => { musicFailed = true; updateMusicControl(); });
+updateMusicControl();
+// Attempt immediate playback when policy permits; otherwise the first gesture starts it.
+if (musicAllowed) void startMenuMusic();
