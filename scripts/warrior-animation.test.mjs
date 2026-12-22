@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { warriorPose } from '../public/warrior-animation.js';
+import { warriorPose, warriorView } from '../public/warrior-animation.js';
 
 const player = () => ({
   hp:150, turn:Math.PI/2, moving:false, animationClock:2.4, hurtTimer:0
@@ -36,4 +36,11 @@ test('Hurt and death poses have predictable priority', () => {
   assert.equal(warriorPose(p,g).name,'hurt');
   p.hp=0;
   assert.equal(warriorPose(p,g).name,'death');
+});
+
+test('Three-view sprite atlas faces correctly in all cardinal directions', () => {
+  assert.deepEqual(warriorView(Math.PI/2),{column:0,mirror:false});
+  assert.deepEqual(warriorView(-Math.PI/2),{column:2,mirror:false});
+  assert.deepEqual(warriorView(0),{column:1,mirror:false});
+  assert.deepEqual(warriorView(Math.PI),{column:1,mirror:true});
 });
