@@ -1,0 +1,19 @@
+/* Sundered Gate — The Old World design language.
+   Original cartographic/medieval visual styling; no external libraries. */
+:root{color-scheme:dark;--vellum:#f0d8a8;--ink:#1c1b15;--iron:#1c1918;--bronze:#b69a68}
+*,*:before,*:after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#100f10;color:#eddbb9;font-family:Georgia,'Times New Roman',serif}
+button,input{font:inherit}
+a{color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #f0d59b;outline-offset:4px}
+.tome-top{display:flex;justify-content:space-between;align-items:center;gap:14px;border-bottom:1px solid #b49c715c;min-height:52px;padding:4px 2px 15px}
+.tome-wordmark{font:400 22px Georgia,serif;text-decoration:none;color:#e9c790;font-variant:small-caps;letter-spacing:.07em;text-shadow:0 1px 6px #000}
+.tome-back{font:italic 15px Georgia,serif;text-decoration:none;color:#dbbd92;padding:10px 14px;border-bottom:1px solid #ad8c6355}
+.tome-back:hover{color:#ffdeab;border-color:#e1bb80}
+.tome-eyebrow{font:400 13px Georgia,serif;color:#c7a677;letter-spacing:.16em;font-variant:small-caps}
+.tome-action{display:inline-flex;justify-content:center;align-items:center;gap:16px;text-decoration:none;color:#251b12;background:linear-gradient(#f3deaf,#c59d64);border:1px solid #ffefc9;box-shadow:inset 0 1px 0 #fff9,0 4px 13px #000a;padding:13px 31px;font:600 18px Georgia,serif;clip-path:polygon(0 9%,6% 0,94% 0,100% 9%,100% 91%,94% 100%,6% 100%,0 91%);min-height:51px}
+.tome-action:hover{filter:brightness(1.09)}
+.tome-sealed{display:inline-block;color:#d6bf9c;padding:13px 29px;border-top:1px solid #aa956869;border-bottom:1px solid #aa956869;font:italic 17px Georgia,serif}
+@media(max-width:600px){.tome-wordmark{font-size:19px}.tome-back{font-size:13px}.tome-eyebrow{font-size:11px}}
