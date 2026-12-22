@@ -30,6 +30,10 @@ test('Class selection and realm atlas maintain browser play path',async()=>{
  for(const name of ['The Broken Threshold','The Ashen Wastes','The Gilded Bastion','The Hollow Cathedral'])assert.ok(map.includes(name));
  assert.equal((map.match(/class="realm-marker /g)||[]).length,4);
  assert.equal((map.match(/class="realm-marker locked /g)||[]).length,3);
+ assert.match(map,/<a class="realm-marker current r-threshold" href="\/play\.html\?map=broken-threshold"/);
+ assert.match(map,/REALM SEALED — NOT YET AVAILABLE/);
+ assert.match(map,/window\.location\.assign\('\/play\.html\?map=broken-threshold'\)/);
+ assert.equal((map.match(/<button[^>]+class="realm-marker locked /g)||[]).length,3);
  const script=map.match(/<script>([\s\S]*?)<\/script>/)?.[1];
  assert.ok(script,'Map contains a controller');
  assert.doesNotThrow(()=>new Function(script));
