@@ -1,6 +1,7 @@
 // Pixel-aligned enemy rigs. Cached rectangle commands avoid per-frame canvas allocation.
 const cache=new Map();
 const palettes={
+ charger:['#160e17','#42202b','#762b35','#bc4144','#f77959','#ffe1ac'],
  bombardier:['#1b101e','#40243c','#71354e','#ac4962','#f17d83','#ffe1ac'],
  runner:['#171019','#40252b','#713139','#c05242','#ee9261','#ffe0a0'],
  armored:['#17151e','#30323c','#515968','#777e8c','#b5bac3','#f3d8a0'],
@@ -70,6 +71,7 @@ function makeFrame(kind,elite,dir,pose,frame){
      }
    }
  }
+ if(kind==='charger'){block(-16,-18+y,10,10,3);block(6,-18+y,10,10,3);for(const sign of [-1,1]){for(let i=0;i<7;i++)rect(sign<0?-9-i:6+i,-26+y-i*2,4,3,p[4]);}rect(-5+face,-21+y,10,2,p[5]);}
  if(kind==='shield'){block(7,-15+y,12,21,3);rect(11,-12+y,4,14,p[4]);}
  if(kind==='bombardier'){block(-13,-17+y,8,10,3);block(5,-17+y,8,10,3);block(10,-14+y,10,12,4);rect(13,-11+y,4,6,p[5]);if(charge){const n=4+Math.floor(frame/2);rect(15,-9+y,n,n,p[5]);}}
  if(kind==='summoner'){rect(15,-26+y,3,34,p[3]);block(12,-30+y,9,9,4);}
@@ -92,9 +94,9 @@ function makeFrame(kind,elite,dir,pose,frame){
 export function drawEnemy(c,e,time){
  const kind=e.boss?(e.bossIndex===2?'boss2':e.bossIndex===3?'boss3':'boss'):(palettes[e.kind]?e.kind:'infernal');
  const dir=((Math.round((e.facing??Math.PI/2)/(Math.PI/4))%8)+8)%8;
- const charge=e.windup>0||e.slamWindup>0;
+ const charge=e.windup>0||e.slamWindup>0||e.chargePhase==='windup';
  const pose=e.flash>0?'hurt':charge?'charge':e.moving===false?'idle':'walk';
- const frame=charge?Math.min(7,Math.floor((1-(e.boss?e.slamWindup/1.15:e.windup/(e.kind==='bombardier'?1.1:.6)))*8)):Math.floor((e.animClock??time*8)%8+8)%8;
+ const frame=e.chargePhase==='windup'?Math.min(7,Math.floor(e.chargeProgress*8)):charge?Math.min(7,Math.floor((1-(e.boss?e.slamWindup/1.15:e.windup/(e.kind==='bombardier'?1.1:.6)))*8)):Math.floor((e.animClock??time*8)%8+8)%8;
  const key=[kind,!!e.elite,dir,pose,frame].join(':');
  let commands=cache.get(key);
  if(!commands){commands=makeFrame(kind,e.elite,dir,pose,frame);cache.set(key,commands);}
