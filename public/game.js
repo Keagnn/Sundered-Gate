@@ -137,6 +137,7 @@ function prepareSwordAudio(){
     prepareDeathAudio(combatAudio);
     prepareHurtAudio(combatAudio);
     prepareMaulAudio(combatAudio);
+    if(sorcerer)prepareSpellAudio(combatAudio);
     if(!levelUpLoading&&!levelUpBuffer){
       levelUpLoading=fetch('/floraphonic-arcade-ui-1-229498.mp3')
         .then(response=>{if(!response.ok)throw new Error('Level-up audio unavailable');return response.arrayBuffer();})
@@ -207,6 +208,39 @@ function playBowAttack(){
     source.onended=()=>{source.disconnect();gain.disconnect();};
     source.start();
   }catch{}
+}
+let spellBuffers=null,spellVoices=0;
+function prepareSpellAudio(ctx){
+ if(spellBuffers)return;
+ spellBuffers={};
+ for(const [kind,duration] of [['arcane',.18],['fire',.32],['impact',.46]]){
+  spellBuffers[kind]=Array.from({length:3},(_,variant)=>{
+   const rate=ctx.sampleRate,b=ctx.createBuffer(1,Math.ceil(rate*duration),rate),data=b.getChannelData(0);
+   let phase=0,phase2=0,low=0,mid=0;
+   for(let i=0;i<data.length;i++){
+    const t=i/rate,u=t/duration,n=Math.random()*2-1;
+    low+=.035*(n-low);mid+=.22*(n-mid);
+    const attack=Math.min(1,t/.008),tail=Math.min(1,(duration-t)/.025);
+    let v=0;
+    if(kind==='arcane'){
+     const hz=(920+variant*65)*Math.exp(-t*9)+210;phase+=2*Math.PI*hz/rate;phase2+=2*Math.PI*hz*1.51/rate;
+     v=(Math.sin(phase)*.55+Math.sin(phase2)*.19+(n-mid)*.10)*Math.exp(-t*20);
+    }else if(kind==='fire'){
+     const hz=390*Math.exp(-t*7)+75;phase+=2*Math.PI*hz/rate;
+     v=(mid*.75+(n-mid)*.15+Math.sin(phase)*.13)*Math.sin(Math.PI*Math.min(.99,u)) * Math.exp(-t*3);
+    }else{
+     const hz=105*Math.exp(-t*12)+36;phase+=2*Math.PI*hz/rate;
+     v=Math.sin(phase)*.43*Math.exp(-t*13)+mid*.85*Math.exp(-t*9)+(n-mid)*.24*Math.exp(-t*65)+low*.5*Math.exp(-t*6);
+    }
+    data[i]=Math.tanh(v*1.4)*attack*tail;
+   }
+   return b;
+  });
+ }
+}
+function playSpellSound(kind){
+ const ctx=combatAudio;if(!ctx||ctx.state!=='running'||!spellBuffers?.[kind]||spellVoices>=5)return;
+ try{const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=spellBuffers[kind][Math.floor(Math.random()*3)];gain.gain.value=kind==='arcane'?.15:kind==='fire'?.25:.36;source.connect(gain);gain.connect(ctx.destination);source.onended=()=>{spellVoices=Math.max(0,spellVoices-1);source.disconnect();gain.disconnect();};source.start();spellVoices++;}catch{}
 }
 let maulBuffers=null;
 function prepareMaulAudio(ctx){
@@ -754,7 +788,7 @@ function advanceWarriorCombat(dt){
   if(!g.attackState)return;
   const c=g.attackState;c.t+=dt;
   if(ranged&&!c.resolved){const p=g.player;if(!c.target||c.target.hp<=0||Math.hypot(c.target.x-p.x,c.target.y-p.y)>g.meleeRange){let best=g.meleeRange**2;c.target=null;for(const e of g.enemies){const d=d2(p.x,p.y,e.x,e.y);if(e.hp>0&&d<best){best=d;c.target=e;}}}if(!c.target){g.attackState=null;return;}c.angle=rangerAim(p,c.target);}
-  if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;if(ranged){const cap=projectileCapacity(g);const count=Math.min(g.arrowCount,Math.max(0,cap-g.bullets.length));g.projectileBlocked+=g.arrowCount-count;if(ranger&&count>0)playBowAttack();for(let i=0;i<count;i++){const a=c.angle+(i-(g.arrowCount-1)/2)*.13;const voidShot=Boolean(ranger&&g.voidArrow&&g.voidArrow.timer<=0&&i===Math.floor(g.arrowCount/2));if(voidShot)g.voidArrow.timer=g.voidArrow.interval;const fireShot=Boolean(sorcerer&&g.firebolt&&g.firebolt.timer<=0&&i===0);if(fireShot)g.firebolt.timer=g.firebolt.interval;const b=acquireProjectile(g);Object.assign(b,{fireShot,fireRadius:fireShot?g.firebolt.radius:0,x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,angle:a,voidShot,r:sorcerer?7:4,life:g.meleeRange/ARROW_SPEED,damage:fireShot?g.firebolt.damage:voidShot?g.voidArrow.impactDamage:g.basicAttackDamage,remaining:voidShot?1:g.arrowPierce});g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);}}else resolveCleave(c.angle);}
+  if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;if(ranged){const cap=projectileCapacity(g);const count=Math.min(g.arrowCount,Math.max(0,cap-g.bullets.length));g.projectileBlocked+=g.arrowCount-count;if(ranger&&count>0)playBowAttack();for(let i=0;i<count;i++){const a=c.angle+(i-(g.arrowCount-1)/2)*.13;const voidShot=Boolean(ranger&&g.voidArrow&&g.voidArrow.timer<=0&&i===Math.floor(g.arrowCount/2));if(voidShot)g.voidArrow.timer=g.voidArrow.interval;const fireShot=Boolean(sorcerer&&g.firebolt&&g.firebolt.timer<=0&&i===0);if(fireShot)g.firebolt.timer=g.firebolt.interval;if(sorcerer&&i===0)playSpellSound(fireShot?'fire':'arcane');const b=acquireProjectile(g);Object.assign(b,{fireShot,fireRadius:fireShot?g.firebolt.radius:0,x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,angle:a,voidShot,r:sorcerer?7:4,life:g.meleeRange/ARROW_SPEED,damage:fireShot?g.firebolt.damage:voidShot?g.voidArrow.impactDamage:g.basicAttackDamage,remaining:voidShot?1:g.arrowPierce});g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);}}else resolveCleave(c.angle);}
   if(c.t>=c.duration)g.attackState=null;
 }
 function addBoundedDrop(drop){const drops=game.drops;if(drops.length<600){drops.push(drop);return;}let nearest=null,best=Infinity;for(const d of drops){if(d.type!==drop.type||d.collected)continue;const distance=d2(d.x,d.y,drop.x,drop.y);if(distance<best){best=distance;nearest=d;}}if(nearest)nearest.value+=drop.value;else{const i=drops.findIndex(d=>d.collected);if(i>=0)drops[i]=drop;else{const old=drops[0];if(old){const other=drops.find((d,i)=>i>0&&d.type===old.type);if(other){other.value+=old.value;drops[0]=drop;}}}}}
@@ -1321,7 +1355,7 @@ function tickGame(dt) {
     hits.sort((a,b)=>a.t-b.t||a.i-b.i);
     for(const {e,t} of hits){
       if(e.hp<=0)continue;
-      if(bullet.fireShot){g.fireBursts.push({x:e.x,y:e.y,r:bullet.fireRadius,t:0});newParticle(e.x,e.y,'#ff8735',16,5);for(const other of g.enemies){if(other.hp<=0||d2(other.x,other.y,e.x,e.y)>bullet.fireRadius**2)continue;const damage=bullet.damage*(other.kind==='shield'?.55:other.kind==='armored'?.75:1);other.hp-=damage;other.flash=.12;damageNumber(other,damage);if(other.hp<=0)killEnemy(other);}bullet.life=0;break;}
+      if(bullet.fireShot){playSpellSound('impact');g.fireBursts.push({x:e.x,y:e.y,r:bullet.fireRadius,t:0});newParticle(e.x,e.y,'#ff8735',16,5);for(const other of g.enemies){if(other.hp<=0||d2(other.x,other.y,e.x,e.y)>bullet.fireRadius**2)continue;const damage=bullet.damage*(other.kind==='shield'?.55:other.kind==='armored'?.75:1);other.hp-=damage;other.flash=.12;damageNumber(other,damage);if(other.hp<=0)killEnemy(other);}bullet.life=0;break;}
       if(bullet.voidShot)openVoid(g,bullet,ox+t*sx,oy+t*sy);
       bullet.hit.add(e);bullet.remaining--;
       const damage=bullet.damage*(e.kind==='shield'?.55:e.kind==='armored'?.75:1);e.hp-=damage;e.flash=.10;damageNumber(e,damage);
