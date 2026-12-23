@@ -8,7 +8,7 @@ const requestedClass=new URLSearchParams(location.search).get('class');
 // Sorcerer remains sealed until its full release.
 const classId=requestedClass==='sorcerer'?'warrior':requestedClass;
 const ranger=classId==='ranger',sorcerer=classId==='sorcerer',ranged=ranger||sorcerer;
-import { drawArenaBackdrop, drawArenaForeground, terrainNear } from './arena-art.js?v=20261223magma';
+import { drawArenaBackdrop, drawArenaForeground, terrainNear } from './arena-art.js?v=20261223prewarm';
 import { drawEnemy } from './enemy-art.js?v=20261223adaptive';
 import {drawVoidArrow,drawBlackHole} from './void-art.js';
 // Gameplay rules, name, weapon graphics, and enemies can be swapped as the theme evolves.
@@ -1370,6 +1370,8 @@ function renderGame(timestamp){
   }
 }
 
+const perfEnabled=new URLSearchParams(location.search).get('perf')==='1';
+let perfPanel=null,perfNext=0,perfFrames=0,perfTotal=0,perfWorst=0,perfRender=0,perfUpdate=0,perfMini=0;
 function loop(now){
   requestAnimationFrame(loop);
   if(document.hidden){lastFrame=now;nextRenderAt=0;return;}
@@ -1381,10 +1383,23 @@ function loop(now){
   if(playing){
     if(elapsed>0&&elapsed<.25)frameAverage=frameAverage*.94+elapsed*1000*.06;
     if(now>qualityCheckAt){qualityCheckAt=now+2000;if(frameAverage>22&&renderQuality>0){renderQuality--;canvasDirty=true;frameAverage=16.7;}}
+    const updateStart=perfEnabled?performance.now():0;
     tickGame(dt);
+    if(perfEnabled)perfUpdate+=performance.now()-updateStart;
   }
+  const renderStart=perfEnabled?performance.now():0;
   renderGame(now);
+  const miniStart=perfEnabled?performance.now():0;
   renderMiniMap(now);
+  if(perfEnabled&&playing){
+    perfRender+=miniStart-renderStart;perfMini+=performance.now()-miniStart;
+    if(elapsed>0&&elapsed<.25){perfFrames++;perfTotal+=elapsed*1000;perfWorst=Math.max(perfWorst,elapsed*1000);}
+    if(now>=perfNext&&perfFrames){
+      if(!perfPanel){perfPanel=document.createElement('pre');perfPanel.style.cssText='position:fixed;bottom:8px;left:8px;z-index:9999;pointer-events:none;background:#101010df;color:#b8f4a0;padding:8px;font:11px monospace;margin:0';document.body.appendChild(perfPanel);}
+      perfPanel.textContent='FPS '+(1000*perfFrames/perfTotal).toFixed(1)+' | worst '+perfWorst.toFixed(1)+' ms\\nRender '+(perfRender/perfFrames).toFixed(1)+' ms | update '+(perfUpdate/perfFrames).toFixed(1)+' ms\\nMinimap '+(perfMini/perfFrames).toFixed(1)+' ms | quality '+renderQuality;
+      perfNext=now+1000;perfFrames=perfTotal=perfWorst=perfRender=perfUpdate=perfMini=0;
+    }
+  }
 }
 
 function updateJoystickKnob(){
