@@ -105,10 +105,10 @@ create or replace function public.sg_mastery_spend(p_account uuid,p_skill text)
 returns boolean language plpgsql set search_path='' as $
 declare m jsonb; r jsonb; spent bigint; rank bigint;
 begin
- if p_skill not in ('speed','damage','haste','health','armor','pickup','xp','heal') then return false; end if;
+ if p_skill not in ('speed','damage','haste','health','armor','pickup','xp','heal','reach','arc') then return false; end if;
  select mastery into m from public.sg_accounts where id=p_account for update;
  r=coalesce(m#>'{warrior,ranks}','{}'::jsonb);
- select coalesce(sum(value::bigint),0) into spent from jsonb_each_text(r);
+ select coalesce(sum(value::bigint),0) into spent from jsonb_each_text(r) where (key in ('speed','pickup','health','xp','heal')) = (p_skill in ('speed','pickup','health','xp','heal'));
  rank=coalesce((r->>p_skill)::bigint,0);
  if rank>=1000 or spent>=coalesce((m#>>'{warrior,xp}')::bigint,0)/100 then return false; end if;
  m=jsonb_set(m,'{warrior,ranks}',jsonb_set(r,array[p_skill],to_jsonb(rank+1)));
