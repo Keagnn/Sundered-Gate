@@ -512,7 +512,7 @@ function recycleDistantEnemies(g,dt){
  const retire=range+Math.max(240,Math.hypot(p.moveVX||0,p.moveVY||0)*.7);
  let moved=0;
  for(const e of g.enemies){
-   if(moved>=Math.min(16,6+Math.floor(g.wave/4)))break;
+   if(moved>=6+Math.floor(g.wave/4))break;
    if(e.hp<=0||e.boss||e.elite||e.chargePhase==='windup'||e.chargePhase==='dash'||e.windup>0||e.explodeTimer>0)continue;
    if(Math.abs(e.x-p.x)<=viewWidth/2+160&&Math.abs(e.y-p.y)<=viewHeight/2+160)continue;
    if(d2(e.x,e.y,p.x,p.y)<retire*retire)continue;
@@ -1011,9 +1011,10 @@ function tickGame(dt) {
   g.spawnTimer-=dt;
   // Start with breathing room, then steadily increase both spawn frequency and population.
   const earlyBoost=Math.max(0,5-g.wave);
-  const spawnCap=Math.min(300,12+(g.wave-1)*11+earlyBoost);
+  // Endless population and throughput growth; taper growth after the initial ramp.
+  const spawnCap=g.wave<=27?12+(g.wave-1)*11+earlyBoost:Math.round(298+18*Math.sqrt(g.wave-27));
   const spawnInterval=Math.max(.18,(2.8-.1125*earlyBoost)*Math.pow(.82,g.wave-1));
-  const spawnBatch=Math.min(5,1+Math.floor((g.wave-1)/10));
+  const spawnBatch=g.wave<=50?1+Math.floor((g.wave-1)/10):5+Math.floor(Math.sqrt((g.wave-50)/5));
   if(g.spawnTimer<=0){for(let i=0;i<spawnBatch&&g.enemies.length<spawnCap;i++)spawnEnemy();g.spawnTimer=spawnInterval*random(.85,1.15);}
   g.spawnCap=spawnCap;g.spawnRate=spawnBatch/spawnInterval;
   recycleDistantEnemies(g,dt);
