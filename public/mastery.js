@@ -21,7 +21,7 @@ export function mastery(id='warrior'){
  let p={};try{p=JSON.parse(localStorage.getItem(key(id))||'{}')||{};}catch{}
  if(progressBlocked())p={};else if(getAccount())p=id==='warrior'?cloudMastery():{};
  const ranks={};for(const s of trees[id]||[])ranks[s.id]=Math.max(0,Math.floor(Number(p.ranks?.[s.id])||0));
- const xp=Math.max(0,Math.floor(Number(p.xp)||0)),earned=Math.floor(xp/100);
+ const xp=Math.max(0,Math.floor(Number(p.xp)||0)),earned=Math.floor(xp/250);
  const pointsFor=ids=>Math.max(0,earned-ids.reduce((a,id)=>a+ranks[id],0));
  return {xp,ranks,earned,globalPoints:pointsFor(globalSkills),classPoints:pointsFor(classSkills),rangerPoints:pointsFor(rangerSkills)};
 }
