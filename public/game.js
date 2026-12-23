@@ -178,7 +178,7 @@ function resetGame() {
   game = {
     unlockedAbilities:readProgress().unlocked,gold:readProgress().gold,runGold:0,
     terrainSeed:Math.floor(Math.random()*100000), lavaExposure:0, time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
-    player:{x:0,y:0,r:15,speed:220,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0},
+    player:{x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0},
     enemies:[], bullets:[], hostileShots:[], drops:[], particles:[], floaters:[],
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
     attackCooldown:.65, damage:55, pickupRange:90,
@@ -188,7 +188,7 @@ function resetGame() {
     lastUiRefresh:0, screenShake:0
   };
   game.meleeRange=Math.min(170,game.meleeRange+ranks.reach);game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle+ranks.arc*Math.PI/180);game.passives=ranks;game.masteryPending=0;game.player.speed*=1+.02*ranks.speed;game.damage*=1+.03*ranks.damage;game.attackCooldown/=1+.02*ranks.haste;game.player.maxHp+=5*ranks.health;game.player.hp=game.player.maxHp;game.pickupRange*=1+.05*ranks.pickup;
-  if(ranger){game.unlockedAbilities=game.unlockedAbilities.filter(id=>id==='arrowrain');game.rainZones=[];game.player.speed=235*(1+.02*ranks.speed);game.player.maxHp=110+5*ranks.health;game.player.hp=game.player.maxHp;game.damage=38*(1+.03*(ranks.arrowPower||0));game.attackCooldown=1.05/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(750,340+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
+  if(ranger){game.unlockedAbilities=game.unlockedAbilities.filter(id=>id==='arrowrain');game.rainZones=[];game.player.speed=225*(1+.02*ranks.speed);game.player.maxHp=110+5*ranks.health;game.player.hp=game.player.maxHp;game.damage=38*(1+.03*(ranks.arrowPower||0));game.attackCooldown=1.05/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(750,340+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
   runToken = null;
   updateHud();
 }
