@@ -1,4 +1,4 @@
-import {colorSchemes,purchasableColors} from './cosmetics.js';
+import {skins,purchasableSkins,legacyCosmeticIds} from './cosmetics.js';
 export const abilities=[
  {id:'arrowrain',classId:'ranger',name:'Arrow Rain',rarity:'Uncommon',cost:250,description:'Rain arrows over a nearby enemy cluster.'},
  {id:'void_arrow',classId:'ranger',name:'Void Arrow',rarity:'Legendary',cost:1000,description:'Fire a magic arrow that opens a black hole, pulling in enemies and dealing damage.'},
@@ -13,7 +13,7 @@ function get(key){try{return localStorage.getItem(key);}catch{return null;}}
 function set(key,value){try{localStorage.setItem(key,value);return true;}catch{return false;}}
 function remove(key){try{localStorage.removeItem(key);}catch{}}
 function notify(){window.dispatchEvent(new Event('sg-progress'));}
-function known(ids){return [...abilities,...purchasableColors].filter(a=>Array.isArray(ids)&&ids.includes(a.id)).map(a=>a.id);}
+function known(ids){return [...abilities.map(a=>a.id),...purchasableSkins.map(s=>s.id),...legacyCosmeticIds].filter(id=>Array.isArray(ids)&&ids.includes(id));}
 export function guestProgress(){
  let p={};try{p=JSON.parse(get(guestKey)||'{}')||{};}catch{}
  return {gold:Number.isSafeInteger(p.gold)&&p.gold>=0?p.gold:0,unlocked:known(p.unlocked),threshold_cleared:get('sg-threshold-cleared')==='1'};
@@ -144,10 +144,10 @@ async function buyUnlock(id,items){
  p.gold-=a.cost;p.unlocked.push(id);const saved=writeGuest(p);if(saved)notify();return saved;
 }
 export const buyAbility=id=>buyUnlock(id,abilities);
-export const buyCosmetic=id=>buyUnlock(id,purchasableColors);
+export const buyCosmetic=id=>buyUnlock(id,purchasableSkins);
 const outfitKey=classId=>'sg-outfit-v1:'+(account?.id||'guest')+':'+classId;
-export function equippedCosmetic(classId){const id=get(outfitKey(classId));return purchasableColors.some(s=>s.classId===classId&&s.id===id)&&readProgress().unlocked.includes(id)?id:'default';}
-export function equipCosmetic(classId,id){if(blocked||!colorSchemes.some(s=>s.classId===classId&&s.id===id)||id!=='default'&&!readProgress().unlocked.includes(id))return false;const saved=set(outfitKey(classId),id);if(saved)notify();return saved;}
+export function equippedCosmetic(classId){const id=get(outfitKey(classId));return purchasableSkins.some(s=>s.classId===classId&&s.id===id)&&readProgress().unlocked.includes(id)?id:'default';}
+export function equipCosmetic(classId,id){if(blocked||!skins.some(s=>s.classId===classId&&s.id===id)||id!=='default'&&!readProgress().unlocked.includes(id))return false;const saved=set(outfitKey(classId),id);if(saved)notify();return saved;}
 export function attachSaveStatus(id){
  const el=document.getElementById(id);if(!el)return;
  const render=()=>{el.textContent=progressStatus();};

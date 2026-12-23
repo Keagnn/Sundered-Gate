@@ -230,7 +230,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
   </section>
   <section class="details framed" aria-labelledby="className">
    <div class="details-header"><span class="path" id="classPath">THE WAY OF STEEL</span><h2 id="className">Warrior</h2><span class="role" id="classRole">Melee · Endurance</span></div>
-   <div class="character-tabs" role="tablist" aria-label="Character details"><button id="tab-overview" role="tab" aria-controls="overviewPanel" aria-selected="true" type="button">OVERVIEW</button><button id="tab-abilities" role="tab" aria-controls="abilityShop" aria-selected="false" tabindex="-1" type="button">ABILITIES</button><button id="tab-passives" role="tab" aria-controls="masteryShop" aria-selected="false" tabindex="-1" type="button">PASSIVES</button><button id="tab-colors" role="tab" aria-controls="colorShop" aria-selected="false" tabindex="-1" type="button">COLORS</button></div><div id="overviewPanel" class="character-panel" role="tabpanel" aria-labelledby="tab-overview"><p class="lore" id="classLore">Bound by no oath, the Warrior survives with battered iron, steady feet, and relentless sweeping strikes.</p>
+   <div class="character-tabs" role="tablist" aria-label="Character details"><button id="tab-overview" role="tab" aria-controls="overviewPanel" aria-selected="true" type="button">OVERVIEW</button><button id="tab-abilities" role="tab" aria-controls="abilityShop" aria-selected="false" tabindex="-1" type="button">ABILITIES</button><button id="tab-passives" role="tab" aria-controls="masteryShop" aria-selected="false" tabindex="-1" type="button">PASSIVES</button><button id="tab-skins" role="tab" aria-controls="skinShop" aria-selected="false" tabindex="-1" type="button">SKINS</button></div><div id="overviewPanel" class="character-panel" role="tabpanel" aria-labelledby="tab-overview"><p class="lore" id="classLore">Bound by no oath, the Warrior survives with battered iron, steady feet, and relentless sweeping strikes.</p>
    <div class="detail-section">
     <span class="section-name">Starting Weapon</span>
     <div class="attack"><span class="attack-symbol" id="attackIcon" aria-hidden="true">⚔</span><div><strong id="attackName">Basic Slash</strong><small id="attackText">Automatically strikes nearby enemies with a sweeping sword attack.</small></div></div>
@@ -239,7 +239,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
     <p style="font:12px/1.4 monospace;color:#d7a980">Purchased powers can appear in future level-ups.</p>
     <div id="abilityPreview" style="border:2px solid #80523f;background:#21151e;padding:8px;margin-bottom:8px"><strong id="abilityPreviewName" style="font: bold 12px monospace;color:#edc28b">WHIRLWIND</strong><canvas id="abilityDemo" width="320" height="200" role="img" aria-label="Animated ability demonstration" style="display:block;width:100%;height:auto;image-rendering:pixelated;margin-top:6px"></canvas><small style="color:#d7a980">Preview only · no gold spent</small></div><div id="abilityOffers" style="display:grid;gap:8px"></div><small id="shopMessage" role="status"></small>
    </div>
-   <div class="detail-section character-panel" id="masteryShop" role="tabpanel" aria-labelledby="tab-passives" hidden><span class="section-name">Passive Mastery · <span id="masteryPoints"></span></span><p id="masteryXP" style="font:12px monospace;color:#edc28b"></p><div id="masteryTree"></div><div id="skillDetail" role="status"></div></div><div class="detail-section character-panel" id="colorShop" role="tabpanel" aria-labelledby="tab-colors" hidden><span class="section-name">Color schemes · <span id="colorGold" style="color:#ffd34f">0 GOLD</span></span><p style="font:12px/1.4 monospace;color:#d7a980">Cosmetic only. Preview, unlock, and equip any owned color.</p><div id="colorOffers" style="display:grid;gap:8px"></div><small id="colorMessage" role="status"></small></div><div class="details-foot" id="confirmArea"><a href="/maps.html?class=warrior" id="confirmClass" class="tome-action">Confirm Warrior ✦</a></div>
+   <div class="detail-section character-panel" id="masteryShop" role="tabpanel" aria-labelledby="tab-passives" hidden><span class="section-name">Passive Mastery · <span id="masteryPoints"></span></span><p id="masteryXP" style="font:12px monospace;color:#edc28b"></p><div id="masteryTree"></div><div id="skillDetail" role="status"></div></div><div class="detail-section character-panel" id="skinShop" role="tabpanel" aria-labelledby="tab-skins" hidden><span class="section-name">Character skins · <span id="skinGold" style="color:#ffd34f">0 GOLD</span></span><p style="font:12px/1.4 monospace;color:#d7a980">Preview and unlock skins using gold. Skins never affect stats or abilities.</p><div id="skinOffers" style="display:grid;gap:8px"></div><small id="skinMessage" role="status"></small></div><div class="details-foot" id="confirmArea"><a href="/maps.html?class=warrior" id="confirmClass" class="tome-action">Confirm Warrior ✦</a></div>
   </section>
  </main>
  <p class="roster-legend">Choose a class · Confirm your selection · Cross into the atlas of realms</p>
@@ -256,7 +256,7 @@ function inspectClass(id){
   const active=tile.dataset.class===id;
   tile.dataset.selected=String(active);tile.setAttribute('aria-pressed',String(active));
  }
- for(const tab of ['abilities','passives','colors'])document.getElementById('tab-'+tab).disabled=!selected.available;
+ for(const tab of ['abilities','passives','skins'])document.getElementById('tab-'+tab).disabled=!selected.available;
  selectTab('overview');window.dispatchEvent(new Event('sg-class-change'));
  document.getElementById('classPath').textContent=selected.path;
  document.getElementById('className').textContent=selected.name;
@@ -279,7 +279,7 @@ function inspectClass(id){
   const message=document.createElement('span');message.className='sealed-message';message.textContent=id==='ranger'?'♜ Ranger combat in development':'♜ This exile remains sealed';area.append(message);
  }
 }
-const tabPanels={overview:'overviewPanel',abilities:'abilityShop',passives:'masteryShop',colors:'colorShop'};
+const tabPanels={overview:'overviewPanel',abilities:'abilityShop',passives:'masteryShop',skins:'skinShop'};
 function selectTab(name){for(const [key,panel] of Object.entries(tabPanels)){const active=key===name,tab=document.getElementById('tab-'+key);tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;document.getElementById(panel).hidden=!active;}}
 for(const name of Object.keys(tabPanels)){const tab=document.getElementById('tab-'+name);tab.addEventListener('click',()=>selectTab(name));tab.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const names=Object.keys(tabPanels).filter(k=>!document.getElementById('tab-'+k).disabled),i=names.indexOf(name),next=names[e.key==='Home'?0:e.key==='End'?names.length-1:(i+(e.key==='ArrowRight'?1:-1)+names.length)%names.length];selectTab(next);document.getElementById('tab-'+next).focus();});}
 function saveSelection(){try{localStorage.setItem('sg-selected-class',document.querySelector('[data-class][data-selected="true"]').dataset.class);}catch{}}
@@ -288,17 +288,17 @@ document.getElementById('confirmClass').addEventListener('click',saveSelection);
 </script>
 <script type="module">
 import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills} from './mastery.js';
-import { drawWarrior } from './warrior-animation.js';
-import { drawRanger } from './ranger-animation.js';
+import { drawWarrior } from './warrior-animation.js?v=20261223skins';
+import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawSorcerer} from './sorcerer-animation.js';
 import {drawVoidArrow,drawBlackHole} from './void-art.js';
 import {drawEnemy} from './enemy-art.js';
 import { getAccount, abilities,readProgress,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic } from './progression.js';
-import {colorSchemes} from './cosmetics.js';
+import {skins} from './cosmetics.js';
 let purchasing=false,shopReady=false,previewId='whirlwind',previewStart=performance.now();
-let outfits={warrior:'default',ranger:'default'},colorPreview=null;
+let outfits={warrior:'default',ranger:'default'},skinPreview=null;
 const selectedClass=()=>document.querySelector('[data-class][data-selected="true"]').dataset.class;
-const appearanceFor=(id,allowPreview=false)=>allowPreview&&!document.getElementById('colorShop').hidden&&colorPreview?.classId===id?colorPreview.id:outfits[id]||'default';
+const appearanceFor=(id,allowPreview=false)=>allowPreview&&!document.getElementById('skinShop').hidden&&skinPreview?.classId===id?skinPreview.id:outfits[id]||'default';
 function drawAegis(ctx,g){
   const a=g.aegis;if(!a||a.remaining<=0)return;
   const p=g.player,fade=Math.min(1,a.remaining/.65),strength=a.hp>0?.45+.55*a.hp/a.capacity:.25;
@@ -378,7 +378,7 @@ function renderShop(){
   const preview=document.createElement('button');preview.type='button';preview.className='tome-action preview-action';preview.style.cssText='padding:6px;font-size:12px;min-height:0';preview.textContent='▶ PREVIEW';preview.setAttribute('aria-pressed',String(previewId===a.id));preview.addEventListener('click',()=>{previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreview').hidden=false;document.getElementById('abilityPreviewName').textContent=a.name.toUpperCase();for(const b of target.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===preview));});row.addEventListener('click',e=>{if(!e.target.closest('button'))preview.click();});const note=document.createElement('small');note.className='purchase-note';note.textContent=owned?'Already unlocked':shortfall?'Need '+shortfall.toLocaleString()+' more gold':a.cost.toLocaleString()+' gold';row.append(name,desc,preview,btn,note);target.append(row);
  }
 }
-window.addEventListener('sg-class-change',renderShop);renderShop();initProgress().then(()=>{shopReady=true;renderShop();renderMastery();renderColors();if(progressBlocked())document.getElementById('shopMessage').textContent='Sign in again to restore your account.';});
+window.addEventListener('sg-class-change',renderShop);renderShop();initProgress().then(()=>{shopReady=true;renderShop();renderMastery();renderSkins();if(progressBlocked())document.getElementById('shopMessage').textContent='Sign in again to restore your account.';});
 window.addEventListener('sg-progress',renderShop);window.addEventListener('sg-progress',renderMastery);window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});window.addEventListener('storage',renderShop);
 const figure=document.getElementById('previewFigure');
 const tile=document.getElementById('warriorTile');
@@ -395,12 +395,12 @@ function paint(canvas,now){
 }
 paint(tile,0);
 const rangerTile=document.getElementById('rangerTile');
-function paintRanger(canvas,now,preview=false,magic=false){
+function paintRanger(canvas,now,preview=false,magic=false,forcedSkin=null){
  const c=canvas.getContext('2d'),size=canvas.width;
  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,size,size);
  const scale=size/(magic?100:80);c.setTransform(scale,0,0,scale,size/2,size*(magic ? .81 : .76));
  const cycle=Math.floor(now/2400),t=(now%2400)/1000,pose=Math.floor(cycle/8)%6;
- const p={...player,outfit:magic?'default':appearanceFor('ranger',canvas===figure),turn:preview?(cycle%8)*Math.PI/4:Math.PI/2,animationClock:now/100,moving:preview&&pose===1,hurtTimer:preview&&pose===3?Math.max(0,.28-t):0,hp:preview&&pose===4?0:150,deathTimer:Math.min(1,t/.8)};
+ const p={...player,outfit:magic?'default':forcedSkin||appearanceFor('ranger',canvas===figure),turn:preview?(cycle%8)*Math.PI/4:Math.PI/2,animationClock:now/100,moving:preview&&pose===1,hurtTimer:preview&&pose===3?Math.max(0,.28-t):0,hp:preview&&pose===4?0:150,deathTimer:Math.min(1,t/.8)};
  const g=preview&&pose===2&&t<.8?{attackState:{t,hitAt:.4,duration:.8,angle:p.turn}}:preview&&pose===5&&t<.8?{skillState:{t,duration:.8,angle:p.turn}}:{};
  (magic?drawSorcerer:drawRanger)(c,p,g,null,now/1000);
 }
@@ -432,37 +432,38 @@ function paintAbility(now){
  }else drawWarrior(ctx,p,g,null,now/1000);
  if(previewId==='aegis'&&t>=.4&&t<2.4){g.aegis={remaining:2.4-t,hp:35,capacity:35,flash:0};drawAegis(ctx,g);}
 }
-function renderColors(){
- const progress=readProgress(),id=selectedClass(),target=document.getElementById('colorOffers');
- document.getElementById('colorGold').textContent=progress.gold.toLocaleString()+' GOLD';
+function renderSkins(){
+ const progress=readProgress(),id=selectedClass(),target=document.getElementById('skinOffers');
+ document.getElementById('skinGold').textContent=progress.gold.toLocaleString()+' GOLD';
  const next={warrior:equippedCosmetic('warrior'),ranger:equippedCosmetic('ranger')};
  const warriorChanged=next.warrior!==outfits.warrior,rangerChanged=next.ranger!==outfits.ranger;outfits=next;
  if(warriorChanged)paint(tile,0);if(rangerChanged)paintRanger(rangerTile,0);
  target.replaceChildren();
- for(const s of colorSchemes.filter(s=>s.classId===id)){
-   const owned=!s.cost||progress.unlocked.includes(s.id),equipped=outfits[id]===s.id,previewing=colorPreview?.id===s.id&&colorPreview?.classId===id;
+ for(const s of skins.filter(s=>s.classId===id)){
+   const owned=!s.cost||progress.unlocked.includes(s.id),equipped=outfits[id]===s.id,previewing=skinPreview?.id===s.id&&skinPreview?.classId===id;
    const row=document.createElement('div');row.style.cssText='border:2px solid '+(previewing?'#edc28b':'#80523f')+';background:#21151e;padding:8px;display:grid;gap:6px';
-   const title=document.createElement('strong');title.textContent=s.name+(equipped?' · EQUIPPED':'');
-   const swatch=document.createElement('div');swatch.style.cssText='display:flex;gap:3px';
-   for(const color of s.swatches){const cell=document.createElement('span');cell.style.cssText='height:18px;flex:1;border:1px solid #80523f;background:'+color;swatch.append(cell);}
+   const summary=document.createElement('div');summary.style.cssText='display:flex;align-items:center;gap:9px';
+   const portrait=document.createElement('canvas');portrait.width=64;portrait.height=64;portrait.style.cssText='width:64px;height:64px;flex:none;background:#191923;border:1px solid #80523f;image-rendering:pixelated';portrait.setAttribute('aria-hidden','true');
+   if(id==='ranger')paintRanger(portrait,0,false,false,s.id);else paint(portrait,0);
+   const copy=document.createElement('div');copy.style.cssText='display:grid;gap:4px';const title=document.createElement('strong');title.textContent=s.name+(equipped?' · EQUIPPED':'');const desc=document.createElement('small');desc.textContent=s.description;copy.append(title,desc);summary.append(portrait,copy);
    const actions=document.createElement('div');actions.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:5px';
-   const preview=document.createElement('button');preview.type='button';preview.className='tome-action';preview.style.cssText='font-size:11px;padding:6px;min-height:0';preview.textContent=previewing?'PREVIEWING':'PREVIEW';preview.setAttribute('aria-pressed',String(previewing));preview.addEventListener('click',()=>{colorPreview={classId:id,id:s.id};renderColors();});
+   const preview=document.createElement('button');preview.type='button';preview.className='tome-action';preview.style.cssText='font-size:11px;padding:6px;min-height:0';preview.textContent=previewing?'PREVIEWING':'PREVIEW';preview.setAttribute('aria-pressed',String(previewing));preview.addEventListener('click',()=>{skinPreview={classId:id,id:s.id};renderSkins();});
    const buy=document.createElement('button');buy.type='button';buy.className='tome-action';buy.style.cssText='font-size:11px;padding:6px;min-height:0';buy.textContent=equipped?'EQUIPPED':owned?'EQUIP':s.cost+' GOLD';
    buy.disabled=!shopReady||purchasing||equipped||progressBlocked()||(!owned&&progress.gold<s.cost);
    buy.addEventListener('click',async()=>{
-     if(purchasing)return;const message=document.getElementById('colorMessage');purchasing=true;renderColors();renderShop();
-     try{if(!owned&&!await buyCosmetic(s.id)){message.textContent='Unable to unlock this color.';return;}
-     if(!equipCosmetic(id,s.id)){message.textContent='Color unlocked; unable to save selection on this device.';return;}
-     if(selectedClass()===id)colorPreview=null;message.textContent=s.name+' equipped.';
-     }catch(e){message.textContent=e.message;}finally{purchasing=false;renderColors();renderShop();}
+     if(purchasing)return;const message=document.getElementById('skinMessage');purchasing=true;renderSkins();renderShop();
+     try{if(!owned&&!await buyCosmetic(s.id)){message.textContent='Unable to unlock this skin.';return;}
+     if(!equipCosmetic(id,s.id)){message.textContent='Skin unlocked; unable to save selection on this device.';return;}
+     if(selectedClass()===id)skinPreview=null;message.textContent=s.name+' equipped.';
+     }catch(e){message.textContent=e.message;}finally{purchasing=false;renderSkins();renderShop();}
    });
-   actions.append(preview,buy);row.append(title,swatch,actions);target.append(row);
+   actions.append(preview,buy);row.append(summary,actions);target.append(row);
  }
 }
-window.addEventListener('sg-progress',renderColors);
-window.addEventListener('sg-class-change',()=>{colorPreview=null;document.getElementById('colorMessage').textContent='';renderColors();});
-window.addEventListener('storage',renderColors);
-renderColors();
+window.addEventListener('sg-progress',renderSkins);
+window.addEventListener('sg-class-change',()=>{skinPreview=null;document.getElementById('skinMessage').textContent='';renderSkins();});
+window.addEventListener('storage',renderSkins);
+renderSkins();
 function animate(now){
  paintAbility(now);
  if(!figure.classList.contains('hidden')&&!document.hidden){if(document.querySelector('[data-class="sorcerer"]').dataset.selected==='true'){paintRanger(figure,now,true,true);figure.setAttribute('aria-label','Sorcerer directional staff animation preview');}else if(document.querySelector('[data-class="ranger"]').dataset.selected==='true'){paintRanger(figure,now,true);figure.setAttribute('aria-label','Ranger directional longbow animation preview');}else{paint(figure,now);figure.setAttribute('aria-label','Warrior animation preview');}}

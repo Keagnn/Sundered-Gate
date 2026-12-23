@@ -1,8 +1,8 @@
 import {mastery,earnMastery} from './mastery.js?v=20261223b';
 import {readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,finishProgressRun,flushProgress,getAccount,attachSaveStatus,equippedCosmetic} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
-import { drawWarrior } from './warrior-animation.js?v=20261223outfits';
-import { drawRanger } from './ranger-animation.js?v=20261223outfits';
+import { drawWarrior } from './warrior-animation.js?v=20261223skins';
+import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawSorcerer} from './sorcerer-animation.js?v=20261223adaptive';
 const requestedClass=new URLSearchParams(location.search).get('class');
 // Sorcerer remains sealed until its full release.

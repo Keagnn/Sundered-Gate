@@ -1,5 +1,4 @@
 import {makePixelFrame,drawPixelFrame} from './pixel-frame.js';
-import {paletteFor} from './cosmetics.js';
 // Eight-direction pixel rig. All frames use the same articulated bow and hands.
 const TAU=Math.PI*2;
 const counts={idle:8,run:24,attack:12,skill:16,hurt:6,death:12};
@@ -15,12 +14,15 @@ const cache=new Map();
 function frameFor(dir,name,frame,outfit='default'){
  const key=[dir,name,frame,outfit].join(':');if(cache.has(key)){const entry=cache.get(key);cache.delete(key);cache.set(key,entry);return entry;}
  const out=[],t=frame/(counts[name]-(name==='run'||name==='idle'?0:1)),angle=dir*Math.PI/4,dx=Math.cos(angle),dy=Math.sin(angle),back=dy<-.3,side=Math.abs(dy)<.3;
- const palette=paletteFor('ranger',outfit);
- const ink='#15141a',dark=palette.dark||'#27352e',green=palette.green||'#435c40',light=palette.light||'#788b51',leather=palette.leather||'#78543b',gold='#c9a36a',skin='#c59c78';
+ const elf=outfit==='ranger_crystal_elf';
+ const ink='#15141a',dark=elf?'#25354e':'#27352e',green=elf?'#547c99':'#435c40',light=elf?'#b6e2f0':'#788b51',leather=elf?'#405269':'#78543b',gold=elf?'#87ddea':'#c9a36a',skin=elf?'#e4bdac':'#c59c78';
+ const crystal='#6cd1e6',facetShadow='#365c83',spark='#e3faff',hair='#d8e2ee',hairShade='#879bb7';
  const run=name==='run',attack=name==='attack'||name==='skill',step=run?Math.round(Math.sin(t*TAU)*4):0,bob=run?0:Math.round(Math.sin(t*TAU));
  const rect=(x,y,w,h,c)=>out.push([Math.round(x),Math.round(y-bob),w,h,c]);
  const line=(x,y,xx,yy,c,w=1)=>{const n=Math.max(1,Math.ceil(Math.hypot(xx-x,yy-y)));for(let i=0;i<=n;i++)rect(x+(xx-x)*i/n-w/2,y+(yy-y)*i/n-w/2,w,w,c);};
  const block=(x,y,w,h,c)=>{rect(x,y,w,h,ink);rect(x+1,y+1,w-2,h-2,c);};
+ // Gem facets fit inside the standard rig boundaries and are rasterized once per pose.
+ const facet=(cx,y,w,h)=>{for(let row=0;row<h;row++){const f=row/(h-1),half=Math.max(1,Math.round(w*.5*(f<.35?f/.35:(1-f)/.65)));rect(cx-half,y+row,half*2+1,1,ink);if(half>1){rect(cx-half+1,y+row,half-1,1,facetShadow);rect(cx,y+row,half,1,crystal);}if(row>0&&row<h-1)rect(cx,y+row,1,1,spark);}};
  const cape=()=>{block(15,15,18,19,dark);for(let i=0;i<4;i++)rect(15+i*4+Math.round(step/3),31,4,5+(i%2?2:0),i%2?green:dark);};
  if(!back)cape();
  for(const k of [-1,1]){
@@ -32,9 +34,18 @@ function frameFor(dir,name,frame,outfit='default'){
  line(x,29,kx,ky,ink,6);line(x,29,kx,ky,leather,4);
  line(kx,ky,fx,fy-2,ink,6);line(kx,ky,fx,fy-2,dark,4);
  rect(fx-3+dx,fy-2,7,4,ink);rect(fx-2+dx,fy-2,5,2,leather);
+ if(elf){rect(kx-1,ky,3,2,crystal);line(kx,ky+2,fx,fy-3,facetShadow,3);line(kx,ky+2,fx,fy-3,crystal,1);rect(fx-2+dx,fy-2,3,1,spark);}
  }
  block(side?18:15,15,side?13:18,16,green);rect(18,17,side?9:12,3,light);rect(17,26,14,3,leather);rect(23,26,3,3,gold);
  if(back)cape();
+ if(elf){
+   // Distinct angular shoulders, a segmented breastplate and a crystal spine on the back.
+   const shoulderL=side?19:15,shoulderR=side?29:33;
+   facet(shoulderL,14,6,8);facet(shoulderR,14,6,8);
+   const chestX=side?24+dx*2:24;
+   facet(chestX,17,13,11);if(!back){rect(chestX-1,20,3,3,spark);rect(chestX,19,1,5,'#d6fdff');}else{rect(23,19,2,9,crystal);}
+   facet(18,28,5,7);facet(30,28,5,7);rect(20,27,8,2,facetShadow);rect(23,27,3,2,spark);
+ }
  // Quiver and visible fletching, worn across the back.
  if(back||side){line(17,29,29,10,ink,6);line(17,28,28,12,leather,4);for(let i=0;i<3;i++){line(26+i*2,13,29+i*2,6,gold);rect(28+i*2,5,2,3,light);}}
  const weaponStart=out.length;
@@ -44,19 +55,32 @@ function frameFor(dir,name,frame,outfit='default'){
  const sx=24-dy*5,sy=19+dx*3;
  line(sx,sy,bx,by,ink,6);line(sx,sy,bx,by,leather,4);
  line(24+dy*5,19-dx*3,hx,hy,ink,6);line(24+dy*5,19-dx*3,hx,hy,green,4);
+ if(elf){line((sx+bx)/2,(sy+by)/2,bx,by,crystal,2);line((24+dy*5+hx)/2,(19-dx*3+hy)/2,hx,hy,crystal,2);rect(hx-1,hy-4,3,2,spark);}
  // Bow limbs bend backward as the string is drawn.
  const tx=hx-dx*(4+draw*3),ty=hy-dy*(4+draw*2)-13,ux=hx-dx*(4+draw*3),uy=hy-dy*(4+draw*2)+13;
  line(tx,ty,hx+dx*2,hy-6,ink,3);line(hx+dx*2,hy-6,hx,hy,ink,3);line(hx,hy,hx+dx*2,hy+6,ink,3);line(hx+dx*2,hy+6,ux,uy,ink,3);
  line(tx,ty,hx+dx*2,hy-6,gold,2);line(hx+dx*2,hy-6,hx,hy,gold,2);line(hx,hy,hx+dx*2,hy+6,gold,2);line(hx+dx*2,hy+6,ux,uy,gold,2);
- line(tx,ty,bx,by,'#e2d7b4');line(bx,by,ux,uy,'#e2d7b4');
+ if(elf){rect(tx-1,ty-1,3,3,spark);rect(ux-1,uy-1,3,3,spark);rect(hx+dx*2-1,hy-1,3,3,crystal);}
+ line(tx,ty,bx,by,elf?'#d6f8ff':'#e2d7b4');line(bx,by,ux,uy,elf?'#d6f8ff':'#e2d7b4');
  if(attack&&t<.67){line(bx,by,hx+dx*11,hy+dy*7,'#e8c98e');rect(hx+dx*11-1,hy+dy*7-1,3,3,'#e9e2cb');}
  rect(hx-2,hy-2,4,4,skin);rect(bx-2,by-2,4,4,skin);
  // Rear-facing bow and hands belong behind the body and quiver, not over the cape.
  if(back){const weapon=out.splice(weaponStart);if(dir!==6||attack)out.unshift(...weapon);}
+ // Unhooded elf head uses the same head height and anchor as the default ranger.
+ if(elf){
+   const faceX=side?24+dx*3:24+dx*1;
+   block(18,5,12,14,hairShade);rect(19,6,10,3,hair);
+   if(back){rect(18,8,12,11,hair);rect(20,10,2,9,hairShade);rect(26,11,2,9,hairShade);rect(23,8,2,11,spark);}
+   else{block(faceX-5,9,10,9,skin);rect(faceX-4,10,7,2,hair);rect(faceX-3,12,2,1,'#307b9c');if(!side)rect(faceX+1,12,2,1,'#307b9c');rect(faceX-1,15,3,1,'#ac827e');rect(faceX-5,15,2,4,hairShade);}
+   // Pointed ears, silver swept hair, and a small crystal circlet.
+   for(const sign of [-1,1]){if(side&&sign===Math.sign(dx))continue;rect(24+sign*7-1,9,3,4,ink);rect(24+sign*8,9,2,2,ink);rect(24+sign*7,10,2,2,skin);rect(24+sign*6,12,2,2,skin);}
+   rect(20,6,8,2,spark);rect(20,8,8,1,facetShadow);rect(23,7,3,3,crystal);rect(24,7,1,2,spark);rect(20,18,8,2,facetShadow);
+ }else{
  // Hood and directional face.
  block(19,5,10,3,dark);block(16,7,16,13,green);rect(19,8,10,2,light);
  if(!back){const x=side?24+dx*4:24+dx*2;rect(x-5,12,10,5,ink);rect(x-3,13,6,3,skin);rect(x-3,13,2,1,'#f0d7a0');if(!side)rect(x+1,13,2,1,'#f0d7a0');}else{rect(23,9,2,8,dark);}
  rect(19,18,10,2,leather);
+ }
  const entry=makePixelFrame(out,c=>name==='hurt'&&frame<2&&c===green?'#d5a48c':c);
  cache.set(key,entry);if(cache.size>160)cache.delete(cache.keys().next().value);return entry;
 }

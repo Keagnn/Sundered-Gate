@@ -3,7 +3,7 @@ import { promisify } from 'node:util';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { jsonResponse } from './core.mjs';
-import {purchasableColors} from '../public/cosmetics.js';
+import {purchasableSkins,legacyCosmeticIds} from '../public/cosmetics.js';
 
 const deployed=Boolean(process.env.VERCEL);
 const dbReady=Boolean(process.env.SUPABASE_URL&&process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -11,8 +11,8 @@ const cookieName=deployed?'__Host-sg_session':'sg_session';
 const ttl=30*24*60*60;
 const hashPassword=promisify(scrypt);
 const globalSkills=['pickup','health','xp','heal'];const classSkills=['damage','haste','armor','reach','arc'];const rangerSkills=['arrowPower','drawSpeed','arrowReach'];const skills=[...globalSkills,...classSkills,...rangerSkills];
-const prices={void_arrow:1000,arrowrain:250,whirlwind:250,aegis:350,rift:1000,...Object.fromEntries(purchasableColors.map(s=>[s.id,s.cost]))};
-const compatibilityPurchases=new Set(['void_arrow',...purchasableColors.map(s=>s.id)]);
+const prices={void_arrow:1000,arrowrain:250,whirlwind:250,aegis:350,rift:1000,...Object.fromEntries(purchasableSkins.map(s=>[s.id,s.cost]))};
+const compatibilityPurchases=new Set(['void_arrow',...purchasableSkins.map(s=>s.id)]);
 const usernamePattern=/^[a-z0-9_-]{3,18}$/;
 const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fields='id,username,gold,unlocked,threshold_cleared,best_score,best_seconds,best_kills,runs_finished,revision,mastery';
@@ -122,7 +122,7 @@ const db=dbReady?remote:local;
 function isConfigured(){return !deployed||(dbReady&&Boolean(process.env.RUN_SIGNING_SECRET));}
 function initialAccount(username,password_hash,guest){
   return {id:randomUUID(),username,password_hash,gold:integer(guest?.gold,1000000)?guest.gold:0,
-    unlocked:Object.keys(prices).filter(id=>Array.isArray(guest?.unlocked)&&guest.unlocked.includes(id)),threshold_cleared:guest?.threshold_cleared===true,
+    unlocked:[...Object.keys(prices),...legacyCosmeticIds].filter(id=>Array.isArray(guest?.unlocked)&&guest.unlocked.includes(id)),threshold_cleared:guest?.threshold_cleared===true,
     best_score:0,best_seconds:0,best_kills:0,runs_finished:0,revision:0};
 }
 
