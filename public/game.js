@@ -543,7 +543,9 @@ function tickGame(dt) {
 }
 function triggerUpgrade(){
   mode='upgrade';$('upgradeLevel').textContent=game.level;
-  const options=rollUpgrades(game);
+  // TEMPORARY PLAYTEST: guarantee unlearned abilities in the level-up choices.
+  const guaranteed=upgrades.filter(u=>u.ability&&u.eligible(game)).map(upgrade=>({upgrade,rarity:rarities.find(r=>r.name==='Uncommon')}));
+  const options=[...guaranteed,...rollUpgrades(game).filter(o=>!guaranteed.some(x=>x.upgrade.id===o.upgrade.id))].slice(0,3);
   const target=$('upgradeOptions');target.replaceChildren();
   for(const {upgrade,rarity} of options){
     const button=document.createElement('button');button.className='upgrade-card rarity-'+rarity.name.toLowerCase();button.type='button';
