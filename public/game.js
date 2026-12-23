@@ -601,9 +601,9 @@ const bossSpecs=[
  {name:'THE GATEBREAKER',hp:6500,speed:65,radius:145,damage:35,interval:3.8}
 ];
 // Wave scaling is continuous and unbounded, with stronger late-run growth.
-// Preserve early waves; compound the existing scaling starting at wave 22.
-function enemyHealthScale(w){const n=Math.max(0,w-1);return (1+.16*n+.013*n*n)*Math.pow(1.12,Math.max(0,w-21));}
-function enemyDamageScale(w){const n=Math.max(0,w-1);return (1+.065*n+.0032*n*n)*Math.pow(1.07,Math.max(0,w-21));}
+// Preserve early waves; compound the existing scaling starting at wave 16.
+function enemyHealthScale(w){const n=Math.max(0,w-1);return (1+.16*n+.013*n*n)*Math.pow(1.12,Math.max(0,w-15));}
+function enemyDamageScale(w){const n=Math.max(0,w-1);return (1+.065*n+.0032*n*n)*Math.pow(1.07,Math.max(0,w-15));}
 function scaledEnemyDamage(g,base){return Math.round(base*enemyDamageScale(g.wave));}
 // Choose the least pressured approach lane around the player.
 function spawnLane(g,distance,ignore=null){
@@ -1566,7 +1566,7 @@ function updateHud(){
   $('hudKills').textContent=game.kills;
   if(getAccount())game.gold=readProgress().gold;
   if($('hudGold'))$('hudGold').textContent=game.gold.toLocaleString();
-  $('hudTime').textContent=timeLabel(game.time)+' · W'+game.wave+(game.wave>15?' ∞':'/15')+(game.wave>=22?' · EXTREME':'')+(game.portal?' · PORTAL OPEN':game.wave>=22?' · DEFEAT FINAL BOSS':'');
+  $('hudTime').textContent=timeLabel(game.time)+' · W'+game.wave+(game.wave>15?' ∞':'/15')+(game.wave>=16?' · EXTREME':'')+(game.portal?' · PORTAL OPEN':game.wave>=16?' · DEFEAT FINAL BOSS':'');
   $('healthBar').style.width=`${100*game.player.hp/game.player.maxHp}%`;
   $('hpText').textContent=`${Math.ceil(game.player.hp)} / ${game.player.maxHp}`;
   $('xpBar').style.width=`${clamp(100*game.xp/game.xpRequired,0,100)}%`;
@@ -1642,7 +1642,7 @@ function drawPortalGuide(ctx,g,w,h){
   const q=g.portal;if(!q)return;
   const dx=q.x-g.player.x,dy=q.y-g.player.y,dist=Math.hypot(dx,dy);
   if(dist<32)return;
-  const urgent=g.wave>=22,offscreen=Math.abs(dx)>w/2-45||Math.abs(dy)>h/2-45;
+  const urgent=g.wave>=16,offscreen=Math.abs(dx)>w/2-45||Math.abs(dy)>h/2-45;
   if(!urgent&&!offscreen)return;
   const ux=dx/dist,uy=dy/dist;
   const radius=urgent?Math.min(110,w*.28,h*.24,Math.max(48,dist-24)):dist;
