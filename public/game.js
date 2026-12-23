@@ -1429,7 +1429,7 @@ function triggerUpgrade(source='level'){
     const detail=document.createElement('small');detail.textContent=upgrade.detail(rarity.mult,game);
     button.append(tier,symbol,title,detail);
     if(rarity.mult>=2){for(let i=0;i<6;i++){const spark=document.createElement('i');spark.className='rarity-spark';spark.setAttribute('aria-hidden','true');spark.style.setProperty('--sx', (8+i*16)+'%');spark.style.setProperty('--delay',(-i*.37)+'s');button.append(spark);}}
-    button.addEventListener('click',()=>{if(upgrade.ability&&(game.runAbilities.size>=RUN_ABILITY_LIMIT||game.runAbilities.has(upgrade.id)))return;upgrade.apply(game,rarity.mult);if(upgrade.ability)game.runAbilities.add(upgrade.id);if(!upgrade.ability&&upgrade.eligible&&!upgrade.eligible(game))showMaxNotice(upgrade.name);mode='playing';showOnlyOverlay(null);updateHud();lastFrame=performance.now();});
+    button.addEventListener('click',()=>{if(upgrade.ability&&(game.runAbilities.size>=RUN_ABILITY_LIMIT||game.runAbilities.has(upgrade.id)))return;upgrade.apply(game,rarity.mult);if(upgrade.ability)game.runAbilities.add(upgrade.id);if(!upgrade.ability&&upgrade.eligible&&!upgrade.eligible(game)){if(upgrade.id!=='haste')showMaxNotice(upgrade.name);}mode='playing';showOnlyOverlay(null);updateHud();lastFrame=performance.now();});
     target.append(button);
   }
   showOnlyOverlay('upgradeOverlay');
@@ -1445,6 +1445,12 @@ function updateHud(){
   $('hpText').textContent=`${Math.ceil(game.player.hp)} / ${game.player.maxHp}`;
   $('xpBar').style.width=`${clamp(100*game.xp/game.xpRequired,0,100)}%`;
   $('levelText').textContent=`LVL ${game.level}`;
+  const attackMaxed=game.attackCooldown<=RUN_LIMITS.attack;
+  let attackCap=$('attackCapStatus');
+  if(!attackCap&&attackMaxed){attackCap=document.createElement('span');attackCap.id='attackCapStatus';attackCap.setAttribute('role','status');attackCap.style.cssText='display:block;color:#edc28b;font:bold 10px/1.3 monospace;text-align:center;letter-spacing:.3px';$('levelText').insertAdjacentElement('afterend',attackCap);}
+  if(attackCap){attackCap.hidden=!attackMaxed;attackCap.style.display=attackMaxed?'block':'none';if(attackMaxed&&!attackCap.textContent)attackCap.textContent='ATTACK SPEED · MAX';}
+  if(attackMaxed&&!game.attackCapNotified){game.attackCapNotified=true;showMaxNotice('ATTACK SPEED LIMIT REACHED');}
+
   const boss=game.enemies.find(e=>e.boss);
   isVisible('bossTrack',Boolean(boss));
   if(boss){$('bossTrack').querySelector('.boss-label span').textContent=boss.bossName;const percent=100*boss.hp/boss.maxHp;$('bossBar').style.width=`${percent}%`;$('bossPercent').textContent=`${Math.ceil(percent)}%`;}
