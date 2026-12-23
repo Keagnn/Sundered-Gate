@@ -126,7 +126,7 @@ function groundChunk(cx,cy){
  if(!canvas)return null;
  const c=canvas.getContext('2d');c.fillStyle='#1a1718';c.fillRect(0,0,size,size);
  for(let y=0;y<CHUNK;y++)for(let x=0;x<CHUNK;x++){const tx=cx*CHUNK+x,ty=cy*CHUNK+y;drawStaticTile(c,x*TILE,y*TILE,hash(tx,ty),hash(tx+63,ty-91));}
- chunkCache.set(key,canvas);if(chunkCache.size>48)chunkCache.delete(chunkCache.keys().next().value);
+ chunkCache.set(key,canvas);if(chunkCache.size>96)chunkCache.delete(chunkCache.keys().next().value);
  return canvas;
 }
 function drawCachedLava(c,o,time,quality,seed){
@@ -150,6 +150,18 @@ function drawCachedLava(c,o,time,quality,seed){
  }
  c.globalAlpha=1;
 }
+let warmCursor=0;
+function warmGround(left,top,w,h,size){
+  const x0=Math.floor(left/size),x1=Math.floor((left+w)/size),y0=Math.floor(top/size),y1=Math.floor((top+h)/size);
+  const pending=[];
+  for(let y=y0-1;y<=y1+1;y++)for(let x=x0-1;x<=x1+1;x++){
+    if(x>=x0&&x<=x1&&y>=y0&&y<=y1)continue;
+    if(!chunkCache.has(x+','+y))pending.push([x,y]);
+  }
+  if(!pending.length)return;
+  // At most one speculative chunk per frame; visible terrain always takes priority.
+  const p=pending[warmCursor++%pending.length];groundChunk(p[0],p[1]);
+}
 export function drawArenaBackdrop(c,view,player,time,seed=0,quality=2){
   if(!Number.isFinite(player.x)||!Number.isFinite(player.y))player={...player,x:Number.isFinite(player.x)?player.x:0,y:Number.isFinite(player.y)?player.y:0};
   const {w,h}=view,cx=w/2,cy=h/2;
@@ -165,6 +177,7 @@ export function drawArenaBackdrop(c,view,player,time,seed=0,quality=2){
     if(chunk)c.drawImage(chunk,cx*chunkSize,cy*chunkSize);
     else for(let y=0;y<CHUNK;y++)for(let x=0;x<CHUNK;x++){const tx=cx*CHUNK+x,ty=cy*CHUNK+y;drawStaticTile(c,tx*tile,ty*tile,hash(tx,ty),hash(tx+63,ty-91));}
   }
+  warmGround(left,top,w,h,chunkSize);
   for(let ty=minTY;ty<=maxTY;ty++)for(let tx=minTX;tx<=maxTX;tx++)if(hash(tx,ty)>.93)rune(c,tx*tile+tile*.52,ty*tile+tile*.5,hash(tx+63,ty-91),quality===0?0:time);
   c.restore();
   c.save();c.translate(cx-player.x,cy-player.y);
