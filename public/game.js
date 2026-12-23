@@ -8,7 +8,7 @@ const requestedClass=new URLSearchParams(location.search).get('class');
 // Sorcerer remains sealed until its full release.
 const classId=requestedClass==='sorcerer'?'warrior':requestedClass;
 const ranger=classId==='ranger',sorcerer=classId==='sorcerer',ranged=ranger||sorcerer;
-import { drawArenaBackdrop, drawArenaForeground, terrainNear } from './arena-art.js?v=20261223prewarm';
+import { drawArenaBackdrop, drawArenaForeground, terrainNear } from './arena-art.js?v=20261223pixelgrid';
 import { drawEnemy } from './enemy-art.js?v=20261223adaptive';
 import {drawVoidArrow,drawBlackHole} from './void-art.js';
 // Gameplay rules, name, weapon graphics, and enemies can be swapped as the theme evolves.
