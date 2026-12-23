@@ -138,6 +138,11 @@ body .realm-marker.current:focus-visible{outline:3px solid #fff0bd;outline-offse
 const atlas=document.getElementById('atlasScroll');
 function centerStartingRealm(){if(atlas.scrollWidth>atlas.clientWidth){const marker=atlas.querySelector('.r-threshold');atlas.scrollLeft=marker.offsetLeft-atlas.clientWidth/2;}}
 window.addEventListener('load',centerStartingRealm,{once:true});
+try{if(localStorage.getItem('sg-threshold-cleared')==='1'){
+ document.querySelector('.r-threshold .place-status').textContent='✓ CONQUERED · REPLAY';
+ document.querySelector('.r-ashen .place-status').textContent='II · UNSEALED · COMING SOON';
+ document.querySelector('.r-ashen').setAttribute('aria-label','The Ashen Wastes, unlocked but not yet playable');
+}}catch{}
 </script>
 </body>
 </html>
