@@ -86,6 +86,7 @@ function drawTerrain(c,o,t){
   }c.restore();
 }
 export function drawArenaBackdrop(c,view,player,time,seed=0){
+  if(!Number.isFinite(player.x)||!Number.isFinite(player.y))player={...player,x:Number.isFinite(player.x)?player.x:0,y:Number.isFinite(player.y)?player.y:0};
   const {w,h}=view,cx=w/2,cy=h/2;
   c.fillStyle='#1a1718';c.fillRect(0,0,w,h);
   const ambient=c.createLinearGradient(0,0,w,h);
