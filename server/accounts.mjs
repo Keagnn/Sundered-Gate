@@ -16,6 +16,17 @@ const hashPassword=promisify(scrypt);
 const skills=[...globalSkills,...classSkills,...rangerSkills];
 const prices=Object.fromEntries([...abilities.filter(a=>!a.weaponId),...purchasableSkins].map(s=>[s.id,s.cost]));
 const usernamePattern=/^[a-z0-9_-]{3,18}$/;
+ // Normalize common separator and leetspeak evasions before checking public names.
+ const blockedNameFragments=['fuck','fuk','fck','shit','bitch','cunt','whore','slut','nigger','nigga','faggot','retard','kike','chink','spic','dickhead','asshole','motherfucker','pussy','cock','penis','vagina'];
+ const blockedNameTokens=new Set(['ass','dick','twat','bastard','fag','damn']);
+ function inappropriateUsername(name){
+   const normalize=value=>value.replace(/[01345789]/g,c=>({'0':'o','1':'i','3':'e','4':'a','5':'s','7':'t','8':'b','9':'g'})[c]);
+   const tokens=name.split(/[_-]+/).map(normalize);
+   const compact=normalize(name.replace(/[_-]/g,''));
+   const forms=[compact,compact.replace(/(.)\1{2,}/g,'$1$1'),compact.replace(/(.)\1+/g,'$1')];
+   return tokens.some(t=>blockedNameTokens.has(t))||forms.some(t=>blockedNameTokens.has(t)||blockedNameFragments.some(word=>t.includes(word)||t.includes(word.replace(/(.)\1+/g,'$1'))));
+ }
+
 const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fields='id,username,gold,unlocked,threshold_cleared,best_score,best_seconds,best_kills,runs_finished,revision,mastery';
 const digest=token=>createHash('sha256').update(token).digest('hex');
@@ -179,6 +190,7 @@ export async function accountHandler(method,body,headers={},ip='unknown'){
          !await db.rate(bucket(action+':name:'+username),action==='register'?5:12))throw fail(429,'Too many attempts. Try again in 15 minutes.');
       let a;
       if(action==='register'){
+        if(inappropriateUsername(username))throw fail(400,'That username contains inappropriate language. Please choose another.');
         a=initialAccount(username,await makeHash(password),body.guest);
         await db.create(a);
       }else{
