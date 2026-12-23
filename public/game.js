@@ -611,8 +611,8 @@ function advanceEncounters(g,dt){
         e.x=p.x+Math.cos(angle)*radius;e.y=p.y+Math.sin(angle)*radius;
         e.r=19;e.speed=Math.min(150,95+g.wave*2);e.hp=Math.round(e.hp*1.5);e.maxHp=e.hp;
       }
-      g.encounter={kind:'ring',remaining:10};
-      announceEncounter(g,'THE ENCIRCLEMENT','Break through the ranks.');
+      g.encounter={kind:'ring',remaining:10,ice:{x:p.x,y:p.y,r:145}};
+      announceEncounter(g,'THE ENCIRCLEMENT','Escape the frozen ground and break through the ranks.');
     }else{g.nextEncounter=g.time+8;}
   }
   const event=g.encounter;
@@ -688,6 +688,8 @@ function tickGame(dt) {
   if(p.invulnerable>0)p.invulnerable-=dt;
   p.hurtTimer=Math.max(0,p.hurtTimer-dt);
   g.screenShake=Math.max(0,g.screenShake-dt*22);
+  const ice=g.encounter?.ice;
+  const moveSpeed=p.speed*(ice&&d2(p.x,p.y,ice.x,ice.y)<ice.r*ice.r?.55:1);
   let dx=0,dy=0;
   if(keys.has('KeyW')||keys.has('ArrowUp'))dy--;
   if(keys.has('KeyS')||keys.has('ArrowDown'))dy++;
@@ -699,10 +701,10 @@ function tickGame(dt) {
     const mx=(mouseMove.x-rect.left)*viewWidth/Math.max(1,rect.width)-viewWidth/2;
     const my=(mouseMove.y-rect.top)*viewHeight/Math.max(1,rect.height)-viewHeight/2;
     const distance=Math.hypot(mx,my);
-    if(distance>8){const amount=Math.min(1,(distance-8)/Math.max(1,p.speed*dt));dx=mx/distance*amount;dy=my/distance*amount;}
+    if(distance>8){const amount=Math.min(1,(distance-8)/Math.max(1,moveSpeed*dt));dx=mx/distance*amount;dy=my/distance*amount;}
   }
   if(!Number.isFinite(dx)||!Number.isFinite(dy)){dx=0;dy=0;}
-  const oldX=p.x,oldY=p.y;p.lastValidX=oldX;p.lastValidY=oldY;const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*2;if(p.moving){p.x+=dx/Math.max(1,mag)*p.speed*dt;p.y+=dy/Math.max(1,mag)*p.speed*dt;if(ranger||!g.attackState)p.turn=Math.atan2(dy,dx);}
+  const oldX=p.x,oldY=p.y;p.lastValidX=oldX;p.lastValidY=oldY;const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*2;if(p.moving){p.x+=dx/Math.max(1,mag)*moveSpeed*dt;p.y+=dy/Math.max(1,mag)*moveSpeed*dt;if(ranger||!g.attackState)p.turn=Math.atan2(dy,dx);}
   // Sparse rubble blocks movement with sliding; lava only burns after a short grace period.
   const terrain=terrainNear(p.x,p.y,100,100,g.terrainSeed);
   for(const o of terrain){
@@ -973,6 +975,19 @@ function renderGame(timestamp){
   if(shake>0)ctx.translate(random(-shake,shake),random(-shake,shake));
   ctx.translate(cx-player.x,cy-player.y);
   const minX=player.x-w/2-60,maxX=player.x+w/2+60,minY=player.y-h/2-60,maxY=player.y+h/2+60;
+  const ice=game.encounter?.ice;
+  if(ice){
+    ctx.save();ctx.translate(ice.x,ice.y);
+    ctx.globalAlpha=Math.min(1,game.encounter.remaining*2);
+    ctx.beginPath();ctx.arc(0,0,ice.r,0,Math.PI*2);ctx.fillStyle='rgba(48,121,170,.48)';ctx.fill();ctx.strokeStyle='#9cdded';ctx.lineWidth=3;ctx.stroke();ctx.clip();
+    for(let y=-144;y<145;y+=8)for(let x=-144;x<145;x+=8){
+      const k=Math.abs(Math.sin(x*12.9898+y*78.233)*43758.5453)%1;
+      if(k<.24){ctx.fillStyle=k<.08?'#b5e7f0':'#609bb9';ctx.globalAlpha=.35;ctx.fillRect(x,y,4,4);}
+    }
+    ctx.globalAlpha=.75;ctx.strokeStyle='#b8e5f1';ctx.lineWidth=2;
+    for(let i=0;i<9;i++){const a=i*Math.PI*2/9;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*55,Math.sin(a)*55);ctx.lineTo(Math.cos(a+.12)*94,Math.sin(a+.12)*94);ctx.lineTo(Math.cos(a-.08)*145,Math.sin(a-.08)*145);ctx.stroke();}
+    ctx.restore();
+  }
   drawMeteorGround(ctx,game);
   for(const e of game.enemies){
     if(e.hp<=0||e.chargePhase!=='windup')continue;
