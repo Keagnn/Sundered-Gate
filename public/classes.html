@@ -289,7 +289,7 @@ document.getElementById('confirmClass').addEventListener('click',saveSelection);
 </script>
 <script type="module">
 import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills} from './mastery.js';
-import { drawWarrior } from './warrior-animation.js?v=20261223demon';
+import { drawWarrior } from './warrior-animation.js?v=maul1';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawSorcerer} from './sorcerer-animation.js';
 import {drawVoidArrow,drawBlackHole} from './void-art.js';
@@ -363,8 +363,8 @@ function renderWeapons(){
   const row=document.createElement('div');row.style.cssText='border:2px solid #80523f;background:#21151e;padding:12px;display:grid;gap:6px';
   const name=document.createElement('strong');name.textContent=w.name;name.style.color='#edc28b';
   const attack=document.createElement('small');attack.textContent=w.attack+' · '+w.description;
-  const status=document.createElement('small');status.textContent=selectedClass()==='sorcerer'?'SEALED · STARTER WEAPON':'✓ EQUIPPED · STARTER WEAPON';status.style.color='#83bc80';
-  row.append(name,attack,status);root.append(row);
+  const status=document.createElement('small');status.textContent=!w.starter?'LEGENDARY · BOSS DISCOVERY COMING SOON':selectedClass()==='sorcerer'?'SEALED · STARTER WEAPON':'✓ EQUIPPED · STARTER WEAPON';status.style.color=w.starter?'#83bc80':'#ffd34f';
+  row.append(name,attack,status);if(w.id==='warrior_maul'){const skill=document.createElement('small');skill.textContent='Exclusive skill: Hellfire Rift';const canvas=document.createElement('canvas');canvas.width=180;canvas.height=130;canvas.style.cssText='width:100%;max-width:180px;image-rendering:pixelated';const ctx=canvas.getContext('2d');ctx.translate(90,88);drawWarrior(ctx,{x:0,y:0,hp:150,turn:0,animationClock:0,weaponId:w.id},{},null,0);row.append(skill,canvas);const test=document.createElement('a');test.href='/play.html?class=warrior&dev=1&weapon=warrior_maul';test.className='tome-action';test.textContent='TEST HAMMER · SANDBOX';row.append(test);}root.append(row);
  }
 }
 window.addEventListener('sg-class-change',renderWeapons);renderWeapons();
@@ -392,7 +392,7 @@ function renderShop(){
  const isRanger=document.querySelector('[data-class="ranger"]').dataset.selected==='true';
  const magic=document.querySelector('[data-class="sorcerer"]').dataset.selected==='true';
  renderGlobalShop(p);
- const offers=magic?[]:abilities.filter(a=>a.classId!=='global'&&(isRanger?a.classId==='ranger':!a.classId||a.classId==='warrior'));
+ const offers=magic?[]:abilities.filter(a=>!a.weaponId&&a.classId!=='global'&&(isRanger?a.classId==='ranger':!a.classId||a.classId==='warrior'));
  if(magic){document.getElementById('abilityPreview').hidden=true;target.textContent='Arcane Bolt is innate. Additional spell unlocks are not yet available.';return;}
  if(!offers.length){document.getElementById('abilityPreview').hidden=true;target.textContent='No class skills available yet.';return;}
  if(!offers.some(a=>a.id===previewId)){previewId=offers[0].id;document.getElementById('abilityPreview').hidden=true;}
