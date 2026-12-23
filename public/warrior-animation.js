@@ -9,7 +9,7 @@ export function warriorView(angle){
 }
 export function warriorPose(p,g){
  if(g.modeIsOver||p.hp<=0)return {name:'death',progress:1,angle:p.turn};
- if(g.skillState)return {name:'skill',progress:clamp(g.skillState.t/.53,0,1),angle:p.turn};
+ if(g.skillState)return {name:'skill',progress:clamp(g.skillState.t/.53,0,1),angle:(g.skillState.angle??p.turn)+TAU*clamp(g.skillState.t/.53,0,1)};
  if(g.attackState)return {name:'attack',progress:clamp(g.attackState.t/g.attackState.duration,0,1),angle:g.attackState.angle};
  if(p.hurtTimer>0)return {name:'hurt',progress:1-clamp(p.hurtTimer/.28,0,1),angle:p.turn};
  return {name:p.moving?'run':'idle',progress:p.animationClock/TAU,angle:p.turn};
@@ -125,10 +125,10 @@ export function drawWarrior(ctx,p,g,image,time){
  if(t>.12&&t<.88){
  const phase=clamp((t-.12)/.76,0,1);
  const a=Math.min(1,phase*8)*(1-Math.pow(phase,3));
- const width=skill?Math.PI*1.5:g.cleaveAngle||TAU/3;
- const start=pose.angle-width/2;
+ const width=skill?TAU:g.cleaveAngle||TAU/3;
+ const start=skill?(g.skillState.angle??p.turn):pose.angle-width/2;
  const end=start+width*Math.min(1,.22+phase*1.65);
- const radius=skill?110:g.meleeRange*.95;
+ const radius=skill?(g.whirlwind?.radius??110):g.meleeRange*.95;
  // Filled crescent: a sharp leading tip, broad belly and tapered trailing edge.
  function crescent(scale,color,opacity){
    ctx.globalAlpha=a*opacity;
