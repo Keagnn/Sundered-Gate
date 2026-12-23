@@ -602,8 +602,8 @@ const bossSpecs=[
 ];
 // Wave scaling is continuous and unbounded, with stronger late-run growth.
 // Preserve early waves; compound the existing scaling starting at wave 22.
-function enemyHealthScale(w){const n=Math.max(0,w-1);return (1+.16*n+.013*n*n)*Math.pow(1.07,Math.max(0,w-21));}
-function enemyDamageScale(w){const n=Math.max(0,w-1);return (1+.065*n+.0032*n*n)*Math.pow(1.04,Math.max(0,w-21));}
+function enemyHealthScale(w){const n=Math.max(0,w-1);return (1+.16*n+.013*n*n)*Math.pow(1.12,Math.max(0,w-21));}
+function enemyDamageScale(w){const n=Math.max(0,w-1);return (1+.065*n+.0032*n*n)*Math.pow(1.07,Math.max(0,w-21));}
 function scaledEnemyDamage(g,base){return Math.round(base*enemyDamageScale(g.wave));}
 // Choose the least pressured approach lane around the player.
 function spawnLane(g,distance,ignore=null){
@@ -1566,7 +1566,7 @@ function updateHud(){
   $('hudKills').textContent=game.kills;
   if(getAccount())game.gold=readProgress().gold;
   if($('hudGold'))$('hudGold').textContent=game.gold.toLocaleString();
-  $('hudTime').textContent=timeLabel(game.time)+' · W'+game.wave+(game.wave>15?' ∞':'/15')+(game.portal?' · PORTAL OPEN':'');
+  $('hudTime').textContent=timeLabel(game.time)+' · W'+game.wave+(game.wave>15?' ∞':'/15')+(game.wave>=22?' · EXTREME':'')+(game.portal?' · PORTAL OPEN':game.wave>=22?' · DEFEAT FINAL BOSS':'');
   $('healthBar').style.width=`${100*game.player.hp/game.player.maxHp}%`;
   $('hpText').textContent=`${Math.ceil(game.player.hp)} / ${game.player.maxHp}`;
   $('xpBar').style.width=`${clamp(100*game.xp/game.xpRequired,0,100)}%`;
@@ -1636,6 +1636,24 @@ function projectileSprite(kind){
     else if(kind==='bomb'){rect(-12,-18,24,36,'#51233b');rect(-18,-12,36,24,'#51233b');rect(-11,-15,22,30,'#b43f53');rect(-15,-11,30,22,'#b43f53');rect(-9,-12,18,24,'#f17956');rect(-12,-8,24,16,'#f17956');rect(-6,-8,12,16,'#ffd18a');rect(-3,-4,6,8,'#fff1bb');}
     else{c.shadowBlur=6;c.shadowColor='#f5dba6';c.strokeStyle='#efcc91';c.lineWidth=3.5;c.lineCap='round';c.beginPath();c.moveTo(0,0);c.lineTo(-13,0);c.stroke();c.fillStyle='#fff4cf';c.beginPath();c.arc(0,0,4,0,Math.PI*2);c.fill();}
   });
+}
+// Draw the navigation marker in screen space so camera shake and world effects cannot obscure it.
+function drawPortalGuide(ctx,g,w,h){
+  const q=g.portal;if(!q)return;
+  const dx=q.x-g.player.x,dy=q.y-g.player.y,dist=Math.hypot(dx,dy);
+  if(dist<32)return;
+  const urgent=g.wave>=22,offscreen=Math.abs(dx)>w/2-45||Math.abs(dy)>h/2-45;
+  if(!urgent&&!offscreen)return;
+  const ux=dx/dist,uy=dy/dist;
+  const radius=urgent?Math.min(110,w*.28,h*.24,Math.max(48,dist-24)):dist;
+  const rx=Math.max(20,w/2-60),ry=Math.max(20,h/2-90),f=Math.min(radius,rx/Math.max(.001,Math.abs(ux)),ry/Math.max(.001,Math.abs(uy)));
+  const x=w/2+ux*f,y=h/2+uy*f;
+  ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(dy,dx));
+  ctx.beginPath();ctx.moveTo(17,0);ctx.lineTo(-10,-12);ctx.lineTo(-5,0);ctx.lineTo(-10,12);ctx.closePath();
+  ctx.fillStyle=urgent?'#ffd18a':'#c4a1ff';ctx.strokeStyle='#241537';ctx.lineWidth=4;ctx.stroke();ctx.fill();ctx.restore();
+  ctx.save();ctx.font='bold 11px monospace';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#21151e';ctx.fillStyle=urgent?'#ffd18a':'#e1caff';
+  const label=urgent?'EXIT PORTAL':'EXIT';
+  ctx.strokeText(label,x,y+25);ctx.fillText(label,x,y+25);ctx.restore();
 }
 function renderGame(timestamp){
   resizeCanvas();ctx.imageSmoothingEnabled=false;
@@ -1762,10 +1780,8 @@ function renderGame(timestamp){
     ctx.globalAlpha=Math.max(0,particle.life/particle.maxLife);
     ctx.fillStyle=particle.color;ctx.fillRect(particle.x,particle.y,particle.size,particle.size);
   }ctx.globalAlpha=1;
-  if(game.portal){
+  if(game.portal&&game.portal.x>=minX&&game.portal.x<=maxX&&game.portal.y>=minY&&game.portal.y<=maxY){
     const q=game.portal;
-    // Keep the exit discoverable even after the player travels far away.
-    const dx=q.x-player.x,dy=q.y-player.y;
     ctx.save();ctx.translate(q.x,q.y);
     ctx.shadowColor='#a98aff';ctx.shadowBlur=renderQuality===2?8:0;
     ctx.fillStyle='#241537';ctx.fillRect(-23,-46,46,55);
@@ -1773,10 +1789,6 @@ function renderGame(timestamp){
     ctx.shadowBlur=0;
     for(let i=0;i<7;i++){ctx.fillStyle=i%2?'#7955bb':'#b79af0';ctx.globalAlpha=.55;ctx.fillRect(-18+i*5,-40+Math.sin(time*3+i)*5,3,42);}
     ctx.globalAlpha=1;ctx.fillStyle='#f1d7ff';ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText('EXIT PORTAL',0,-58);ctx.restore();
-    if(Math.abs(dx)>w/2-45||Math.abs(dy)>h/2-45){
-      const f=Math.min((w/2-45)/Math.max(1,Math.abs(dx)),(h/2-45)/Math.max(1,Math.abs(dy)));
-      ctx.save();ctx.translate(player.x+dx*f,player.y+dy*f);ctx.rotate(Math.atan2(dy,dx));ctx.fillStyle='#c4a1ff';ctx.beginPath();ctx.moveTo(13,0);ctx.lineTo(-9,-8);ctx.lineTo(-9,8);ctx.closePath();ctx.fill();ctx.restore();
-    }
   }
   drawRifts(ctx,game);
   for(const f of game.fireBursts){ctx.save();ctx.globalAlpha=1-f.t/.4;ctx.strokeStyle='#ff9b42';ctx.lineWidth=5;ctx.fillStyle='#ff60252a';ctx.beginPath();ctx.arc(f.x,f.y,f.r*Math.min(1,f.t/.14),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
@@ -1813,6 +1825,7 @@ function renderGame(timestamp){
     edge.addColorStop(1,'rgba(190,18,30,'+alpha+')');
     ctx.fillStyle=edge;ctx.fillRect(0,0,w,h);
   }
+  drawPortalGuide(ctx,game,w,h);
 }
 
 const perfEnabled=developerMode||new URLSearchParams(location.search).get('perf')==='1';
