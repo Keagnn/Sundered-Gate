@@ -355,6 +355,11 @@ const upgrades=[
   {id:'rift_width',symbol:'◎',name:'MOLTEN ABYSS',detail:(m,g)=>`Rift half-width +${Math.min(RUN_LIMITS.riftWidth-g.rift.width,Math.round(3*m))}.`,eligible:g=>!!g.rift&&g.rift.width<RUN_LIMITS.riftWidth,apply:(g,m)=>g.rift.width=Math.min(RUN_LIMITS.riftWidth,g.rift.width+Math.round(3*m))},
   {id:'rift_rate',symbol:'⟳',name:'INFERNAL SURGE',detail:(m,g)=>`Rift interval: ${Math.max(3,g.rift.interval/(1+.05*m)).toFixed(2)}s.`,eligible:g=>!!g.rift&&g.rift.interval>3,apply:(g,m)=>g.rift.interval=Math.max(3,g.rift.interval/(1+.05*m))},
   {id:'rift_power',symbol:'✸',name:'WORLD BREAKER',detail:m=>`Rift damage +${Math.round(6*m)}%.`,eligible:g=>!!g.rift&&g.rift.damage<RUN_LIMITS.riftDamage,apply:(g,m)=>g.rift.damage=Math.min(RUN_LIMITS.riftDamage,g.rift.damage*(1+.06*m))},
+  {id:'knockback',warriorOnly:true,ability:true,abilityTier:'Uncommon',symbol:'✹',name:'KNOCKBACK',detail:()=> 'Every 5s, strike the ground, dealing 70 base damage and pushing nearby enemies away.',eligible:g=>!g.knockback,apply:g=>{g.knockback={interval:5,timer:0,radius:115,force:85,damage:70,burst:null};}},
+  {id:'knockback_damage',warriorOnly:true,symbol:'✸',name:'CRUSHING IMPACT',detail:m=>`Knockback damage +${Math.round(8*m)}%.`,eligible:g=>!!g.knockback&&g.knockback.damage<550000,apply:(g,m)=>g.knockback.damage=Math.min(550000,g.knockback.damage*(1+.08*m))},
+  {id:'knockback_radius',warriorOnly:true,symbol:'◎',name:'WIDENING IMPACT',detail:(m,g)=>`Knockback radius: ${g.knockback.radius} → ${Math.min(240,g.knockback.radius+Math.round(6*m))}.`,eligible:g=>!!g.knockback&&g.knockback.radius<240,apply:(g,m)=>g.knockback.radius=Math.min(240,g.knockback.radius+Math.round(6*m))},
+  {id:'knockback_force',warriorOnly:true,symbol:'⇢',name:'UNSTOPPABLE FORCE',detail:(m,g)=>`Push distance: ${g.knockback.force} → ${Math.min(180,g.knockback.force+Math.round(8*m))}.`,eligible:g=>!!g.knockback&&g.knockback.force<180,apply:(g,m)=>g.knockback.force=Math.min(180,g.knockback.force+Math.round(8*m))},
+  {id:'knockback_rate',warriorOnly:true,symbol:'⟳',name:'RELENTLESS IMPACT',detail:(m,g)=>`Knockback cooldown: ${Math.max(2.5,g.knockback.interval/(1+.06*m)).toFixed(2)}s.`,eligible:g=>!!g.knockback&&g.knockback.interval>2.5,apply:(g,m)=>g.knockback.interval=Math.max(2.5,g.knockback.interval/(1+.06*m))},
   {id:'aegis',symbol:'◈',name:'ARCANE AEGIS',ability:true,detail:()=> 'Every 7s, gain a shield for 2s that blocks up to 35 damage.',eligible:g=>!g.aegis,apply:g=>{g.aegis={interval:7,duration:2,capacity:35,remaining:0,hp:0,timer:0,flash:0};}},
   {id:'aegis_rate',symbol:'⟳',name:'RAPID WARD',detail:(m,g)=>`Aegis interval: ${Math.max(2.5,g.aegis.interval/(1+.05*m)).toFixed(2)}s.`,eligible:g=>!!g.aegis&&g.aegis.interval>2.5,apply:(g,m)=>g.aegis.interval=Math.max(2.5,g.aegis.interval/(1+.05*m))},
   {id:'aegis_capacity',symbol:'◈',name:'FORTIFIED WARD',detail:(m,g)=>`Aegis absorbs +${Math.min(RUN_LIMITS.shield-g.aegis.capacity,Math.round(4*m))} damage.`,eligible:g=>!!g.aegis&&g.aegis.capacity<RUN_LIMITS.shield,apply:(g,m)=>g.aegis.capacity=Math.min(RUN_LIMITS.shield,g.aegis.capacity+Math.round(4*m))},
@@ -378,7 +383,7 @@ function rollRarity(){
 }
 const RUN_ABILITY_LIMIT=3;
 function rollUpgrades(g){
-  const pool=upgrades.filter(u=>(u.global|| (sorcerer?u.sorcererOnly||['haste','speed','range','armor'].includes(u.id):!u.sorcererOnly&&(ranger?!/^(rift|whirlwind|aegis|multi$|pierce$|damage$)/.test(u.id):!u.rangerOnly)))&&(!u.ability||(g.runAbilities.size<RUN_ABILITY_LIMIT&&g.unlockedAbilities.includes(u.id)&&!g.runAbilities.has(u.id)))&&(!u.eligible||u.eligible(g))),choices=[];
+  const pool=upgrades.filter(u=>(u.global|| (sorcerer?u.sorcererOnly||['haste','speed','range','armor'].includes(u.id):!u.sorcererOnly&&(ranger?!u.warriorOnly&&!/^(rift|whirlwind|aegis|multi$|pierce$|damage$)/.test(u.id):!u.rangerOnly)))&&(!u.ability||(g.runAbilities.size<RUN_ABILITY_LIMIT&&g.unlockedAbilities.includes(u.id)&&!g.runAbilities.has(u.id)))&&(!u.eligible||u.eligible(g))),choices=[];
   // Equipped weapon skills get a guaranteed offer at level 5 only and a 25% bonus offer at other levels, while eligible.
   const weaponSkillId=({warrior_sword:'whirlwind',warrior_maul:'rift',ranger_void_bow:'void_arrow',sorcerer_staff:'arcane_beam'})[g.player.weaponId];
   const weaponSkill=pool.find(u=>u.ability&&u.id===weaponSkillId);
@@ -415,7 +420,7 @@ function resetGame() {
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
     attackCooldown:.65, performanceAttackFloor:RUN_LIMITS.attack, nextBasicAttackSound:0, nextBasicAttackShake:0, basicAttackDamage:55, abilityDamageMultiplier:1, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,
-    firebolt:null,fireBursts:[],arcaneBeam:null,arcaneOrbs:null,energyBurst:null,energyPulses:[],attackState:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
+    firebolt:null,fireBursts:[],arcaneBeam:null,arcaneOrbs:null,knockback:null,energyBurst:null,energyPulses:[],attackState:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
     fireTimer:.27, spawnTimer:.8, wave:1,bossSpawned:0,completed:false,portal:null, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
@@ -798,6 +803,35 @@ function drawArcaneOrbs(ctx,g){
     const q=b.t/.35;ctx.globalAlpha=(1-q)*.8;ctx.strokeStyle='#c8a6ff';ctx.fillStyle='#8869ed28';ctx.lineWidth=3;
     ctx.beginPath();ctx.arc(b.x,b.y,75*Math.min(1,q*2.5),0,Math.PI*2);ctx.fill();ctx.stroke();
   }
+  ctx.restore();
+}
+function advanceKnockback(g,dt){
+  const k=g.knockback;if(!k)return;
+  if(k.burst){k.burst.t+=dt;if(k.burst.t>=.42)k.burst=null;}
+  k.timer=Math.max(0,k.timer-dt);if(k.timer>0)return;
+  const p=g.player,damage=k.damage*(1+.02*(g.level-1));let hit=false;
+  for(const e of g.enemies){
+    if(e.hp<=0)continue;
+    const dx=e.x-p.x,dy=e.y-p.y,reach=k.radius+e.r,d2v=dx*dx+dy*dy;
+    if(d2v>reach*reach)continue;
+    hit=true;const amount=damage*(e.kind==='shield'?.55:e.kind==='armored'?.75:1);
+    e.hp-=amount;e.flash=.16;damageNumber(e,amount);
+    if(e.hp<=0){killEnemy(e);continue;}
+    const distance=Math.sqrt(d2v),angle=distance>.001?Math.atan2(dy,dx):p.turn;
+    const push=k.force*(e.boss?.25:e.chargePhase==='dash'?.5:1);
+    e.x+=Math.cos(angle)*push;e.y+=Math.sin(angle)*push;
+  }
+  if(!hit){k.timer=.15;return;}
+  k.timer=k.interval;k.burst={x:p.x,y:p.y,t:0,r:k.radius};
+  newParticle(p.x,p.y,'#e5b67f',12,4);g.screenShake=Math.max(g.screenShake,5);playMaulImpact();
+}
+function drawKnockback(ctx,g){
+  const b=g.knockback?.burst;if(!b)return;
+  const q=b.t/.42,r=b.r*Math.min(1,q*2.5);
+  ctx.save();ctx.translate(b.x,b.y);ctx.globalAlpha=(1-q)*.25;ctx.fillStyle='#d7a16a';ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
+  ctx.globalAlpha=(1-q)*.85;ctx.strokeStyle='#f5d4a6';ctx.lineWidth=5*(1-q)+2;ctx.stroke();
+  ctx.fillStyle='#e9b97b';const n=renderQuality===0?8:14;
+  for(let i=0;i<n;i++){const angle=i*Math.PI*2/n;ctx.fillRect(Math.round(Math.cos(angle)*r),Math.round(Math.sin(angle)*r),3,3);}
   ctx.restore();
 }
 function advanceEnergyBurst(g,dt){
@@ -1525,6 +1559,7 @@ function tickGame(dt) {
   }
 
   advanceEnergyBurst(g,dt);
+  advanceKnockback(g,dt);
   advanceArcaneOrbs(g,dt);
   advanceWhirlwind(dt);
   advanceRift(g,dt);
@@ -1908,6 +1943,7 @@ function renderGame(timestamp){
   drawArcaneBeam(ctx,game);
   drawArcaneOrbs(ctx,game);
   drawEnergyBurst(ctx,game);
+  drawKnockback(ctx,game);
   drawAegis(ctx,game);
   if(player.frostSlow>0){
     const fade=Math.min(1,player.frostSlow/.3),x=Math.round(player.x),y=Math.round(player.y);

@@ -520,6 +520,12 @@ function paintAbility(now){
    if(active)drawBlackHole(ctx,200,-8,125,age,2.4,2);
    if(t<3.34)for(let i=0;i<5;i++){const a=i*Math.PI*2/5+.7,dist=(85+i*6)*(active?Math.max(.06,1-age*.72):1);drawEnemy(ctx,{x:200+Math.cos(a)*dist,y:-8+Math.sin(a)*dist,r:13,kind:'infernal',facing:a+Math.PI,moving:active,animClock:now/100,hp:100,maxHp:100,flash:0},now/1000);}
    drawRanger(ctx,p,g,null,now/1000);
+ }else if(previewId==='knockback'){
+   ctx.scale(.72,.72);
+   const age=t-.8,q=Math.max(0,Math.min(1,age/.42)),push=Math.max(0,Math.min(1,age/.3))*85;
+   for(let i=0;i<4;i++){const a=i*Math.PI/2+.7,dist=65+push;drawEnemy(ctx,{x:Math.cos(a)*dist,y:Math.sin(a)*dist,r:13,kind:'infernal',facing:a+Math.PI,moving:false,animClock:now/100,hp:100,maxHp:100,flash:age>=0&&age<.12?.12:0},now/1000);}
+   if(age>=0&&age<.42){ctx.save();ctx.globalAlpha=(1-q)*.25;ctx.fillStyle='#d7a16a';ctx.beginPath();ctx.arc(0,0,115*Math.min(1,q*2.5),0,Math.PI*2);ctx.fill();ctx.globalAlpha=(1-q)*.85;ctx.strokeStyle='#f5d4a6';ctx.lineWidth=5;ctx.stroke();ctx.restore();}
+   drawWarrior(ctx,p,g,null,now/1000);
  }else if(previewId==='arcane_orbs'){
    drawSorcerer(ctx,p,g,null,now/1000);
    const explosive=t>=1.5;
