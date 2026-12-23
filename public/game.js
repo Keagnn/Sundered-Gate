@@ -603,7 +603,7 @@ function advanceEncounters(g,dt){
       announceEncounter(g,'HELLFIRE RAIN','Watch the ground.');
     }else if(g.enemies.length<=157){
       const count=Math.min(18,12+Math.floor((g.wave-6)/3),175-g.enemies.length);
-      const radius=Math.max(230,Math.min(440,Math.min(viewWidth,viewHeight)*.65)),offset=random(0,Math.PI*2);
+      const radius=Math.max(300,Math.min(560,Math.min(viewWidth,viewHeight)*.82)),offset=random(0,Math.PI*2);
       for(let i=0;i<count;i++){
         const angle=offset+i/count*Math.PI*2;
         spawnEnemy(false,'infernal',{x:p.x,y:p.y});
@@ -611,7 +611,7 @@ function advanceEncounters(g,dt){
         e.x=p.x+Math.cos(angle)*radius;e.y=p.y+Math.sin(angle)*radius;
         e.r=19;e.speed=Math.min(150,95+g.wave*2);e.hp=Math.round(e.hp*1.5);e.maxHp=e.hp;
       }
-      g.encounter={kind:'ring',remaining:10,ice:{x:p.x,y:p.y,r:145}};
+      g.encounter={kind:'ring',remaining:10,ice:{x:p.x,y:p.y,r:195}};
       announceEncounter(g,'THE ENCIRCLEMENT','Escape the frozen ground and break through the ranks.');
     }else{g.nextEncounter=g.time+8;}
   }
@@ -1059,12 +1059,12 @@ function renderGame(timestamp){
     ctx.save();ctx.translate(ice.x,ice.y);
     ctx.globalAlpha=Math.min(1,game.encounter.remaining*2);
     ctx.beginPath();ctx.arc(0,0,ice.r,0,Math.PI*2);ctx.fillStyle='rgba(48,121,170,.48)';ctx.fill();ctx.strokeStyle='#9cdded';ctx.lineWidth=3;ctx.stroke();ctx.clip();
-    for(let y=-144;y<145;y+=8)for(let x=-144;x<145;x+=8){
+    for(let y=-ice.r;y<ice.r;y+=8)for(let x=-ice.r;x<ice.r;x+=8){
       const k=Math.abs(Math.sin(x*12.9898+y*78.233)*43758.5453)%1;
       if(k<.24){ctx.fillStyle=k<.08?'#b5e7f0':'#609bb9';ctx.globalAlpha=.35;ctx.fillRect(x,y,4,4);}
     }
     ctx.globalAlpha=.75;ctx.strokeStyle='#b8e5f1';ctx.lineWidth=2;
-    for(let i=0;i<9;i++){const a=i*Math.PI*2/9;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*55,Math.sin(a)*55);ctx.lineTo(Math.cos(a+.12)*94,Math.sin(a+.12)*94);ctx.lineTo(Math.cos(a-.08)*145,Math.sin(a-.08)*145);ctx.stroke();}
+    for(let i=0;i<9;i++){const a=i*Math.PI*2/9;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*ice.r*.38,Math.sin(a)*ice.r*.38);ctx.lineTo(Math.cos(a+.12)*ice.r*.65,Math.sin(a+.12)*ice.r*.65);ctx.lineTo(Math.cos(a-.08)*ice.r,Math.sin(a-.08)*ice.r);ctx.stroke();}
     ctx.restore();
   }
   drawMagma(ctx,game);
