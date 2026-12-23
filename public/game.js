@@ -601,8 +601,9 @@ const bossSpecs=[
  {name:'THE GATEBREAKER',hp:6500,speed:65,radius:145,damage:35,interval:3.8}
 ];
 // Wave scaling is continuous and unbounded, with stronger late-run growth.
-function enemyHealthScale(w){const n=Math.max(0,w-1);return 1+.16*n+.013*n*n;}
-function enemyDamageScale(w){const n=Math.max(0,w-1);return 1+.065*n+.0032*n*n;}
+// Preserve early waves; compound the existing scaling starting at wave 22.
+function enemyHealthScale(w){const n=Math.max(0,w-1);return (1+.16*n+.013*n*n)*Math.pow(1.07,Math.max(0,w-21));}
+function enemyDamageScale(w){const n=Math.max(0,w-1);return (1+.065*n+.0032*n*n)*Math.pow(1.04,Math.max(0,w-21));}
 function scaledEnemyDamage(g,base){return Math.round(base*enemyDamageScale(g.wave));}
 // Choose the least pressured approach lane around the player.
 function spawnLane(g,distance,ignore=null){
