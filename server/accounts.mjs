@@ -9,10 +9,11 @@ const dbReady=Boolean(process.env.SUPABASE_URL&&process.env.SUPABASE_SERVICE_ROL
 const cookieName=deployed?'__Host-sg_session':'sg_session';
 const ttl=30*24*60*60;
 const hashPassword=promisify(scrypt);
+const skills=['speed','damage','haste','health','armor','pickup','xp','heal'];
 const prices={whirlwind:250,aegis:350,rift:1000};
 const usernamePattern=/^[a-z0-9_-]{3,18}$/;
 const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const fields='id,username,gold,unlocked,threshold_cleared,best_score,best_seconds,best_kills,runs_finished,revision';
+const fields='id,username,gold,unlocked,threshold_cleared,best_score,best_seconds,best_kills,runs_finished,revision,mastery';
 const digest=token=>createHash('sha256').update(token).digest('hex');
 const bucket=label=>createHmac('sha256',process.env.RUN_SIGNING_SECRET||'sg-local-rate-limits').update(label).digest('hex');
 const cleanAccount=a=>a?Object.fromEntries(fields.split(',').map(key=>[key,a[key]])):null;
@@ -65,7 +66,8 @@ const remote={
   async session(hash,accountId,expires){await rest('POST','sg_sessions',{token_hash:hash,account_id:accountId,expires_at:expires});},
   async resolve(hash){const index=(await rest('GET','sg_sessions?token_hash=eq.'+hash+'&expires_at=gt.'+encodeURIComponent(new Date().toISOString())+'&select=account_id'))[0];return index?this.get(index.account_id):null;},
   async logout(hash){await rest('DELETE','sg_sessions?token_hash=eq.'+hash);},
-  async checkpoint(id,b){await rest('POST','rpc/sg_checkpoint',{p_account:id,p_run:b.runId,p_gold:b.gold,p_cleared:b.cleared,p_finished:b.finished,p_score:b.score,p_seconds:b.seconds,p_kills:b.kills});return this.get(id);},
+  async checkpoint(id,b){await rest('POST','rpc/sg_checkpoint',{p_account:id,p_run:b.runId,p_gold:b.gold,p_cleared:b.cleared,p_finished:b.finished,p_score:b.score,p_seconds:b.seconds,p_kills:b.kills});if(b.masteryXp)await rest('POST','rpc/sg_mastery_checkpoint',{p_account:id,p_run:b.runId,p_xp:b.masteryXp});return this.get(id);},
+  async spend(id,skill){const purchased=await rest('POST','rpc/sg_mastery_spend',{p_account:id,p_skill:skill});return {purchased,account:await this.get(id)};},
   async purchase(id,ability){const purchased=await rest('POST','rpc/sg_purchase',{p_account:id,p_ability:ability});return {purchased,account:await this.get(id)};}
 };
 
@@ -94,8 +96,10 @@ const local={
     const a=db.accounts[id],key=id+':'+b.runId,old=db.runs[key]||{gold:0,finished:false};
     a.gold+=Math.max(0,b.gold-old.gold);a.threshold_cleared||=b.cleared;
     if(b.finished){a.best_score=Math.max(a.best_score,b.score);a.best_seconds=Math.max(a.best_seconds,b.seconds);a.best_kills=Math.max(a.best_kills,b.kills);if(!old.finished)a.runs_finished++;}
-    db.runs[key]={gold:Math.max(old.gold,b.gold),finished:old.finished||b.finished};a.revision++;return a;
+    const m=(a.mastery??={}).warrior??={xp:0,ranks:{}};m.xp+=Math.max(0,(b.masteryXp||0)-(old.masteryXp||0));
+    db.runs[key]={masteryXp:Math.max(old.masteryXp||0,b.masteryXp||0),gold:Math.max(old.gold,b.gold),finished:old.finished||b.finished};a.revision++;return a;
   }),
+  spend:(id,skill)=>localTransaction(db=>{const a=db.accounts[id],m=(a.mastery??={}).warrior??={xp:0,ranks:{}};const rank=m.ranks[skill]||0;const purchased=rank<5&&Object.values(m.ranks).reduce((x,y)=>x+y,0)<Math.floor(m.xp/100);if(purchased){m.ranks[skill]=rank+1;a.revision++;}return {purchased,account:a};}),
   purchase:(id,ability)=>localTransaction(db=>{const a=db.accounts[id],price=prices[ability];const purchased=Boolean(price&&a.gold>=price&&!a.unlocked.includes(ability));if(purchased){a.gold-=price;a.unlocked.push(ability);a.revision++;}return {purchased,account:a};})
 };
 const db=dbReady?remote:local;
@@ -153,7 +157,9 @@ export async function accountHandler(method,body,headers={},ip='unknown'){
       const result=await db.purchase(a.id,body.ability);
       return jsonResponse(200,{purchased:result.purchased,account:cleanAccount(result.account)});
     }
+    if(action==='masterySpend'){if(!skills.includes(body.skill))throw fail(400,'Unknown passive skill.');const result=await db.spend(a.id,body.skill);return jsonResponse(200,{purchased:result.purchased,account:cleanAccount(result.account)});}
     if(action==='checkpoint'){
+      if(!integer(body.masteryXp??0,100000000))throw fail(400,'Invalid mastery XP.');
       if(typeof body.runId!=='string'||!uuidPattern.test(body.runId)||!integer(body.gold,100000000)||!integer(body.score,10000000000)||!integer(body.seconds,604800)||!integer(body.kills,10000000)||typeof body.cleared!=='boolean'||typeof body.finished!=='boolean')
         throw fail(400,'Invalid run checkpoint.');
       return sendAccount(await db.checkpoint(a.id,body));
