@@ -102,6 +102,10 @@ const rarities=[
   {name:'Legendary',weight:1,mult:4.5}
 ];
 const upgrades=[
+  {id:'whirlwind',symbol:'⟳',name:'WHIRLWIND',ability:true,detail:()=> 'Unlock automatic 360° sword spins while moving.',eligible:g=>!g.whirlwind,apply:g=>{g.whirlwind={rate:.16,radius:115,power:1.5,cooldown:0};}},
+  {id:'whirlwind_rate',symbol:'⟳',name:'RELENTLESS SPIN',detail:m=>`Whirlwind triggers ${Math.round(25*m)}% more frequently.`,eligible:g=>!!g.whirlwind,apply:(g,m)=>g.whirlwind.rate*=1+.25*m},
+  {id:'whirlwind_radius',symbol:'◎',name:'EXPANDING STORM',detail:(m,g)=>`Whirlwind radius +${Math.min(260-g.whirlwind.radius,Math.round(18*m))}.`,eligible:g=>!!g.whirlwind&&g.whirlwind.radius<260,apply:(g,m)=>g.whirlwind.radius=Math.min(260,g.whirlwind.radius+Math.round(18*m))},
+  {id:'whirlwind_power',symbol:'✸',name:'RAVAGING STORM',detail:m=>`Whirlwind damage +${Math.round(30*m)}%.`,eligible:g=>!!g.whirlwind,apply:(g,m)=>g.whirlwind.power*=1+.30*m},
   {id:'haste',symbol:'⚡',name:'QUICK STRIKES',detail:m=>`Attack ${Math.round(18*m)}% more frequently.`,apply:(g,m)=>g.attackCooldown/=1+.18*m},
   {id:'damage',symbol:'✸',name:'SHARPENED STEEL',detail:m=>`Sword damage +${Math.round(35*m)}%.`,apply:(g,m)=>g.damage*=1+.35*m},
   {id:'multi',symbol:'✧',name:'WIDE CLEAVE',detail:(m,g)=>`Attack arc +${Math.round(Math.min(15*m,Math.max(0,324-g.cleaveAngle*180/Math.PI)))}°.`,apply:(g,m)=>g.cleaveAngle=Math.min(Math.PI*1.8,g.cleaveAngle+Math.PI/12*m),eligible:g=>g.cleaveAngle<Math.PI*1.8-.001},
@@ -118,8 +122,12 @@ function rollRarity(){
 function rollUpgrades(g){
   const pool=upgrades.filter(u=>!u.eligible||u.eligible(g)),choices=[];
   while(pool.length&&choices.length<3){
-    const upgrade=pool.splice(Math.floor(Math.random()*pool.length),1)[0];
-    choices.push({upgrade,rarity:rollRarity()});
+    const rarity=rollRarity();
+    const eligible=pool.filter(u=>!u.ability||rarity.name==='Uncommon');
+    if(!eligible.length)break;
+    const upgrade=eligible[Math.floor(Math.random()*eligible.length)];
+    pool.splice(pool.indexOf(upgrade),1);
+    choices.push({upgrade,rarity});
   }
   return choices;
 }
@@ -131,7 +139,7 @@ function resetGame() {
     enemies:[], bullets:[], hostileShots:[], drops:[], particles:[], floaters:[],
     attackCooldown:.65, damage:55, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,
-    attackState:null,modeIsOver:false,
+    attackState:null,skillState:null,whirlwind:null,modeIsOver:false,
     fireTimer:.27, spawnTimer:.8, nextBossAt:75, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
@@ -295,7 +303,7 @@ function newParticle(x,y,color,n=5,size=3) {
 // Warrior clip events are authoritative: the damage lands on the animation impact frame.
 function shoot(){
   const g=game,p=g.player;
-  if(g.attackState)return;
+  if(g.attackState||g.skillState)return;
   let closest=null,shortest=g.meleeRange*g.meleeRange;
   for(const e of g.enemies){const d=d2(p.x,p.y,e.x,e.y);if(d<shortest){shortest=d;closest=e;}}
   if(!closest)return;
@@ -319,6 +327,33 @@ function resolveCleave(angle){
     if(e.hp<=0)killEnemy(e);
   }
   g.screenShake=Math.max(g.screenShake,2.5);
+}
+function advanceWhirlwind(dt){
+  const g=game,p=g.player,w=g.whirlwind;
+  if(!w)return;
+  w.cooldown=Math.max(0,w.cooldown-dt);
+  if(g.skillState){
+    const skill=g.skillState;skill.t+=dt;
+    if(!skill.resolved&&skill.t>=.24){
+      skill.resolved=true;
+      for(const e of g.enemies){
+        if(e.hp<=0||Math.hypot(e.x-p.x,e.y-p.y)>w.radius+e.r)continue;
+        const damage=g.damage*w.power;
+        e.hp-=damage;e.flash=.12;damageNumber(e,damage);
+        newParticle(e.x,e.y,'#e9c18a',5,4);
+        if(e.hp<=0)killEnemy(e);
+      }
+      g.screenShake=Math.max(g.screenShake,4);
+    }
+    if(skill.t>=.53)g.skillState=null;
+    return;
+  }
+  if(!p.moving||g.attackState||w.cooldown>0)return;
+  if(!g.enemies.some(e=>e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<=w.radius+e.r))return;
+  if(Math.random()>=1-Math.exp(-w.rate*dt))return;
+  g.skillState={t:0,angle:p.turn,resolved:false};
+  w.cooldown=1.25;
+  playSwordAttack();
 }
 function advanceWarriorCombat(dt){
   const g=game;
@@ -423,6 +458,7 @@ function tickGame(dt) {
       g.screenShake=8;newParticle(p.x,p.y,'#cc6545',12,4);
     }
   }
+  advanceWhirlwind(dt);
   g.fireTimer-=dt;
   if(g.fireTimer<=0){shoot();g.fireTimer=Math.max(.18,g.attackCooldown);}
   advanceWarriorCombat(dt);
@@ -473,7 +509,7 @@ function triggerUpgrade(){
   const target=$('upgradeOptions');target.replaceChildren();
   for(const {upgrade,rarity} of options){
     const button=document.createElement('button');button.className='upgrade-card rarity-'+rarity.name.toLowerCase();button.type='button';
-    const tier=document.createElement('span');tier.className='upgrade-rarity';tier.textContent=rarity.name;
+    const tier=document.createElement('span');tier.className='upgrade-rarity';tier.textContent=rarity.name+(upgrade.ability?' · ABILITY':'');
     const symbol=document.createElement('span');symbol.className='upgrade-symbol';symbol.textContent=upgrade.symbol;
     const title=document.createElement('strong');title.textContent=upgrade.name;
     const detail=document.createElement('small');detail.textContent=upgrade.detail(rarity.mult,game);
