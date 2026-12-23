@@ -48,15 +48,14 @@ function rewardTone(frequency,start,duration,volume){
 function playXpPickup(){
   if(!combatAudio||combatAudio.state!=='running')return;
   const now=combatAudio.currentTime;
-  if(now-lastXpSound<.16)return;
+  if(now-lastXpSound<.13)return;
   lastXpSound=now;
   try{
-    // Short, inharmonic glass resonance rather than a high electronic beep.
-    const pitch=880*(1+Math.random()*.025);
-    rewardTone(pitch,now,.19,.021);
-    rewardTone(pitch*1.505,now,.135,.012);
-    rewardTone(pitch*2.76,now,.065,.004);
-    rewardTone(pitch*2.01,now+.018,.12,.006);
+    // Original, airy two-note pickup sparkle with a very quiet glass overtone.
+    const pitch=1318.51*Math.pow(2,[0,2,5,7][Math.floor(Math.random()*4)]/12);
+    rewardTone(pitch,now,.095,.018);
+    rewardTone(pitch*1.5,now+.028,.115,.012);
+    rewardTone(pitch*2.02,now,.045,.003);
   }catch{}
 }
 function playLevelUp(){
