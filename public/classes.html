@@ -240,7 +240,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
     <p style="font:12px/1.4 monospace;color:#d7a980">Purchased powers can appear in future level-ups.</p>
     <div id="abilityPreview" style="border:2px solid #80523f;background:#21151e;padding:8px;margin-bottom:8px"><strong id="abilityPreviewName" style="font: bold 12px monospace;color:#edc28b">WHIRLWIND</strong><canvas id="abilityDemo" width="320" height="200" role="img" aria-label="Animated ability demonstration" style="display:block;width:100%;height:auto;image-rendering:pixelated;margin-top:6px"></canvas><small style="color:#d7a980">Preview only · no gold spent</small></div><div id="abilityOffers" style="display:grid;gap:8px"></div><small id="shopMessage" role="status"></small>
    </div>
-   <div class="detail-section character-panel" id="globalAbilityShop" role="tabpanel" aria-labelledby="tab-global" hidden><span class="section-name">Powers · <span id="globalGold" style="color:#ffd34f">0 GOLD</span></span><p style="font:12px/1.4 monospace;color:#d7a980">Unlock once and use with any character. Powers and class skills share the three-ability limit per run.</p><div id="globalOffers" style="display:grid;gap:8px"></div><small id="globalMessage" role="status"></small></div><div class="detail-section character-panel" id="masteryShop" role="tabpanel" aria-labelledby="tab-passives" hidden><span class="section-name">Passive Mastery · <span id="masteryPoints"></span></span><p id="masteryXP" style="font:12px monospace;color:#edc28b"></p><div id="masteryTree"></div><div id="skillDetail" role="status"></div></div><div class="detail-section character-panel" id="skinShop" role="tabpanel" aria-labelledby="tab-skins" hidden><span class="section-name">Character skins · <span id="skinGold" style="color:#ffd34f">0 GOLD</span></span><p style="font:12px/1.4 monospace;color:#d7a980">Preview and unlock skins using gold. Skins never affect stats or abilities.</p><div id="skinOffers" style="display:grid;gap:8px"></div><small id="skinMessage" role="status"></small></div><div class="details-foot" id="confirmArea"><a href="/maps.html?class=warrior" id="confirmClass" class="tome-action">Confirm Warrior ✦</a></div>
+   <div class="detail-section character-panel" id="globalAbilityShop" role="tabpanel" aria-labelledby="tab-global" hidden><span class="section-name">Powers · <span id="globalGold" style="color:#ffd34f">0 GOLD</span></span><p style="font:12px/1.4 monospace;color:#d7a980">Unlock once and use with any character. Powers and class skills share the three-ability limit per run.</p><div id="powerPreview" hidden style="border:2px solid #80523f;background:#21151e;padding:8px;margin-bottom:8px"><strong id="powerPreviewName" style="font:bold 12px monospace;color:#8feaff">ENERGY BURST</strong><canvas id="powerDemo" width="320" height="240" role="img" aria-label="Animated global power demonstration" style="display:block;width:100%;height:auto;image-rendering:pixelated;margin-top:6px"></canvas><small style="color:#d7a980">Preview only · no gold spent · accelerated cooldown</small></div><div id="globalOffers" style="display:grid;gap:8px"></div><small id="globalMessage" role="status"></small></div><div class="detail-section character-panel" id="masteryShop" role="tabpanel" aria-labelledby="tab-passives" hidden><span class="section-name">Passive Mastery · <span id="masteryPoints"></span></span><p id="masteryXP" style="font:12px monospace;color:#edc28b"></p><div id="masteryTree"></div><div id="skillDetail" role="status"></div></div><div class="detail-section character-panel" id="skinShop" role="tabpanel" aria-labelledby="tab-skins" hidden><span class="section-name">Character skins · <span id="skinGold" style="color:#ffd34f">0 GOLD</span></span><p style="font:12px/1.4 monospace;color:#d7a980">Preview and unlock skins using gold. Skins never affect stats or abilities.</p><div id="skinOffers" style="display:grid;gap:8px"></div><small id="skinMessage" role="status"></small></div><div class="details-foot" id="confirmArea"><a href="/maps.html?class=warrior" id="confirmClass" class="tome-action">Confirm Warrior ✦</a></div>
   </section>
  </main>
  <p class="roster-legend">Choose a class · Confirm your selection · Cross into the atlas of realms</p>
@@ -371,6 +371,7 @@ function renderWeapons(){
  }
 }
 window.addEventListener('sg-class-change',renderWeapons);window.addEventListener('sg-progress',renderWeapons);renderWeapons();
+let powerPreviewId=null,powerPreviewStart=0;
 function renderGlobalShop(p){
  const target=document.getElementById('globalOffers');
  document.getElementById('globalGold').textContent=p.gold.toLocaleString()+' GOLD';
@@ -385,7 +386,8 @@ function renderGlobalShop(p){
   const owned=p.unlocked.includes(a.id);btn.disabled=!shopReady||purchasing||progressBlocked()||owned||p.gold<a.cost;
   btn.textContent=owned?'✓ AWAKENED':p.gold<a.cost?'CANNOT AFFORD':'UNLOCK · '+a.cost.toLocaleString()+' GOLD';
   btn.addEventListener('click',async()=>{if(purchasing)return;purchasing=true;renderShop();const msg=document.getElementById('globalMessage');try{msg.textContent=await buyAbility(a.id)?a.name+' awakened!':'Unable to purchase.';}catch(e){msg.textContent=e.message;}finally{purchasing=false;renderShop();}});
-  row.append(name,desc,btn);target.append(row);
+  const preview=document.createElement('button');preview.type='button';preview.className='tome-action preview-action';preview.textContent='▶ PREVIEW';preview.setAttribute('aria-pressed',String(powerPreviewId===a.id));preview.addEventListener('click',()=>{powerPreviewId=a.id;powerPreviewStart=performance.now();document.getElementById('powerPreview').hidden=false;document.getElementById('powerPreviewName').textContent=a.name.toUpperCase();for(const b of target.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===preview));});
+  row.append(name,desc,preview,btn);target.append(row);
  }
 }
 function renderShop(){
@@ -500,7 +502,20 @@ window.addEventListener('sg-progress',renderSkins);
 window.addEventListener('sg-class-change',()=>{skinPreview=null;document.getElementById('skinMessage').textContent='';renderSkins();});
 window.addEventListener('storage',renderSkins);
 renderSkins();
+function paintPower(now){
+ if(powerPreviewId!=='energy_burst'||document.getElementById('powerPreview').hidden||document.getElementById('globalAbilityShop').hidden||document.hidden)return;
+ const c=document.getElementById('powerDemo'),ctx=c.getContext('2d'),t=((now-powerPreviewStart)/1000)%2.8;
+ ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#262332';ctx.fillRect(0,0,c.width,c.height);
+ ctx.strokeStyle='#3a3143';for(let x=0;x<c.width;x+=24){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,c.height);ctx.stroke();}for(let y=0;y<c.height;y+=24){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(c.width,y);ctx.stroke();}
+ ctx.setTransform(.78,0,0,.78,160,126);
+ const age=t-.8,active=age>=0&&age<.45;
+ if(active){const q=age/.45,r=120*Math.min(1,q*2.5);ctx.save();ctx.globalAlpha=(1-q)*.2;ctx.fillStyle='#56c7ee';ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1-q;ctx.strokeStyle='#8feaff';ctx.lineWidth=7*(1-q)+2;ctx.stroke();ctx.strokeStyle='#e5fbff';ctx.lineWidth=2;ctx.stroke();for(let i=0;i<20;i++){const a=i*Math.PI/10+q*.2;ctx.fillStyle=i%2?'#b5f5ff':'#4aa6db';ctx.fillRect(Math.round(Math.cos(a)*r),Math.round(Math.sin(a)*r),3,3);}ctx.restore();}
+ for(let i=0;i<5;i++){const a=i*Math.PI*2/5+.3,d=72+i*9;const x=Math.cos(a)*d,y=Math.sin(a)*d;drawEnemy(ctx,{x,y,r:13,kind:'infernal',facing:a+Math.PI,moving:false,animClock:now/100,hp:age>=0?35:100,maxHp:100,flash:age>=0&&age<.15?.12:0},now/1000);if(age>=0&&age<.8){ctx.save();ctx.globalAlpha=1-age/.8;ctx.fillStyle='#e5fbff';ctx.font='bold 14px monospace';ctx.textAlign='center';ctx.fillText('65',x,y-25-age*25);ctx.restore();}}
+ const id=selectedClass(),p={...player,x:0,y:0,hp:150,turn:Math.PI/2,animationClock:now/500,outfit:appearanceFor(id)};
+ (id==='ranger'?drawRanger:id==='sorcerer'?drawSorcerer:drawWarrior)(ctx,p,{},null,now/1000);
+}
 function animate(now){
+ paintPower(now);
  paintAbility(now);
  if(!figure.classList.contains('hidden')&&!document.hidden){if(document.querySelector('[data-class="sorcerer"]').dataset.selected==='true'){paintRanger(figure,now,true,true);figure.setAttribute('aria-label','Sorcerer directional staff animation preview');}else if(document.querySelector('[data-class="ranger"]').dataset.selected==='true'){paintRanger(figure,now,true);figure.setAttribute('aria-label','Ranger directional longbow animation preview');}else{paint(figure,now);figure.setAttribute('aria-label','Warrior animation preview');}}
  requestAnimationFrame(animate);
