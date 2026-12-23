@@ -1,3 +1,4 @@
+import {paletteFor} from './cosmetics.js';
 // Shared pixel-art rig. Rasterized once per pose/direction, not per render.
 const TAU=Math.PI*2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -15,8 +16,8 @@ export function warriorPose(p,g){
  if(p.hurtTimer>0)return {name:'hurt',progress:1-clamp(p.hurtTimer/.28,0,1),angle:p.turn};
  return {name:p.moving?'run':'idle',progress:p.moving?(p.gaitPhase??p.animationClock/TAU):p.animationClock/TAU,angle:p.turn};
 }
-function sprite(dir,name,frame){
- const key=dir+':'+name+':'+frame;
+function sprite(dir,name,frame,outfit='default'){
+ const key=dir+':'+name+':'+frame+':'+outfit;
  if(cache.has(key)){const frame=cache.get(key);cache.delete(key);cache.set(key,frame);return frame;}
  const c=typeof OffscreenCanvas==='function'?new OffscreenCanvas(112,112):document.createElement('canvas');c.width=112;c.height=112;
  const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.translate(32,32);
@@ -26,7 +27,8 @@ function sprite(dir,name,frame){
  const step=run?Math.round(wave*4):0;
  const bob=run?0:name==='idle'?Math.round(Math.sin(t*TAU)*.6):0;
  const strike=attack?Math.round(Math.sin(t*Math.PI)*5):skill?Math.round(Math.sin(t*TAU)*4):0;
- const ink='#17151e',dark='#33303c',steel='#62616e',light='#a19b9a',gold='#bd9160',red='#87303e',shade='#48202d';
+ const palette=paletteFor('warrior',outfit);
+ const ink='#17151e',dark='#33303c',steel='#62616e',light='#a19b9a',gold='#bd9160',red=palette.red||'#87303e',shade=palette.shade||'#48202d';
  function rect(a,b,w,h,col){x.fillStyle=col;x.fillRect(a,b,w,h);}
  function poly(points,col){x.fillStyle=col;x.beginPath();points.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();x.fill();}
  x.save();
@@ -125,7 +127,7 @@ export function drawWarrior(ctx,p,g,image,time){
  ctx.fillStyle='#08060988';ctx.beginPath();ctx.ellipse(0,9,17,7,0,0,TAU);ctx.fill();
  ctx.globalAlpha=p.invulnerable>0&&Math.sin(time*32)>0?.55:1;
  ctx.imageSmoothingEnabled=false;
- ctx.drawImage(sprite(dir,pose.name,frame),-40-32*80/48,-61-32*80/48,112*80/48,112*80/48);
+ ctx.drawImage(sprite(dir,pose.name,frame,p.outfit),-40-32*80/48,-61-32*80/48,112*80/48,112*80/48);
  ctx.globalAlpha=1;
  if(pose.name==='attack'||pose.name==='skill'){
  const skill=pose.name==='skill',t=pose.progress;

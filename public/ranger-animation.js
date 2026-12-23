@@ -1,4 +1,5 @@
 import {makePixelFrame,drawPixelFrame} from './pixel-frame.js';
+import {paletteFor} from './cosmetics.js';
 // Eight-direction pixel rig. All frames use the same articulated bow and hands.
 const TAU=Math.PI*2;
 const counts={idle:8,run:24,attack:12,skill:16,hurt:6,death:12};
@@ -11,10 +12,11 @@ export function rangerPose(p,g){
  return {name:p.moving?'run':'idle',progress:p.moving?(p.gaitPhase??p.animationClock/12):p.animationClock/8,angle:p.turn};
 }
 const cache=new Map();
-function frameFor(dir,name,frame){
- const key=[dir,name,frame].join(':');if(cache.has(key)){const entry=cache.get(key);cache.delete(key);cache.set(key,entry);return entry;}
+function frameFor(dir,name,frame,outfit='default'){
+ const key=[dir,name,frame,outfit].join(':');if(cache.has(key)){const entry=cache.get(key);cache.delete(key);cache.set(key,entry);return entry;}
  const out=[],t=frame/(counts[name]-(name==='run'||name==='idle'?0:1)),angle=dir*Math.PI/4,dx=Math.cos(angle),dy=Math.sin(angle),back=dy<-.3,side=Math.abs(dy)<.3;
- const ink='#15141a',dark='#27352e',green='#435c40',light='#788b51',leather='#78543b',gold='#c9a36a',skin='#c59c78';
+ const palette=paletteFor('ranger',outfit);
+ const ink='#15141a',dark=palette.dark||'#27352e',green=palette.green||'#435c40',light=palette.light||'#788b51',leather=palette.leather||'#78543b',gold='#c9a36a',skin='#c59c78';
  const run=name==='run',attack=name==='attack'||name==='skill',step=run?Math.round(Math.sin(t*TAU)*4):0,bob=run?0:Math.round(Math.sin(t*TAU));
  const rect=(x,y,w,h,c)=>out.push([Math.round(x),Math.round(y-bob),w,h,c]);
  const line=(x,y,xx,yy,c,w=1)=>{const n=Math.max(1,Math.ceil(Math.hypot(xx-x,yy-y)));for(let i=0;i<=n;i++)rect(x+(xx-x)*i/n-w/2,y+(yy-y)*i/n-w/2,w,w,c);};
@@ -55,7 +57,7 @@ function frameFor(dir,name,frame){
  block(19,5,10,3,dark);block(16,7,16,13,green);rect(19,8,10,2,light);
  if(!back){const x=side?24+dx*4:24+dx*2;rect(x-5,12,10,5,ink);rect(x-3,13,6,3,skin);rect(x-3,13,2,1,'#f0d7a0');if(!side)rect(x+1,13,2,1,'#f0d7a0');}else{rect(23,9,2,8,dark);}
  rect(19,18,10,2,leather);
- const entry=makePixelFrame(out,c=>name==='hurt'&&frame<2&&c==='#435c40'?'#d5a48c':c);
+ const entry=makePixelFrame(out,c=>name==='hurt'&&frame<2&&c===green?'#d5a48c':c);
  cache.set(key,entry);if(cache.size>160)cache.delete(cache.keys().next().value);return entry;
 }
 export function drawRanger(ctx,p,g={},image,time=0){
@@ -67,6 +69,6 @@ export function drawRanger(ctx,p,g={},image,time=0){
  if(pose.name==='death'){ctx.rotate(Math.min(1,pose.progress)*1.4);ctx.globalAlpha*=1-.25*pose.progress;}
  if(pose.name==='hurt')ctx.translate(Math.sin(pose.progress*Math.PI)*3,0);
  ctx.scale(1.65,1.65);ctx.translate(-24,-36);ctx.imageSmoothingEnabled=false;
- drawPixelFrame(ctx,frameFor(dir,pose.name,frame));
+ drawPixelFrame(ctx,frameFor(dir,pose.name,frame,p.outfit));
  ctx.restore();
 }

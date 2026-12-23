@@ -3,6 +3,7 @@ import { promisify } from 'node:util';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { jsonResponse } from './core.mjs';
+import {purchasableColors} from '../public/cosmetics.js';
 
 const deployed=Boolean(process.env.VERCEL);
 const dbReady=Boolean(process.env.SUPABASE_URL&&process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -10,7 +11,8 @@ const cookieName=deployed?'__Host-sg_session':'sg_session';
 const ttl=30*24*60*60;
 const hashPassword=promisify(scrypt);
 const globalSkills=['pickup','health','xp','heal'];const classSkills=['damage','haste','armor','reach','arc'];const rangerSkills=['arrowPower','drawSpeed','arrowReach'];const skills=[...globalSkills,...classSkills,...rangerSkills];
-const prices={void_arrow:1000,arrowrain:250,whirlwind:250,aegis:350,rift:1000};
+const prices={void_arrow:1000,arrowrain:250,whirlwind:250,aegis:350,rift:1000,...Object.fromEntries(purchasableColors.map(s=>[s.id,s.cost]))};
+const compatibilityPurchases=new Set(['void_arrow',...purchasableColors.map(s=>s.id)]);
 const usernamePattern=/^[a-z0-9_-]{3,18}$/;
 const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fields='id,username,gold,unlocked,threshold_cleared,best_score,best_seconds,best_kills,runs_finished,revision,mastery';
@@ -70,8 +72,8 @@ const remote={
   async spend(id,skill){const purchased=await rest('POST','rpc/sg_mastery_spend',{p_account:id,p_skill:skill});return {purchased,account:await this.get(id)};},
   async purchase(id,ability){
     const purchased=await rest('POST','rpc/sg_purchase',{p_account:id,p_ability:ability});
-    if(purchased||ability!=='void_arrow')return {purchased,account:await this.get(id)};
-    // Compatibility with existing deployments prior to the Void Arrow RPC migration.
+    if(purchased||!compatibilityPurchases.has(ability))return {purchased,account:await this.get(id)};
+    // Compatibility with existing deployments prior to new unlock RPC migrations.
     // The revision predicate makes debit and unlock one atomic compare-and-swap.
     for(let attempt=0;attempt<3;attempt++){
       const a=await this.get(id),price=prices[ability];
