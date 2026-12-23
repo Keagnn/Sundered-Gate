@@ -64,7 +64,7 @@ function frameFor(dir,name,frame,outfit='default',voidBow=false){
  if(voidBow){rect(tx-2,ty-2,5,5,'#36214f');rect(tx-1,ty-1,3,3,'#d1a0ff');rect(ux-2,uy-2,5,5,'#36214f');rect(ux-1,uy-1,3,3,'#d1a0ff');rect(hx+dx*2-1,hy-1,3,3,'#f1c7ff');}
  if(elf&&!voidBow){rect(tx-1,ty-1,3,3,spark);rect(ux-1,uy-1,3,3,spark);rect(hx+dx*2-1,hy-1,3,3,crystal);}
  line(tx,ty,bx,by,stringColor);line(bx,by,ux,uy,stringColor);
- if(attack&&t<.67){line(bx,by,hx+dx*11,hy+dy*7,'#e8c98e');rect(hx+dx*11-1,hy+dy*7-1,3,3,'#e9e2cb');}
+ if(attack&&t<.67){line(bx,by,hx+dx*11,hy+dy*7,voidBow?'#b36af5':'#e8c98e');rect(hx+dx*11-1,hy+dy*7-1,3,3,voidBow?'#f1c7ff':'#e9e2cb');}
  rect(hx-2,hy-2,4,4,skin);rect(bx-2,by-2,4,4,skin);
  // Rear-facing bow and hands belong behind the body and quiver, not over the cape.
  if(back){const weapon=out.splice(weaponStart);if(dir!==6||attack)out.unshift(...weapon);}
