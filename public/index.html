@@ -22,6 +22,18 @@ body .menu-button:hover,body .menu-button.primary:hover{background:#48202d!impor
 body .menu-button:before{background:none!important;border:1px solid #a19b9a35!important;inset:4px;border-radius:0!important}
 body .detail-panel,body .portrait-panel{background:#24212b!important;border:2px solid #625966!important;border-radius:0!important;backdrop-filter:none!important;box-shadow:4px 4px #17151e!important}
 body .name-row button{background:#87303e;color:#e5d5b9;border:2px solid #bd9160;font-family:monospace}
+
+/* Classic RPG menu: text choices with a pixel cursor, not web-style cards. */
+body .front-screen{min-height:calc(100svh - 75px);padding-bottom:24px}
+body .menu{width:min(340px,90vw);gap:4px;margin-top:8px}
+body .menu .menu-button,body .menu .menu-button.primary{background:transparent!important;border:0!important;box-shadow:none!important;clip-path:none!important;min-height:48px;color:#d4c4ad!important;font:bold 17px "Courier New",monospace!important;text-transform:uppercase;letter-spacing:1px!important;text-shadow:2px 2px #17151e;transition:none!important}
+body .menu .menu-button:before{content:none!important}
+body .menu .menu-button .button-icon,body .menu .menu-button .button-arrow{display:none}
+body .menu .menu-button.primary{color:#edc28b!important}
+body .menu .menu-button.primary:after,body .menu .menu-button:hover:after,body .menu .menu-button:focus-visible:after{content:"";position:absolute;left:8px;top:calc(50% - 6px);width:12px;height:12px;background:#bd9160;clip-path:polygon(0 0,33% 0,33% 17%,66% 17%,66% 33%,100% 33%,100% 66%,66% 66%,66% 83%,33% 83%,33% 100%,0 100%)}
+body .menu .menu-button:hover,body .menu .menu-button.primary:hover,body .menu .menu-button:focus-visible{background:#17151e88!important;color:#fff0cf!important;filter:none;transform:none}
+body .menu:has(.menu-button:hover) .menu-button.primary:not(:hover):after{display:none}
+@media(max-width:760px){body .front-screen{min-height:calc(100svh - 63px)}body .menu .menu-button{font-size:15px!important}}
 </style></head>
 <body>
   <main class="landing" id="landing">
@@ -55,7 +67,7 @@ body .name-row button{background:#87303e;color:#e5d5b9;border:2px solid #bd9160;
         <button class="menu-button" type="button" data-open="scores"><span class="button-icon" aria-hidden="true">♜</span><span>Hall of the Fallen</span><span class="button-arrow" aria-hidden="true">↗</span></button>
         <button class="menu-button" type="button" data-open="character"><span class="button-icon" aria-hidden="true">◇</span><span>The Exile</span><span class="button-arrow" aria-hidden="true">↗</span></button>
       </nav>
-      <p class="micro-copy"><span class="thin-diamond" aria-hidden="true">◆</span> ONE EXILE BETWEEN TWO ETERNITIES <span class="thin-diamond" aria-hidden="true">◆</span></p>
+      
     </section>
 
     <section class="detail-screen" id="scoresScreen" aria-labelledby="scoresTitle" hidden>
@@ -97,7 +109,7 @@ body .name-row button{background:#87303e;color:#e5d5b9;border:2px solid #bd9160;
       </div>
     </section>
 
-    <footer class="page-footer"><span><i class="footer-line"></i> THE BREACH AWAITS</span><span>OPEN TO ALL TRAVELERS · NO INSTALLATION</span><span>THE CHRONICLE CONTINUES</span></footer>
+    
   </main>
   <script type="module">
     import { drawWarrior } from './warrior-animation.js';
