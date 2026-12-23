@@ -32,11 +32,16 @@ function embers(c,w,h,px,py,t){
     c.fillRect(x,y,i%7===0?2:1,i%7===0?2:1);
   }
 }
-const CELL=400;
+const CELL=400, terrainCache=new Map();
+let cachedSeed;
 export function terrainNear(x,y,rx=100,ry=rx,seed=0){
+  if(cachedSeed!==seed){terrainCache.clear();cachedSeed=seed;}
+  const minX=Math.floor((x-rx)/CELL)-1,maxX=Math.floor((x+rx)/CELL)+1,minY=Math.floor((y-ry)/CELL)-1,maxY=Math.floor((y+ry)/CELL)+1;
+  const key=[minX,maxX,minY,maxY].join(',');
+  if(terrainCache.has(key))return terrainCache.get(key);
   const items=[];
-  for(let j=Math.floor((y-ry)/CELL)-1;j<=Math.floor((y+ry)/CELL)+1;j++)
-  for(let i=Math.floor((x-rx)/CELL)-1;i<=Math.floor((x+rx)/CELL)+1;i++){
+  for(let j=minY;j<=maxY;j++)
+  for(let i=minX;i<=maxX;i++){
     const k=hash(i+seed,j-seed);
     if(k>.10)continue;
     const px=i*CELL+100+hash(i+71+seed,j)*120;
@@ -44,6 +49,8 @@ export function terrainNear(x,y,rx=100,ry=rx,seed=0){
     if(Math.hypot(px,py)<230)continue;
     items.push({x:px,y:py,r:48+hash(i+17,j+4)*15,lava:true,k});
   }
+  terrainCache.set(key,items);
+  if(terrainCache.size>256)terrainCache.delete(terrainCache.keys().next().value);
   return items;
 }
 function terrainShape(c,o,scale=1){

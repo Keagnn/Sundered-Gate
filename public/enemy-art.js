@@ -1,5 +1,5 @@
-// Pixel-aligned enemy rigs. Cached rectangle commands avoid per-frame canvas allocation.
-const cache=new Map();
+// Rasterize animation frames once; bounded cache keeps long runs from accumulating sprites.
+const cache=new Map(),MAX_FRAMES=512;
 const palettes={
  charger:['#160e17','#42202b','#762b35','#bc4144','#f77959','#ffe1ac'],
  bombardier:['#1b101e','#40243c','#71354e','#ac4962','#f17d83','#ffe1ac'],
@@ -91,6 +91,24 @@ function makeFrame(kind,elite,dir,pose,frame){
  }
  return out;
 }
+function cachedFrame(key,kind,elite,dir,pose,frame){
+ let entry=cache.get(key);
+ if(entry){cache.delete(key);cache.set(key,entry);return entry;}
+ const commands=makeFrame(kind,elite,dir,pose,frame);
+ const x=Math.floor(Math.min(...commands.map(r=>r[0]))),y=Math.floor(Math.min(...commands.map(r=>r[1])));
+ const w=Math.ceil(Math.max(...commands.map(r=>r[0]+r[2])))-x,h=Math.ceil(Math.max(...commands.map(r=>r[1]+r[3])))-y;
+ let sprite=null;
+ try{
+   sprite=typeof OffscreenCanvas==='function'?new OffscreenCanvas(w,h):typeof document!=='undefined'?document.createElement('canvas'):null;
+   if(sprite){sprite.width=w;sprite.height=h;const ctx=sprite.getContext('2d');if(!ctx)sprite=null;else{
+     for(const [rx,ry,rw,rh,color] of commands){ctx.fillStyle=pose==='hurt'&&color===palettes[kind][3]?'#fff0cf':color;ctx.fillRect(rx-x,ry-y,rw,rh);}
+   }}
+ }catch{sprite=null;}
+ entry={sprite,x,y,commands:sprite?null:commands};
+ cache.set(key,entry);
+ if(cache.size>MAX_FRAMES)cache.delete(cache.keys().next().value);
+ return entry;
+}
 export function drawEnemy(c,e,time){
  const kind=e.boss?(e.bossIndex===2?'boss2':e.bossIndex===3?'boss3':'boss'):(palettes[e.kind]?e.kind:'infernal');
  const dir=((Math.round((e.facing??Math.PI/2)/(Math.PI/4))%8)+8)%8;
@@ -98,13 +116,13 @@ export function drawEnemy(c,e,time){
  const pose=e.flash>0?'hurt':charge?'charge':e.moving===false?'idle':'walk';
  const frame=e.chargePhase==='windup'?Math.min(7,Math.floor(e.chargeProgress*8)):charge?Math.min(7,Math.floor((1-(e.boss?e.slamWindup/1.15:e.windup/(e.kind==='bombardier'?1.1:.6)))*8)):Math.floor((e.animClock??time*8)%8+8)%8;
  const key=[kind,!!e.elite,dir,pose,frame].join(':');
- let commands=cache.get(key);
- if(!commands){commands=makeFrame(kind,e.elite,dir,pose,frame);cache.set(key,commands);}
+ const entry=cachedFrame(key,kind,e.elite,dir,pose,frame);
  const scale=e.r/(e.boss?17:11);
  c.save();c.translate(Math.round(e.x),Math.round(e.y));
  c.fillStyle='#09070b88';c.beginPath();c.ellipse(0,e.r*.48,e.r*1.1,e.r*.36,0,0,Math.PI*2);c.fill();
  c.scale(scale,scale);c.imageSmoothingEnabled=false;
- for(const [x,y,w,h,color] of commands){c.fillStyle=pose==='hurt'&&color===palettes[kind][3]?'#fff0cf':color;c.fillRect(x,y,w,h);}
+ if(entry.sprite&&typeof c.drawImage==='function')c.drawImage(entry.sprite,entry.x,entry.y);
+ else for(const [x,y,w,h,color] of entry.commands||makeFrame(kind,e.elite,dir,pose,frame)){c.fillStyle=pose==='hurt'&&color===palettes[kind][3]?'#fff0cf':color;c.fillRect(x,y,w,h);}
  c.restore();
  if(e.boss||e.elite){
    const y=e.y-36*scale-9,w=e.r*2.25;

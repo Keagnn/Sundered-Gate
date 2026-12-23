@@ -8,8 +8,8 @@ const requestedClass=new URLSearchParams(location.search).get('class');
 // Sorcerer remains sealed until its full release.
 const classId=requestedClass==='sorcerer'?'warrior':requestedClass;
 const ranger=classId==='ranger',sorcerer=classId==='sorcerer',ranged=ranger||sorcerer;
-import { drawArenaBackdrop, drawArenaForeground, terrainNear } from './arena-art.js';
-import { drawEnemy } from './enemy-art.js';
+import { drawArenaBackdrop, drawArenaForeground, terrainNear } from './arena-art.js?v=20261223perf';
+import { drawEnemy } from './enemy-art.js?v=20261223perf';
 // Gameplay rules, name, weapon graphics, and enemies can be swapped as the theme evolves.
 const $ = id => document.getElementById(id);
 const canvas = $('gameCanvas');
@@ -794,11 +794,12 @@ function tickGame(dt) {
   advanceEncounters(g,dt);
   // Snapshot nearby agents in a spatial grid: soft separation, not solid collision.
   const cellSize=112,crowd=new Map();
-  for(const e of g.enemies){
-    if(e.hp<=0)continue;
+  const crowdIndex=new Map();
+  for(let i=0;i<g.enemies.length;i++){
+    const e=g.enemies[i];if(e.hp<=0)continue;
     const cx=Math.floor(e.x/cellSize),cy=Math.floor(e.y/cellSize),key=cx+','+cy;
     if(!crowd.has(key))crowd.set(key,[]);
-    crowd.get(key).push({e,x:e.x,y:e.y,r:e.r});
+    crowd.get(key).push({e,x:e.x,y:e.y,r:e.r,i});crowdIndex.set(e,i);
   }
   for(const e of g.enemies){
     if(e.hp<=0)continue;
@@ -836,11 +837,12 @@ function tickGame(dt) {
     for(let iy=cy-1;iy<=cy+1;iy++)for(let ix=cx-1;ix<=cx+1;ix++){
       for(const other of crowd.get(ix+','+iy)||[]){
         if(other.e===e||other.e.hp<=0)continue;
-        const ox=e.x-other.x,oy=e.y-other.y,d=Math.hypot(ox,oy),space=(e.r+other.r)*1.45+8;
-        if(d>=space)continue;
+        const ox=e.x-other.x,oy=e.y-other.y,squared=ox*ox+oy*oy,space=(e.r+other.r)*1.45+8;
+        if(squared>=space*space)continue;
+        const d=Math.sqrt(squared);
         const weight=(1-d/space)*(other.e.boss?1.6:1);
         if(d>.001){ax+=ox/d*weight;ay+=oy/d*weight;}
-        else{const a=(g.enemies.indexOf(e)<g.enemies.indexOf(other.e)?0:Math.PI)+angle+Math.PI/2;ax+=Math.cos(a)*weight;ay+=Math.sin(a)*weight;}
+        else{const a=((crowdIndex.get(e)??g.enemies.length)<other.i?0:Math.PI)+angle+Math.PI/2;ax+=Math.cos(a)*weight;ay+=Math.sin(a)*weight;}
       }
     }
     const pressure=Math.hypot(ax,ay),strength=e.boss?.18:1.35;
@@ -925,8 +927,9 @@ function tickGame(dt) {
         if(j<=i)continue;
         const b=agents[j],wa=locked(a)?0:1,wb=locked(b)?0:1;
         if(!wa&&!wb)continue;
-        const dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy),target=(a.r+b.r)*.92;
-        if(d>=target)continue;
+        const dx=a.x-b.x,dy=a.y-b.y,squared=dx*dx+dy*dy,target=(a.r+b.r)*.92;
+        if(squared>=target*target)continue;
+        const d=Math.sqrt(squared);
         const angle=(i*2.399963+j*.618033)% (Math.PI*2);
         const ux=d>.001?dx/d:Math.cos(angle),uy=d>.001?dy/d:Math.sin(angle);
         const push=Math.min((target-d)*.55,150*dt)/(wa+wb);
@@ -945,7 +948,7 @@ function tickGame(dt) {
     const ox=bullet.x,oy=bullet.y,step=Math.min(dt,Math.max(0,bullet.life));bullet.x+=bullet.vx*step;bullet.y+=bullet.vy*step;bullet.life-=dt;
     const sx=bullet.x-ox,sy=bullet.y-oy,len=sx*sx+sy*sy;
     const hits=[];
-    for(const e of g.enemies){if(e.hp<=0||bullet.hit.has(e))continue;const t=len?Math.max(0,Math.min(1,((e.x-ox)*sx+(e.y-oy)*sy)/len)):0;if(d2(ox+t*sx,oy+t*sy,e.x,e.y)<=(bullet.r+e.r)**2)hits.push({e,t});}
+    for(const e of g.enemies){if(e.hp<=0||bullet.hit.has(e))continue;const radius=bullet.r+e.r;if(e.x<Math.min(ox,bullet.x)-radius||e.x>Math.max(ox,bullet.x)+radius||e.y<Math.min(oy,bullet.y)-radius||e.y>Math.max(oy,bullet.y)+radius)continue;const t=len?Math.max(0,Math.min(1,((e.x-ox)*sx+(e.y-oy)*sy)/len)):0;if(d2(ox+t*sx,oy+t*sy,e.x,e.y)<=(bullet.r+e.r)**2)hits.push({e,t});}
     hits.sort((a,b)=>a.t-b.t);
     for(const {e} of hits){
       bullet.hit.add(e);bullet.remaining--;
@@ -1104,7 +1107,7 @@ function renderGame(timestamp){
   for(const drop of game.drops){
     if(drop.x<minX||drop.x>maxX||drop.y<minY||drop.y>maxY)continue;
     const yy=drop.y+Math.sin(drop.bob)*3;
-    ctx.save();ctx.shadowBlur=16;ctx.shadowColor=drop.type==='xp'?'#ca9950':'#ffc83c';
+    ctx.save();ctx.shadowBlur=game.drops.length>80?0:16;ctx.shadowColor=drop.type==='xp'?'#ca9950':'#ffc83c';
     if(drop.type==='xp'){
       ctx.fillStyle='#cba56f';ctx.beginPath();ctx.moveTo(drop.x,yy-9);ctx.lineTo(drop.x+6,yy);ctx.lineTo(drop.x,yy+9);ctx.lineTo(drop.x-6,yy);ctx.fill();
       ctx.fillStyle='#f6deb0';ctx.fillRect(drop.x-1,yy-4,2,7);
@@ -1129,6 +1132,7 @@ function renderGame(timestamp){
   }
   // Danger indicators are readable even over complex ground textures.
   for(const e of game.enemies){
+    if(e.x<minX-600||e.x>maxX+600||e.y<minY-600||e.y>maxY+600)continue;
     if(e.slamWindup>0){
       ctx.save();ctx.strokeStyle='rgba(241,100,65,'+(.5+.45*Math.sin(time*18))+')';
       ctx.fillStyle='rgba(185,54,34,.12)';ctx.lineWidth=4;
@@ -1167,6 +1171,7 @@ function renderGame(timestamp){
     ctx.fillStyle='#fff4cf';ctx.beginPath();ctx.arc(shot.x,shot.y,shot.r*.62,0,Math.PI*2);ctx.fill();ctx.restore();
   }
   for(const particle of game.particles){
+    if(particle.x<minX||particle.x>maxX||particle.y<minY||particle.y>maxY)continue;
     ctx.globalAlpha=Math.max(0,particle.life/particle.maxLife);
     ctx.fillStyle=particle.color;ctx.fillRect(particle.x,particle.y,particle.size,particle.size);
   }ctx.globalAlpha=1;
