@@ -1,5 +1,6 @@
 import {mastery,earnMastery} from './mastery.js?v=20261223classes';
-import {readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,finishProgressRun,flushProgress,getAccount,attachSaveStatus,equippedCosmetic} from './progression.js';
+import {weapons} from './weapon-catalog.js';
+import {accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,finishProgressRun,flushProgress,getAccount,attachSaveStatus,equippedCosmetic} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
@@ -321,7 +322,7 @@ function resetGame() {
   game = {
     runAbilities:new Set(),unlockedAbilities:readProgress().unlocked,gold:readProgress().gold,runGold:0,
     terrainSeed:Math.floor(Math.random()*100000), lavaExposure:0, magmaBursts:[], time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
-    player:{weaponId:developerMode&&!ranged&&new URLSearchParams(location.search).get('weapon')==='warrior_maul'?'warrior_maul':'warrior_sword',outfit:equippedCosmetic(classId==='ranger'?'ranger':'warrior'),x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0},
+    player:{weaponId:!ranged&&new URLSearchParams(location.search).get('weapon')==='warrior_maul'&&(developerMode||readProgress().unlocked.includes('warrior_maul'))?'warrior_maul':'warrior_sword',outfit:equippedCosmetic(classId==='ranger'?'ranger':'warrior'),x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0},
     enemies:[], bullets:[], projectilePool:[], projectilePeak:0, projectileBlocked:0, projectileFired:0, hostileShots:[], drops:[], chests:[], pendingChestUpgrades:0, nextEliteAt:20, particles:[], floaters:[],
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
     attackCooldown:.65, basicAttackDamage:55, pickupRange:90,
@@ -738,10 +739,21 @@ function damageNumber(e,amount,critical=false){
   if(g.floaters.length>=[20,40,65][renderQuality])g.floaters.shift();
   g.floaters.push({x:e.x+random(-8,8),y:e.y-e.r-8,amount:Math.round(amount),life:.7,maxLife:.7,critical});
 }
+async function rollBossWeapon(enemy,g){
+ if(developerMode||!runToken||!getAccount())return;
+ const token=runToken,bossIndex=enemy.bossIndex,accountId=getAccount().id;
+ try{const data=await accountRequest({action:'weaponRoll',accountId,token,bossIndex});if(game!==g||!data.weapon||getAccount()?.id!==accountId)return;g.drops.push({type:'weapon',weaponId:data.weapon,token,bossIndex,x:enemy.x,y:enemy.y,r:16,bob:0});}catch(e){console.warn('Weapon roll unavailable',e.message);}
+}
+async function pickWeapon(drop,g){
+ if(drop.saving||drop.collected||developerMode)return;
+ drop.saving=true;
+ try{if(await collectWeapon(drop.token,drop.bossIndex,drop.weaponId)){drop.collected=true;playLevelUp();const w=weapons.find(w=>w.id===drop.weaponId);const notice=document.createElement('div');notice.textContent='WEAPON DISCOVERED · '+(w?.name||drop.weaponId);notice.style.cssText='position:fixed;top:22%;left:50%;transform:translateX(-50%);z-index:9999;background:#21151e;color:#ffd34f;border:2px solid #b88938;padding:16px;text-align:center;font:bold 16px monospace;pointer-events:none';document.body.append(notice);setTimeout(()=>notice.remove(),4500);}}
+ catch(e){drop.retryAt=performance.now()+2000;console.warn('Weapon save pending',e.message);}finally{drop.saving=false;}
+}
 function killEnemy(enemy) {
   if(enemy.dead)return;enemy.dead=true;enemy.hp=0;game.kills++;game.masteryPending+=enemy.boss?100:enemy.elite?5:1;
   playEnemyDeath(enemy);
-  if(enemy.boss){game.bossKills++;if(enemy.bossIndex===3&&!game.portal){const p=game.player;game.portal={x:enemy.x,y:enemy.y};if(Math.hypot(enemy.x-p.x,enemy.y-p.y)<100){game.portal.x=p.x+Math.cos(p.turn)*130;game.portal.y=p.y+Math.sin(p.turn)*130;}if(!developerMode)markThresholdCleared();}}
+  if(enemy.boss){void rollBossWeapon(enemy,game);game.bossKills++;if(enemy.bossIndex===3&&!game.portal){const p=game.player;game.portal={x:enemy.x,y:enemy.y};if(Math.hypot(enemy.x-p.x,enemy.y-p.y)<100){game.portal.x=p.x+Math.cos(p.turn)*130;game.portal.y=p.y+Math.sin(p.turn)*130;}if(!developerMode)markThresholdCleared();}}
   if(enemy.elite){game.chests.push({x:enemy.x,y:enemy.y,r:12,type:'chest',bob:0});newParticle(enemy.x,enemy.y,'#ffd34f',18,5);}
   dropLoot(enemy);newParticle(enemy.x,enemy.y,enemy.boss?'#c44c30':'#bc9c74',enemy.boss?25:9,enemy.boss?6:4);
   game.screenShake=Math.max(game.screenShake,enemy.boss?10:2);
@@ -1303,6 +1315,7 @@ function tickGame(dt) {
   for(const drop of g.drops){
     drop.bob+=dt*5;
     const dist=Math.hypot(drop.x-p.x,drop.y-p.y);
+    if(drop.type==='weapon'){if(dist<p.r+drop.r+5&&performance.now()>=(drop.retryAt||0))void pickWeapon(drop,g);continue;}
     if(dist<g.pickupRange&&dist>1){drop.x+=(p.x-drop.x)/dist*Math.min(dist,280*dt);drop.y+=(p.y-drop.y)/dist*Math.min(dist,280*dt);}
     if(dist<p.r+drop.r+5){
       if(drop.type==='xp'){g.xp+=drop.value*(1+.03*g.passives.xp);playXpPickup();}
@@ -1465,6 +1478,7 @@ function renderGame(timestamp){
   for(const drop of game.drops){
     if(drop.x<minX||drop.x>maxX||drop.y<minY||drop.y>maxY)continue;
     const yy=drop.y+Math.sin(drop.bob)*3;
+    if(drop.type==='weapon'){ctx.save();ctx.translate(drop.x,yy);ctx.fillStyle='#ffd34f22';ctx.fillRect(-10,-100,20,100);ctx.fillStyle='#ffd34f99';ctx.fillRect(-2,-100,4,100);ctx.rotate(.55);ctx.fillStyle='#825139';ctx.fillRect(-3,-12,6,32);ctx.fillStyle='#241c23';ctx.fillRect(-17,-24,34,18);ctx.fillStyle='#70646b';ctx.fillRect(-14,-21,28,12);ctx.fillStyle='#ff8b35';ctx.fillRect(-8,-17,16,3);ctx.restore();continue;}
     const sprite=lootSprite(drop.type);if(sprite){ctx.drawImage(sprite,Math.round(drop.x)-18,Math.round(yy)-18);continue;}
     ctx.save();
     if(drop.type==='xp'){
