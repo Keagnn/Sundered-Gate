@@ -4,10 +4,10 @@ import {getAccount,progressBlocked,cloudMastery,earnCloudMastery,spendCloudMaste
 export const trees={warrior:[
 {id:'damage',name:'Strength',description:'+3% basic sword damage per rank'},
 {id:'haste',name:'Quick Strikes',description:'+2% attack speed per rank'},
-{id:'health',name:'Vitality',description:'+5 maximum health per rank'},
+{id:'health',name:'Vitality',description:'+1 maximum health per rank'},
 {id:'armor',name:'Iron Skin',description:'Incoming damage divided by 1 + 0.02 × rank'},
 {id:'pickup',name:'Attraction',description:'+5% pickup range per rank'},
-{id:'xp',name:'Wisdom',description:'+3% experience gained per rank'},
+{id:'xp',name:'Wisdom',description:'+1% experience gained per rank'},
 {id:'heal',name:'Recovery',description:'+2 HP healed on level-up per rank'}
 ,{id:'reach',name:'Sword Mastery',description:'+1 pixel sword reach per rank'},
 {id:'arc',name:'Sweeping Blade',description:'+1 degree attack arc per rank'}
