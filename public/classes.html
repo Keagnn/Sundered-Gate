@@ -209,7 +209,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
    <div class="roster-grid" role="group" aria-label="Available and future classes">
     <button type="button" class="roster-tile" data-class="warrior" data-selected="true" aria-pressed="true"><span class="portrait"><canvas id="warriorTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Warrior</span></button>
     <button type="button" class="roster-tile" data-class="ranger" data-selected="false" aria-pressed="false"><span class="portrait"><canvas id="rangerTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Ranger</span></button>
-    <button type="button" class="roster-tile" data-class="sorcerer" data-selected="false" aria-pressed="false"><span class="portrait"><canvas id="sorcererTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Sorcerer</span></button>
+    <button type="button" class="roster-tile locked" data-class="sorcerer" data-selected="false" aria-pressed="false"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><canvas id="sorcererTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Sorcerer</span></button>
     <button type="button" class="roster-tile locked" data-class="future-1" data-selected="false" aria-pressed="false" aria-label="Unknown exile 4, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
     <button type="button" class="roster-tile locked" data-class="future-2" data-selected="false" aria-pressed="false" aria-label="Unknown exile 5, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
     <button type="button" class="roster-tile locked" data-class="future-3" data-selected="false" aria-pressed="false" aria-label="Unknown exile 6, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
@@ -248,7 +248,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
 const options={
  warrior:{name:'Warrior',path:'THE WAY OF STEEL',role:'Melee · Endurance',lore:'Bound by no oath, the Warrior survives with battered iron, steady feet, and relentless sweeping strikes.',attack:'Basic Slash',attackText:'Automatically strikes nearby enemies with a sweeping sword attack.',icon:'⚔',caption:'The Way of Steel · First among the Exiled',available:true},
  ranger:{name:'Ranger',path:'THE WAY OF THE HUNT',role:'Ranged · Mobility',lore:'A hooded wanderer armed with a longbow, hunting the armies of Heaven and Hell.',attack:'Bow Shot',attackText:'Automatically fires arrows at nearby enemies from a distance.',icon:'➶',caption:'The Way of the Hunt · Awakened',symbol:'♐',available:true},
- sorcerer:{name:'Sorcerer',path:'THE WAY OF THE RIFT',role:'Magic · Area Damage',lore:'A scholar of forbidden power who would seize light and flame without kneeling before either throne.',attack:'Arcane Bolt',attackText:'Automatically casts arcane bolts that burst on impact, damaging nearby enemies.',icon:'✵',caption:'The Way of the Rift · Awakened',symbol:'✵',available:true}
+ sorcerer:{name:'Sorcerer',path:'THE WAY OF THE RIFT',role:'Magic · Area Damage',lore:'A scholar of forbidden power who would seize light and flame without kneeling before either throne.',attack:'Arcane Bolt',attackText:'Automatically casts arcane bolts that burst on impact, damaging nearby enemies.',icon:'✵',caption:'The Way of the Rift · Yet to Awaken',symbol:'✵',available:false}
 };
 function inspectClass(id){
  const selected=options[id]||{name:'Unknown Exile',path:'THE UNWRITTEN CHAPTER',role:'Unknown · Sealed',lore:'This path has not yet been revealed in the chronicle.',attack:'Not Revealed',attackText:'This class has no available starting attack.',icon:'✧',caption:'An Untold Legend · Sealed',symbol:'?',available:false};
@@ -267,9 +267,9 @@ function inspectClass(id){
  document.getElementById('attackText').textContent=selected.attackText;
  document.getElementById('stageCaption').textContent=selected.caption;
  document.getElementById('previewHeading').textContent=selected.available?'THE CHOSEN EXILE':'A SEALED PATH';
- document.getElementById('previewFigure').classList.toggle('hidden',!selected.available&&id!=='ranger');
+ document.getElementById('previewFigure').classList.toggle('hidden',!selected.available&&!['ranger','sorcerer'].includes(id));
  const silhouette=document.getElementById('previewSilhouette');
- silhouette.classList.toggle('hidden',selected.available||id==='ranger');silhouette.textContent=selected.symbol||'';
+ silhouette.classList.toggle('hidden',selected.available||['ranger','sorcerer'].includes(id));silhouette.textContent=selected.symbol||'';
  const area=document.getElementById('confirmArea');
  area.replaceChildren();
  if(selected.available){
