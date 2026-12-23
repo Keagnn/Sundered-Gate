@@ -149,7 +149,7 @@ function resetGame() {
     attackCooldown:.65, damage:55, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,
     attackState:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],modeIsOver:false,
-    fireTimer:.27, spawnTimer:.8, nextBossAt:75, pendingUpgrade:false, upgradeChoices:[],
+    fireTimer:.27, spawnTimer:.8, wave:1,bossSpawned:0,completed:false, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
   runToken = null;
@@ -250,6 +250,7 @@ function endRun() {
   if (mode!=='playing') return;
   mode='over';game.modeIsOver=true;game.attackState=null;
   showOnlyOverlay('endOverlay');$('pauseBtn').disabled=true;
+  $('endOverlay').querySelector('h2').textContent=game.completed?'THE THRESHOLD IS CONQUERED.':'AN EXILE FALLS.';
   $('endScore').textContent=scoreNow().toLocaleString();
   $('endTime').textContent=timeLabel(game.time);
   $('endKills').textContent=game.kills.toLocaleString();
@@ -294,17 +295,33 @@ function resizeCanvas() {
   ctx.setTransform(dpr,0,0,dpr,0,0);
 }
 
-function spawnEnemy(boss=false) {
-  const p=game.player;
-  const angle=random(0,Math.PI*2);
-  const distance=Math.hypot(viewWidth,viewHeight)*.55+random(50,180);
-  const elite=!boss && Math.random()<.055+Math.min(.1,game.time/1300);
-  const hp=boss ? 680+game.time*4.1 : elite ? 115+game.time*.55 : 43+game.time*.20;
-  game.enemies.push({x:p.x+Math.cos(angle)*distance,y:p.y+Math.sin(angle)*distance,
-    r:boss?36:elite?21:random(11,16),speed:boss?44:elite?65:random(65,88)+Math.min(80,game.time*.12),
-    kind:boss?'boss':Math.random()<.28?'celestial':'infernal',
-    rangedCooldown:random(2,3.8),windup:0,slamCooldown:boss?4:0,slamWindup:0,
-    hp,maxHp:hp,boss,elite,spin:random(0,Math.PI*2),flash:0,contact:0 });
+const wavePools=[
+ ['infernal'],['infernal','runner'],['infernal','runner','celestial'],['infernal','celestial','armored'],
+ ['infernal','runner'],['infernal','runner','celestial','armored'],['infernal','runner','exploder','celestial'],
+ ['infernal','celestial','shield','armored'],['runner','exploder','shield','celestial'],
+ ['armored','celestial','shield'],['infernal','summoner','celestial','runner'],
+ ['brute','armored','runner','exploder'],['brute','summoner','shield','celestial','exploder'],
+ ['infernal','runner','celestial','armored','exploder','shield','summoner','brute'],['brute','celestial','runner','shield']
+];
+const enemySpecs={
+ infernal:[43,76,14],runner:[30,145,11],celestial:[43,76,14],armored:[125,48,19],
+ exploder:[55,105,15],shield:[100,62,17],summoner:[95,48,17],brute:[180,58,23]
+};
+const bossSpecs=[
+ {name:'THE ASHEN EXECUTIONER',hp:1800,speed:48,radius:112,damage:24,interval:5.2},
+ {name:'THE GILDED INQUISITOR',hp:3500,speed:55,radius:95,damage:28,interval:4.4},
+ {name:'THE GATEBREAKER',hp:6500,speed:65,radius:145,damage:35,interval:3.8}
+];
+function spawnEnemy(boss=false,forcedKind=null,origin=null){
+ const g=game,p=g.player,angle=random(0,Math.PI*2),distance=Math.hypot(viewWidth,viewHeight)*.55+random(50,180);
+ const pool=wavePools[g.wave-1],kind=boss?'boss':forcedKind||pool[Math.floor(Math.random()*pool.length)];
+ const elite=!boss&&!origin&&Math.random()<Math.min(.22,.025+g.wave*.012);
+ const spec=boss?null:enemySpecs[kind],b=boss?bossSpecs[g.bossSpawned-1]:null;
+ const hp=boss?b.hp:Math.round((spec[0]+g.time*.13)*(elite?2.2:1));
+ g.enemies.push({x:origin?origin.x+Math.cos(angle)*45:p.x+Math.cos(angle)*distance,y:origin?origin.y+Math.sin(angle)*45:p.y+Math.sin(angle)*distance,
+ r:boss?36:spec[2]*(elite?1.3:1),speed:boss?b.speed:spec[1]+Math.min(45,g.time*.05),kind,boss,elite,bossIndex:boss?g.bossSpawned:0,bossName:b?.name,
+ rangedCooldown:random(2,3.8),windup:0,slamCooldown:boss?3:0,slamWindup:0,summonTimer:6,explodeTimer:0,
+ hp,maxHp:hp,spin:random(0,Math.PI*2),flash:0,contact:0});
 }
 function newParticle(x,y,color,n=5,size=3) {
   for(let i=0;i<n;i++)game.particles.push({x,y,vx:random(-150,150),vy:random(-150,150),life:random(.2,.65),maxLife:.65,size:random(1.2,size),color});
@@ -329,7 +346,7 @@ function resolveCleave(angle){
     const bearing=Math.atan2(e.y-p.y,e.x-p.x);
     const relative=Math.atan2(Math.sin(bearing-angle),Math.cos(bearing-angle));
     if(Math.abs(relative)>half+Math.asin(Math.min(1,e.r/Math.max(distance,1))))continue;
-    e.hp-=g.damage;e.flash=.12;
+    e.hp-=g.damage*(e.kind==='shield'?.55:e.kind==='armored'?.75:1);e.flash=.12;
     damageNumber(e,g.damage);
     e.x+=Math.cos(angle)*16;e.y+=Math.sin(angle)*16;
     newParticle(e.x,e.y,'#f2b56d',5,4);
@@ -381,7 +398,7 @@ function damageNumber(e,amount,critical=false){
 }
 function killEnemy(enemy) {
   enemy.hp=0;game.kills++;
-  if(enemy.boss)game.bossKills++;
+  if(enemy.boss){game.bossKills++;if(enemy.bossIndex===3)game.completed=true;}
   dropLoot(enemy);newParticle(enemy.x,enemy.y,enemy.boss?'#c44c30':'#bc9c74',enemy.boss?25:9,enemy.boss?6:4);
   game.screenShake=Math.max(game.screenShake,enemy.boss?10:2);
 }
@@ -499,13 +516,14 @@ function tickGame(dt) {
     damagePlayer(g,3);p.hurtTimer=.18;
     newParticle(p.x,p.y,'#ff8a35',5,3);
   }
+  g.wave=Math.min(15,Math.floor(g.time/60)+1);
   g.spawnTimer-=dt;
-  if(g.spawnTimer<=0&&g.enemies.length<175){spawnEnemy();g.spawnTimer=Math.max(.17,.73-g.time*.00135)*random(.73,1.2);}
-  if(g.time>=g.nextBossAt){spawnEnemy(true);g.nextBossAt+=75;}
+  if(g.spawnTimer<=0&&g.enemies.length<175){spawnEnemy();g.spawnTimer=Math.max(.22,.85-(g.wave-1)*.043)*random(.8,1.2);}
+  if(g.bossSpawned<3&&g.time>=[240,540,840][g.bossSpawned]&&!g.enemies.some(e=>e.boss&&e.hp>0)){g.bossSpawned++;spawnEnemy(true);}
   for(const e of g.enemies){
     const angle=Math.atan2(p.y-e.y,p.x-e.x),dist=Math.hypot(p.x-e.x,p.y-e.y);
     // Demons rush, angels hold distance and fire readable projectiles.
-    const preferred=e.kind==='celestial'?235:e.boss?56:p.r+e.r*.7;
+    const preferred=e.kind==='celestial'||e.kind==='summoner'?235:e.boss?56:p.r+e.r*.7;
     e.facing=angle;e.moving=dist>preferred+12||(e.kind==='celestial'&&dist<155);
     e.animClock=(e.animClock||0)+dt*(e.moving?(e.boss?6:10):3);
     if(dist>preferred+12){e.x+=Math.cos(angle)*e.speed*dt;e.y+=Math.sin(angle)*e.speed*dt;}
@@ -533,22 +551,26 @@ function tickGame(dt) {
         if(e.rangedCooldown<=0){e.windup=.6;e.rangedCooldown=random(2.6,3.6);}
       }
     }
+    if(e.kind==='summoner'&&dist<480){e.summonTimer-=dt;if(e.summonTimer<=0){e.summonTimer=8;if(g.enemies.length<173)spawnEnemy(false,'infernal',e);}}
+    if(e.kind==='exploder'&&dist<65&&e.explodeTimer===0)e.explodeTimer=.65;
+    if(e.explodeTimer>0){e.explodeTimer-=dt;if(e.explodeTimer<=0){if(dist<85&&p.invulnerable<=0){damagePlayer(g,22);p.invulnerable=.75;}killEnemy(e);continue;}}
     if(e.boss){
+      const b=bossSpecs[e.bossIndex-1];
       if(e.slamWindup>0){
         e.slamWindup-=dt;
-        if(e.slamWindup<=0 && dist<112){
-          if(p.invulnerable<=0){damagePlayer(g,24);p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=9;}
+        if(e.slamWindup<=0 && dist<b.radius){
+          if(p.invulnerable<=0){damagePlayer(g,b.damage);p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=9;}
           newParticle(e.x,e.y,'#ed7c49',20,6);
         }
       }else{
         e.slamCooldown-=dt;
-        if(e.slamCooldown<=0){e.slamWindup=1.15;e.slamCooldown=5.2;}
+        if(e.slamCooldown<=0){e.slamWindup=1.15;e.slamCooldown=b.interval;if(e.bossIndex>=2){for(let i=0;i<(e.bossIndex===3?8:5);i++){const a=angle+(i-(e.bossIndex===3?3.5:2))*.32;g.hostileShots.push({x:e.x,y:e.y,vx:Math.cos(a)*210,vy:Math.sin(a)*210,r:7,life:2.6,kind:'celestial'});}}}
       }
     }
     e.flash=Math.max(0,e.flash-dt);
     e.spin+=dt*(e.boss?-.65:1);
     if(dist<p.r+e.r*.75&&p.invulnerable<=0){
-      const damage=e.boss?24:e.elite?16:12;
+      const damage=e.boss?bossSpecs[e.bossIndex-1].damage:e.kind==='brute'?22:e.elite?16:12;
       damagePlayer(g,damage);p.invulnerable=.75;p.hurtTimer=.28;
       g.screenShake=8;newParticle(p.x,p.y,'#cc6545',12,4);
     }
@@ -595,6 +617,7 @@ function tickGame(dt) {
   for(const f of g.floaters){f.y-=dt*27;f.life-=dt;}
   g.floaters=g.floaters.filter(f=>f.life>0);
   if(p.hp<=0){updateHud();endRun();return;}
+  if(g.completed){try{localStorage.setItem('sg-threshold-cleared','1');}catch{}updateHud();endRun();return;}
   if(g.xp>=g.xpRequired){g.xp-=g.xpRequired;g.level++;g.xpRequired=Math.ceil(8+g.level*5.5);const restored=Math.min(50,p.maxHp-p.hp);p.hp+=restored;newParticle(p.x,p.y,'#b7d4a2',8,3);const healingLabel=$('upgradeHealing');if(healingLabel)healingLabel.textContent=restored>0?`+${restored} HP restored`:'Health already full';updateHud();playLevelUp();triggerUpgrade();}
   g.lastUiRefresh+=dt;
   if(g.lastUiRefresh>.09){g.lastUiRefresh=0;updateHud();}
@@ -622,14 +645,14 @@ function updateHud(){
   if(!game)return;
   $('hudScore').textContent=String(scoreNow()).padStart(6,'0');
   $('hudKills').textContent=game.kills;
-  $('hudTime').textContent=timeLabel(game.time);
+  $('hudTime').textContent=timeLabel(game.time)+' · W'+game.wave+'/15';
   $('healthBar').style.width=`${100*game.player.hp/game.player.maxHp}%`;
   $('hpText').textContent=`${Math.ceil(game.player.hp)} / ${game.player.maxHp}`;
   $('xpBar').style.width=`${clamp(100*game.xp/game.xpRequired,0,100)}%`;
   $('levelText').textContent=`LVL ${game.level}`;
   const boss=game.enemies.find(e=>e.boss);
   isVisible('bossTrack',Boolean(boss));
-  if(boss){const percent=100*boss.hp/boss.maxHp;$('bossBar').style.width=`${percent}%`;$('bossPercent').textContent=`${Math.ceil(percent)}%`;}
+  if(boss){$('bossTrack').querySelector('.boss-label span').textContent=boss.bossName;const percent=100*boss.hp/boss.maxHp;$('bossBar').style.width=`${percent}%`;$('bossPercent').textContent=`${Math.ceil(percent)}%`;}
 }
 
 function poly(cx,cy,r,sides,rotation=0){ctx.beginPath();for(let i=0;i<sides;i++){const a=i/sides*Math.PI*2+rotation;if(i===0)ctx.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);else ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);}ctx.closePath();}
