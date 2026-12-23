@@ -12,8 +12,8 @@ export function jsonResponse(status, data) {
   return { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, body: data };
 }
 
-function issueToken(accountId) {
-  const payload = { v: 1, id: randomUUID(), at: Date.now(), accountId };
+function issueToken(accountId,classId) {
+  const payload = { v: 1, id: randomUUID(), at: Date.now(), accountId, classId };
   const raw = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const sig = createHmac('sha256', privateKey).update(raw).digest('base64url');
   return `${raw}.${sig}`;
@@ -32,7 +32,7 @@ export function readToken(token) {
     if (data.v !== 1 || typeof data.id !== 'string' || !Number.isFinite(data.at)) return null;
     const age = Date.now() - data.at;
     if (age < -5000 || age > 3 * 60 * 60 * 1000) return null;
-    return { runId: data.id, accountId: data.accountId, secondsSinceStart: Math.max(0, Math.floor(age / 1000)) };
+    return { runId: data.id, accountId: data.accountId, classId: data.classId, secondsSinceStart: Math.max(0, Math.floor(age / 1000)) };
   } catch { return null; }
 }
 
@@ -124,12 +124,14 @@ async function authenticatedAccount(headers) {
   return result.body.account || null;
 }
 
-export async function startHandler(method, headers = {}) {
+export async function startHandler(method, headers = {}, body = {}) {
   if (method !== 'POST') return jsonResponse(405, { error: 'Method not allowed' });
   if (!privateKey || (isDeployed && !dbReady)) return jsonResponse(503, { error: 'Leaderboard is not configured yet' });
   const account = await authenticatedAccount(headers);
   if (!account) return jsonResponse(401, { error: 'Sign in to submit leaderboard scores.' });
-  return jsonResponse(200, { token: issueToken(account.id) });
+  const classId=body?.classId??'warrior';
+  if(!['warrior','ranger','sorcerer'].includes(classId))return jsonResponse(400,{error:'Invalid character class'});
+  return jsonResponse(200, { token: issueToken(account.id,classId) });
 }
 
 export async function finishHandler(method, body, headers = {}) {
