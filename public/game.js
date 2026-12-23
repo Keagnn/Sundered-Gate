@@ -48,12 +48,15 @@ function rewardTone(frequency,start,duration,volume){
 function playXpPickup(){
   if(!combatAudio||combatAudio.state!=='running')return;
   const now=combatAudio.currentTime;
-  if(now-lastXpSound<.11)return;
+  if(now-lastXpSound<.16)return;
   lastXpSound=now;
   try{
-    const pitch=1040+Math.random()*90;
-    rewardTone(pitch,now,.12,.045);
-    rewardTone(pitch*2.01,now,.075,.012);
+    // Short, inharmonic glass resonance rather than a high electronic beep.
+    const pitch=880*(1+Math.random()*.025);
+    rewardTone(pitch,now,.19,.021);
+    rewardTone(pitch*1.505,now,.135,.012);
+    rewardTone(pitch*2.76,now,.065,.004);
+    rewardTone(pitch*2.01,now+.018,.12,.006);
   }catch{}
 }
 function playLevelUp(){
