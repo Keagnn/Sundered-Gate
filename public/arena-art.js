@@ -92,22 +92,12 @@ function drawTerrain(c,o,t){
 
   }c.restore();
 }
-export function drawArenaBackdrop(c,view,player,time,seed=0){
-  if(!Number.isFinite(player.x)||!Number.isFinite(player.y))player={...player,x:Number.isFinite(player.x)?player.x:0,y:Number.isFinite(player.y)?player.y:0};
-  const {w,h}=view,cx=w/2,cy=h/2;
-  c.fillStyle='#1a1718';c.fillRect(0,0,w,h);
-  const ambient=c.createLinearGradient(0,0,w,h);
-  ambient.addColorStop(0,'rgba(206,181,146,.055)');
-  ambient.addColorStop(.52,'rgba(23,15,21,.05)');
-  ambient.addColorStop(1,'rgba(166,58,28,.1)');
-  c.fillStyle=ambient;c.fillRect(0,0,w,h);
-  const tile=92;
-  const left=player.x-cx,top=player.y-cy;
-  const minTX=Math.floor(left/tile)-1,maxTX=Math.ceil((left+w)/tile)+1;
-  const minTY=Math.floor(top/tile)-1,maxTY=Math.ceil((top+h)/tile)+1;
-  c.save();c.translate(cx-player.x,cy-player.y);
-  for(let ty=minTY;ty<=maxTY;ty++)for(let tx=minTX;tx<=maxTX;tx++){
-    const x=tx*tile,y=ty*tile,hv=hash(tx,ty),v=hash(tx+63,ty-91);
+const TILE=92, CHUNK=4, chunkCache=new Map(), lavaCache=new Map();
+function surface(w,h){
+  try{const c=typeof OffscreenCanvas==='function'?new OffscreenCanvas(w,h):typeof document!=='undefined'?document.createElement('canvas'):null;if(!c)return null;c.width=w;c.height=h;return c.getContext('2d')?c:null;}catch{return null;}
+}
+function drawStaticTile(c,x,y,hv,v){
+ const tile=TILE;
     c.fillStyle=['#292725','#302b28','#242427','#302c29','#292528'][Math.floor(hv*5)];
     c.fillRect(x+.8,y+.8,tile-1.6,tile-1.6);
     c.strokeStyle=hv>.5?'rgba(139,121,100,.21)':'rgba(10,9,11,.53)';
@@ -115,7 +105,6 @@ export function drawArenaBackdrop(c,view,player,time,seed=0){
     c.fillStyle='rgba(181,150,119,.07)';
     c.fillRect(x+4,y+3,tile-9,1);
     if(v>.37)crack(c,x+tile*.5,y+tile*.5,v);
-    if(hv>.93)rune(c,x+tile*.52,y+tile*.5,v,time);
     if(hv<.13){
       c.fillStyle='#161619';c.beginPath();c.ellipse(x+58,y+58,20,8,-.2,0,TAU);c.fill();
       c.fillStyle='#65594f';c.beginPath();c.moveTo(x+38,y+51);c.lineTo(x+52,y+36);c.lineTo(x+69,y+44);c.lineTo(x+78,y+60);c.lineTo(x+47,y+63);c.closePath();c.fill();
@@ -129,18 +118,61 @@ export function drawArenaBackdrop(c,view,player,time,seed=0){
       c.lineTo(x+63,y+39);c.lineTo(x+87,y+28);c.stroke();
       c.strokeStyle='rgba(231,125,65,.42)';c.lineWidth=.8;c.stroke();c.restore();
     }
+}
+function groundChunk(cx,cy){
+ const key=cx+','+cy;
+ if(chunkCache.has(key)){const value=chunkCache.get(key);chunkCache.delete(key);chunkCache.set(key,value);return value;}
+ const size=TILE*CHUNK,canvas=surface(size,size);
+ if(!canvas)return null;
+ const c=canvas.getContext('2d');c.fillStyle='#1a1718';c.fillRect(0,0,size,size);
+ for(let y=0;y<CHUNK;y++)for(let x=0;x<CHUNK;x++){const tx=cx*CHUNK+x,ty=cy*CHUNK+y;drawStaticTile(c,x*TILE,y*TILE,hash(tx,ty),hash(tx+63,ty-91));}
+ chunkCache.set(key,canvas);if(chunkCache.size>48)chunkCache.delete(chunkCache.keys().next().value);
+ return canvas;
+}
+function drawCachedLava(c,o,time,quality,seed){
+ const key=seed+':'+o.x+','+o.y,frame=Math.floor(time*(quality===0?5:10));
+ let entry=lavaCache.get(key);
+ if(!entry){const pad=Math.ceil(o.r*2+8),canvas=surface(pad*2,pad*2);if(!canvas){drawTerrain(c,o,time);return;}entry={canvas,pad,frame:-1};lavaCache.set(key,entry);if(lavaCache.size>24)lavaCache.delete(lavaCache.keys().next().value);}
+ if(entry.frame!==frame){const p=entry.canvas.getContext('2d');p.setTransform(1,0,0,1,0,0);p.clearRect(0,0,entry.canvas.width,entry.canvas.height);p.translate(entry.pad,entry.pad);drawTerrain(p,{...o,x:0,y:0},frame/(quality===0?5:10));entry.frame=frame;}
+ c.drawImage(entry.canvas,o.x-entry.pad,o.y-entry.pad);
+}
+export function drawArenaBackdrop(c,view,player,time,seed=0,quality=2){
+  if(!Number.isFinite(player.x)||!Number.isFinite(player.y))player={...player,x:Number.isFinite(player.x)?player.x:0,y:Number.isFinite(player.y)?player.y:0};
+  const {w,h}=view,cx=w/2,cy=h/2;
+  c.fillStyle='#1a1718';c.fillRect(0,0,w,h);
+  const ambient=c.createLinearGradient(0,0,w,h);
+  ambient.addColorStop(0,'rgba(206,181,146,.055)');
+  ambient.addColorStop(.52,'rgba(23,15,21,.05)');
+  ambient.addColorStop(1,'rgba(166,58,28,.1)');
+  c.fillStyle=ambient;c.fillRect(0,0,w,h);
+  const tile=TILE;
+  const left=player.x-cx,top=player.y-cy;
+  const minTX=Math.floor(left/tile)-1,maxTX=Math.ceil((left+w)/tile)+1;
+  const minTY=Math.floor(top/tile)-1,maxTY=Math.ceil((top+h)/tile)+1;
+  c.save();c.translate(cx-player.x,cy-player.y);
+  const chunkSize=tile*CHUNK;
+  for(let cy=Math.floor(minTY/CHUNK);cy<=Math.floor(maxTY/CHUNK);cy++)for(let cx=Math.floor(minTX/CHUNK);cx<=Math.floor(maxTX/CHUNK);cx++){
+    const chunk=typeof c.drawImage==='function'?groundChunk(cx,cy):null;
+    if(chunk)c.drawImage(chunk,cx*chunkSize,cy*chunkSize);
+    else for(let y=0;y<CHUNK;y++)for(let x=0;x<CHUNK;x++){const tx=cx*CHUNK+x,ty=cy*CHUNK+y;drawStaticTile(c,tx*tile,ty*tile,hash(tx,ty),hash(tx+63,ty-91));}
   }
+  for(let ty=minTY;ty<=maxTY;ty++)for(let tx=minTX;tx<=maxTX;tx++)if(hash(tx,ty)>.93)rune(c,tx*tile+tile*.52,ty*tile+tile*.5,hash(tx+63,ty-91),quality===0?0:time);
   c.restore();
   c.save();c.translate(cx-player.x,cy-player.y);
-  for(const o of terrainNear(player.x,player.y,w/2+100,h/2+100,seed))drawTerrain(c,o,time);
+  for(const o of terrainNear(player.x,player.y,w/2+100,h/2+100,seed)){
+    if(Math.abs(o.x-player.x)>w/2+o.r*2||Math.abs(o.y-player.y)>h/2+o.r*2)continue;
+    if(typeof c.drawImage==='function')drawCachedLava(c,o,time,quality,seed);else drawTerrain(c,o,time);
+  }
   c.restore();
   // Soft local illumination varies as the player travels through the world.
+  if(quality>0){
   const warmth=.07+.035*Math.sin(player.x/310)*Math.cos(player.y/270);
   const light=c.createRadialGradient(cx,cy,0,cx,cy,Math.max(180,Math.min(w,h)*.7));
   light.addColorStop(0,'rgba(235,190,130,'+warmth+')');
   light.addColorStop(1,'rgba(235,190,130,0)');
   c.fillStyle=light;c.fillRect(0,0,w,h);
-  embers(c,w,h,player.x,player.y,time);
+  }
+  if(quality>0)embers(c,w,h,player.x,player.y,time);
 }
 export function drawArenaForeground(c,w,h,time){
   // Keep the actor layer clear of screen-wide lighting overlays.

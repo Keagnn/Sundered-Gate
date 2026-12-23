@@ -17,8 +17,8 @@ export function warriorPose(p,g){
 }
 function sprite(dir,name,frame){
  const key=dir+':'+name+':'+frame;
- if(cache.has(key))return cache.get(key);
- const c=document.createElement('canvas');c.width=112;c.height=112;
+ if(cache.has(key)){const frame=cache.get(key);cache.delete(key);cache.set(key,frame);return frame;}
+ const c=typeof OffscreenCanvas==='function'?new OffscreenCanvas(112,112):document.createElement('canvas');c.width=112;c.height=112;
  const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.translate(32,32);
  const t=frame/(counts[name]-(name==='idle'||name==='run'?0:1));
  const wave=Math.sin(t*TAU),run=name==='run',attack=name==='attack',skill=name==='skill',smash=name==='smash';
@@ -114,7 +114,7 @@ function sprite(dir,name,frame){
  else if(side){rect(25,11,6,3,ink);rect(27,11,3,1,gold);rect(26,15,4,2,light);}
  else{rect(19,11,10,3,ink);rect(20,11,3,1,gold);rect(25,11,3,1,gold);rect(23,14,2,3,light);}
  x.restore();
- cache.set(key,c);return c;
+ cache.set(key,c);if(cache.size>160)cache.delete(cache.keys().next().value);return c;
 }
 export function drawWarrior(ctx,p,g,image,time){
  const pose=warriorPose(p,g),n=counts[pose.name];

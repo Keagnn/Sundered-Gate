@@ -1,3 +1,4 @@
+import {makePixelFrame,drawPixelFrame} from './pixel-frame.js';
 // Eight-direction pixel rig. All frames use the same articulated bow and hands.
 const TAU=Math.PI*2;
 const counts={idle:8,run:24,attack:12,skill:16,hurt:6,death:12};
@@ -11,7 +12,7 @@ export function rangerPose(p,g){
 }
 const cache=new Map();
 function frameFor(dir,name,frame){
- const key=[dir,name,frame].join(':');if(cache.has(key))return cache.get(key);
+ const key=[dir,name,frame].join(':');if(cache.has(key)){const entry=cache.get(key);cache.delete(key);cache.set(key,entry);return entry;}
  const out=[],t=frame/(counts[name]-(name==='run'||name==='idle'?0:1)),angle=dir*Math.PI/4,dx=Math.cos(angle),dy=Math.sin(angle),back=dy<-.3,side=Math.abs(dy)<.3;
  const ink='#15141a',dark='#27352e',green='#435c40',light='#788b51',leather='#78543b',gold='#c9a36a',skin='#c59c78';
  const run=name==='run',attack=name==='attack'||name==='skill',step=run?Math.round(Math.sin(t*TAU)*4):0,bob=run?0:Math.round(Math.sin(t*TAU));
@@ -54,7 +55,8 @@ function frameFor(dir,name,frame){
  block(19,5,10,3,dark);block(16,7,16,13,green);rect(19,8,10,2,light);
  if(!back){const x=side?24+dx*4:24+dx*2;rect(x-5,12,10,5,ink);rect(x-3,13,6,3,skin);rect(x-3,13,2,1,'#f0d7a0');if(!side)rect(x+1,13,2,1,'#f0d7a0');}else{rect(23,9,2,8,dark);}
  rect(19,18,10,2,leather);
- cache.set(key,out);return out;
+ const entry=makePixelFrame(out,c=>name==='hurt'&&frame<2&&c==='#435c40'?'#d5a48c':c);
+ cache.set(key,entry);if(cache.size>160)cache.delete(cache.keys().next().value);return entry;
 }
 export function drawRanger(ctx,p,g={},image,time=0){
  const pose=rangerPose(p,g),n=counts[pose.name],loop=pose.name==='idle'||pose.name==='run';
@@ -65,6 +67,6 @@ export function drawRanger(ctx,p,g={},image,time=0){
  if(pose.name==='death'){ctx.rotate(Math.min(1,pose.progress)*1.4);ctx.globalAlpha*=1-.25*pose.progress;}
  if(pose.name==='hurt')ctx.translate(Math.sin(pose.progress*Math.PI)*3,0);
  ctx.scale(1.65,1.65);ctx.translate(-24,-36);ctx.imageSmoothingEnabled=false;
- for(const [x,y,w,h,c] of frameFor(dir,pose.name,frame)){ctx.fillStyle=pose.name==='hurt'&&frame<2&&c==='#435c40'?'#d5a48c':c;ctx.fillRect(x,y,w,h);}
+ drawPixelFrame(ctx,frameFor(dir,pose.name,frame));
  ctx.restore();
 }

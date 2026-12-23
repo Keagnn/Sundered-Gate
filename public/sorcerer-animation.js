@@ -1,3 +1,4 @@
+import {makePixelFrame,drawPixelFrame} from './pixel-frame.js';
 // Eight-direction pixel rig. All frames use the same articulated staff and flowing robe.
 const TAU=Math.PI*2;
 const counts={idle:8,run:24,attack:12,skill:16,hurt:6,death:12};
@@ -11,7 +12,7 @@ export function sorcererPose(p,g){
 }
 const cache=new Map();
 function frameFor(dir,name,frame){
- const key=[dir,name,frame].join(':');if(cache.has(key))return cache.get(key);
+ const key=[dir,name,frame].join(':');if(cache.has(key)){const entry=cache.get(key);cache.delete(key);cache.set(key,entry);return entry;}
  const out=[],t=frame/(counts[name]-(name==='run'||name==='idle'?0:1)),angle=dir*Math.PI/4,dx=Math.cos(angle),dy=Math.sin(angle),back=dy<-.3,side=Math.abs(dy)<.3;
  const ink='#15141a',dark='#202d48',green='#34558b',light='#729bd0',leather='#465a75',gold='#c9a36a',skin='#c59c78';
  const run=name==='run',attack=name==='attack'||name==='skill',step=run?Math.round(Math.sin(t*TAU)*4):0,bob=run?0:Math.round(Math.sin(t*TAU));
@@ -65,7 +66,8 @@ function frameFor(dir,name,frame){
  if(!back){const x=24+dx*3;rect(x-4,12,8,5,skin);rect(x-3,13,2,1,'#fff0c8');rect(x+1,13,2,1,'#fff0c8');rect(x-3,17,6,5,'#b5a7b9');rect(x-1,22,2,2,'#81778c');}
  const tilt=Math.round(dx*2+step*.25);
  rect(11,9,27,4,ink);rect(12,9,25,2,gold);rect(15,6,19,4,dark);rect(18,1,13,6,green);rect(20,-4,9,6,green);rect(22+tilt,-9,6,6,light);rect(25+tilt,-12,7,4,green);rect(30+tilt,-13,4,3,dark);rect(18,5,14,2,gold);rect(23,4,4,4,'#86caff');
- cache.set(key,out);return out;
+ const entry=makePixelFrame(out,c=>name==='hurt'&&frame<2&&c==='#34558b'?'#d5a48c':c);
+ cache.set(key,entry);if(cache.size>160)cache.delete(cache.keys().next().value);return entry;
 }
 export function drawSorcerer(ctx,p,g={},image,time=0){
  const pose=sorcererPose(p,g),n=counts[pose.name],loop=pose.name==='idle'||pose.name==='run';
@@ -76,6 +78,6 @@ export function drawSorcerer(ctx,p,g={},image,time=0){
  if(pose.name==='death'){ctx.rotate(Math.min(1,pose.progress)*1.4);ctx.globalAlpha*=1-.25*pose.progress;}
  if(pose.name==='hurt')ctx.translate(Math.sin(pose.progress*Math.PI)*3,0);
  ctx.scale(1.4,1.4);ctx.translate(-24,-39);ctx.imageSmoothingEnabled=false;
- for(const [x,y,w,h,c] of frameFor(dir,pose.name,frame)){ctx.fillStyle=pose.name==='hurt'&&frame<2&&c==='#34558b'?'#d5a48c':c;ctx.fillRect(x,y,w,h);}
+ drawPixelFrame(ctx,frameFor(dir,pose.name,frame));
  ctx.restore();
 }
