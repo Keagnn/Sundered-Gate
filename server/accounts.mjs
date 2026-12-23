@@ -9,7 +9,7 @@ const dbReady=Boolean(process.env.SUPABASE_URL&&process.env.SUPABASE_SERVICE_ROL
 const cookieName=deployed?'__Host-sg_session':'sg_session';
 const ttl=30*24*60*60;
 const hashPassword=promisify(scrypt);
-const globalSkills=['speed','pickup','health','xp','heal'];const classSkills=['damage','haste','armor','reach','arc'];const skills=[...globalSkills,...classSkills];
+const globalSkills=['speed','pickup','health','xp','heal'];const classSkills=['damage','haste','armor','reach','arc'];const rangerSkills=['arrowPower','drawSpeed','arrowReach'];const skills=[...globalSkills,...classSkills,...rangerSkills];
 const prices={whirlwind:250,aegis:350,rift:1000};
 const usernamePattern=/^[a-z0-9_-]{3,18}$/;
 const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -99,7 +99,7 @@ const local={
     const m=(a.mastery??={}).warrior??={xp:0,ranks:{}};m.xp+=Math.max(0,(b.masteryXp||0)-(old.masteryXp||0));
     db.runs[key]={masteryXp:Math.max(old.masteryXp||0,b.masteryXp||0),gold:Math.max(old.gold,b.gold),finished:old.finished||b.finished};a.revision++;return a;
   }),
-  spend:(id,skill)=>localTransaction(db=>{const a=db.accounts[id],m=(a.mastery??={}).warrior??={xp:0,ranks:{}};const rank=m.ranks[skill]||0;const purchased=rank<1000&&(globalSkills.includes(skill)?globalSkills:classSkills).reduce((x,k)=>x+(m.ranks[k]||0),0)<Math.floor(m.xp/100);if(purchased){m.ranks[skill]=rank+1;a.revision++;}return {purchased,account:a};}),
+  spend:(id,skill)=>localTransaction(db=>{const a=db.accounts[id],m=(a.mastery??={}).warrior??={xp:0,ranks:{}};const rank=m.ranks[skill]||0;const purchased=rank<1000&&(globalSkills.includes(skill)?globalSkills:rangerSkills.includes(skill)?rangerSkills:classSkills).reduce((x,k)=>x+(m.ranks[k]||0),0)<Math.floor(m.xp/100);if(purchased){m.ranks[skill]=rank+1;a.revision++;}return {purchased,account:a};}),
   purchase:(id,ability)=>localTransaction(db=>{const a=db.accounts[id],price=prices[ability];const purchased=Boolean(price&&a.gold>=price&&!a.unlocked.includes(ability));if(purchased){a.gold-=price;a.unlocked.push(ability);a.revision++;}return {purchased,account:a};})
 };
 const db=dbReady?remote:local;
