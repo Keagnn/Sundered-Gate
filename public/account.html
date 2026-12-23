@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#21151e"><title>The Exile's Account — Sundered Gate</title>
+<link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/account.css">
+</head>
+<body>
+<main class="account-page">
+ <a class="account-back" href="/">← RETURN TO THE GATE</a>
+ <section class="account-panel" aria-labelledby="accountTitle">
+  <div class="account-emblem" aria-hidden="true"><i></i></div>
+  <h1 id="accountTitle">THE EXILE'S ACCOUNT</h1>
+  <p class="account-copy" id="accountIntro">Keep your gold, powers and realm progress wherever you play.</p>
+  <div id="accountLoading" role="status">OPENING YOUR CHRONICLE…</div>
+  <div id="accountAuth" hidden>
+   <div class="account-tabs" role="group" aria-label="Account action"><button id="loginTab" type="button" aria-pressed="true">SIGN IN</button><button id="registerTab" type="button" aria-pressed="false">CREATE ACCOUNT</button></div>
+   <form id="accountForm">
+    <label for="username">USERNAME</label><input id="username" name="username" autocomplete="username" required minlength="3" maxlength="18" pattern="[A-Za-z0-9_\-]{3,18}" spellcheck="false" autocapitalize="none" placeholder="Your username">
+    <label for="password">PASSWORD</label><input id="password" type="password" name="password" required minlength="10" maxlength="128" autocomplete="current-password" placeholder="At least 10 characters">
+    <div id="confirmRow" hidden><label for="passwordConfirm">CONFIRM PASSWORD</label><input id="passwordConfirm" type="password" autocomplete="new-password" maxlength="128"></div>
+    <label class="account-import" id="importRow" hidden><input id="importGuest" type="checkbox" checked> Bring my current guest progress into this new account.</label>
+    <p class="account-note" id="registerNote" hidden>No email required. Keep your password safe; password recovery isn't available yet.</p>
+    <button class="account-primary" id="authSubmit" type="submit">ENTER ACCOUNT</button>
+   </form>
+   <button class="account-guest" id="guestBtn" type="button">CONTINUE AS GUEST</button>
+  </div>
+  <div id="accountProfile" hidden>
+   <h2 id="profileName"></h2>
+   <div class="account-stats">
+    <div><span>GOLD</span><strong id="profileGold"></strong></div>
+    <div><span>POWERS AWAKENED</span><strong id="profilePowers"></strong></div>
+    <div><span>RUNS FINISHED</span><strong id="profileRuns"></strong></div>
+    <div><span>BEST SCORE</span><strong id="profileScore"></strong></div>
+   </div>
+   <p class="account-realm" id="profileRealm"></p>
+   <p class="account-note" id="profileStatus" role="status"></p>
+   <a class="account-primary" href="/classes.html">BEGIN JOURNEY</a>
+   <button type="button" class="account-guest" id="logoutBtn">SIGN OUT</button>
+  </div>
+  <p id="accountMessage" role="status" aria-live="polite"></p>
+ </section>
+</main>
+<script type="module" src="/account.js"></script>
+</body>
+</html>

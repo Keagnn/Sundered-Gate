@@ -3,16 +3,149 @@ export const abilities=[
  {id:'aegis',name:'Arcane Aegis',rarity:'Uncommon',cost:350,description:'Periodic protective shield.'},
  {id:'rift',name:'Hellfire Rift',rarity:'Legendary',cost:1000,description:'Overhead ground smash and molten shockwave.'}
 ];
-const key='sg-warrior-progression-v1';
+const guestKey='sg-warrior-progression-v1',hintKey='sg-account-hint-v1',queuePrefix='sg-cloud-checkpoint-v1:';
+let account=null, initialized=false, blocked=false, initPromise=null, syncing=null, syncFailed=false, activeRun=null, ackGold=0;
+const pending=new Map();
+function get(key){try{return localStorage.getItem(key);}catch{return null;}}
+function set(key,value){try{localStorage.setItem(key,value);return true;}catch{return false;}}
+function remove(key){try{localStorage.removeItem(key);}catch{}}
+function notify(){window.dispatchEvent(new Event('sg-progress'));}
+function known(ids){return abilities.filter(a=>Array.isArray(ids)&&ids.includes(a.id)).map(a=>a.id);}
+export function guestProgress(){
+ let p={};try{p=JSON.parse(get(guestKey)||'{}')||{};}catch{}
+ return {gold:Number.isSafeInteger(p.gold)&&p.gold>=0?p.gold:0,unlocked:known(p.unlocked),threshold_cleared:get('sg-threshold-cleared')==='1'};
+}
+function writeGuest(p){return set(guestKey,JSON.stringify({gold:p.gold,unlocked:p.unlocked}));}
+export function getAccount(){return account;}
+export function progressBlocked(){return blocked;}
+export function progressStatus(){
+ if(!initialized)return 'CHECKING SAVE…';
+ if(blocked)return 'SIGN IN TO RESTORE SAVE';
+ if(!account)return 'GUEST · DEVICE SAVE';
+ if(syncFailed)return 'SAVE PENDING · WILL RETRY';
+ if(syncing||pending.size)return 'SAVING PROGRESS…';
+ return account.username+' · CLOUD SAVED';
+}
+export async function accountRequest(body){
+ const response=await fetch('/api/account',{cache:'no-store',credentials:'same-origin',signal:typeof AbortSignal.timeout==='function'?AbortSignal.timeout(10000):undefined,
+   ...(body?{method:'POST',headers:{'Content-Type':'application/json','X-SG-Request':'1'},body:JSON.stringify(body),keepalive:body.action==='checkpoint'}:{})});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw Object.assign(new Error(data.error||'Account service unavailable.'),{status:response.status});
+ return data;
+}
+function accept(a){
+ if(!a)return;
+ if(!account||account.id!==a.id||Number(a.revision)>=Number(account.revision))account=a;
+ set(hintKey,account.id);
+}
 export function readProgress(){
- try{const p=JSON.parse(localStorage.getItem(key)||'{}');return {gold:Number.isSafeInteger(p.gold)&&p.gold>=0?p.gold:0,unlocked:abilities.filter(a=>Array.isArray(p.unlocked)&&p.unlocked.includes(a.id)).map(a=>a.id)};}catch{return {gold:0,unlocked:[]};}
+ if(blocked)return {gold:0,unlocked:[],threshold_cleared:false};
+ if(!account)return guestProgress();
+ return {gold:Number(account.gold)+(activeRun?Math.max(0,activeRun.gold-ackGold):0),unlocked:known(account.unlocked),threshold_cleared:account.threshold_cleared||Boolean(activeRun?.cleared)};
+}
+export async function initProgress(){
+ if(initialized)return !blocked;
+ if(initPromise)return initPromise;
+ initPromise=(async()=>{
+   try{
+     const data=await accountRequest();
+     if(data.account){accept(data.account);blocked=false;}
+     else blocked=Boolean(get(hintKey));
+   }catch{blocked=Boolean(get(hintKey));}
+   initialized=true;
+   if(account)await flushProgress();
+   notify();
+   return !blocked;
+ })();
+ return initPromise;
+}
+export async function signIn(action,username,password,importGuest=false){
+ const data=await accountRequest({action,username,password,...(action==='register'&&importGuest?{guest:guestProgress()}: {})});
+ accept(data.account);blocked=false;initialized=true;
+ await flushProgress();notify();return account;
+}
+export async function signOut(){
+ if(account&&!(await flushProgress()))throw new Error('Progress has not synced yet. Retry before signing out.');
+ await accountRequest({action:'logout'});
+ account=null;blocked=false;initialized=true;syncFailed=false;remove(hintKey);notify();
+}
+function uuid(){
+ if(crypto.randomUUID)return crypto.randomUUID();
+ const b=crypto.getRandomValues(new Uint8Array(16));b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;
+ const h=Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
+}
+export function beginProgressRun(){
+ if(!account)return;
+ if(activeRun&&activeRun.gold>ackGold)queueRun();
+ activeRun={action:'checkpoint',accountId:account.id,runId:uuid(),gold:0,cleared:false,finished:false,score:0,seconds:0,kills:0};ackGold=0;
+}
+function queueRun(){
+ if(!activeRun)return;
+ const key=queuePrefix+activeRun.accountId+':'+activeRun.runId;
+ const raw=JSON.stringify(activeRun);
+ const first=!pending.has(key);pending.set(key,raw);set(key,raw);if(first)notify();
 }
 export function addGold(amount){
- const p=readProgress();p.gold+=amount;try{localStorage.setItem(key,JSON.stringify(p));return p;}catch{return readProgress();}
+ if(!Number.isSafeInteger(amount)||amount<=0||blocked)return readProgress();
+ if(account){
+   if(!activeRun)beginProgressRun();
+   activeRun.gold+=amount;queueRun();return readProgress();
+ }
+ const p=guestProgress();p.gold+=amount;return writeGuest(p)?p:guestProgress();
 }
-export function buyAbility(id){
+export function markThresholdCleared(){
+ if(blocked)return;
+ if(account){if(!activeRun)beginProgressRun();activeRun.cleared=true;queueRun();void flushProgress();}
+ else set('sg-threshold-cleared','1');
+}
+export function finishProgressRun({score,seconds,kills}){
+ if(!account||!activeRun)return;
+ Object.assign(activeRun,{finished:true,score,seconds,kills});queueRun();void flushProgress();
+}
+function getQueued(){
+ const prefix=queuePrefix+account.id+':',items=new Map();
+ try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith(prefix)){const value=get(k);if(value)items.set(k,value);}}}catch{}
+ for(const [key,raw] of pending)if(key.startsWith(prefix))items.set(key,raw);
+ return items;
+}
+export function flushProgress(){
+ if(!account)return Promise.resolve(!blocked);
+ if(syncing)return syncing;
+ const items=getQueued();
+ if(!items.size){syncFailed=false;return Promise.resolve(true);}
+ syncing=(async()=>{
+   try{
+     for(const [key,raw] of items){
+       let b;try{b=JSON.parse(raw);}catch{remove(key);pending.delete(key);continue;}
+       const data=await accountRequest(b);
+       if(account?.id!==b.accountId)return false;
+       accept(data.account);
+       if(activeRun?.runId===b.runId)ackGold=Math.max(ackGold,b.gold);
+       if(get(key)===raw)remove(key);
+       if(pending.get(key)===raw)pending.delete(key);
+     }
+     syncFailed=false;return true;
+   }catch{syncFailed=true;return false;}
+   finally{syncing=null;notify();}
+ })();
+ notify();return syncing;
+}
+export async function buyAbility(id){
  const p=readProgress(),a=abilities.find(a=>a.id===id);
- if(!a||p.unlocked.includes(id)||p.gold<a.cost)return false;
- p.gold-=a.cost;p.unlocked.push(id);
- try{localStorage.setItem(key,JSON.stringify(p));return true;}catch{return false;}
+ if(!initialized||blocked||!a||p.unlocked.includes(id)||p.gold<a.cost)return false;
+ if(account){
+   if(!await flushProgress())throw new Error('Save pending. Reconnect to purchase.');
+   const data=await accountRequest({action:'purchase',accountId:account.id,ability:id});
+   accept(data.account);notify();return data.purchased;
+ }
+ p.gold-=a.cost;p.unlocked.push(id);return writeGuest(p);
 }
+export function attachSaveStatus(id){
+ const el=document.getElementById(id);if(!el)return;
+ const render=()=>{el.textContent=progressStatus();};
+ window.addEventListener('sg-progress',render);render();
+}
+window.addEventListener('online',()=>{void flushProgress();});
+window.addEventListener('pagehide',()=>{void flushProgress();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)void flushProgress();});
+setInterval(()=>{if(account)void flushProgress();},10000);

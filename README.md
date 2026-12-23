@@ -42,3 +42,14 @@ The home screen uses **“Juggernaut” by Scott Buckley** (3:42) as a looping, 
 Attribution: **“Juggernaut” by Scott Buckley** — https://www.scottbuckley.com.au/library/juggernaut/ — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The supplied 320 kbps file was re-encoded to 128 kbps MP3 for web delivery; no changes were made to the composition.
 
 This is the user's chosen soundtrack; no YouTube embed, player, or API is used.
+
+
+## Player accounts and cloud saves
+
+The game now supports case-insensitive username/password accounts, alongside device-local guest play. Accounts store gold, permanent powers, realm completion and personal run records. In-run abilities/levels reset between runs as usual. Music preference remains device-specific.
+
+**Deployment:** In the existing Supabase project, open SQL Editor and run all of [docs/accounts.sql](docs/accounts.sql) once. Retain the existing Vercel environment variables in .env.example. The migration adds private account tables and functions without modifying the leaderboard. Never expose the service-role key. Until the migration is applied, cloud registration and login will be unavailable; guest gameplay is unaffected.
+
+Local development without Supabase stores test accounts in the ignored `.local-data/accounts.json` file. Do not use this development storage on production.
+
+Passwords are salted and hashed with scrypt; opaque session tokens are stored hashed and supplied via an HttpOnly, SameSite cookie (Secure on Vercel). Login and registration are throttled across instances. Purchases deduct gold atomically on the backend, and cumulative run checkpoints prevent double-credit on retry. Gold and run statistics still originate in the browser and are not cheat-proof. Keep a backup of your password: email-based password recovery is not implemented. Guest progress can be copied into a newly created account, not into an existing account.

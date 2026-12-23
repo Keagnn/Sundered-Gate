@@ -1,4 +1,4 @@
-import {readProgress,addGold} from './progression.js';
+import {readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,finishProgressRun,flushProgress,getAccount,attachSaveStatus} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js';
 import { drawArenaBackdrop, drawArenaForeground, terrainNear } from './arena-art.js';
@@ -227,7 +227,17 @@ function renderLeaderboard(scores) {
   });
 }
 
+let startingRun=false;
 async function startRun() {
+  if(startingRun)return;startingRun=true;
+  const ready=await initProgress();
+  if(!ready){
+    mode='ready';showOnlyOverlay('startOverlay');
+    $('startOverlay').querySelector('h2').textContent='RESTORE YOUR ACCOUNT';
+    $('startOverlay').querySelector('p').textContent='Your cloud save is unavailable. Sign in again before starting a run.';
+    $('startBtn').textContent='OPEN ACCOUNT';startingRun=false;return;
+  }
+  beginProgressRun();
   prepareSwordAudio();
   resetGame(); mode='playing'; showOnlyOverlay(null); lastFrame=performance.now();
   $('pauseBtn').textContent='Ⅱ';
@@ -237,10 +247,11 @@ async function startRun() {
   if (window.matchMedia('(max-width: 650px)').matches) shell.scrollIntoView({behavior:'smooth',block:'center'});
   try {const response=await requestJson('/api/run/start',{method:'POST',body:'{}'});runToken=response.token;}
   catch {runToken=null;}
+  finally{startingRun=false;}
 }
 function pauseRun() {
   if (mode!=='playing') return;
-  mode='paused';showOnlyOverlay('pauseOverlay');$('pauseBtn').textContent='▶';
+  void flushProgress();mode='paused';showOnlyOverlay('pauseOverlay');$('pauseBtn').textContent='▶';
   keys.clear(); joystick.x=joystick.y=0; drag.x=drag.y=0; updateJoystickKnob();
 }
 function resumeRun() {
@@ -257,12 +268,14 @@ function endRun() {
   $('endTime').textContent=timeLabel(game.time);
   $('endKills').textContent=game.kills.toLocaleString();
   if($('endGold'))$('endGold').textContent='+'+game.runGold.toLocaleString();
+  finishProgressRun({score:scoreNow(),seconds:Math.floor(game.time),kills:game.kills});
   $('submitScoreBtn').disabled=false;
   $('scoreForm').classList.remove('hidden');
   $('formMessage').className='form-message';
   $('formMessage').textContent=runToken ? 'Save your run to the leaderboard.' : 'Practice run — leaderboard connection unavailable. This score cannot be submitted.';
   if (!runToken) $('submitScoreBtn').disabled=true;
-  try { $('playerName').value=localStorage.getItem('sg-player-name')||''; } catch {}
+  try { $('playerName').value=getAccount()?.username||localStorage.getItem('sg-player-name')||''; } catch {}
+  $('playerName').readOnly=Boolean(getAccount());
 }
 async function saveScore(event) {
   event.preventDefault();
@@ -276,7 +289,7 @@ async function saveScore(event) {
   try {
     const result=await requestJson('/api/run/finish',{method:'POST',body:JSON.stringify(params)});
     runToken=null;
-    try{localStorage.setItem('sg-player-name',name);}catch{}
+    if(!getAccount())try{localStorage.setItem('sg-player-name',name);}catch{}
     $('formMessage').className='form-message success';
     $('formMessage').textContent=`Score ${result.score.toLocaleString()} saved! You’re on the board.`;
     btn.textContent='SAVED ✓';
@@ -402,7 +415,7 @@ function damageNumber(e,amount,critical=false){
 }
 function killEnemy(enemy) {
   enemy.hp=0;game.kills++;
-  if(enemy.boss){game.bossKills++;if(enemy.bossIndex===3&&!game.portal){const p=game.player;game.portal={x:enemy.x,y:enemy.y};if(Math.hypot(enemy.x-p.x,enemy.y-p.y)<100){game.portal.x=p.x+Math.cos(p.turn)*130;game.portal.y=p.y+Math.sin(p.turn)*130;}try{localStorage.setItem('sg-threshold-cleared','1');}catch{}}}
+  if(enemy.boss){game.bossKills++;if(enemy.bossIndex===3&&!game.portal){const p=game.player;game.portal={x:enemy.x,y:enemy.y};if(Math.hypot(enemy.x-p.x,enemy.y-p.y)<100){game.portal.x=p.x+Math.cos(p.turn)*130;game.portal.y=p.y+Math.sin(p.turn)*130;}markThresholdCleared();}}
   dropLoot(enemy);newParticle(enemy.x,enemy.y,enemy.boss?'#c44c30':'#bc9c74',enemy.boss?25:9,enemy.boss?6:4);
   game.screenShake=Math.max(game.screenShake,enemy.boss?10:2);
 }
@@ -612,7 +625,7 @@ function tickGame(dt) {
     if(dist<g.pickupRange&&dist>1){drop.x+=(p.x-drop.x)/dist*Math.min(dist,280*dt);drop.y+=(p.y-drop.y)/dist*Math.min(dist,280*dt);}
     if(dist<p.r+drop.r+5){
       if(drop.type==='xp'){g.xp+=drop.value;playXpPickup();}
-      else if(drop.type==='gold'){const before=g.gold;g.gold=addGold(drop.value).gold;g.runGold+=Math.max(0,g.gold-before);playXpPickup();}
+      else if(drop.type==='gold'){const before=readProgress().gold;g.gold=addGold(drop.value).gold;g.runGold+=Math.max(0,g.gold-before);playXpPickup();}
       drop.collected=true;newParticle(drop.x,drop.y,drop.type==='xp'?'#e0bc79':'#ffd34f',4,3);
     }
   }
@@ -648,6 +661,7 @@ function updateHud(){
   if(!game)return;
   $('hudScore').textContent=String(scoreNow()).padStart(6,'0');
   $('hudKills').textContent=game.kills;
+  if(getAccount())game.gold=readProgress().gold;
   if($('hudGold'))$('hudGold').textContent=game.gold.toLocaleString();
   $('hudTime').textContent=timeLabel(game.time)+' · W'+game.wave+(game.wave>15?' ∞':'/15')+(game.portal?' · PORTAL OPEN':'');
   $('healthBar').style.width=`${100*game.player.hp/game.player.maxHp}%`;
@@ -803,13 +817,14 @@ window.addEventListener('pointerdown',unlockCombatAudio);
 window.addEventListener('keydown',unlockCombatAudio);
 window.addEventListener('blur',()=>{keys.clear();if(mode==='playing')pauseRun();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='playing')pauseRun();});
-$('startBtn').addEventListener('click',startRun);
+$('startBtn').addEventListener('click',()=>{if($('startBtn').textContent==='OPEN ACCOUNT')location.href='/account.html';else startRun();});
 $('restartBtn').addEventListener('click',startRun);
 $('resumeBtn').addEventListener('click',resumeRun);
 $('pauseBtn').addEventListener('click',()=>mode==='playing'?pauseRun():mode==='paused'?resumeRun():null);
 $('refreshBoardBtn').addEventListener('click',loadLeaderboard);
 $('scoreForm').addEventListener('submit',saveScore);
 
+attachSaveStatus('accountSaveLabel');
 resizeCanvas();startRun();loadLeaderboard();
 requestAnimationFrame(loop);
 setInterval(()=>{if(!document.hidden)loadLeaderboard();},45000);

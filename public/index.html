@@ -45,6 +45,7 @@
         <a class="menu-button primary" href="/classes.html"><span>Begin Journey</span></a>
         <button class="menu-button" type="button" data-open="scores"><span>Hall of the Fallen</span></button>
         <button class="menu-button" type="button" data-open="character"><span>The Exile</span></button>
+        <a class="menu-button" href="/account.html"><span id="accountMenuLabel">Sign In / Create Account</span></a>
       </nav>
       
     </section>
@@ -92,6 +93,9 @@
   </main>
   <script type="module">
     import { drawWarrior } from './warrior-animation.js';
+    import { initProgress,getAccount,progressBlocked } from './progression.js';
+    initProgress().then(()=>{const a=getAccount();document.getElementById('accountMenuLabel').textContent=a?'Account · '+a.username:progressBlocked()?'Restore Account':'Sign In / Create Account';if(a){document.getElementById('characterForm').hidden=true;const link=document.createElement('a');link.href='/account.html';link.className='text-button';link.textContent='VIEW ACCOUNT · '+a.username;document.querySelector('.character-info').append(link);}});
+    window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
     const canvas=document.getElementById('warriorPreview');
     const ctx=canvas.getContext('2d');
     const screen=document.getElementById('characterScreen');

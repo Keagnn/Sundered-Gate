@@ -44,6 +44,7 @@ body #homeScreen .menu .menu-button::before{
   background:linear-gradient(90deg,transparent,#98744f66,transparent)!important;opacity:.75;pointer-events:none
 }
 body #homeScreen .menu .menu-button:last-child::before{display:none}
+#accountMenuLabel{overflow-wrap:anywhere}
 body #homeScreen .menu .menu-button.primary,
 body #homeScreen .menu .menu-button:hover,
 body #homeScreen .menu .menu-button:focus-visible{

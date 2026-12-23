@@ -1,0 +1,91 @@
+-- Run once in the SAME Supabase project as the leaderboard, through SQL Editor.
+-- No existing leaderboard or guest data is modified.
+begin;
+create table if not exists public.sg_accounts (
+  id uuid primary key,
+  username text not null unique check (username ~ '^[a-z0-9_-]{3,18}$'),
+  password_hash text not null,
+  gold bigint not null default 0 check (gold >= 0),
+  unlocked text[] not null default '{}',
+  threshold_cleared boolean not null default false,
+  best_score bigint not null default 0,
+  best_seconds integer not null default 0,
+  best_kills integer not null default 0,
+  runs_finished integer not null default 0,
+  revision bigint not null default 0,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.sg_sessions (
+  token_hash text primary key,
+  account_id uuid not null references public.sg_accounts(id) on delete cascade,
+  expires_at timestamptz not null
+);
+create index if not exists sg_sessions_expiry on public.sg_sessions(expires_at);
+create table if not exists public.sg_auth_limits (
+  bucket text primary key, window_start timestamptz not null, attempts integer not null
+);
+create table if not exists public.sg_run_checkpoints (
+  account_id uuid not null references public.sg_accounts(id) on delete cascade,
+  run_id uuid not null,
+  gold integer not null default 0,
+  finished boolean not null default false,
+  primary key (account_id, run_id)
+);
+alter table public.sg_accounts enable row level security;
+alter table public.sg_sessions enable row level security;
+alter table public.sg_auth_limits enable row level security;
+alter table public.sg_run_checkpoints enable row level security;
+revoke all on public.sg_accounts,public.sg_sessions,public.sg_auth_limits,public.sg_run_checkpoints from public,anon,authenticated;
+grant select,insert,update,delete on public.sg_accounts,public.sg_sessions,public.sg_auth_limits,public.sg_run_checkpoints to service_role;
+
+create or replace function public.sg_rate_limit(p_bucket text,p_limit integer)
+returns boolean language plpgsql set search_path = '' as $$
+declare n integer;
+begin
+  insert into public.sg_auth_limits as l(bucket,window_start,attempts) values(p_bucket,now(),1)
+  on conflict(bucket) do update set
+    attempts=case when l.window_start < now()-interval '15 minutes' then 1 else least(l.attempts+1,1000000) end,
+    window_start=case when l.window_start < now()-interval '15 minutes' then now() else l.window_start end
+  returning attempts into n;
+  return n <= p_limit;
+end; $$;
+
+-- Lock the account row before touching a run or spending gold. Cumulative
+-- checkpoints are idempotent even if a response is lost or a retry races.
+create or replace function public.sg_checkpoint(p_account uuid,p_run uuid,p_gold integer,p_cleared boolean,p_finished boolean,p_score bigint,p_seconds integer,p_kills integer)
+returns void language plpgsql set search_path = '' as $$
+declare previous_gold integer; previous_finished boolean;
+begin
+  perform 1 from public.sg_accounts where id=p_account for update;
+  if not found then raise exception 'Unknown account'; end if;
+  insert into public.sg_run_checkpoints(account_id,run_id) values(p_account,p_run)
+    on conflict(account_id,run_id) do nothing;
+  select gold,finished into previous_gold,previous_finished from public.sg_run_checkpoints
+    where account_id=p_account and run_id=p_run;
+  update public.sg_run_checkpoints set gold=greatest(gold,p_gold),finished=finished or p_finished
+    where account_id=p_account and run_id=p_run;
+  update public.sg_accounts set
+    gold=gold+greatest(0,p_gold-previous_gold),
+    threshold_cleared=threshold_cleared or p_cleared,
+    best_score=greatest(best_score,case when p_finished then p_score else 0 end),
+    best_seconds=greatest(best_seconds,case when p_finished then p_seconds else 0 end),
+    best_kills=greatest(best_kills,case when p_finished then p_kills else 0 end),
+    runs_finished=runs_finished+case when p_finished and not previous_finished then 1 else 0 end,
+    revision=revision+1
+    where id=p_account;
+end; $$;
+
+create or replace function public.sg_purchase(p_account uuid,p_ability text)
+returns boolean language plpgsql set search_path = '' as $$
+declare price integer;
+begin
+  price=case p_ability when 'whirlwind' then 250 when 'aegis' then 350 when 'rift' then 1000 else null end;
+  if price is null then return false; end if;
+  update public.sg_accounts set gold=gold-price,unlocked=array_append(unlocked,p_ability),revision=revision+1
+    where id=p_account and gold>=price and not(p_ability=any(unlocked));
+  return found;
+end; $$;
+revoke all on function public.sg_rate_limit(text,integer),public.sg_checkpoint(uuid,uuid,integer,boolean,boolean,bigint,integer,integer),public.sg_purchase(uuid,text) from public,anon,authenticated;
+grant execute on function public.sg_rate_limit(text,integer),public.sg_checkpoint(uuid,uuid,integer,boolean,boolean,bigint,integer,integer),public.sg_purchase(uuid,text) to service_role;
+notify pgrst, 'reload schema';
+commit;

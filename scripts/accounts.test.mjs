@@ -1,0 +1,57 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {randomUUID} from 'node:crypto';
+
+test('account lifecycle, isolation, durable checkpoints and atomic ability purchases',async()=>{
+ const cwd=process.cwd(),dir=await mkdtemp(join(tmpdir(),'sg-accounts-'));
+ const savedEnv={...process.env};
+ delete process.env.VERCEL;delete process.env.SUPABASE_URL;delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+ process.chdir(dir);
+ try{
+  const {accountHandler}=await import('../server/accounts.mjs');
+  const post=(body,cookie='',ip='test-ip')=>accountHandler('POST',body,{'x-sg-request':'1',cookie},ip);
+  const get=cookie=>accountHandler('GET',null,{cookie});
+  const cookie=r=>r.headers['Set-Cookie'].split(';')[0];
+  const pw='Test-only!password123';
+  assert.equal((await get('')).body.account,null);
+  assert.equal((await post({action:'register',username:'invalid!',password:pw})).status,400);
+  assert.equal((await accountHandler('POST',{action:'register',username:'attacker',password:pw},{})).status,403);
+  const registration=await post({action:'register',username:'Warrior1',password:pw,guest:{gold:500,unlocked:[],threshold_cleared:false}});
+  assert.equal(registration.status,200);assert.equal(registration.body.account.username,'warrior1');assert.equal(registration.body.account.gold,500);
+  assert.ok(registration.headers['Set-Cookie'].includes('HttpOnly'));assert.ok(!('password_hash' in registration.body.account));
+  const a=registration.body.account.id, session=cookie(registration);
+  const db=JSON.parse(await readFile(join(dir,'.local-data','accounts.json'),'utf8'));
+  assert.ok(db.accounts[a].password_hash.startsWith('scrypt-v1:'));assert.ok(!JSON.stringify(db).includes(pw));
+  assert.equal((await post({action:'register',username:'WARRIOR1',password:pw})).status,409);
+  assert.equal((await post({action:'login',username:'warrior1',password:'wrongpassword123'})).status,401);
+  const b=await post({action:'register',username:'warrior2',password:pw},'','second-ip');
+  assert.equal(b.body.account.gold,0);assert.notEqual(b.body.account.id,a);
+  const runId=randomUUID(),checkpoint={action:'checkpoint',accountId:a,runId,gold:100,cleared:true,finished:true,score:4000,seconds:100,kills:35};
+  assert.equal((await post(checkpoint,cookie(b))).status,409);
+  assert.equal((await post(checkpoint,'')).status,401);
+  const [r1,r2]=await Promise.all([post(checkpoint,session),post(checkpoint,session)]);
+  assert.equal(r1.status,200);assert.equal(r2.status,200);
+  let profile=(await get(session)).body.account;
+  assert.equal(profile.gold,600);assert.equal(profile.runs_finished,1);assert.equal(profile.threshold_cleared,true);assert.equal(profile.best_score,4000);
+  await post({...checkpoint,gold:120},session);await post({...checkpoint,gold:70},session);
+  assert.equal((await get(session)).body.account.gold,620);
+  const purchase={action:'purchase',accountId:a,ability:'whirlwind'};
+  const results=await Promise.all([post(purchase,session),post(purchase,session)]);
+  assert.equal(results.filter(r=>r.body.purchased).length,1);
+  profile=(await get(session)).body.account;assert.equal(profile.gold,370);assert.deepEqual(profile.unlocked,['whirlwind']);
+  assert.equal((await post({...purchase,ability:'rift'},session)).body.purchased,false);
+  assert.equal((await post({...purchase,ability:'__proto__'},session)).status,400);
+  const signIn=await post({action:'login',username:'WARRIOR1',password:pw},'','device-2');
+  assert.equal(signIn.body.account.gold,370);assert.deepEqual(signIn.body.account.unlocked,['whirlwind']);
+  assert.equal(signIn.body.account.best_score,4000);
+  assert.equal((await post({action:'logout'},session)).status,200);assert.equal((await get(session)).body.account,null);
+  assert.equal((await get(cookie(signIn))).body.account.id,a);
+  assert.equal((await get(cookie(b))).body.account.gold,0);
+  let limit;
+  for(let i=0;i<14;i++)limit=await post({action:'login',username:'ratelimit',password:pw},'','limit-ip');
+  assert.equal(limit.status,429);
+ }finally{process.chdir(cwd);for(const k of ['VERCEL','SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY']){if(savedEnv[k]===undefined)delete process.env[k];else process.env[k]=savedEnv[k];}await rm(dir,{recursive:true,force:true});}
+});

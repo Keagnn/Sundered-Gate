@@ -100,13 +100,15 @@ body.breach-play{--iron:#39232d;--edge:#80523f;--brass:#bd9160;--bone:#edc28b}
 .rarity-legendary .rarity-spark{width:4px;height:4px;background:#fff3c1;animation-duration:1.8s}
 @keyframes rarity-rise{0%{transform:translateY(0);opacity:0}25%{opacity:.8}70%{opacity:.5}100%{transform:translateY(-95px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.rarity-spark{animation:none;opacity:.4}}
+</style><style>
+.head-right #accountSaveLabel{overflow-wrap:anywhere}@media(max-width:680px){.head-right{flex-wrap:wrap;gap:4px}.head-right #accountSaveLabel{font-size:10px!important}}
 </style></head>
 <body class="breach-play">
   <div class="app-bg" aria-hidden="true"></div>
   <div class="site-wrap">
     <header class="site-head">
       <div class="brand"><div class="brand-mark" aria-hidden="true"><span></span></div><div><span class="brand-name">SUNDERED<span>GATE</span></span><span class="brand-subtitle">THE FIRST CHAPTER · THE BROKEN THRESHOLD</span></div></div>
-      <div class="head-right"><a class="back-to-gate" href="/maps.html" style="color:#eac88c;text-decoration:none;margin-right:12px">← MAP SELECTION</a><span class="status-dot" aria-hidden="true"></span><span>THE FIRST BREACH</span></div>
+      <div class="head-right"><a class="back-to-gate" href="/maps.html" style="color:#eac88c;text-decoration:none;margin-right:12px">← MAP SELECTION</a><span class="status-dot" aria-hidden="true"></span><a href="/account.html" id="accountSaveLabel" style="color:#eac88c;font:12px Courier New,monospace">CHECKING SAVE…</a></div>
     </header>
 
     <section class="intro" aria-label="Welcome to Sundered Gate">

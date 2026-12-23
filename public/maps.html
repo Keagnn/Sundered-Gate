@@ -104,10 +104,12 @@ body .realm-marker.current .place-status{background:#87303e;border:2px solid #bd
 body .realm-marker.current:hover,body .realm-marker.current:focus-visible{background:#51232b!important;border-color:#fff0bd;transform:translate(-50%,-50%)}
 body .realm-marker.current:focus-visible{outline:3px solid #fff0bd;outline-offset:-5px}
 @media(max-width:750px){body .realm-marker strong{font-size:16px}body .realm-marker .place-status{font-size:10px}body .atlas-scroll{margin:0 5px}}
+</style><style>
+@media(max-width:700px){.tome-top{flex-wrap:wrap;gap:7px!important}.tome-top #accountSaveLabel{font-size:11px!important;order:3;width:100%;text-align:center}}
 </style></head>
 <body class="atlas-page">
 <div class="atlas-layout">
-<nav class="tome-top" aria-label="Realm navigation"><a href="/" class="tome-wordmark">✦ Sundered Gate</a><a href="/classes.html" class="tome-back">← Return to the Exiles</a></nav>
+<nav class="tome-top" aria-label="Realm navigation"><a href="/" class="tome-wordmark">✦ Sundered Gate</a><a href="/account.html" class="tome-back" id="accountSaveLabel">CHECKING SAVE…</a><a href="/classes.html" class="tome-back">← Return to the Exiles</a></nav>
 <header class="atlas-intro">
  <span class="tome-eyebrow">THE CARTOGRAPHER'S RECORD · VOLUME I</span>
  <h1>Atlas of the Broken Realms</h1>
@@ -134,15 +136,19 @@ body .realm-marker.current:focus-visible{outline:3px solid #fff0bd;outline-offse
  <div class="atlas-footer"><span>✧ Select a realm directly on the map · 🔒 means unavailable</span><span>Drag sideways to explore on smaller screens</span></div>
 </main>
 </div>
-<script>
+<script type="module">
+import {initProgress,readProgress,attachSaveStatus} from "./progression.js";
+attachSaveStatus("accountSaveLabel");
 const atlas=document.getElementById('atlasScroll');
 function centerStartingRealm(){if(atlas.scrollWidth>atlas.clientWidth){const marker=atlas.querySelector('.r-threshold');atlas.scrollLeft=marker.offsetLeft-atlas.clientWidth/2;}}
 window.addEventListener('load',centerStartingRealm,{once:true});
-try{if(localStorage.getItem('sg-threshold-cleared')==='1'){
+await initProgress();
+if(readProgress().threshold_cleared){
  document.querySelector('.r-threshold .place-status').textContent='✓ CONQUERED · REPLAY';
  document.querySelector('.r-ashen .place-status').textContent='II · UNSEALED · COMING SOON';
  document.querySelector('.r-ashen').setAttribute('aria-label','The Ashen Wastes, unlocked but not yet playable');
-}}catch{}
+}
+window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
 </script>
 </body>
 </html>
