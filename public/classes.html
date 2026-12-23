@@ -291,6 +291,8 @@ import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills} from './
 import { drawWarrior } from './warrior-animation.js';
 import { drawRanger } from './ranger-animation.js';
 import {drawSorcerer} from './sorcerer-animation.js';
+import {drawVoidArrow,drawBlackHole} from './void-art.js';
+import {drawEnemy} from './enemy-art.js';
 import { getAccount, abilities,readProgress,buyAbility,initProgress,attachSaveStatus,progressBlocked } from './progression.js';
 let purchasing=false,shopReady=false,previewId='whirlwind',previewStart=performance.now();
 function drawAegis(ctx,g){
@@ -404,15 +406,22 @@ function paintAbility(now){
  const panel=document.getElementById('abilityPreview');
  if(!previewId||panel.hidden||document.getElementById('abilityShop').hidden||document.hidden)return;
  const c=document.getElementById('abilityDemo'),ctx=c.getContext('2d');
- const t=((now-previewStart)/1000)%3;
+ const t=((now-previewStart)/1000)%(previewId==='void_arrow'?4.2:3);
  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#262332';ctx.fillRect(0,0,c.width,c.height);
  ctx.strokeStyle='#3a3143';for(let x=0;x<c.width;x+=24){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,c.height);ctx.stroke();}for(let y=0;y<c.height;y+=24){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(c.width,y);ctx.stroke();}
- const rift=previewId==='rift',p={...player,x:0,y:0,turn:rift?0:Math.PI/2,animationClock:now/500};
+ const rift=previewId==='rift',voidArrow=previewId==='void_arrow',p={...player,x:0,y:0,turn:rift||voidArrow?0:Math.PI/2,animationClock:now/500};
  const g={player:p,riftWaves:[]};
- ctx.setTransform(.76,0,0,.76,rift?55:160,112);
+ ctx.setTransform(.76,0,0,.76,(rift||voidArrow)?50:160,112);
  if(previewId==='whirlwind'&&t>=.4&&t<.93){g.skillState={t:t-.4,angle:p.turn};g.whirlwind={radius:115};}
  if(rift){if(t>=.4&&t<1.05)g.riftCast={t:t-.4,angle:0};if(t>=.72&&t<2.07)g.riftWaves=[{x:0,y:0,angle:0,length:260,width:36,t:t-.72}];drawRifts(ctx,g);}
- if(previewId==='arrowrain'){
+ if(voidArrow){
+   if(t>=.2&&t<.64)g.attackState={t:t-.2,duration:.44,hitAt:.28,angle:0};
+   if(t>=.48&&t<.94)drawVoidArrow(ctx,18+(t-.48)/.46*182,-8,0);
+   const active=t>=.94&&t<3.34,age=Math.max(0,t-.94);
+   if(active)drawBlackHole(ctx,200,-8,125,age,2.4,2);
+   if(t<3.34)for(let i=0;i<5;i++){const a=i*Math.PI*2/5+.7,dist=(85+i*6)*(active?Math.max(.06,1-age*.72):1);drawEnemy(ctx,{x:200+Math.cos(a)*dist,y:-8+Math.sin(a)*dist,r:13,kind:'infernal',facing:a+Math.PI,moving:active,animClock:now/100,hp:100,maxHp:100,flash:0},now/1000);}
+   drawRanger(ctx,p,g,null,now/1000);
+ }else if(previewId==='arrowrain'){
    if(t>=.4&&t<.85)g.skillState={t:t-.4,duration:.45,angle:-Math.PI/2};
    drawRanger(ctx,p,g,null,now/1000);
    if(t>=.85&&t<2.5){ctx.save();ctx.translate(85,0);ctx.strokeStyle='#bd9160';ctx.beginPath();ctx.arc(0,0,75,0,Math.PI*2);ctx.stroke();for(let i=0;i<18;i++){const a=i*2.39996,r=70*Math.sqrt((i+.5)/18),q=((t-.85)*2+i*.17)%1;const x=Math.cos(a)*r,y=Math.sin(a)*r;ctx.fillStyle='#edc28b';ctx.fillRect(x-12*(1-q),y-100*(1-q),2,14);}ctx.restore();}

@@ -10,6 +10,7 @@ const classId=requestedClass==='sorcerer'?'warrior':requestedClass;
 const ranger=classId==='ranger',sorcerer=classId==='sorcerer',ranged=ranger||sorcerer;
 import { drawArenaBackdrop, drawArenaForeground, terrainNear } from './arena-art.js?v=20261223adaptive';
 import { drawEnemy } from './enemy-art.js?v=20261223adaptive';
+import {drawVoidArrow,drawBlackHole} from './void-art.js';
 // Gameplay rules, name, weapon graphics, and enemies can be swapped as the theme evolves.
 const $ = id => document.getElementById(id);
 const canvas = $('gameCanvas');
@@ -141,6 +142,8 @@ const upgrades=[
   {id:'arrowrain_rate',rangerOnly:true,symbol:'⇣',name:'RELENTLESS RAIN',detail:m=>`Arrow Rain triggers ${Math.round(5*m)}% more frequently.`,eligible:g=>!!g.arrowrain&&g.arrowrain.interval>3,apply:(g,m)=>g.arrowrain.interval=Math.max(3,g.arrowrain.interval/(1+.05*m))},
   {id:'arrowrain_radius',rangerOnly:true,symbol:'◎',name:'WIDENING VOLLEY',detail:m=>`Arrow Rain radius +${Math.round(5*m)}.`,eligible:g=>!!g.arrowrain&&g.arrowrain.radius<250,apply:(g,m)=>g.arrowrain.radius=Math.min(250,g.arrowrain.radius+Math.round(5*m))},
   {id:'arrowrain_power',rangerOnly:true,symbol:'✸',name:'PIERCING DOWNPOUR',detail:m=>`Arrow Rain damage +${Math.round(6*m)}%.`,eligible:g=>!!g.arrowrain&&g.arrowrain.power<10000,apply:(g,m)=>g.arrowrain.power=Math.min(10000,g.arrowrain.power*(1+.06*m))},
+  {id:'void_arrow',rangerOnly:true,ability:true,abilityTier:'Legendary',symbol:'◉',name:'VOID ARROW',detail:()=> 'Every 10s, fire a magic arrow that creates a damaging black hole for 2.4s.',eligible:g=>!g.voidArrow,apply:g=>{g.voidArrow={interval:10,timer:0,radius:125,duration:2.4,power:.45};}},
+  {id:'void_radius',rangerOnly:true,symbol:'◎',name:'EVENT HORIZON',detail:(m,g)=>`Pull radius: ${g.voidArrow.radius} → ${Math.min(360,g.voidArrow.radius+Math.round(12*m))}.`,eligible:g=>!!g.voidArrow&&g.voidArrow.radius<360,apply:(g,m)=>g.voidArrow.radius=Math.min(360,g.voidArrow.radius+Math.round(12*m))},
   {id:'arrow_damage',rangerOnly:true,symbol:'➶',name:'KEEN ARROWS',detail:m=>`Arrow damage +${Math.round(8*m)}%.`,eligible:g=>g.damage<RUN_LIMITS.damage,apply:(g,m)=>g.damage=Math.min(RUN_LIMITS.damage,g.damage*(1+.08*m))},
   {id:'arrow_range',rangerOnly:true,symbol:'⇢',name:'FARSHOT',detail:m=>`Arrow range +${Math.round(12*m)}.`,eligible:g=>g.meleeRange<750,apply:(g,m)=>g.meleeRange=Math.min(750,g.meleeRange+Math.round(12*m))},
   {id:'arrow_pierce',rangerOnly:true,symbol:'✧',name:'PIERCING SHOT',detail:(m,g)=>`Enemies hit per arrow: ${g.arrowPierce} → ${g.arrowPierce+1} (max 8).`,eligible:g=>g.arrowPierce<8,apply:g=>g.arrowPierce++},
@@ -194,12 +197,12 @@ function resetGame() {
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
     attackCooldown:.65, damage:55, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,
-    attackState:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],modeIsOver:false,
+    attackState:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
     fireTimer:.27, spawnTimer:.8, wave:1,bossSpawned:0,completed:false,portal:null, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
   game.meleeRange=Math.min(170,game.meleeRange+ranks.reach);game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle+ranks.arc*Math.PI/180);game.passives=ranks;game.masteryPending=0;game.damage*=1+.03*ranks.damage;game.attackCooldown/=1+.02*ranks.haste;game.player.maxHp+=5*ranks.health;game.player.hp=game.player.maxHp;game.pickupRange*=1+.05*ranks.pickup;
-  if(ranger){game.unlockedAbilities=game.unlockedAbilities.filter(id=>id==='arrowrain');game.rainZones=[];game.player.speed=225;game.player.maxHp=110+5*ranks.health;game.player.hp=game.player.maxHp;game.damage=38*(1+.03*(ranks.arrowPower||0));game.attackCooldown=1.05/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(750,340+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
+  if(ranger){game.unlockedAbilities=game.unlockedAbilities.filter(id=>id==='arrowrain'||id==='void_arrow');game.rainZones=[];game.player.speed=225;game.player.maxHp=110+5*ranks.health;game.player.hp=game.player.maxHp;game.damage=38*(1+.03*(ranks.arrowPower||0));game.attackCooldown=1.05/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(750,340+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
   if(sorcerer){game.unlockedAbilities=[];game.player.speed=205;game.player.maxHp=100+5*ranks.health;game.player.hp=game.player.maxHp;game.damage=44;game.attackCooldown=1.15;game.meleeRange=320;game.arrowCount=1;game.arrowPierce=1;game.blastRadius=48;game.passives.armor=0;}
   runToken = null;
   updateHud();
@@ -497,12 +500,40 @@ function drawArrowRain(ctx,g){
    ctx.restore();
  }
 }
+function openVoid(g,bullet,x,y){
+ if(!bullet.voidShot||bullet.voidOpened)return;
+ bullet.voidOpened=true;const a=g.voidArrow;
+ g.voidHoles.push({x,y,r:a.radius,t:0,duration:a.duration,nextPulse:.4,damage:g.damage*a.power});
+ newParticle(x,y,'#a98aff',12,4);
+}
+function advanceVoid(g,dt){
+ if(!g.voidArrow)return;
+ g.voidArrow.timer=Math.max(0,g.voidArrow.timer-dt);
+ for(const hole of g.voidHoles){
+   hole.t+=dt;const reach=hole.r*hole.r;
+   const pulse=hole.t>=hole.nextPulse&&hole.nextPulse<=hole.duration+.0001;
+   if(pulse)hole.nextPulse+=.4;
+   for(const e of g.enemies){
+     if(e.hp<=0)continue;
+     const dx=hole.x-e.x,dy=hole.y-e.y,squared=dx*dx+dy*dy;
+     if(squared>reach)continue;
+     if(squared>4&&e.chargePhase!=='dash'){
+       const distance=Math.sqrt(squared),strength=e.boss?.25:1;
+       const travel=Math.min(distance-2,(300+280*(1-distance/hole.r))*dt*strength);
+       const mx=dx/distance*travel,my=dy/distance*travel;e.x+=mx;e.y+=my;
+       if(dt>0){e.moveVX=(e.moveVX||0)+mx/dt;e.moveVY=(e.moveVY||0)+my/dt;}
+     }
+     if(pulse){const damage=hole.damage*(e.kind==='shield'?.55:e.kind==='armored'?.75:1);e.hp-=damage;e.flash=.1;damageNumber(e,damage);if(e.hp<=0)killEnemy(e);}
+   }
+ }
+ g.voidHoles=g.voidHoles.filter(h=>h.t<h.duration);
+}
 function advanceWarriorCombat(dt){
   const g=game;
   if(!g.attackState)return;
   const c=g.attackState;c.t+=dt;
   if(ranged&&!c.resolved){const p=g.player;if(!c.target||c.target.hp<=0||Math.hypot(c.target.x-p.x,c.target.y-p.y)>g.meleeRange){let best=g.meleeRange**2;c.target=null;for(const e of g.enemies){const d=d2(p.x,p.y,e.x,e.y);if(e.hp>0&&d<best){best=d;c.target=e;}}}if(!c.target){g.attackState=null;return;}c.angle=rangerAim(p,c.target);}
-  if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;if(ranged){if(ranger&&g.bullets.length<120)playBowAttack();for(let i=0;i<g.arrowCount&&g.bullets.length<120;i++){const a=c.angle+(i-(g.arrowCount-1)/2)*.13;g.bullets.push({x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,angle:a,r:sorcerer?7:4,life:g.meleeRange/ARROW_SPEED,damage:g.damage,remaining:g.arrowPierce,hit:new Set()});}}else resolveCleave(c.angle);}
+  if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;if(ranged){if(ranger&&g.bullets.length<120)playBowAttack();for(let i=0;i<g.arrowCount&&g.bullets.length<120;i++){const a=c.angle+(i-(g.arrowCount-1)/2)*.13;const voidShot=Boolean(ranger&&g.voidArrow&&g.voidArrow.timer<=0&&i===Math.floor(g.arrowCount/2));if(voidShot)g.voidArrow.timer=g.voidArrow.interval;g.bullets.push({x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,angle:a,voidShot,r:sorcerer?7:4,life:g.meleeRange/ARROW_SPEED,damage:g.damage,remaining:voidShot?1:g.arrowPierce,hit:new Set()});}}else resolveCleave(c.angle);}
   if(c.t>=c.duration)g.attackState=null;
 }
 function addBoundedDrop(drop){const drops=game.drops;if(drops.length<600){drops.push(drop);return;}let nearest=null,best=Infinity;for(const d of drops){if(d.type!==drop.type||d.collected)continue;const distance=d2(d.x,d.y,drop.x,drop.y);if(distance<best){best=distance;nearest=d;}}if(nearest)nearest.value+=drop.value;else{const i=drops.findIndex(d=>d.collected);if(i>=0)drops[i]=drop;else{const old=drops[0];if(old){const other=drops.find((d,i)=>i>0&&d.type===old.type);if(other){other.value+=old.value;drops[0]=drop;}}}}}
@@ -957,6 +988,7 @@ function tickGame(dt) {
   if(g.fireTimer<=0){shoot();g.fireTimer=Math.max(.18,g.attackCooldown);}
   advanceWarriorCombat(dt);
   advanceArrowRain(g,dt);
+  advanceVoid(g,dt);
   const bulletGrid=new Map(),bulletCell=96;let largestEnemy=0;
   if(g.bullets.length)for(let i=0;i<g.enemies.length;i++){const e=g.enemies[i];if(e.hp<=0)continue;largestEnemy=Math.max(largestEnemy,e.r);const key=Math.floor(e.x/bulletCell)+','+Math.floor(e.y/bulletCell);if(!bulletGrid.has(key))bulletGrid.set(key,[]);bulletGrid.get(key).push({e,i});}
   for(const bullet of g.bullets){
@@ -966,7 +998,9 @@ function tickGame(dt) {
     const margin=bullet.r+largestEnemy,minBX=Math.min(ox,bullet.x),maxBX=Math.max(ox,bullet.x),minBY=Math.min(oy,bullet.y),maxBY=Math.max(oy,bullet.y);
     for(let cy=Math.floor((minBY-margin)/bulletCell);cy<=Math.floor((maxBY+margin)/bulletCell);cy++)for(let cx=Math.floor((minBX-margin)/bulletCell);cx<=Math.floor((maxBX+margin)/bulletCell);cx++)for(const {e,i} of bulletGrid.get(cx+','+cy)||[]){if(e.hp<=0||bullet.hit.has(e))continue;const radius=bullet.r+e.r;if(e.x<minBX-radius||e.x>maxBX+radius||e.y<minBY-radius||e.y>maxBY+radius)continue;const t=len?Math.max(0,Math.min(1,((e.x-ox)*sx+(e.y-oy)*sy)/len)):0;if(d2(ox+t*sx,oy+t*sy,e.x,e.y)<=radius*radius)hits.push({e,t,i});}
     hits.sort((a,b)=>a.t-b.t||a.i-b.i);
-    for(const {e} of hits){
+    for(const {e,t} of hits){
+      if(e.hp<=0)continue;
+      if(bullet.voidShot)openVoid(g,bullet,ox+t*sx,oy+t*sy);
       bullet.hit.add(e);bullet.remaining--;
       const damage=bullet.damage*(e.kind==='shield'?.55:e.kind==='armored'?.75:1);e.hp-=damage;e.flash=.10;damageNumber(e,damage);
       newParticle(bullet.x,bullet.y,'#f7dca7',3,3);
@@ -974,6 +1008,7 @@ function tickGame(dt) {
       if(sorcerer){newParticle(e.x,e.y,'#86caff',18,5);for(const other of g.enemies){if(other===e||other.hp<=0||d2(other.x,other.y,e.x,e.y)>g.blastRadius**2)continue;const splash=bullet.damage*.55;other.hp-=splash;other.flash=.1;damageNumber(other,splash);if(other.hp<=0)killEnemy(other);}}
       if(bullet.remaining<=0){bullet.life=0;break;}
     }
+    if(bullet.life<=0&&bullet.voidShot)openVoid(g,bullet,bullet.x,bullet.y);
   }
   g.bullets=g.bullets.filter(b=>b.life>0);
   for(const shot of g.hostileShots){
@@ -1139,6 +1174,7 @@ function renderGame(timestamp){
   }
   drawMagma(ctx,game);
   drawMeteorGround(ctx,game);
+  for(const hole of game.voidHoles){if(hole.x+hole.r<minX||hole.x-hole.r>maxX||hole.y+hole.r<minY||hole.y-hole.r>maxY)continue;drawBlackHole(ctx,hole.x,hole.y,hole.r,hole.t,hole.duration,renderQuality);}
   for(const e of game.enemies){
     if(e.hp<=0||e.chargePhase!=='windup')continue;
     const q=e.chargeProgress, length=e.chargeLength;
@@ -1169,6 +1205,7 @@ function renderGame(timestamp){
   }
   for(const bullet of game.bullets){
     if(bullet.x<minX||bullet.x>maxX||bullet.y<minY||bullet.y>maxY)continue;
+    if(bullet.voidShot){drawVoidArrow(ctx,bullet.x,bullet.y,bullet.angle);continue;}
     const sprite=projectileSprite(sorcerer?'arcane':'arrow');if(sprite&&ranged){if(sorcerer)ctx.drawImage(sprite,Math.round(bullet.x)-24,Math.round(bullet.y)-24);else{ctx.save();ctx.translate(bullet.x,bullet.y);ctx.rotate(bullet.angle??Math.atan2(bullet.vy,bullet.vx));ctx.drawImage(sprite,-24,-24);ctx.restore();}continue;}
     if(sorcerer){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.fillStyle='#285ba0';ctx.fillRect(-8,-8,16,16);ctx.fillStyle='#78bfff';ctx.fillRect(-5,-5,10,10);ctx.fillStyle='#effaff';ctx.fillRect(-2,-3,4,6);ctx.restore();continue;}
     if(ranger){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.rotate(Math.atan2(bullet.vy,bullet.vx));ctx.fillStyle='#b58b55';ctx.fillRect(-19,-1,19,2);ctx.fillStyle='#f0dfbb';ctx.fillRect(-4,-2,6,4);ctx.fillStyle='#75895b';ctx.fillRect(-19,-3,5,6);ctx.restore();continue;}

@@ -10,7 +10,7 @@ const cookieName=deployed?'__Host-sg_session':'sg_session';
 const ttl=30*24*60*60;
 const hashPassword=promisify(scrypt);
 const globalSkills=['pickup','health','xp','heal'];const classSkills=['damage','haste','armor','reach','arc'];const rangerSkills=['arrowPower','drawSpeed','arrowReach'];const skills=[...globalSkills,...classSkills,...rangerSkills];
-const prices={arrowrain:250,whirlwind:250,aegis:350,rift:1000};
+const prices={void_arrow:1000,arrowrain:250,whirlwind:250,aegis:350,rift:1000};
 const usernamePattern=/^[a-z0-9_-]{3,18}$/;
 const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fields='id,username,gold,unlocked,threshold_cleared,best_score,best_seconds,best_kills,runs_finished,revision,mastery';
@@ -68,7 +68,21 @@ const remote={
   async logout(hash){await rest('DELETE','sg_sessions?token_hash=eq.'+hash);},
   async checkpoint(id,b){await rest('POST','rpc/sg_checkpoint',{p_account:id,p_run:b.runId,p_gold:b.gold,p_cleared:b.cleared,p_finished:b.finished,p_score:b.score,p_seconds:b.seconds,p_kills:b.kills});if(b.masteryXp)await rest('POST','rpc/sg_mastery_checkpoint',{p_account:id,p_run:b.runId,p_xp:b.masteryXp});return this.get(id);},
   async spend(id,skill){const purchased=await rest('POST','rpc/sg_mastery_spend',{p_account:id,p_skill:skill});return {purchased,account:await this.get(id)};},
-  async purchase(id,ability){const purchased=await rest('POST','rpc/sg_purchase',{p_account:id,p_ability:ability});return {purchased,account:await this.get(id)};}
+  async purchase(id,ability){
+    const purchased=await rest('POST','rpc/sg_purchase',{p_account:id,p_ability:ability});
+    if(purchased||ability!=='void_arrow')return {purchased,account:await this.get(id)};
+    // Compatibility with existing deployments prior to the Void Arrow RPC migration.
+    // The revision predicate makes debit and unlock one atomic compare-and-swap.
+    for(let attempt=0;attempt<3;attempt++){
+      const a=await this.get(id),price=prices[ability];
+      if(!a||a.unlocked.includes(ability)||a.gold<price)return {purchased:false,account:a};
+      const revision=Number(a.revision),gold=Number(a.gold);
+      if(!Number.isSafeInteger(revision)||!Number.isSafeInteger(gold))throw fail(503,'Account storage unavailable. Please try again later.');
+      const updated=await rest('PATCH','sg_accounts?id=eq.'+encodeURIComponent(id)+'&revision=eq.'+revision+'&gold=gte.'+price+'&select='+fields,{gold:gold-price,unlocked:[...a.unlocked,ability],revision:revision+1});
+      if(updated?.length)return {purchased:true,account:updated[0]};
+    }
+    throw fail(409,'Account changed during purchase. Please try again.');
+  }
 };
 
 // Local development is isolated from production and requires no external database.
