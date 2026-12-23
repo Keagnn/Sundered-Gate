@@ -8,15 +8,21 @@ export const trees={warrior:[
 {id:'pickup',name:'Attraction',description:'+5% pickup range per rank'},
 {id:'xp',name:'Wisdom',description:'+3% experience gained per rank'},
 {id:'heal',name:'Recovery',description:'+5 HP healed on level-up per rank'}
+,{id:'reach',name:'Sword Mastery',description:'+1 pixel sword reach per rank'},
+{id:'arc',name:'Sweeping Blade',description:'+1 degree attack arc per rank'}
 ]};
+export const globalSkills=['speed','pickup','health','xp','heal'];
+export const classSkills=['damage','haste','armor','reach','arc'];
+export const skillGroup=skill=>globalSkills.includes(skill)?globalSkills:classSkills;
 const key=id=>'sg-mastery-v1:'+id;
 export function mastery(id='warrior'){
  let p={};try{p=JSON.parse(localStorage.getItem(key(id))||'{}')||{};}catch{}
  if(progressBlocked())p={};else if(getAccount())p=id==='warrior'?cloudMastery():{};
  const ranks={};for(const s of trees[id]||[])ranks[s.id]=Math.max(0,Math.floor(Number(p.ranks?.[s.id])||0));
  const xp=Math.max(0,Math.floor(Number(p.xp)||0)),earned=Math.floor(xp/100);
- return {xp,ranks,earned,points:Math.max(0,earned-Object.values(ranks).reduce((a,b)=>a+b,0))};
+ const pointsFor=ids=>Math.max(0,earned-ids.reduce((a,id)=>a+ranks[id],0));
+ return {xp,ranks,earned,globalPoints:pointsFor(globalSkills),classPoints:pointsFor(classSkills)};
 }
 function save(id,p){try{localStorage.setItem(key(id),JSON.stringify(p));return true;}catch{return false;}}
 export function earnMastery(amount,id='warrior'){if(progressBlocked())return false;if(getAccount())return id==='warrior'&&earnCloudMastery(amount);const p=mastery(id);p.xp+=amount;return save(id,p);}
-export async function spendPoint(skill,id='warrior'){if(progressBlocked())return false;if(getAccount())return id==='warrior'&&await spendCloudMastery(skill);const p=mastery(id);if(!trees[id]?.some(s=>s.id===skill)||p.points<1||p.ranks[skill]>=1000)return false;p.ranks[skill]++;return save(id,p);}
+export async function spendPoint(skill,id='warrior'){if(progressBlocked())return false;if(getAccount())return id==='warrior'&&await spendCloudMastery(skill);const p=mastery(id);if(!trees[id]?.some(s=>s.id===skill)||(globalSkills.includes(skill)?p.globalPoints:p.classPoints)<1||p.ranks[skill]>=1000)return false;p.ranks[skill]++;return save(id,p);}
