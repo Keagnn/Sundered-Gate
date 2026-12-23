@@ -1,7 +1,7 @@
 // Shared pixel-art rig. Rasterized once per pose/direction, not per render.
 const TAU=Math.PI*2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const counts={idle:8,run:12,attack:12,skill:16,hurt:6,death:12};
+const counts={idle:8,run:12,attack:12,skill:16,smash:16,hurt:6,death:12};
 const cache=new Map();
 export function warriorView(angle){
  const d=Math.round(angle/(Math.PI/4));
@@ -9,6 +9,7 @@ export function warriorView(angle){
 }
 export function warriorPose(p,g){
  if(g.modeIsOver||p.hp<=0)return {name:'death',progress:1,angle:p.turn};
+ if(g.riftCast)return {name:'smash',progress:clamp(g.riftCast.t/.65,0,1),angle:g.riftCast.angle};
  if(g.skillState)return {name:'skill',progress:clamp(g.skillState.t/.53,0,1),angle:(g.skillState.angle??p.turn)+TAU*clamp(g.skillState.t/.53,0,1)};
  if(g.attackState)return {name:'attack',progress:clamp(g.attackState.t/g.attackState.duration,0,1),angle:g.attackState.angle};
  if(p.hurtTimer>0)return {name:'hurt',progress:1-clamp(p.hurtTimer/.28,0,1),angle:p.turn};
@@ -20,7 +21,7 @@ function sprite(dir,name,frame){
  const c=document.createElement('canvas');c.width=112;c.height=112;
  const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.translate(32,32);
  const t=frame/(counts[name]-(name==='idle'||name==='run'?0:1));
- const wave=Math.sin(t*TAU),run=name==='run',attack=name==='attack',skill=name==='skill';
+ const wave=Math.sin(t*TAU),run=name==='run',attack=name==='attack',skill=name==='skill',smash=name==='smash';
  const back=dir===5||dir===6||dir===7,side=dir===0||dir===4,diagonal=dir%2===1;
  const step=run?Math.round(wave*4):0;
  const bob=run?Math.round(Math.abs(wave)):name==='idle'?Math.round(Math.sin(t*TAU)*.6):0;
@@ -30,7 +31,7 @@ function sprite(dir,name,frame){
  function poly(points,col){x.fillStyle=col;x.beginPath();points.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();x.fill();}
  x.save();
  if(dir===3||dir===4||dir===5){x.translate(48,0);x.scale(-1,1);}
- x.translate(0,-bob);
+ x.translate(0,-bob+(smash?Math.round(5*Math.max(0,1-Math.abs(t-.5)*4)):0));
  if(name==='hurt')x.translate(Math.round(Math.sin(t*Math.PI)*2),0);
  if(name==='death'){x.translate(24,36);x.rotate(t*1.35);x.scale(1,1-t*.3);x.translate(-24,-36);}
  // Cloak, boots, armor and helmet share the same palette and dimensions in every view.
@@ -53,13 +54,13 @@ function sprite(dir,name,frame){
  if(back)cape();
  // Weapon and gauntlet share a single articulated grip. Rasterize the blade
  // by sampling pixel centers, keeping the same hard pixel edges as the armor.
- const swing=attack||skill;
+ const swing=attack||skill||smash;
  const progress=swing?(t<.18?-.95-.5*t/.18:t<.52?-1.45+2.85*(t-.18)/.34:1.4*(1-(t-.52)/.48)):0;
  const base=side?-.52:diagonal?(back?-.8:.42):back?-1.12:.9;
- const angle=base+progress;
+ const angle=smash?(t<.28?-Math.PI/2:t<.5?-Math.PI/2+Math.PI*(t-.28)/.22:Math.PI/2-(Math.PI/2-base)*Math.max(0,(t-.7)/.3)):base+progress;
  const shoulderX=side?26:diagonal?31:34,shoulderY=19;
- const handX=Math.round((side?27:diagonal?30:28)+Math.cos(angle)*(swing?9:5));
- const handY=Math.round((swing?24:27)+Math.sin(angle)*(swing?7:3))+(run?Math.round(step/3):0);
+ const handX=smash?Math.round(27+Math.cos(angle)*9):Math.round((side?27:diagonal?30:28)+Math.cos(angle)*(swing?9:5));
+ const handY=smash?Math.round(t<.28?9:t<.5?9+8*(t-.28)/.22:17+7*Math.max(0,(t-.7)/.3)):Math.round((swing?24:27)+Math.sin(angle)*(swing?7:3))+(run?Math.round(step/3):0);
  const offX=Math.round(handX-Math.cos(angle)*6);
  const offY=Math.round(handY-Math.sin(angle)*6);
  function sword(){
