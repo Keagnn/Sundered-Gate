@@ -831,8 +831,9 @@ function tickGame(dt) {
   const nextWave=Math.floor(g.time/60)+1;if(nextWave>g.wave)g.masteryPending+=25*(nextWave-g.wave);g.wave=nextWave;
   g.spawnTimer-=dt;
   // Start with breathing room, then steadily increase both spawn frequency and population.
-  const spawnCap=Math.min(175,12+(g.wave-1)*11);
-  const spawnInterval=Math.max(.22,2.8*Math.pow(.82,g.wave-1));
+  const earlyBoost=Math.max(0,5-g.wave);
+  const spawnCap=Math.min(175,12+(g.wave-1)*11+earlyBoost);
+  const spawnInterval=Math.max(.22,(2.8-.1125*earlyBoost)*Math.pow(.82,g.wave-1));
   if(g.spawnTimer<=0&&g.enemies.length<spawnCap){spawnEnemy();g.spawnTimer=spawnInterval*random(.85,1.15);}
   if(g.bossSpawned<3&&g.time>=[240,540,840][g.bossSpawned]&&!g.enemies.some(e=>e.boss&&e.hp>0)){g.bossSpawned++;spawnEnemy(true);}
   advanceEncounters(g,dt);
