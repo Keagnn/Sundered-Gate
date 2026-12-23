@@ -434,6 +434,20 @@ const bossSpecs=[
  {name:'THE GILDED INQUISITOR',hp:3500,speed:55,radius:95,damage:28,interval:4.4},
  {name:'THE GATEBREAKER',hp:6500,speed:65,radius:145,damage:35,interval:3.8}
 ];
+// Finite arena: 2400 world units across, centered on the starting point.
+const ARENA_HALF=1200;
+function boundActor(e){const limit=ARENA_HALF-(e.r||0);e.x=clamp(e.x,-limit,limit);e.y=clamp(e.y,-limit,limit);}
+function drawArenaBoundary(c,left,top,w,h){
+  const b=ARENA_HALF,right=left+w,bottom=top+h;
+  c.save();c.fillStyle='#100d13';
+  if(left< -b)c.fillRect(left,top,Math.min(w,-b-left),h);
+  if(right>b)c.fillRect(Math.max(left,b),top,Math.min(w,right-b),h);
+  if(top< -b)c.fillRect(left,top,w,Math.min(h,-b-top));
+  if(bottom>b)c.fillRect(left,Math.max(top,b),w,Math.min(h,bottom-b));
+  c.strokeStyle='#55342e';c.lineWidth=16;c.strokeRect(-b-8,-b-8,b*2+16,b*2+16);
+  c.strokeStyle='#b26b42';c.lineWidth=3;c.strokeRect(-b,-b,b*2,b*2);
+  c.restore();
+}
 function spawnEnemy(boss=false,forcedKind=null,origin=null){
  const g=game,p=g.player;let angle=random(0,Math.PI*2);
  const distance=Math.hypot(viewWidth,viewHeight)*.55+random(50,180);
@@ -445,6 +459,11 @@ function spawnEnemy(boss=false,forcedKind=null,origin=null){
    let best=Infinity;
    for(let i=0;i<12;i++){const cost=sectors[i]+.35*(sectors[(i+11)%12]+sectors[(i+1)%12])-(moving?2*Math.cos(i*step-heading):0)+Math.random()*2;if(cost<best){best=cost;angle=i*step+random(-.22,.22);}}
  }
+ // Reject directions that would place enemies outside the arena.
+ if(!origin){
+   const valid=a=>Math.abs(p.x+Math.cos(a)*distance)<=ARENA_HALF-40&&Math.abs(p.y+Math.sin(a)*distance)<=ARENA_HALF-40;
+   if(!valid(angle)){let found=false;for(let i=0;i<24;i++){const a=angle+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/12;if(valid(a)){angle=a;found=true;break;}}if(!found)angle=Math.atan2(-p.y,-p.x);}
+ }
  const pool=wavePools[Math.min(15,g.wave)-1],kind=boss?'boss':forcedKind||(g.wave>=7&&Math.random()<.09?'charger':g.wave>=3&&Math.random()<Math.min(.20,.10+(g.wave-3)*.01)?'bombardier':pool[Math.floor(Math.random()*pool.length)]);
  const elite=!boss&&!origin&&g.time>=g.nextEliteAt&&!g.enemies.some(e=>e.elite&&e.hp>0)&&Math.random()<.018;
  if(elite)g.nextEliteAt=g.time+90;
@@ -454,6 +473,7 @@ function spawnEnemy(boss=false,forcedKind=null,origin=null){
  r:boss?36:spec[2]*(elite?1.3:1),speed:boss?b.speed:spec[1]+Math.min(110,g.time*.05),kind,boss,elite,bossIndex:boss?g.bossSpawned:0,bossName:b?.name,
  rangedCooldown:random(2,3.8),windup:0,slamCooldown:boss?3:0,slamWindup:0,summonTimer:6,explodeTimer:0,
  hp,maxHp:hp,spin:random(0,Math.PI*2),flash:0,contact:0});
+ boundActor(g.enemies[g.enemies.length-1]);
 }
 function newParticle(x,y,color,n=5,size=3) {
   const cap=[120,240,400][renderQuality];n=Math.max(1,Math.round(n*[.4,.7,1][renderQuality]));
@@ -625,7 +645,7 @@ function damageNumber(e,amount,critical=false){
 function killEnemy(enemy) {
   if(enemy.dead)return;enemy.dead=true;enemy.hp=0;game.kills++;game.masteryPending+=enemy.boss?100:enemy.elite?5:1;
   playEnemyDeath(enemy);
-  if(enemy.boss){game.bossKills++;if(enemy.bossIndex===3&&!game.portal){const p=game.player;game.portal={x:enemy.x,y:enemy.y};if(Math.hypot(enemy.x-p.x,enemy.y-p.y)<100){game.portal.x=p.x+Math.cos(p.turn)*130;game.portal.y=p.y+Math.sin(p.turn)*130;}if(!developerMode)markThresholdCleared();}}
+  if(enemy.boss){game.bossKills++;if(enemy.bossIndex===3&&!game.portal){const p=game.player;game.portal={x:enemy.x,y:enemy.y};if(Math.hypot(enemy.x-p.x,enemy.y-p.y)<100){game.portal.x=p.x+Math.cos(p.turn)*130;game.portal.y=p.y+Math.sin(p.turn)*130;}game.portal.x=clamp(game.portal.x,-ARENA_HALF+40,ARENA_HALF-40);game.portal.y=clamp(game.portal.y,-ARENA_HALF+40,ARENA_HALF-40);if(!developerMode)markThresholdCleared();}}
   if(enemy.elite){game.chests.push({x:enemy.x,y:enemy.y,r:12,type:'chest',bob:0});newParticle(enemy.x,enemy.y,'#ffd34f',18,5);}
   dropLoot(enemy);newParticle(enemy.x,enemy.y,enemy.boss?'#c44c30':'#bc9c74',enemy.boss?25:9,enemy.boss?6:4);
   game.screenShake=Math.max(game.screenShake,enemy.boss?10:2);
@@ -736,7 +756,7 @@ function advanceEncounters(g,dt){
         const angle=offset+i/count*Math.PI*2;
         spawnEnemy(false,'infernal',{x:p.x,y:p.y});
         const e=g.enemies[g.enemies.length-1];
-        e.x=p.x+Math.cos(angle)*radius;e.y=p.y+Math.sin(angle)*radius;
+        e.x=p.x+Math.cos(angle)*radius;e.y=p.y+Math.sin(angle)*radius;boundActor(e);
         e.r=19;e.speed=Math.min(150,95+g.wave*2);e.hp=Math.round(e.hp*1.5);e.maxHp=e.hp;
       }
       g.encounter={kind:'ring',remaining:10,ice:{x:p.x,y:p.y,r:195}};
@@ -913,6 +933,7 @@ function tickGame(dt) {
     if(d<limit){p.x=o.x+(d>0?dx/d:1)*limit;p.y=o.y+(d>0?dy/d:0)*limit;}
   }
   if(!Number.isFinite(p.x)||!Number.isFinite(p.y)){p.x=oldX;p.y=oldY;}
+  boundActor(p);
   p.moveVX=dt>0?(p.x-oldX)/dt:0;p.moveVY=dt>0?(p.y-oldY)/dt:0;
   const travelled=Math.hypot(p.x-oldX,p.y-oldY);p.moving=travelled>.001;p.gaitPhase=(p.gaitPhase+travelled/96)%1;
   const inLava=terrain.some(o=>o.lava&&Math.hypot(p.x-o.x,p.y-o.y)<o.r*.88);
@@ -963,7 +984,7 @@ function tickGame(dt) {
           if(!e.chargeHit&&Math.hypot(p.x-e.x-ux*along,p.y-e.y-uy*along)<p.r+e.r){
             e.chargeHit=true;if(p.invulnerable<=0){damagePlayer(g,e.elite?65:45);p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=12;}
           }
-          e.x+=ux*step;e.y+=uy*step;e.chargeRemaining-=step;e.moveVX=ux*step/Math.max(dt,.001);e.moveVY=uy*step/Math.max(dt,.001);e.moving=true;
+          e.x+=ux*step;e.y+=uy*step;boundActor(e);e.chargeRemaining-=step;e.moveVX=ux*step/Math.max(dt,.001);e.moveVY=uy*step/Math.max(dt,.001);e.moving=true;
           if(e.chargeRemaining<=0){e.chargePhase='recover';e.chargeRecovery=.7;}
         }else{e.chargeRecovery-=dt;if(e.chargeRecovery<=0){e.chargePhase=null;e.chargeCooldown=random(3.5,5);}}
         e.animClock=(e.animClock||0)+dt*(e.moving?18:3);e.flash=Math.max(0,e.flash-dt);continue;
@@ -1020,6 +1041,7 @@ function tickGame(dt) {
         e.x=o.x+Math.cos(next)*limit;e.y=o.y+Math.sin(next)*limit;
       }
     }
+    boundActor(e);
     e.moveVX=dt>0?(e.x-prevX)/dt:0;e.moveVY=dt>0?(e.y-prevY)/dt:0;
     e.moving=Math.hypot(e.moveVX,e.moveVY)>3;
     e.animClock=(e.animClock||0)+dt*(e.moving?(e.boss?6:10):3);
@@ -1091,6 +1113,7 @@ function tickGame(dt) {
       }
     }
   }
+  for(const e of agents)boundActor(e);
   advanceWhirlwind(dt);
   advanceRift(g,dt);
   if(ranger){
@@ -1231,6 +1254,7 @@ function renderMiniMap(timestamp){
     c.fillStyle=o.lava?'#a34b32':'#68514b';c.fillRect(x-r,y-r,r*2,r*2);
     if(o.lava){c.fillStyle='#d17b43';c.fillRect(x-r+2,y-1,r*2-4,2);}
   }
+  c.strokeStyle='#e2a16b';c.lineWidth=2;c.strokeRect(half+(-ARENA_HALF-p.x)*scale,half+(-ARENA_HALF-p.y)*scale,ARENA_HALF*2*scale,ARENA_HALF*2*scale);c.lineWidth=1;
   c.strokeStyle='#80523f';c.strokeRect(half-viewWidth*scale/2,half-viewHeight*scale/2,viewWidth*scale,viewHeight*scale);
   for(const d of game.drops){if(d.collected)continue;const [x,y]=point(d);if(x<0||x>=size||y<0||y>=size)continue;c.fillStyle=d.type==='gold'?'#d6ac4d':'#769a91';c.fillRect(x,y,d.type==='gold'?2:1,d.type==='gold'?2:1);}
   for(const chest of game.chests){const [x,y]=point(chest);if(x<0||x>=size||y<0||y>=size)continue;c.fillStyle='#ffce51';c.fillRect(x-2,y-2,5,5);c.strokeStyle='#a83d31';c.strokeRect(x-2,y-2,5,5);}
@@ -1276,6 +1300,7 @@ function renderGame(timestamp){
   if(shake>0)ctx.translate(random(-shake,shake),random(-shake,shake));
   ctx.translate(cx-player.x,cy-player.y);
   const minX=player.x-w/2-60,maxX=player.x+w/2+60,minY=player.y-h/2-60,maxY=player.y+h/2+60;
+  drawArenaBoundary(ctx,player.x-w/2-16,player.y-h/2-16,w+32,h+32);
   const ice=game.encounter?.ice;
   if(ice&&ice.x+ice.r>=minX&&ice.x-ice.r<=maxX&&ice.y+ice.r>=minY&&ice.y-ice.r<=maxY){
     ctx.save();ctx.translate(ice.x,ice.y);
