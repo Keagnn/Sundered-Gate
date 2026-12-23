@@ -19,4 +19,4 @@ export function mastery(id='warrior'){
 }
 function save(id,p){try{localStorage.setItem(key(id),JSON.stringify(p));return true;}catch{return false;}}
 export function earnMastery(amount,id='warrior'){if(progressBlocked())return false;if(getAccount())return id==='warrior'&&earnCloudMastery(amount);const p=mastery(id);p.xp+=amount;return save(id,p);}
-export async function spendPoint(skill,id='warrior'){if(progressBlocked())return false;if(getAccount())return id==='warrior'&&await spendCloudMastery(skill);const p=mastery(id);if(!trees[id]?.some(s=>s.id===skill)||p.points<1)return false;p.ranks[skill]++;return save(id,p);}
+export async function spendPoint(skill,id='warrior'){if(progressBlocked())return false;if(getAccount())return id==='warrior'&&await spendCloudMastery(skill);const p=mastery(id);if(!trees[id]?.some(s=>s.id===skill)||p.points<1||p.ranks[skill]>=1000)return false;p.ranks[skill]++;return save(id,p);}
