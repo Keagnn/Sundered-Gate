@@ -12,7 +12,7 @@ const ttl=30*24*60*60;
 const hashPassword=promisify(scrypt);
 const globalSkills=['pickup','health','xp','heal'];const classSkills=['damage','haste','armor','reach','arc'];const rangerSkills=['arrowPower','drawSpeed','arrowReach'];const skills=[...globalSkills,...classSkills,...rangerSkills];
 const prices={void_arrow:1000,arrowrain:250,whirlwind:250,aegis:350,rift:1000,...Object.fromEntries(purchasableSkins.map(s=>[s.id,s.cost]))};
-const compatibilityPurchases=new Set(['void_arrow',...purchasableSkins.map(s=>s.id)]);
+const skinPurchases=new Set(purchasableSkins.map(s=>s.id));
 const usernamePattern=/^[a-z0-9_-]{3,18}$/;
 const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fields='id,username,gold,unlocked,threshold_cleared,best_score,best_seconds,best_kills,runs_finished,revision,mastery';
@@ -71,8 +71,11 @@ const remote={
   async checkpoint(id,b){await rest('POST','rpc/sg_checkpoint',{p_account:id,p_run:b.runId,p_gold:b.gold,p_cleared:b.cleared,p_finished:b.finished,p_score:b.score,p_seconds:b.seconds,p_kills:b.kills});if(b.masteryXp)await rest('POST','rpc/sg_mastery_checkpoint',{p_account:id,p_run:b.runId,p_xp:b.masteryXp});return this.get(id);},
   async spend(id,skill){const purchased=await rest('POST','rpc/sg_mastery_spend',{p_account:id,p_skill:skill});return {purchased,account:await this.get(id)};},
   async purchase(id,ability){
-    const purchased=await rest('POST','rpc/sg_purchase',{p_account:id,p_ability:ability});
-    if(purchased||!compatibilityPurchases.has(ability))return {purchased,account:await this.get(id)};
+    if(!skinPurchases.has(ability)){
+      const purchased=await rest('POST','rpc/sg_purchase',{p_account:id,p_ability:ability});
+      if(purchased||ability!=='void_arrow')return {purchased,account:await this.get(id)};
+    }
+    // Skin purchases use the current server catalog price even if an older RPC is deployed.
     // Compatibility with existing deployments prior to new unlock RPC migrations.
     // The revision predicate makes debit and unlock one atomic compare-and-swap.
     for(let attempt=0;attempt<3;attempt++){
