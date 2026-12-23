@@ -195,7 +195,7 @@ body .stage:before{background:#17151e}
    </div>
    <div class="detail-section" id="abilityShop"><span class="section-name">Awaken Powers · <span id="goldBalance" style="color:#ffd34f">0 GOLD</span></span>
     <p style="font:12px/1.4 monospace;color:#d7a980">Purchased powers can appear in future level-ups.</p>
-    <div id="abilityOffers" style="display:grid;gap:8px"></div><small id="shopMessage" role="status"></small>
+    <div id="abilityPreview" hidden style="border:2px solid #80523f;background:#21151e;padding:8px;margin-bottom:8px"><strong id="abilityPreviewName" style="font: bold 12px monospace;color:#edc28b"></strong><canvas id="abilityDemo" width="320" height="200" role="img" aria-label="Animated ability demonstration" style="display:block;width:100%;height:auto;image-rendering:pixelated;margin-top:6px"></canvas><small style="color:#d7a980">Preview only · no gold spent</small></div><div id="abilityOffers" style="display:grid;gap:8px"></div><small id="shopMessage" role="status"></small>
    </div>
    <div class="details-foot" id="confirmArea"><a href="/maps.html?class=warrior" id="confirmClass" class="tome-action">Confirm Warrior ✦</a></div>
   </section>
@@ -243,7 +243,41 @@ document.getElementById('confirmClass').addEventListener('click',saveSelection);
 <script type="module">
 import { drawWarrior } from './warrior-animation.js';
 import { abilities,readProgress,buyAbility,initProgress,attachSaveStatus,progressBlocked } from './progression.js';
-let purchasing=false,shopReady=false;
+let purchasing=false,shopReady=false,previewId=null,previewStart=0;
+function drawAegis(ctx,g){
+  const a=g.aegis;if(!a||a.remaining<=0)return;
+  const p=g.player,fade=Math.min(1,a.remaining/.65),strength=a.hp>0?.45+.55*a.hp/a.capacity:.25;
+  ctx.save();ctx.translate(p.x,p.y-17);
+  ctx.globalAlpha=fade*strength*.75;
+  ctx.fillStyle='#3699e522';ctx.strokeStyle=a.flash>0?'#d9faff':'#70caff';ctx.lineWidth=3;
+  ctx.beginPath();
+  for(let i=0;i<=24;i++){const t=i*Math.PI/12,x=Math.round(Math.cos(t)*34/2)*2,y=Math.round(Math.sin(t)*40/2)*2;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
+  ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.strokeStyle='#bceaff88';ctx.lineWidth=1;ctx.beginPath();ctx.arc(0,0,30,Math.PI*1.05,Math.PI*1.65);ctx.stroke();
+  ctx.restore();
+}
+function drawRifts(ctx,g){
+  for(const w of g.riftWaves){
+    const reach=w.length*Math.min(1,w.t/.48),fade=Math.min(1,(1.35-w.t)/.55);
+    ctx.save();ctx.translate(w.x,w.y);ctx.rotate(w.angle);ctx.globalAlpha=fade;
+    const step=12;
+    for(let x=0;x<reach;x+=step){
+      const i=Math.floor(x/step),j=Math.sin(i*2.31)*w.width*.23,half=w.width*(.72+.28*Math.sin(i*1.7)**2);
+      const dx=Math.min(step,reach-x);
+      ctx.fillStyle='#e64a181f';ctx.fillRect(x,j-half-12,dx,half*2+24);
+      ctx.fillStyle='#75271988';ctx.fillRect(x,j-half,dx,half*2);
+      ctx.fillStyle='#29171c';ctx.fillRect(x,j-half*.72,dx,half*1.44);
+      ctx.fillStyle='#e94a20';ctx.fillRect(x,j-half*.48,dx,half*.96);
+      ctx.fillStyle='#ff9d32';ctx.fillRect(x,j-half*.22,dx,half*.44);
+      ctx.fillStyle='#fff0a0';ctx.fillRect(x,j-2,dx,4);
+      ctx.fillStyle='#ffb648';ctx.fillRect(x+2,j+(i%2?1:-1)*half*.8,3,3);
+    }
+    ctx.globalAlpha=fade*.7;ctx.shadowColor='#ff6b18';ctx.shadowBlur=18;
+    ctx.fillStyle='#ffcf69';ctx.fillRect(Math.max(0,reach-8),-w.width*.35,8,w.width*.7);
+    ctx.restore();
+  }
+}
+
 attachSaveStatus("accountSaveLabel");
 function renderShop(){
  const p=readProgress(),target=document.getElementById('abilityOffers');
@@ -260,7 +294,7 @@ function renderShop(){
    if(purchasing)return;purchasing=true;renderShop();const message=document.getElementById('shopMessage');message.textContent='Purchasing…';
    try{message.textContent=await buyAbility(a.id)?a.name+' awakened!':'Unable to purchase. Check your gold balance.';}catch(e){message.textContent=e.message;}finally{purchasing=false;renderShop();}
   });
-  row.append(name,desc,btn);target.append(row);
+  const preview=document.createElement('button');preview.type='button';preview.className='tome-action';preview.style.cssText='padding:6px;font-size:12px;min-height:0';preview.textContent='▶ PREVIEW ABILITY';preview.setAttribute('aria-pressed',String(previewId===a.id));preview.addEventListener('click',()=>{previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreview').hidden=false;document.getElementById('abilityPreviewName').textContent=a.name.toUpperCase();for(const b of target.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===preview));});row.addEventListener('click',e=>{if(!e.target.closest('button'))preview.click();});row.append(name,desc,preview,btn);target.append(row);
  }
 }
 renderShop();initProgress().then(()=>{shopReady=true;renderShop();if(progressBlocked())document.getElementById('shopMessage').textContent='Sign in again to restore your account.';});
@@ -279,7 +313,23 @@ function paint(canvas,now){
  drawWarrior(ctx,player,game,null,now/1000);
 }
 paint(tile,0);
+function paintAbility(now){
+ const panel=document.getElementById('abilityPreview');
+ if(!previewId||panel.hidden||document.getElementById('abilityShop').hidden||document.hidden)return;
+ const c=document.getElementById('abilityDemo'),ctx=c.getContext('2d');
+ const t=((now-previewStart)/1000)%3;
+ ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#262332';ctx.fillRect(0,0,c.width,c.height);
+ ctx.strokeStyle='#3a3143';for(let x=0;x<c.width;x+=24){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,c.height);ctx.stroke();}for(let y=0;y<c.height;y+=24){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(c.width,y);ctx.stroke();}
+ const rift=previewId==='rift',p={...player,x:0,y:0,turn:rift?0:Math.PI/2,animationClock:now/500};
+ const g={player:p,riftWaves:[]};
+ ctx.setTransform(.76,0,0,.76,rift?55:160,112);
+ if(previewId==='whirlwind'&&t>=.4&&t<.93){g.skillState={t:t-.4,angle:p.turn};g.whirlwind={radius:115};}
+ if(rift){if(t>=.4&&t<1.05)g.riftCast={t:t-.4,angle:0};if(t>=.72&&t<2.07)g.riftWaves=[{x:0,y:0,angle:0,length:260,width:36,t:t-.72}];drawRifts(ctx,g);}
+ drawWarrior(ctx,p,g,null,now/1000);
+ if(previewId==='aegis'&&t>=.4&&t<2.4){g.aegis={remaining:2.4-t,hp:35,capacity:35,flash:0};drawAegis(ctx,g);}
+}
 function animate(now){
+ paintAbility(now);
  if(!figure.classList.contains('hidden'))paint(figure,now);
  requestAnimationFrame(animate);
 }
