@@ -94,16 +94,36 @@ const warriorImage = new Image();
 warriorImage.src = '/warrior-views.webp';
 warriorImage.onerror = () => { warriorImage.onerror=null; warriorImage.src='/warrior-prototype.svg'; };
 
-const upgrades = [
-  { id:'haste', symbol:'⚡', name:'QUICK STRIKES', detail:'Attack 18% faster.', apply:g=>g.attackCooldown *= .82 },
-  { id:'damage', symbol:'✸', name:'SHARPENED STEEL', detail:'Sword slashes deal +35% damage.', apply:g=>g.damage *= 1.35 },
-  { id:'multi', symbol:'✧', name:'WIDE CLEAVE', detail:'Widen sword attack arcs by 15°.', apply:g=>g.cleaveAngle=Math.min(Math.PI*1.8,g.cleaveAngle+Math.PI/12) },
-  { id:'speed', symbol:'➤', name:'SWIFT STEP', detail:'Move 18% faster.', apply:g=>g.player.speed *= 1.18 },
-  { id:'range', symbol:'◎', name:'GRAVITY WELL', detail:'Collect energy from farther away.', apply:g=>g.pickupRange += 38 },
-  { id:'armor', symbol:'❖', name:'VITAL CORE', detail:'+25 max health and heal 35.', apply:g=>{g.player.maxHp+=25;g.player.hp=Math.min(g.player.maxHp,g.player.hp+35);} },
-  { id:'pierce', symbol:'⇢', name:'EXTENDED BLADE', detail:'Increase slash reach by 12.', apply:g=>g.meleeRange=Math.min(170,g.meleeRange+12) },
-  { id:'heal', symbol:'✚', name:'SECOND WIND', detail:'Restore 50 health.', apply:g=>g.player.hp=Math.min(g.player.maxHp,g.player.hp+50) }
+const rarities=[
+  {name:'Common',weight:50,mult:1},
+  {name:'Uncommon',weight:28,mult:1.4},
+  {name:'Rare',weight:15,mult:2},
+  {name:'Epic',weight:6,mult:3},
+  {name:'Legendary',weight:1,mult:4.5}
 ];
+const upgrades=[
+  {id:'haste',symbol:'⚡',name:'QUICK STRIKES',detail:m=>`Attack ${Math.round(18*m)}% more frequently.`,apply:(g,m)=>g.attackCooldown/=1+.18*m},
+  {id:'damage',symbol:'✸',name:'SHARPENED STEEL',detail:m=>`Sword damage +${Math.round(35*m)}%.`,apply:(g,m)=>g.damage*=1+.35*m},
+  {id:'multi',symbol:'✧',name:'WIDE CLEAVE',detail:(m,g)=>`Attack arc +${Math.round(Math.min(15*m,Math.max(0,324-g.cleaveAngle*180/Math.PI)))}°.`,apply:(g,m)=>g.cleaveAngle=Math.min(Math.PI*1.8,g.cleaveAngle+Math.PI/12*m),eligible:g=>g.cleaveAngle<Math.PI*1.8-.001},
+  {id:'speed',symbol:'➤',name:'SWIFT STEP',detail:m=>`Move ${Math.round(18*m)}% faster.`,apply:(g,m)=>g.player.speed*=1+.18*m},
+  {id:'range',symbol:'◎',name:'GRAVITY WELL',detail:m=>`Pickup range +${Math.round(38*m)}.`,apply:(g,m)=>g.pickupRange+=Math.round(38*m)},
+  {id:'armor',symbol:'❖',name:'VITAL CORE',detail:m=>`+${Math.round(25*m)} max health; heal ${Math.round(35*m)}.`,apply:(g,m)=>{g.player.maxHp+=Math.round(25*m);g.player.hp=Math.min(g.player.maxHp,g.player.hp+Math.round(35*m));}},
+  {id:'pierce',symbol:'⇢',name:'EXTENDED BLADE',detail:(m,g)=>`Slash reach +${Math.min(170-g.meleeRange,Math.round(12*m))}.`,apply:(g,m)=>g.meleeRange=Math.min(170,g.meleeRange+Math.round(12*m)),eligible:g=>g.meleeRange<170},
+  {id:'heal',symbol:'✚',name:'SECOND WIND',detail:(m,g)=>`Restore up to ${Math.round(50*m)} health.`,apply:(g,m)=>g.player.hp=Math.min(g.player.maxHp,g.player.hp+Math.round(50*m)),eligible:g=>g.player.hp<g.player.maxHp}
+];
+function rollRarity(){
+  let roll=Math.random()*100;
+  for(const rarity of rarities){roll-=rarity.weight;if(roll<0)return rarity;}
+  return rarities[0];
+}
+function rollUpgrades(g){
+  const pool=upgrades.filter(u=>!u.eligible||u.eligible(g)),choices=[];
+  while(pool.length&&choices.length<3){
+    const upgrade=pool.splice(Math.floor(Math.random()*pool.length),1)[0];
+    choices.push({upgrade,rarity:rollRarity()});
+  }
+  return choices;
+}
 
 function resetGame() {
   game = {
@@ -450,15 +470,17 @@ function tickGame(dt) {
 }
 function triggerUpgrade(){
   mode='upgrade';$('upgradeLevel').textContent=game.level;
-  const options=[...upgrades].sort(()=>Math.random()-.5).slice(0,3);
+  const options=rollUpgrades(game);
   const target=$('upgradeOptions');target.replaceChildren();
-  for(const upgrade of options){
-    const button=document.createElement('button');button.className='upgrade-card';button.type='button';
+  for(const {upgrade,rarity} of options){
+    const button=document.createElement('button');button.className='upgrade-card rarity-'+rarity.name.toLowerCase();button.type='button';
+    const tier=document.createElement('span');tier.className='upgrade-rarity';tier.textContent=rarity.name;
     const symbol=document.createElement('span');symbol.className='upgrade-symbol';symbol.textContent=upgrade.symbol;
     const title=document.createElement('strong');title.textContent=upgrade.name;
-    const detail=document.createElement('small');detail.textContent=upgrade.detail;
-    button.append(symbol,title,detail);
-    button.addEventListener('click',()=>{upgrade.apply(game);mode='playing';showOnlyOverlay(null);updateHud();lastFrame=performance.now();});
+    const detail=document.createElement('small');detail.textContent=upgrade.detail(rarity.mult,game);
+    button.append(tier,symbol,title,detail);
+    if(rarity.mult>=2){for(let i=0;i<6;i++){const spark=document.createElement('i');spark.className='rarity-spark';spark.setAttribute('aria-hidden','true');spark.style.setProperty('--sx', (8+i*16)+'%');spark.style.setProperty('--delay',(-i*.37)+'s');button.append(spark);}}
+    button.addEventListener('click',()=>{upgrade.apply(game,rarity.mult);mode='playing';showOnlyOverlay(null);updateHud();lastFrame=performance.now();});
     target.append(button);
   }
   showOnlyOverlay('upgradeOverlay');
