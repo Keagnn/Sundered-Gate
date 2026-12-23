@@ -414,7 +414,7 @@ function resetGame() {
     fireTimer:.27, spawnTimer:.8, wave:1,bossSpawned:0,completed:false,portal:null, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
-  game.meleeRange=Math.min(170,game.meleeRange+ranks.reach);game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle+ranks.arc*Math.PI/180);game.passives=ranks;game.masteryPending=0;game.basicAttackDamage*=1+.03*ranks.damage;game.attackCooldown/=1+.02*ranks.haste;game.player.maxHp+=ranks.health;game.player.hp=game.player.maxHp;game.pickupRange*=1+.02*ranks.pickup;
+  game.meleeRange=Math.min(170,game.meleeRange+ranks.reach);game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle+ranks.arc*Math.PI/180);game.passives=ranks;game.masteryPending=0;game.masteryRemainder=0;game.basicAttackDamage*=1+.03*ranks.damage;game.attackCooldown/=1+.02*ranks.haste;game.player.maxHp+=ranks.health;game.player.hp=game.player.maxHp;game.pickupRange*=1+.02*ranks.pickup;
   if(ranger){game.unlockedAbilities=game.unlockedAbilities.filter(id=>id==='arrowrain'||id==='void_arrow'||id==='energy_burst');game.rainZones=[];game.player.speed=225;game.player.maxHp=110+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=38*(1+.03*(ranks.arrowPower||0));game.attackCooldown=1.05/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(750,340+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
   if(sorcerer){game.unlockedAbilities=game.unlockedAbilities.filter(id=>id==='energy_burst'||id==='firebolt');game.unlockedAbilities.push('arcane_beam');game.player.speed=205;game.player.maxHp=100+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=44;game.attackCooldown=1.15;game.meleeRange=320;game.arrowCount=1;game.arrowPierce=1;game.blastRadius=48;game.passives.armor=0;}
   if(game.player.weaponId==='ranger_void_bow'){game.basicAttackDamage*=1.65;game.attackCooldown*=.95;game.meleeRange=Math.min(750,game.meleeRange*1.15);game.unlockedAbilities=[...new Set([...game.unlockedAbilities,'void_arrow'])];}
@@ -1216,6 +1216,13 @@ function drawMagma(ctx,g){
     }
   }
 }
+// Reduce new mastery XP by 15%, carrying fractional credit between batches.
+function awardRunMastery(g,amount){
+  if(developerMode)return;
+  const total=amount*85+g.masteryRemainder;
+  const xp=Math.floor(total/100);g.masteryRemainder=total%100;
+  if(xp>0)earnMastery(xp,classId);
+}
 function tickGame(dt) {
   const g=game,p=g.player;
   g.time+=dt;
@@ -1521,9 +1528,9 @@ function tickGame(dt) {
   let alive=0;for(const particle of g.particles){particle.x+=particle.vx*dt;particle.y+=particle.vy*dt;particle.life-=dt;particle.vx*=.97;particle.vy*=.97;if(particle.life>0)g.particles[alive++]=particle;}g.particles.length=alive;
   for(const f of g.floaters){f.y-=dt*27;f.life-=dt;}
   g.floaters=g.floaters.filter(f=>f.life>0);
-  if(g.masteryPending){if(!developerMode)earnMastery(g.masteryPending,classId);g.masteryPending=0;}
+  if(g.masteryPending){awardRunMastery(g,g.masteryPending);g.masteryPending=0;}
   if(p.hp<=0){updateHud();endRun();return;}
-  if(g.portal&&Math.hypot(p.x-g.portal.x,p.y-g.portal.y)<32){g.completed=true;if(!developerMode)earnMastery(250,classId);updateHud();endRun();return;}
+  if(g.portal&&Math.hypot(p.x-g.portal.x,p.y-g.portal.y)<32){g.completed=true;awardRunMastery(g,250);updateHud();endRun();return;}
   if(g.xp>=g.xpRequired){g.xp-=g.xpRequired;g.level++;g.xpRequired=Math.ceil(8+g.level*5.5);const restored=Math.min(50+.5*g.passives.heal,p.maxHp-p.hp);p.hp+=restored;newParticle(p.x,p.y,'#b7d4a2',8,3);const healingLabel=$('upgradeHealing');if(healingLabel)healingLabel.textContent=restored>0?`+${restored} HP restored`:'Health already full';updateHud();playLevelUp();triggerUpgrade();}
   else if(g.pendingChestUpgrades>0){g.pendingChestUpgrades--;playLevelUp();triggerUpgrade('chest');}
   g.lastUiRefresh+=dt;
