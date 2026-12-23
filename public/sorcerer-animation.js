@@ -19,23 +19,33 @@ function frameFor(dir,name,frame){
  const rect=(x,y,w,h,c)=>out.push([Math.round(x),Math.round(y-bob),w,h,c]);
  const line=(x,y,xx,yy,c,w=1)=>{const n=Math.max(1,Math.ceil(Math.hypot(xx-x,yy-y)));for(let i=0;i<=n;i++)rect(x+(xx-x)*i/n-w/2,y+(yy-y)*i/n-w/2,w,w,c);};
  const block=(x,y,w,h,c)=>{rect(x,y,w,h,ink);rect(x+1,y+1,w-2,h-2,c);};
- // A floor-length robe conceals the legs; only small boot tips emerge on forward steps.
+ // Distinct trousers and boots under a blue tunic; the rear cape fully covers them.
  const hemSway=run?Math.round(Math.sin(t*TAU)):0;
- if(!back){
+ const rear=dy<-.3;
+ if(!rear){
    for(const k of [-1,1]){
      const phase=(t+(k===1?.5:0))%1;
      const stride=run?Math.sin(phase*TAU):0;
-     const x=24+k*4+dx*stride*2,y=39+Math.max(0,dy*stride)*2;
-     rect(x-3,y-2,6,3,ink);rect(x-2,y-1,4,1,leather);
+     const x=24+k*4+dx*stride*2,y=39+dy*stride*2;
+     line(24+k*4,29,x,y-2,ink,7);
+     line(24+k*4,29,x,y-2,'#35333e',5);
+     line(24+k*4-1,30,x-1,y-3,'#666171',1);
+     rect(x-3,y-2,7,4,ink);rect(x-2,y-1,5,2,'#79604a');
    }
  }
  block(15,15,18,16,green);rect(18,17,12,3,light);rect(17,26,14,3,leather);rect(23,26,3,3,gold);
- // The robe covers the upper legs in every view, with a swaying hem.
- const robeX=14,robeW=20;
- block(robeX,29,robeW,6,dark);
- block(robeX-2+hemSway,34,robeW+4,back?7:5,dark);
- rect(robeX+1+hemSway,32,3,5,green);rect(robeX+robeW-4+hemSway,33,3,5,green);
- if(back){rect(15,15,18,15,dark);rect(17,16,14,2,light);rect(23,18,2,12,green);}
+ if(rear){
+   // Opaque cape from shoulders to ground, no exposed rear leg geometry.
+   rect(14,15,20,17,ink);rect(16,16,16,16,dark);
+   rect(13,29,22,7,ink);rect(15,29,18,7,green);
+   rect(12+hemSway,35,24,7,ink);rect(14+hemSway,35,20,5,dark);
+   rect(17,17,3,18,light);rect(22,18,3,20,green);rect(29,17,2,18,'#293b61');
+   rect(15+hemSway,39,18,1,gold);
+ }else{
+   // Shorter front tunic exposes charcoal trousers, not blue cape-colored legs.
+   block(14,29,20,5,dark);rect(16,30,3,3,green);rect(29,30,3,3,green);
+   rect(16,33,16,1,gold);
+ }
  // Staff and articulated casting arm; rear-facing weapon is layered behind the robe.
  const cast=attack?Math.sin(Math.PI*Math.min(1,t)):0;
  // Hold the staff beside the silhouette, not on the hat/face centerline.
