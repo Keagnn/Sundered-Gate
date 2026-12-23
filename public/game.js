@@ -244,7 +244,7 @@ function resetGame() {
     unlockedAbilities:readProgress().unlocked,gold:readProgress().gold,runGold:0,
     terrainSeed:Math.floor(Math.random()*100000), lavaExposure:0, magmaBursts:[], time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
     player:{outfit:equippedCosmetic(classId==='ranger'?'ranger':'warrior'),x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0},
-    enemies:[], bullets:[], hostileShots:[], drops:[], chests:[], pendingChestUpgrades:0, nextEliteAt:20, particles:[], floaters:[],
+    enemies:[], bullets:[], projectilePool:[], projectilePeak:0, projectileBlocked:0, projectileFired:0, hostileShots:[], drops:[], chests:[], pendingChestUpgrades:0, nextEliteAt:20, particles:[], floaters:[],
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
     attackCooldown:.65, damage:55, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,
@@ -592,12 +592,23 @@ function advanceVoid(g,dt){
  }
  g.voidHoles=g.voidHoles.filter(h=>h.t<h.duration);
 }
+// Capacity follows the maximum number of arrows that can remain in flight.
+function projectileCapacity(g){
+  return Math.min(512,Math.max(256,Math.ceil((g.meleeRange/ARROW_SPEED/Math.max(.18,g.attackCooldown)+2)*g.arrowCount*2)));
+}
+function acquireProjectile(g){
+  const b=g.projectilePool.pop()||{hit:new Set()};
+  b.hit.clear();b.voidOpened=false;return b;
+}
+function recycleProjectile(g,b){
+  b.hit.clear();if(g.projectilePool.length<512)g.projectilePool.push(b);
+}
 function advanceWarriorCombat(dt){
   const g=game;
   if(!g.attackState)return;
   const c=g.attackState;c.t+=dt;
   if(ranged&&!c.resolved){const p=g.player;if(!c.target||c.target.hp<=0||Math.hypot(c.target.x-p.x,c.target.y-p.y)>g.meleeRange){let best=g.meleeRange**2;c.target=null;for(const e of g.enemies){const d=d2(p.x,p.y,e.x,e.y);if(e.hp>0&&d<best){best=d;c.target=e;}}}if(!c.target){g.attackState=null;return;}c.angle=rangerAim(p,c.target);}
-  if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;if(ranged){if(ranger&&g.bullets.length<120)playBowAttack();for(let i=0;i<g.arrowCount&&g.bullets.length<120;i++){const a=c.angle+(i-(g.arrowCount-1)/2)*.13;const voidShot=Boolean(ranger&&g.voidArrow&&g.voidArrow.timer<=0&&i===Math.floor(g.arrowCount/2));if(voidShot)g.voidArrow.timer=g.voidArrow.interval;g.bullets.push({x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,angle:a,voidShot,r:sorcerer?7:4,life:g.meleeRange/ARROW_SPEED,damage:g.damage,remaining:voidShot?1:g.arrowPierce,hit:new Set()});}}else resolveCleave(c.angle);}
+  if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;if(ranged){const cap=projectileCapacity(g);const count=Math.min(g.arrowCount,Math.max(0,cap-g.bullets.length));g.projectileBlocked+=g.arrowCount-count;if(ranger&&count>0)playBowAttack();for(let i=0;i<count;i++){const a=c.angle+(i-(g.arrowCount-1)/2)*.13;const voidShot=Boolean(ranger&&g.voidArrow&&g.voidArrow.timer<=0&&i===Math.floor(g.arrowCount/2));if(voidShot)g.voidArrow.timer=g.voidArrow.interval;const b=acquireProjectile(g);Object.assign(b,{x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,angle:a,voidShot,r:sorcerer?7:4,life:g.meleeRange/ARROW_SPEED,damage:g.damage,remaining:voidShot?1:g.arrowPierce});g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);}}else resolveCleave(c.angle);}
   if(c.t>=c.duration)g.attackState=null;
 }
 function addBoundedDrop(drop){const drops=game.drops;if(drops.length<600){drops.push(drop);return;}let nearest=null,best=Infinity;for(const d of drops){if(d.type!==drop.type||d.collected)continue;const distance=d2(d.x,d.y,drop.x,drop.y);if(distance<best){best=distance;nearest=d;}}if(nearest)nearest.value+=drop.value;else{const i=drops.findIndex(d=>d.collected);if(i>=0)drops[i]=drop;else{const old=drops[0];if(old){const other=drops.find((d,i)=>i>0&&d.type===old.type);if(other){other.value+=old.value;drops[0]=drop;}}}}}
@@ -1117,7 +1128,7 @@ function tickGame(dt) {
     }
     if(bullet.life<=0&&bullet.voidShot)openVoid(g,bullet,bullet.x,bullet.y);
   }
-  g.bullets=g.bullets.filter(b=>b.life>0);
+  let liveBullets=0;for(const b of g.bullets){if(b.life>0)g.bullets[liveBullets++]=b;else recycleProjectile(g,b);}g.bullets.length=liveBullets;
   for(const shot of g.hostileShots){
     shot.x+=shot.vx*dt;shot.y+=shot.vy*dt;shot.life-=dt;
     if(shot.life>0 && d2(shot.x,shot.y,p.x,p.y)<(p.r+shot.r)**2){
@@ -1435,7 +1446,7 @@ function loop(now){
     if(elapsed>0&&elapsed<.25){perfFrames++;perfTotal+=elapsed*1000;perfWorst=Math.max(perfWorst,elapsed*1000);}
     if(now>=perfNext&&perfFrames){
       if(!perfPanel){perfPanel=document.createElement('pre');perfPanel.style.cssText='position:fixed;bottom:8px;left:8px;z-index:9999;pointer-events:none;background:#101010df;color:#b8f4a0;padding:8px;font:11px monospace;margin:0';document.body.appendChild(perfPanel);}
-      perfPanel.textContent='FPS '+(1000*perfFrames/perfTotal).toFixed(1)+' | worst '+perfWorst.toFixed(1)+' ms\\nRender '+(perfRender/perfFrames).toFixed(1)+' ms | update '+(perfUpdate/perfFrames).toFixed(1)+' ms\\nMinimap '+(perfMini/perfFrames).toFixed(1)+' ms | quality '+renderQuality;
+      perfPanel.textContent='FPS '+(1000*perfFrames/perfTotal).toFixed(1)+' | worst '+perfWorst.toFixed(1)+' ms\\nRender '+(perfRender/perfFrames).toFixed(1)+' ms | update '+(perfUpdate/perfFrames).toFixed(1)+' ms\\nMinimap '+(perfMini/perfFrames).toFixed(1)+' ms | quality '+renderQuality+(ranged&&game?'\\nArrows '+game.bullets.length+'/'+projectileCapacity(game)+' | peak '+game.projectilePeak+' | blocked '+game.projectileBlocked+'\\nFired '+game.projectileFired+' | pooled '+game.projectilePool.length:'');
       perfNext=now+1000;perfFrames=perfTotal=perfWorst=perfRender=perfUpdate=perfMini=0;
     }
   }
@@ -1507,6 +1518,7 @@ function installDeveloperPanel(){
   const wave=document.createElement('input');wave.type='number';wave.min='1';wave.max='100';wave.value='15';wave.style.cssText='width:65px;margin:6px;color:#111;background:#fff';panel.append(document.createElement('br'),'Wave ',wave);
   const action=(name,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.style.cssText='display:block;width:100%;margin:5px 0;padding:5px;background:#39232d;color:#edc28b;border:1px solid #80523f';b.onclick=()=>{if(!game||mode!=='playing')return;mouseMove.active=false;keys.clear();fn(game);updateHud();};panel.append(b);};
   action('Jump to wave',g=>{const n=Math.max(1,Math.min(100,Math.floor(Number(wave.value)||1)));wave.value=n;g.wave=n;g.time=(n-1)*60;g.enemies=[];g.bullets=[];g.hostileShots=[];g.drops=[];g.chests=[];g.encounter=null;g.meteors=[];g.magmaBursts=[];g.portal=null;g.bossSpawned=[240,540,840].filter(t=>t<g.time).length;g.nextEncounter=g.time+30;g.nextEliteAt=g.time+20;g.spawnTimer=0;});
+  action('Max ranger attack stats',g=>{if(ranger){g.attackCooldown=.18;g.arrowCount=5;g.meleeRange=750;g.arrowPierce=5;g.fireTimer=0;}});
   action('Heal to full',g=>{g.player.hp=g.player.maxHp;});
   action('Level up',g=>{g.xp=Math.max(g.xp,g.xpRequired);});
   action('Clear enemies',g=>{g.enemies=[];g.hostileShots=[];});
