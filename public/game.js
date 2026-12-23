@@ -61,13 +61,35 @@ function playXpPickup(){
 function playLevelUp(){
   if(!combatAudio||combatAudio.state!=='running')return;
   try{
-    const now=combatAudio.currentTime;
-    [293.66,440,587.33].forEach((frequency,i)=>{
-      const start=now+i*.105;
-      rewardTone(frequency,start,.48,.047);
-      rewardTone(frequency*2.01,start,.25,.012);
+    const ctx=combatAudio, now=ctx.currentTime;
+    const bus=ctx.createGain(), filter=ctx.createBiquadFilter();
+    bus.gain.value=.65;
+    filter.type='lowpass';filter.frequency.value=2900;filter.Q.value=.35;
+    bus.connect(filter);filter.connect(ctx.destination);
+    // Warm, slowly blooming orchestral-style voices with a resolved D minor add9 chord.
+    const voice=(hz,offset,length,volume,type,attack,detune=0)=>{
+      const t=now+offset,o=ctx.createOscillator(),g=ctx.createGain();
+      o.type=type;o.frequency.value=hz;o.detune.value=detune;
+      g.gain.setValueAtTime(.00001,t);
+      g.gain.exponentialRampToValueAtTime(volume,t+attack);
+      g.gain.exponentialRampToValueAtTime(volume*.65,t+length*.58);
+      g.gain.exponentialRampToValueAtTime(.00001,t+length);
+      o.connect(g);g.connect(bus);
+      o.onended=()=>{o.disconnect();g.disconnect();};
+      o.start(t);o.stop(t+length+.02);
+    };
+    [[146.83,0],[220,.12],[293.66,.23],[349.23,.35],[440,.48],[659.25,.63]].forEach(([hz,offset],i)=>{
+      voice(hz,offset,2.1-offset,.025,'sine',.24);
+      voice(hz,offset,2.1-offset,.012,'triangle',.3,-5);
+      voice(hz*2,offset+.04,1.95-offset,.005,'sine',.19,4);
     });
-    rewardTone(146.83,now,.65,.025);
+    voice(73.42,0,2.15,.035,'sine',.18);
+    voice(587.33,.72,1.35,.022,'sine',.12);
+    voice(1174.66,.72,.8,.008,'sine',.08);
+    const cleanup=ctx.createOscillator(),silent=ctx.createGain();
+    silent.gain.value=0;cleanup.connect(silent);silent.connect(bus);
+    cleanup.onended=()=>{cleanup.disconnect();silent.disconnect();bus.disconnect();filter.disconnect();};
+    cleanup.start(now);cleanup.stop(now+2.3);
   }catch{}
 }
 function playSwordAttack(){
