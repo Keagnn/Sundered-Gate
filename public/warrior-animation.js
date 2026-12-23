@@ -104,8 +104,8 @@ function sprite(dir,name,frame,demon,hammer){
      const along=dx*ux+dy*uy,across=dx*vx+dy*vy,abs=Math.abs(across);
      let color=null;
      if(hammer){
-       if(along>=-15&&along<25&&abs<2.6)color=abs>1.5?ink:'#754a36';
-       if(along>=20&&along<34&&abs<12){color=along<22||along>=32||abs>10?ink:abs>8?'#70646b':'#3d343d';if(along>=24&&along<30&&abs<8&&(Math.floor(across+12)%5===0||along===27))color='#ef6936';if(along>=25&&along<29&&abs<3)color='#ffc36a';}
+       if(along>=-9&&along<17&&abs<2.6)color=abs>1.5?ink:'#754a36';
+       if(along>=12&&along<26&&abs<12){color=along<14||along>=24||abs>10?ink:abs>8?'#70646b':'#3d343d';if(along>=16&&along<22&&abs<8&&(Math.floor(across+12)%5===0||along===19))color='#ef6936';if(along>=17&&along<21&&abs<3)color='#ffc36a';}
        if(color)rect(xx,yy,1,1,color);continue;
      }
      if(along>=-11&&along<4&&abs<2.4)color=abs>1.3?ink:shade;
