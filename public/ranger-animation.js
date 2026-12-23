@@ -11,8 +11,8 @@ export function rangerPose(p,g){
  return {name:p.moving?'run':'idle',progress:p.moving?(p.gaitPhase??p.animationClock/12):p.animationClock/8,angle:p.turn};
 }
 const cache=new Map();
-function frameFor(dir,name,frame,outfit='default'){
- const key=[dir,name,frame,outfit].join(':');if(cache.has(key)){const entry=cache.get(key);cache.delete(key);cache.set(key,entry);return entry;}
+function frameFor(dir,name,frame,outfit='default',voidBow=false){
+ const key=[dir,name,frame,outfit,voidBow].join(':');if(cache.has(key)){const entry=cache.get(key);cache.delete(key);cache.set(key,entry);return entry;}
  const out=[],t=frame/(counts[name]-(name==='run'||name==='idle'?0:1)),angle=dir*Math.PI/4,dx=Math.cos(angle),dy=Math.sin(angle),back=dy<-.3,side=Math.abs(dy)<.3;
  const elf=outfit==='ranger_crystal_elf';
  const ink='#15141a',dark=elf?'#25354e':'#27352e',green=elf?'#547c99':'#435c40',light=elf?'#b6e2f0':'#788b51',leather=elf?'#405269':'#78543b',gold=elf?'#87ddea':'#c9a36a',skin=elf?'#e4bdac':'#c59c78';
@@ -56,12 +56,14 @@ function frameFor(dir,name,frame,outfit='default'){
  line(sx,sy,bx,by,ink,6);line(sx,sy,bx,by,leather,4);
  line(24+dy*5,19-dx*3,hx,hy,ink,6);line(24+dy*5,19-dx*3,hx,hy,green,4);
  if(elf){line((sx+bx)/2,(sy+by)/2,bx,by,crystal,2);line((24+dy*5+hx)/2,(19-dx*3+hy)/2,hx,hy,crystal,2);rect(hx-1,hy-4,3,2,spark);}
+ const bowColor=voidBow?'#8751c8':gold,stringColor=voidBow?'#e4a8ff':elf?'#d6f8ff':'#e2d7b4';
  // Bow limbs bend backward as the string is drawn.
  const tx=hx-dx*(4+draw*3),ty=hy-dy*(4+draw*2)-13,ux=hx-dx*(4+draw*3),uy=hy-dy*(4+draw*2)+13;
  line(tx,ty,hx+dx*2,hy-6,ink,3);line(hx+dx*2,hy-6,hx,hy,ink,3);line(hx,hy,hx+dx*2,hy+6,ink,3);line(hx+dx*2,hy+6,ux,uy,ink,3);
- line(tx,ty,hx+dx*2,hy-6,gold,2);line(hx+dx*2,hy-6,hx,hy,gold,2);line(hx,hy,hx+dx*2,hy+6,gold,2);line(hx+dx*2,hy+6,ux,uy,gold,2);
- if(elf){rect(tx-1,ty-1,3,3,spark);rect(ux-1,uy-1,3,3,spark);rect(hx+dx*2-1,hy-1,3,3,crystal);}
- line(tx,ty,bx,by,elf?'#d6f8ff':'#e2d7b4');line(bx,by,ux,uy,elf?'#d6f8ff':'#e2d7b4');
+ line(tx,ty,hx+dx*2,hy-6,bowColor,2);line(hx+dx*2,hy-6,hx,hy,bowColor,2);line(hx,hy,hx+dx*2,hy+6,bowColor,2);line(hx+dx*2,hy+6,ux,uy,bowColor,2);
+ if(voidBow){rect(tx-2,ty-2,5,5,'#36214f');rect(tx-1,ty-1,3,3,'#d1a0ff');rect(ux-2,uy-2,5,5,'#36214f');rect(ux-1,uy-1,3,3,'#d1a0ff');rect(hx+dx*2-1,hy-1,3,3,'#f1c7ff');}
+ if(elf&&!voidBow){rect(tx-1,ty-1,3,3,spark);rect(ux-1,uy-1,3,3,spark);rect(hx+dx*2-1,hy-1,3,3,crystal);}
+ line(tx,ty,bx,by,stringColor);line(bx,by,ux,uy,stringColor);
  if(attack&&t<.67){line(bx,by,hx+dx*11,hy+dy*7,'#e8c98e');rect(hx+dx*11-1,hy+dy*7-1,3,3,'#e9e2cb');}
  rect(hx-2,hy-2,4,4,skin);rect(bx-2,by-2,4,4,skin);
  // Rear-facing bow and hands belong behind the body and quiver, not over the cape.
@@ -93,6 +95,6 @@ export function drawRanger(ctx,p,g={},image,time=0){
  if(pose.name==='death'){ctx.rotate(Math.min(1,pose.progress)*1.4);ctx.globalAlpha*=1-.25*pose.progress;}
  if(pose.name==='hurt')ctx.translate(Math.sin(pose.progress*Math.PI)*3,0);
  ctx.scale(1.65,1.65);ctx.translate(-24,-36);ctx.imageSmoothingEnabled=false;
- drawPixelFrame(ctx,frameFor(dir,pose.name,frame,p.outfit));
+ drawPixelFrame(ctx,frameFor(dir,pose.name,frame,p.outfit,p.weaponId==='ranger_void_bow'));
  ctx.restore();
 }
