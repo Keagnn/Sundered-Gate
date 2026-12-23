@@ -1,6 +1,6 @@
 // Eight-direction pixel rig. All frames use the same articulated bow and hands.
 const TAU=Math.PI*2;
-const counts={idle:8,run:12,attack:12,skill:16,hurt:6,death:12};
+const counts={idle:8,run:24,attack:12,skill:16,hurt:6,death:12};
 export function rangerView(angle){return ((Math.round(angle/(Math.PI/4))%8)+8)%8;}
 export function rangerPose(p,g){
  if(p.hp<=0)return {name:'death',progress:Math.min(1,p.deathTimer??1),angle:p.turn};
@@ -12,15 +12,24 @@ export function rangerPose(p,g){
 const cache=new Map();
 function frameFor(dir,name,frame){
  const key=[dir,name,frame].join(':');if(cache.has(key))return cache.get(key);
- const out=[],t=frame/(counts[name]-1),angle=dir*Math.PI/4,dx=Math.cos(angle),dy=Math.sin(angle),back=dy<-.3,side=Math.abs(dy)<.3;
+ const out=[],t=frame/(counts[name]-(name==='run'||name==='idle'?0:1)),angle=dir*Math.PI/4,dx=Math.cos(angle),dy=Math.sin(angle),back=dy<-.3,side=Math.abs(dy)<.3;
  const ink='#15141a',dark='#27352e',green='#435c40',light='#788b51',leather='#78543b',gold='#c9a36a',skin='#c59c78';
- const run=name==='run',attack=name==='attack'||name==='skill',step=run?Math.round(Math.sin(t*TAU)*4):0,bob=run?Math.abs(step)%2:Math.round(Math.sin(t*TAU));
+ const run=name==='run',attack=name==='attack'||name==='skill',step=run?Math.round(Math.sin(t*TAU)*4):0,bob=run?0:Math.round(Math.sin(t*TAU));
  const rect=(x,y,w,h,c)=>out.push([Math.round(x),Math.round(y-bob),w,h,c]);
  const line=(x,y,xx,yy,c,w=1)=>{const n=Math.max(1,Math.ceil(Math.hypot(xx-x,yy-y)));for(let i=0;i<=n;i++)rect(x+(xx-x)*i/n-w/2,y+(yy-y)*i/n-w/2,w,w,c);};
  const block=(x,y,w,h,c)=>{rect(x,y,w,h,ink);rect(x+1,y+1,w-2,h-2,c);};
  const cape=()=>{block(15,15,18,19,dark);for(let i=0;i<4;i++)rect(15+i*4+Math.round(step/3),31,4,5+(i%2?2:0),i%2?green:dark);};
  if(!back)cape();
- for(const k of [-1,1]){const x=24+k*(side?3:5),y=29+k*step;block(x-3,y,7,10,leather);rect(x-3,y+7,8,3,ink);rect(x-2,y+7,5,1,gold);}
+ for(const k of [-1,1]){
+ const phase=(t+(k===1?.5:0))%1;
+ const stride=run?(phase<.6?1-2*phase/.6:-Math.cos(Math.PI*(phase-.6)/.4)):0;
+ const lift=run&&phase>=.6?Math.sin(Math.PI*(phase-.6)/.4)*3:0;
+ const x=24+k*(side?3:5),fx=x+dx*stride*9,fy=38+dy*stride*6-lift;
+ const kx=(x+fx)/2+dx*lift,ky=(29+fy)/2;
+ line(x,29,kx,ky,ink,6);line(x,29,kx,ky,leather,4);
+ line(kx,ky,fx,fy-2,ink,6);line(kx,ky,fx,fy-2,dark,4);
+ rect(fx-3+dx,fy-2,7,4,ink);rect(fx-2+dx,fy-2,5,2,leather);
+ }
  block(side?18:15,15,side?13:18,16,green);rect(18,17,side?9:12,3,light);rect(17,26,14,3,leather);rect(23,26,3,3,gold);
  if(back)cape();
  // Quiver and visible fletching, worn across the back.
