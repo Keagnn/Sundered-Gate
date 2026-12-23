@@ -26,6 +26,44 @@
     .breach-play .bottom-hud { max-width:min(300px,85%); padding:6px 9px; gap:5px; bottom:max(8px,env(safe-area-inset-bottom)); border-radius:8px; }
     .breach-play .overlay-exit { display:block; margin-top:16px; color:#d4b78e; font-size:13px; }
     @media (pointer:coarse) { .breach-play .virtual-joystick { bottom:calc(78px + env(safe-area-inset-bottom)); } }
+
+    /* Pixel-forged HUD: flat iron, stepped corners and muted armor colors. */
+    .breach-play { --iron:#24212b; --edge:#625966; --brass:#bd9160; --bone:#e5d5b9; }
+    .breach-play .hud-cluster,.breach-play .bottom-hud,.breach-play .pause-btn,
+    .breach-play .overlay-body,.breach-play .upgrade-card,.breach-play .primary-btn,
+    .breach-play .secondary-btn,.breach-play .end-stats div,.breach-play .submit-group button {
+      border-radius:0; background:var(--iron); border:2px solid var(--edge);
+      box-shadow:inset 0 2px #a19b9a35,inset 0 -3px #17151e, 3px 3px #100d14;
+      backdrop-filter:none; text-shadow:none;
+    }
+    .breach-play .hud-cluster,.breach-play .bottom-hud { background:#24212bf2; }
+    .breach-play .hud-stat:not(:last-child):after {content:"";width:2px;height:70%;top:15%;background:#625966;}
+    .breach-play .hud-stat span,.breach-play .hud-stat strong,.breach-play .overlay-kicker,
+    .breach-play .primary-btn,.breach-play .secondary-btn,.breach-play .upgrade-card strong,
+    .breach-play .boss-label,.breach-play .health-row,.breach-play .xp-row {
+      font-family:"Courier New",monospace; font-weight:bold; letter-spacing:.035em; color:var(--bone);
+    }
+    .breach-play .hud-stat span,.breach-play .overlay-kicker {color:var(--brass);}
+    .breach-play .pause-btn {color:var(--bone);width:38px;height:38px;}
+    .breach-play .meter-track,.breach-play .boss-bar {border-radius:0; background:#17151e;border:2px solid #625966;box-shadow:none;padding:2px;height:15px;}
+    .breach-play .meter-fill,.breach-play #bossBar {border-radius:0;box-shadow:none;transition:none;}
+    .breach-play .hp-fill,.breach-play #bossBar {background:repeating-linear-gradient(90deg,#a44650 0 9px,#87303e 9px 11px);}
+    .breach-play .xp-fill {background:repeating-linear-gradient(90deg,#bd9160 0 9px,#80613e 9px 11px);}
+    .breach-play .screen-overlay {background:#17151ee8; border-radius:0;}
+    .breach-play .overlay-pattern {background:repeating-linear-gradient(0deg,transparent 0 3px,#00000015 3px 4px);opacity:.6;}
+    .breach-play .overlay-body {box-sizing:border-box;padding:clamp(14px,3vw,28px);max-width:540px;border-color:#8a7155;outline:2px solid #17151e;}
+    .breach-play .wide-overlay {max-width:760px;}
+    .breach-play .overlay-body h2 {font-family:Georgia,serif;font-weight:bold;letter-spacing:.025em;color:var(--bone);text-shadow:3px 3px #17151e;}
+    .breach-play .overlay-body h2 span {color:var(--brass);}
+    .breach-play .overlay-body p,.breach-play .upgrade-card small {font-family:Georgia,serif;color:#c7b9ac;}
+    .breach-play .hero-emblem {color:var(--brass);text-shadow:3px 3px #17151e;}
+    .breach-play .primary-btn,.breach-play .submit-group button {background:#87303e;color:#f3dfc4;border-color:#bd9160;clip-path:polygon(6px 0,calc(100% - 6px) 0,calc(100% - 6px) 3px,100% 3px,100% calc(100% - 3px),calc(100% - 6px) calc(100% - 3px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 3px),0 calc(100% - 3px),0 3px,6px 3px);}
+    .breach-play .primary-btn:hover,.breach-play .upgrade-card:hover,.breach-play .upgrade-card:focus-visible {background:#48202d;border-color:#bd9160;transform:none;}
+    .breach-play .upgrade-symbol {color:var(--brass);text-shadow:2px 2px #17151e;}
+    .breach-play .key-graphic {border-radius:0;background:#33303c;color:var(--bone);border:1px solid #625966;}
+    .breach-play .virtual-joystick,.breach-play .joystick-knob {border-radius:0;clip-path:polygon(25% 0,75% 0,75% 8%,92% 8%,92% 25%,100% 25%,100% 75%,92% 75%,92% 92%,75% 92%,75% 100%,25% 100%,25% 92%,8% 92%,8% 75%,0 75%,0 25%,8% 25%,8% 8%,25% 8%);background:#33303caa;box-shadow:none;border:2px solid #a19b9a;}
+    .breach-play .joystick-knob {background:#62616e;}
+    @media(max-width:650px){.breach-play .overlay-body{padding:12px}.breach-play .hud-stat{padding:3px 6px}.breach-play .upgrade-card{padding:10px 8px}}
   </style>
 </head>
 <body class="breach-play">
