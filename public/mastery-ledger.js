@@ -2,9 +2,10 @@
 export const globalSkills=['pickup','health','xp','heal'];
 export const classSkills=['damage','haste','armor','reach','arc'];
 export const rangerSkills=['arrowPower','drawSpeed','arrowReach'];
-export const classGroups={warrior:classSkills,ranger:rangerSkills,sorcerer:[]};
-export const skillGroup=skill=>globalSkills.includes(skill)?globalSkills:rangerSkills.includes(skill)?rangerSkills:classSkills;
-export const skillClass=skill=>globalSkills.includes(skill)?null:rangerSkills.includes(skill)?'ranger':'warrior';
+export const sorcererSkills=['arcaneAffinity','spellweaver','arcaneReach','spellAmplification'];
+export const classGroups={warrior:classSkills,ranger:rangerSkills,sorcerer:sorcererSkills};
+export const skillGroup=skill=>globalSkills.includes(skill)?globalSkills:rangerSkills.includes(skill)?rangerSkills:sorcererSkills.includes(skill)?sorcererSkills:classSkills;
+export const skillClass=skill=>globalSkills.includes(skill)?null:rangerSkills.includes(skill)?'ranger':sorcererSkills.includes(skill)?'sorcerer':'warrior';
 export const spent=(ranks,group)=>group.reduce((sum,id)=>sum+(Number(ranks?.[id])||0),0);
 // Legacy XP was shared across all classes. Keep paid ranks, not duplicated unspent points.
 export function classXp(m,id){

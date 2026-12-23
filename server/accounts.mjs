@@ -1,4 +1,4 @@
-import {globalSkills,classSkills,rangerSkills,classGroups,classXp,addMastery,availablePoints} from '../public/mastery-ledger.js';
+import {globalSkills,classSkills,rangerSkills,sorcererSkills,classGroups,classXp,addMastery,availablePoints} from '../public/mastery-ledger.js';
 import { randomBytes, randomUUID, createHash, createHmac, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
@@ -13,7 +13,7 @@ const dbReady=Boolean(process.env.SUPABASE_URL&&process.env.SUPABASE_SERVICE_ROL
 const cookieName=deployed?'__Host-sg_session':'sg_session';
 const ttl=30*24*60*60;
 const hashPassword=promisify(scrypt);
-const skills=[...globalSkills,...classSkills,...rangerSkills];
+const skills=[...globalSkills,...classSkills,...rangerSkills,...sorcererSkills];
 const prices=Object.fromEntries([...abilities.filter(a=>!a.weaponId),...purchasableSkins].map(s=>[s.id,s.cost]));
 const usernamePattern=/^[a-z0-9_-]{3,18}$/;
  // Normalize common separator and leetspeak evasions before checking public names.
@@ -84,7 +84,20 @@ const remote={
   async resolve(hash){const index=(await rest('GET','sg_sessions?token_hash=eq.'+hash+'&expires_at=gt.'+encodeURIComponent(new Date().toISOString())+'&select=account_id'))[0];return index?this.get(index.account_id):null;},
   async logout(hash){await rest('DELETE','sg_sessions?token_hash=eq.'+hash);},
   async checkpoint(id,b){await rest('POST','rpc/sg_checkpoint',{p_account:id,p_run:b.runId,p_gold:b.gold,p_cleared:b.cleared,p_finished:b.finished,p_score:b.score,p_seconds:b.seconds,p_kills:b.kills});if(b.masteryXp)await rest('POST','rpc/sg_class_mastery_checkpoint',{p_account:id,p_run:b.runId,p_xp:b.masteryXp,p_class:b.classId??null});return this.get(id);},
-  async spend(id,skill){const purchased=await rest('POST','rpc/sg_mastery_spend',{p_account:id,p_skill:skill});return {purchased,account:await this.get(id)};},
+  async spend(id,skill){
+    if(!sorcererSkills.includes(skill)){const purchased=await rest('POST','rpc/sg_mastery_spend',{p_account:id,p_skill:skill});return {purchased,account:await this.get(id)};}
+    // Sorcerer ranks use the existing account revision guard, so existing databases need no new RPC.
+    for(let attempt=0;attempt<5;attempt++){
+      const a=await this.get(id);if(!a)return {purchased:false,account:a};
+      const m=a.mastery?.warrior||{xp:0,ranks:{}},rank=Number(m.ranks?.[skill])||0,revision=Number(a.revision);
+      if(rank>=1000||availablePoints(m,skill)<1)return {purchased:false,account:a};
+      if(!Number.isSafeInteger(revision))throw fail(503,'Account storage unavailable.');
+      const mastery={...a.mastery,warrior:{...m,classXp:{...m.classXp,sorcerer:classXp(m,'sorcerer')},ranks:{...m.ranks,[skill]:rank+1}}};
+      const updated=await rest('PATCH','sg_accounts?id=eq.'+encodeURIComponent(id)+'&revision=eq.'+revision+'&select='+fields,{mastery,revision:revision+1});
+      if(updated?.length)return {purchased:true,account:updated[0]};
+    }
+    throw fail(409,'Account changed while spending points. Please retry.');
+  },
   async purchase(id,ability){
     // All purchasable unlocks share the authoritative catalog and atomic account debit.
     // The revision predicate makes debit and unlock one atomic compare-and-swap.
@@ -153,7 +166,7 @@ function isConfigured(){return !deployed||(dbReady&&Boolean(process.env.RUN_SIGN
 function initialAccount(username,password_hash,guest){
   const unlocked=[...Object.keys(prices),...legacyCosmeticIds].filter(id=>Array.isArray(guest?.unlocked)&&guest.unlocked.includes(id));
   const xp=integer(guest?.mastery?.warrior?.xp,100000000)?guest.mastery.warrior.xp:0,ranks={};
-  for(const group of [globalSkills,classSkills,rangerSkills]){
+  for(const group of [globalSkills,classSkills,rangerSkills,sorcererSkills]){
     let remaining=Math.floor(xp/250);
     for(const skill of group){const value=guest?.mastery?.warrior?.ranks?.[skill];if(integer(value,1000)&&value>0){const rank=Math.min(remaining,value);if(rank>0)ranks[skill]=rank;remaining-=rank;}}
   }

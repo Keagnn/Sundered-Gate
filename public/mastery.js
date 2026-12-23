@@ -1,5 +1,5 @@
-import {globalSkills,classSkills,rangerSkills,skillGroup,classXp,addMastery,availablePoints} from './mastery-ledger.js';
-export {globalSkills,classSkills,rangerSkills,skillGroup};
+import {globalSkills,classSkills,rangerSkills,sorcererSkills,skillGroup,classXp,addMastery,availablePoints} from './mastery-ledger.js';
+export {globalSkills,classSkills,rangerSkills,sorcererSkills,skillGroup};
 import {getAccount,progressBlocked,cloudMastery,earnCloudMastery,spendCloudMastery} from './progression.js';
 export const trees={warrior:[
 {id:'damage',name:'Strength',description:'+3% basic sword damage per rank'},
@@ -15,6 +15,8 @@ export const trees={warrior:[
 
 trees.warrior.push({id:'arrowPower',name:'Deadeye',description:'+3% basic arrow damage per rank'},{id:'drawSpeed',name:'Quick Draw',description:'+2% attack frequency per rank'},{id:'arrowReach',name:'Eagle Eye',description:'+2 pixels arrow range per rank'});
 
+trees.warrior.push({id:'arcaneAffinity',name:'Arcane Affinity',description:'+3% basic bolt damage per rank'},{id:'spellweaver',name:'Spellweaver',description:'+2% basic attack frequency per rank'},{id:'arcaneReach',name:'Arcane Reach',description:'+2 pixels of bolt range per rank'},{id:'spellAmplification',name:'Spell Amplification',description:'+1% ability damage per rank'});
+
 const key='sg-mastery-v1:warrior';
 export function mastery(){
  let p={};try{p=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{}
@@ -22,7 +24,7 @@ export function mastery(){
  const ranks={};for(const s of trees.warrior)ranks[s.id]=Math.max(0,Math.floor(Number(p.ranks?.[s.id])||0));
  const xp=Math.max(0,Math.floor(Number(p.xp)||0)),earned=Math.floor(xp/250);
  const ledger={xp,ranks,classXp:Object.fromEntries(['warrior','ranger','sorcerer'].map(id=>[id,classXp(p,id)]))};
- return {...ledger,earned,globalPoints:availablePoints(ledger,'health'),classPoints:availablePoints(ledger,'damage'),rangerPoints:availablePoints(ledger,'arrowPower')};
+ return {...ledger,earned,globalPoints:availablePoints(ledger,'health'),classPoints:availablePoints(ledger,'damage'),rangerPoints:availablePoints(ledger,'arrowPower'),sorcererPoints:availablePoints(ledger,'arcaneAffinity')};
 }
 function save(p){try{localStorage.setItem(key,JSON.stringify(p));return true;}catch{return false;}}
 export function earnMastery(amount,id='warrior'){if(progressBlocked()||!['warrior','ranger','sorcerer'].includes(id))return false;if(getAccount())return earnCloudMastery(amount,id);return save(addMastery(mastery(),amount,id));}
