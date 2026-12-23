@@ -106,6 +106,12 @@ body.breach-play{--iron:#39232d;--edge:#80523f;--brass:#bd9160;--bone:#edc28b}
 /* Full rectangular action borders; preserve decorative artwork and lock glyphs. */
 html body button,html body .tome-action,html body .tome-back,html body .realm-marker,html body .primary-btn,html body .secondary-btn,html body .overlay-exit,html body .upgrade-card{clip-path:none!important;border-radius:0!important}
 html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action){cursor:not-allowed;filter:none}
+</style><style>
+.breach-play .hud{display:grid;grid-template-columns:104px minmax(0,1fr) 104px;align-items:start;gap:6px}
+.breach-play #miniMap{width:96px;height:96px;box-sizing:border-box;border:3px solid #80523f;background:#21151e;image-rendering:pixelated;box-shadow:2px 2px #130e17}
+.breach-play .hud-cluster{justify-self:center;max-width:100%;box-sizing:border-box}
+.breach-play .pause-btn{justify-self:end}
+@media(max-width:650px){.breach-play .hud{grid-template-columns:54px minmax(0,1fr) 54px;gap:3px}.breach-play #miniMap{width:52px;height:52px;border-width:2px}.breach-play .hud-cluster{padding:2px;gap:0}.breach-play .hud-stat{padding:3px 3px;min-width:0}.breach-play .hud-stat span{font-size:7px;letter-spacing:0}.breach-play .hud-stat strong{font-size:11px;letter-spacing:0;overflow-wrap:anywhere}.breach-play .hud-stat:last-child{min-width:0}}
 </style></head>
 <body class="breach-play">
   <div class="app-bg" aria-hidden="true"></div>
@@ -129,6 +135,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
         <div class="panel-heading"><div><span class="tag">CHAPTER I · THE FIELD OF ASH</span><h2>The Broken Threshold</h2></div><span class="live-indicator"><span class="live-circle"></span> THE TRIAL ENDURES</span></div>
         <div class="game-shell" id="gameShell">
           <div class="hud" aria-live="off">
+            <canvas id="miniMap" width="100" height="100" aria-label="Nearby terrain, enemies and exit portal"></canvas>
             <div class="hud-cluster"><div class="hud-stat"><span>SCORE</span><strong id="hudScore">000000</strong></div><div class="hud-stat"><span>ELIMINATIONS</span><strong id="hudKills">0</strong></div><div class="hud-stat"><span>GOLD</span><strong id="hudGold" style="color:#ffd34f">0</strong></div><div class="hud-stat"><span>TIME</span><strong id="hudTime">00:00</strong></div></div>
             <button type="button" class="pause-btn" id="pauseBtn" aria-label="Pause game" title="Pause (P)" disabled>Ⅱ</button>
           </div>
