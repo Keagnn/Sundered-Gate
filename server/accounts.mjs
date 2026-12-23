@@ -10,7 +10,7 @@ const cookieName=deployed?'__Host-sg_session':'sg_session';
 const ttl=30*24*60*60;
 const hashPassword=promisify(scrypt);
 const globalSkills=['speed','pickup','health','xp','heal'];const classSkills=['damage','haste','armor','reach','arc'];const rangerSkills=['arrowPower','drawSpeed','arrowReach'];const skills=[...globalSkills,...classSkills,...rangerSkills];
-const prices={whirlwind:250,aegis:350,rift:1000};
+const prices={arrowrain:250,whirlwind:250,aegis:350,rift:1000};
 const usernamePattern=/^[a-z0-9_-]{3,18}$/;
 const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fields='id,username,gold,unlocked,threshold_cleared,best_score,best_seconds,best_kills,runs_finished,revision,mastery';
