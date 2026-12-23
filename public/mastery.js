@@ -2,7 +2,7 @@ import {globalSkills,classSkills,rangerSkills,skillGroup,classXp,addMastery,avai
 export {globalSkills,classSkills,rangerSkills,skillGroup};
 import {getAccount,progressBlocked,cloudMastery,earnCloudMastery,spendCloudMastery} from './progression.js';
 export const trees={warrior:[
-{id:'damage',name:'Strength',description:'+3% damage per rank'},
+{id:'damage',name:'Strength',description:'+3% basic sword damage per rank'},
 {id:'haste',name:'Quick Strikes',description:'+2% attack speed per rank'},
 {id:'health',name:'Vitality',description:'+5 maximum health per rank'},
 {id:'armor',name:'Iron Skin',description:'Incoming damage divided by 1 + 0.02 × rank'},
@@ -13,7 +13,7 @@ export const trees={warrior:[
 {id:'arc',name:'Sweeping Blade',description:'+1 degree attack arc per rank'}
 ]};
 
-trees.warrior.push({id:'arrowPower',name:'Deadeye',description:'+3% arrow damage per rank'},{id:'drawSpeed',name:'Quick Draw',description:'+2% attack frequency per rank'},{id:'arrowReach',name:'Eagle Eye',description:'+2 pixels arrow range per rank'});
+trees.warrior.push({id:'arrowPower',name:'Deadeye',description:'+3% basic arrow damage per rank'},{id:'drawSpeed',name:'Quick Draw',description:'+2% attack frequency per rank'},{id:'arrowReach',name:'Eagle Eye',description:'+2 pixels arrow range per rank'});
 
 const key='sg-mastery-v1:warrior';
 export function mastery(){
