@@ -209,7 +209,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
    <div class="roster-grid" role="group" aria-label="Available and future classes">
     <button type="button" class="roster-tile" data-class="warrior" data-selected="true" aria-pressed="true"><span class="portrait"><canvas id="warriorTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Warrior</span></button>
     <button type="button" class="roster-tile" data-class="ranger" data-selected="false" aria-pressed="false"><span class="portrait"><canvas id="rangerTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Ranger</span></button>
-    <button type="button" class="roster-tile locked" data-class="sorcerer" data-selected="false" aria-pressed="false"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">✵</span></span><span class="tile-name">Sorcerer</span></button>
+    <button type="button" class="roster-tile" data-class="sorcerer" data-selected="false" aria-pressed="false"><span class="portrait"><canvas id="sorcererTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Sorcerer</span></button>
     <button type="button" class="roster-tile locked" data-class="future-1" data-selected="false" aria-pressed="false" aria-label="Unknown exile 4, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
     <button type="button" class="roster-tile locked" data-class="future-2" data-selected="false" aria-pressed="false" aria-label="Unknown exile 5, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
     <button type="button" class="roster-tile locked" data-class="future-3" data-selected="false" aria-pressed="false" aria-label="Unknown exile 6, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
@@ -248,7 +248,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
 const options={
  warrior:{name:'Warrior',path:'THE WAY OF STEEL',role:'Melee · Endurance',lore:'Bound by no oath, the Warrior survives with battered iron, steady feet, and relentless sweeping strikes.',attack:'Basic Slash',attackText:'Automatically strikes nearby enemies with a sweeping sword attack.',icon:'⚔',caption:'The Way of Steel · First among the Exiled',available:true},
  ranger:{name:'Ranger',path:'THE WAY OF THE HUNT',role:'Ranged · Mobility',lore:'A hooded wanderer armed with a longbow, hunting the armies of Heaven and Hell.',attack:'Bow Shot',attackText:'Automatically fires arrows at nearby enemies from a distance.',icon:'➶',caption:'The Way of the Hunt · Awakened',symbol:'♐',available:true},
- sorcerer:{name:'Sorcerer',path:'THE WAY OF THE RIFT',role:'Magic · Area Damage',lore:'A scholar of forbidden power who would seize light and flame without kneeling before either throne.',attack:'Arcane Bolt',attackText:'A magical starting attack planned for a later release.',icon:'✵',caption:'The Way of the Rift · Yet to Awaken',symbol:'✵',available:false}
+ sorcerer:{name:'Sorcerer',path:'THE WAY OF THE RIFT',role:'Magic · Area Damage',lore:'A scholar of forbidden power who would seize light and flame without kneeling before either throne.',attack:'Arcane Bolt',attackText:'Automatically casts arcane bolts that burst on impact, damaging nearby enemies.',icon:'✵',caption:'The Way of the Rift · Awakened',symbol:'✵',available:true}
 };
 function inspectClass(id){
  const selected=options[id]||{name:'Unknown Exile',path:'THE UNWRITTEN CHAPTER',role:'Unknown · Sealed',lore:'This path has not yet been revealed in the chronicle.',attack:'Not Revealed',attackText:'This class has no available starting attack.',icon:'✧',caption:'An Untold Legend · Sealed',symbol:'?',available:false};
@@ -290,6 +290,7 @@ document.getElementById('confirmClass').addEventListener('click',saveSelection);
 import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills} from './mastery.js';
 import { drawWarrior } from './warrior-animation.js';
 import { drawRanger } from './ranger-animation.js';
+import {drawSorcerer} from './sorcerer-animation.js';
 import { getAccount, abilities,readProgress,buyAbility,initProgress,attachSaveStatus,progressBlocked } from './progression.js';
 let purchasing=false,shopReady=false,previewId='whirlwind',previewStart=performance.now();
 function drawAegis(ctx,g){
@@ -330,6 +331,7 @@ attachSaveStatus("accountSaveLabel");
 const tree=document.getElementById('masteryTree');let selectedSkill='pickup',spending=false;
 const symbols={damage:'✸',haste:'⚔',health:'♥',armor:'▣',heal:'✚',pickup:'◎',xp:'✦',reach:'⇢',arc:'✧',arrowPower:'➶',drawSpeed:'⚡',arrowReach:'⇢'};
 function renderMastery(){
+ if(document.querySelector('[data-class="sorcerer"]').dataset.selected==='true'){tree.textContent='Sorcerer-specific mastery is not yet available. Global mastery applies to all classes.';document.getElementById('skillDetail').replaceChildren();document.getElementById('masteryPoints').textContent=mastery().globalPoints+' GLOBAL';return;}
  const isRanger=document.querySelector('[data-class="ranger"]').dataset.selected==='true',idsForClass=isRanger?rangerSkills:classSkills; const p=mastery();const available=isRanger?p.rangerPoints:p.classPoints;if(![...globalSkills,...idsForClass].includes(selectedSkill))selectedSkill='pickup';document.getElementById('masteryPoints').textContent=p.globalPoints+' GLOBAL / '+available+(isRanger?' RANGER':' WARRIOR');
  document.getElementById('masteryXP').textContent='Mastery '+(p.earned+1)+' · '+(p.xp%250)+'/250 XP · '+(getAccount()?'Account save':'Device save');
  tree.replaceChildren();
@@ -352,7 +354,9 @@ function renderShop(){
  document.getElementById('goldBalance').textContent=p.gold.toLocaleString()+' GOLD';
  target.replaceChildren();
  const isRanger=document.querySelector('[data-class="ranger"]').dataset.selected==='true';
- const offers=abilities.filter(a=>isRanger?a.classId==='ranger':!a.classId);
+ const magic=document.querySelector('[data-class="sorcerer"]').dataset.selected==='true';
+ const offers=magic?[]:abilities.filter(a=>isRanger?a.classId==='ranger':!a.classId);
+ if(magic){document.getElementById('abilityPreview').hidden=true;target.textContent='Arcane Bolt is innate. Additional spell unlocks are not yet available.';return;}
  if(!offers.some(a=>a.id===previewId)){previewId=offers[0].id;document.getElementById('abilityPreview').hidden=true;}
  for(const a of offers){
   const owned=p.unlocked.includes(a.id),row=document.createElement('div');
@@ -385,16 +389,17 @@ function paint(canvas,now){
 }
 paint(tile,0);
 const rangerTile=document.getElementById('rangerTile');
-function paintRanger(canvas,now,preview=false){
+function paintRanger(canvas,now,preview=false,magic=false){
  const c=canvas.getContext('2d'),size=canvas.width;
  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,size,size);
  const scale=size/80;c.setTransform(scale,0,0,scale,size/2,size*.76);
- const cycle=Math.floor(now/2400),t=(now%2400)/1000,pose=Math.floor(cycle/8)%5;
+ const cycle=Math.floor(now/2400),t=(now%2400)/1000,pose=Math.floor(cycle/8)%6;
  const p={...player,turn:preview?(cycle%8)*Math.PI/4:Math.PI/2,animationClock:now/100,moving:preview&&pose===1,hurtTimer:preview&&pose===3?Math.max(0,.28-t):0,hp:preview&&pose===4?0:150,deathTimer:Math.min(1,t/.8)};
- const g=preview&&pose===2&&t<.8?{attackState:{t,duration:.8,angle:p.turn}}:{};
- drawRanger(c,p,g,null,now/1000);
+ const g=preview&&pose===2&&t<.8?{attackState:{t,hitAt:.4,duration:.8,angle:p.turn}}:preview&&pose===5&&t<.8?{skillState:{t,duration:.8,angle:p.turn}}:{};
+ (magic?drawSorcerer:drawRanger)(c,p,g,null,now/1000);
 }
 paintRanger(rangerTile,0);
+paintRanger(document.getElementById('sorcererTile'),0,false,true);
 function paintAbility(now){
  const panel=document.getElementById('abilityPreview');
  if(!previewId||panel.hidden||document.getElementById('abilityShop').hidden||document.hidden)return;
@@ -416,7 +421,7 @@ function paintAbility(now){
 }
 function animate(now){
  paintAbility(now);
- if(!figure.classList.contains('hidden')&&!document.hidden){if(document.querySelector('[data-class="ranger"]').dataset.selected==='true'){paintRanger(figure,now,true);figure.setAttribute('aria-label','Ranger directional longbow animation preview');}else{paint(figure,now);figure.setAttribute('aria-label','Warrior animation preview');}}
+ if(!figure.classList.contains('hidden')&&!document.hidden){if(document.querySelector('[data-class="sorcerer"]').dataset.selected==='true'){paintRanger(figure,now,true,true);figure.setAttribute('aria-label','Sorcerer directional staff animation preview');}else if(document.querySelector('[data-class="ranger"]').dataset.selected==='true'){paintRanger(figure,now,true);figure.setAttribute('aria-label','Ranger directional longbow animation preview');}else{paint(figure,now);figure.setAttribute('aria-label','Warrior animation preview');}}
  requestAnimationFrame(animate);
 }
 requestAnimationFrame(animate);
