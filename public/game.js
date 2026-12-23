@@ -186,7 +186,7 @@ function resetGame() {
     unlockedAbilities:readProgress().unlocked,gold:readProgress().gold,runGold:0,
     terrainSeed:Math.floor(Math.random()*100000), lavaExposure:0, magmaBursts:[], time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
     player:{x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0},
-    enemies:[], bullets:[], hostileShots:[], drops:[], particles:[], floaters:[],
+    enemies:[], bullets:[], hostileShots:[], drops:[], chests:[], pendingChestUpgrades:0, nextEliteAt:20, particles:[], floaters:[],
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
     attackCooldown:.65, damage:55, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,
@@ -374,7 +374,8 @@ const bossSpecs=[
 function spawnEnemy(boss=false,forcedKind=null,origin=null){
  const g=game,p=g.player,angle=random(0,Math.PI*2),distance=Math.hypot(viewWidth,viewHeight)*.55+random(50,180);
  const pool=wavePools[Math.min(15,g.wave)-1],kind=boss?'boss':forcedKind||(g.wave>=7&&Math.random()<.09?'charger':g.wave>=3&&Math.random()<Math.min(.20,.10+(g.wave-3)*.01)?'bombardier':pool[Math.floor(Math.random()*pool.length)]);
- const elite=!boss&&!origin&&Math.random()<Math.min(.65,.025+g.wave*.012);
+ const elite=!boss&&!origin&&g.time>=g.nextEliteAt&&!g.enemies.some(e=>e.elite&&e.hp>0)&&Math.random()<.018;
+ if(elite)g.nextEliteAt=g.time+90;
  const spec=boss?null:enemySpecs[kind],b=boss?bossSpecs[g.bossSpawned-1]:null;
  const hp=boss?b.hp:Math.round((spec[0]+g.time*.13+Math.max(0,g.wave-15)**1.35*12)*(elite?2.2:1));
  g.enemies.push({x:origin?origin.x+Math.cos(angle)*45:p.x+Math.cos(angle)*distance,y:origin?origin.y+Math.sin(angle)*45:p.y+Math.sin(angle)*distance,
@@ -506,8 +507,9 @@ function damageNumber(e,amount,critical=false){
   g.floaters.push({x:e.x+random(-8,8),y:e.y-e.r-8,amount:Math.round(amount),life:.7,maxLife:.7,critical});
 }
 function killEnemy(enemy) {
-  enemy.hp=0;game.kills++;earnMastery(enemy.boss?100:enemy.elite?5:1);
+  if(enemy.dead)return;enemy.dead=true;enemy.hp=0;game.kills++;earnMastery(enemy.boss?100:enemy.elite?5:1);
   if(enemy.boss){game.bossKills++;if(enemy.bossIndex===3&&!game.portal){const p=game.player;game.portal={x:enemy.x,y:enemy.y};if(Math.hypot(enemy.x-p.x,enemy.y-p.y)<100){game.portal.x=p.x+Math.cos(p.turn)*130;game.portal.y=p.y+Math.sin(p.turn)*130;}markThresholdCleared();}}
+  if(enemy.elite){game.chests.push({x:enemy.x,y:enemy.y,r:12,type:'chest',bob:0});newParticle(enemy.x,enemy.y,'#ffd34f',18,5);}
   dropLoot(enemy);newParticle(enemy.x,enemy.y,enemy.boss?'#c44c30':'#bc9c74',enemy.boss?25:9,enemy.boss?6:4);
   game.screenShake=Math.max(game.screenShake,enemy.boss?10:2);
 }
@@ -784,7 +786,10 @@ function tickGame(dt) {
   advanceMagma(g,dt);
   const nextWave=Math.floor(g.time/60)+1;if(nextWave>g.wave)earnMastery(25*(nextWave-g.wave));g.wave=nextWave;
   g.spawnTimer-=dt;
-  if(g.spawnTimer<=0&&g.enemies.length<(g.wave>=6?155:175)){spawnEnemy();g.spawnTimer=Math.max(.22,.85-(g.wave-1)*.043)*random(.8,1.2);}
+  // Start with breathing room, then steadily increase both spawn frequency and population.
+  const spawnCap=Math.min(175,12+(g.wave-1)*11);
+  const spawnInterval=Math.max(.22,2.8*Math.pow(.82,g.wave-1));
+  if(g.spawnTimer<=0&&g.enemies.length<spawnCap){spawnEnemy();g.spawnTimer=spawnInterval*random(.85,1.15);}
   if(g.bossSpawned<3&&g.time>=[240,540,840][g.bossSpawned]&&!g.enemies.some(e=>e.boss&&e.hp>0)){g.bossSpawned++;spawnEnemy(true);}
   advanceEncounters(g,dt);
   // Snapshot nearby agents in a spatial grid: soft separation, not solid collision.
@@ -973,6 +978,12 @@ function tickGame(dt) {
     }
   }
   g.drops=g.drops.filter(d=>!d.collected);
+  // Chests stay where elites fell and grant a separate upgrade on contact.
+  for(const chest of g.chests){
+    chest.bob+=dt*4;
+    if(Math.hypot(chest.x-p.x,chest.y-p.y)<p.r+chest.r+5){chest.collected=true;g.pendingChestUpgrades++;newParticle(chest.x,chest.y,'#ffd34f',15,5);}
+  }
+  g.chests=g.chests.filter(c=>!c.collected);
   for(const particle of g.particles){particle.x+=particle.vx*dt;particle.y+=particle.vy*dt;particle.life-=dt;particle.vx*=.97;particle.vy*=.97;}
   g.particles=g.particles.filter(p=>p.life>0).slice(-500);
   for(const f of g.floaters){f.y-=dt*27;f.life-=dt;}
@@ -980,6 +991,7 @@ function tickGame(dt) {
   if(p.hp<=0){updateHud();endRun();return;}
   if(g.portal&&Math.hypot(p.x-g.portal.x,p.y-g.portal.y)<32){g.completed=true;earnMastery(250);updateHud();endRun();return;}
   if(g.xp>=g.xpRequired){g.xp-=g.xpRequired;g.level++;g.xpRequired=Math.ceil(8+g.level*5.5);const restored=Math.min(50+5*g.passives.heal,p.maxHp-p.hp);p.hp+=restored;newParticle(p.x,p.y,'#b7d4a2',8,3);const healingLabel=$('upgradeHealing');if(healingLabel)healingLabel.textContent=restored>0?`+${restored} HP restored`:'Health already full';updateHud();playLevelUp();triggerUpgrade();}
+  else if(g.pendingChestUpgrades>0){g.pendingChestUpgrades--;playLevelUp();triggerUpgrade('chest');}
   g.lastUiRefresh+=dt;
   if(g.lastUiRefresh>.09){g.lastUiRefresh=0;updateHud();}
 }
@@ -989,8 +1001,9 @@ function showMaxNotice(name){
  if(!el){el=document.createElement('div');el.id='maxUpgradeNotice';el.setAttribute('role','status');el.style.cssText='position:fixed;right:12px;top:calc(env(safe-area-inset-top, 0px) + 76px);z-index:40;max-width:65vw;padding:7px 10px;background:#21151eee;border:1px solid #80523f;color:#edc28b;font:bold 11px/1.4 monospace;text-align:right;pointer-events:none;box-shadow:2px 2px #17151e';document.body.append(el);}
  el.textContent='✦ '+name+' · MAXED';el.hidden=false;clearTimeout(maxNoticeTimer);maxNoticeTimer=setTimeout(()=>{el.hidden=true;},3500);
 }
-function triggerUpgrade(){
-  mode='upgrade';$('upgradeLevel').textContent=game.level;
+function triggerUpgrade(source='level'){
+  mode='upgrade';$('upgradeLevel').textContent=source==='chest'?'ELITE CHEST':`LEVEL ${game.level} REACHED`;
+  if(source==='chest')$('upgradeHealing').textContent='Bonus power-up · no level required';
   const options=rollUpgrades(game);
   if(!options.length){mode='playing';showOnlyOverlay(null);lastFrame=performance.now();return;}
   const target=$('upgradeOptions');target.replaceChildren();
@@ -1045,6 +1058,7 @@ function renderMiniMap(timestamp){
   }
   c.strokeStyle='#80523f';c.strokeRect(half-viewWidth*scale/2,half-viewHeight*scale/2,viewWidth*scale,viewHeight*scale);
   for(const d of game.drops){if(d.collected)continue;const [x,y]=point(d);if(x<0||x>=size||y<0||y>=size)continue;c.fillStyle=d.type==='gold'?'#d6ac4d':'#769a91';c.fillRect(x,y,d.type==='gold'?2:1,d.type==='gold'?2:1);}
+  for(const chest of game.chests){const [x,y]=point(chest);if(x<0||x>=size||y<0||y>=size)continue;c.fillStyle='#ffce51';c.fillRect(x-2,y-2,5,5);c.strokeStyle='#a83d31';c.strokeRect(x-2,y-2,5,5);}
   for(const e of game.enemies){if(e.hp<=0)continue;const [x,y]=point(e);if(x<0||x>=size||y<0||y>=size)continue;c.fillStyle=e.boss?'#ffd083':e.elite?'#e59b62':'#b94b50';const n=e.boss?6:e.elite?4:2;c.fillRect(x-Math.floor(n/2),y-Math.floor(n/2),n,n);if(e.boss){c.strokeStyle='#ffd083';c.strokeRect(x-5,y-5,10,10);}}
   if(game.portal){let [x,y]=point(game.portal);const factor=Math.min(1,(half-8)/Math.max(1,Math.abs(x-half),Math.abs(y-half)));x=half+(x-half)*factor;y=half+(y-half)*factor;c.fillStyle='#bd91ff';c.fillRect(Math.round(x)-3,Math.round(y)-3,7,7);c.fillStyle='#4a2c71';c.fillRect(Math.round(x)-1,Math.round(y)-1,3,3);}
   c.save();c.translate(half,half);c.rotate(p.turn);c.fillStyle='#f2e1b5';c.beginPath();c.moveTo(6,0);c.lineTo(-4,-4);c.lineTo(-2,0);c.lineTo(-4,4);c.closePath();c.fill();c.restore();
@@ -1097,6 +1111,14 @@ function renderGame(timestamp){
     }else{ctx.fillStyle='#8d541d';ctx.fillRect(drop.x-6,yy-7,12,14);ctx.fillStyle='#ffd34f';ctx.fillRect(drop.x-4,yy-6,8,12);ctx.fillStyle='#fff1a0';ctx.fillRect(drop.x-3,yy-4,2,7);ctx.fillStyle='#b77a24';ctx.fillRect(drop.x+2,yy-3,2,7);}
     ctx.restore();
   }
+  for(const chest of game.chests){
+    if(chest.x<minX||chest.x>maxX||chest.y<minY||chest.y>maxY)continue;
+    ctx.save();ctx.translate(Math.round(chest.x),Math.round(chest.y));
+    ctx.globalAlpha=.45+.3*Math.sin(chest.bob);ctx.fillStyle='#ffd34f';ctx.fillRect(-1,-38,2,28);ctx.globalAlpha=1;
+    ctx.fillStyle='#21151e';ctx.fillRect(-15,-11,30,22);ctx.fillStyle='#84382a';ctx.fillRect(-13,-9,26,18);
+    ctx.fillStyle='#bb6840';ctx.fillRect(-11,-7,22,6);ctx.fillStyle='#f0b749';ctx.fillRect(-13,-2,26,3);ctx.fillRect(-10,-9,3,18);ctx.fillRect(7,-9,3,18);
+    ctx.fillStyle='#ffdf72';ctx.fillRect(-3,-3,6,7);ctx.fillStyle='#59321e';ctx.fillRect(-1,0,2,2);ctx.restore();
+  }
   for(const bullet of game.bullets){
     if(bullet.x<minX||bullet.x>maxX||bullet.y<minY||bullet.y>maxY)continue;
     if(sorcerer){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.fillStyle='#285ba0';ctx.fillRect(-8,-8,16,16);ctx.fillStyle='#78bfff';ctx.fillRect(-5,-5,10,10);ctx.fillStyle='#effaff';ctx.fillRect(-2,-3,4,6);ctx.restore();continue;}
@@ -1120,6 +1142,13 @@ function renderGame(timestamp){
   }
   for(const e of game.enemies){
     if(e.x<minX-25||e.x>maxX+25||e.y<minY-25||e.y>maxY+25)continue;
+    if(e.elite){
+      ctx.save();ctx.translate(e.x,e.y);const r=e.r*1.65,pulse=.5+.5*Math.sin(time*5+e.spin);
+      const glow=ctx.createRadialGradient(0,-8,3,0,-8,r+12);glow.addColorStop(0,'rgba(255,200,55,.35)');glow.addColorStop(.65,'rgba(220,42,24,.32)');glow.addColorStop(1,'rgba(220,42,24,0)');ctx.fillStyle=glow;ctx.fillRect(-r-12,-r-20,(r+12)*2,(r+12)*2);
+      ctx.strokeStyle='#c83e32';ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(0,4,r, r*.58,0,0,Math.PI*2);ctx.stroke();
+      ctx.strokeStyle='#ffd34f';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,4,r-4,(r-4)*.58,0,0,Math.PI*2);ctx.stroke();
+      for(let i=0;i<6;i++){const a=time*2+i*Math.PI/3;ctx.fillStyle=i%2?'#ffcd4b':'#f34e37';ctx.globalAlpha=.6+.4*pulse;ctx.fillRect(Math.round(Math.cos(a)*r),Math.round(Math.sin(a)*r-10),3,3);}ctx.restore();
+    }
     drawEnemy(ctx,e,time);
   }
   for(const shot of game.hostileShots){
