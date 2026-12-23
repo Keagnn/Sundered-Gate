@@ -154,5 +154,5 @@ if(readProgress().threshold_cleared){
 }
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
 </script>
-<script>if(new URLSearchParams(location.search).get('class')==='ranger')document.querySelector('[data-realm="threshold"]').href='/play.html?map=broken-threshold&class=ranger';</script></body>
+<script>const chosen=new URLSearchParams(location.search).get('class');if(['ranger','sorcerer'].includes(chosen))document.querySelector('[data-realm="threshold"]').href='/play.html?map=broken-threshold&class='+chosen;</script></body>
 </html>
