@@ -152,6 +152,28 @@ body .attack{background:#2b202e;border-color:#bd9160}
 body .stage:before{background:#17151e}
 </style><style>
 @media(max-width:700px){.tome-top{flex-wrap:wrap;gap:7px!important}.tome-top #accountSaveLabel{font-size:11px!important;order:3;width:100%;text-align:center}}
+</style><style>
+[hidden]{display:none!important}
+.character-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:12px 0 4px}
+.character-tabs button{font:bold 12px/1.2 "Courier New",monospace;color:#edc28b;background:#21151e;border:2px solid #80523f;padding:10px 3px;cursor:pointer}
+.character-tabs button[aria-selected=true]{background:#87303e;border-color:#edc28b;box-shadow:inset 0 -3px #51232b}
+.character-tabs button:disabled{opacity:.45;cursor:not-allowed}
+.character-tabs button:focus-visible,.skill-node:focus-visible{outline:2px solid #ffe0ad;outline-offset:-3px}
+.details{min-height:0}.character-panel{min-height:0;overflow:auto;scrollbar-color:#80523f #21151e}
+#abilityOffers{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px!important}
+#abilityOffers button{overflow-wrap:anywhere}
+#abilityPreview{margin:8px 0!important}
+#abilityDemo{max-height:190px;object-fit:contain}
+#masteryTree{display:grid;gap:8px}
+.skill-branch{border:2px solid #80523f;background:#21151e;padding:8px}
+.skill-nodes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:6px}
+.skill-node{background:#39232d;border:2px solid #80523f;color:#edc28b;font:bold 11px/1.25 monospace;padding:7px 3px;min-height:64px;cursor:pointer}
+.skill-node[aria-pressed=true]{border-color:#edc28b;background:#87303e}
+.skill-node span{display:block;font-size:19px;margin-bottom:3px}
+#skillDetail{padding:10px;border:2px solid #80523f;background:#21151e;margin-top:8px;font:12px/1.5 monospace}
+#skillDetail button{width:100%;margin-top:6px}
+@media(min-width:801px){body .selection{height:clamp(640px,calc(100dvh - 170px),820px);min-height:0}.preview{min-height:0}.stage{min-height:0}.details{overflow:hidden}.character-panel{flex:1}.details-foot{padding-top:12px}.roster{overflow:auto}}
+@media(max-width:800px){.roster{order:0}.character-panel{max-height:440px}.details-foot{padding-top:12px}.preview{min-height:260px}.stage{min-height:200px}.figure{height:190px}.character-tabs button{font-size:13px}}
 </style></head>
 <body>
 <div class="page">
@@ -188,16 +210,16 @@ body .stage:before{background:#17151e}
   </section>
   <section class="details framed" aria-labelledby="className">
    <div class="details-header"><span class="path" id="classPath">THE WAY OF STEEL</span><h2 id="className">Warrior</h2><span class="role" id="classRole">Melee · Endurance</span></div>
-   <p class="lore" id="classLore">Bound by no oath, the Warrior survives with battered iron, steady feet, and relentless sweeping strikes.</p>
+   <div class="character-tabs" role="tablist" aria-label="Character details"><button id="tab-overview" role="tab" aria-controls="overviewPanel" aria-selected="true" type="button">OVERVIEW</button><button id="tab-abilities" role="tab" aria-controls="abilityShop" aria-selected="false" tabindex="-1" type="button">ABILITIES</button><button id="tab-passives" role="tab" aria-controls="masteryShop" aria-selected="false" tabindex="-1" type="button">PASSIVES</button></div><div id="overviewPanel" class="character-panel" role="tabpanel" aria-labelledby="tab-overview"><p class="lore" id="classLore">Bound by no oath, the Warrior survives with battered iron, steady feet, and relentless sweeping strikes.</p>
    <div class="detail-section">
     <span class="section-name">Starting Weapon</span>
     <div class="attack"><span class="attack-symbol" id="attackIcon" aria-hidden="true">⚔</span><div><strong id="attackName">Basic Slash</strong><small id="attackText">Automatically strikes nearby enemies with a sweeping sword attack.</small></div></div>
    </div>
-   <div class="detail-section" id="abilityShop"><span class="section-name">Awaken Powers · <span id="goldBalance" style="color:#ffd34f">0 GOLD</span></span>
+   </div><div class="detail-section character-panel" id="abilityShop" role="tabpanel" aria-labelledby="tab-abilities" hidden><span class="section-name">Awaken Powers · <span id="goldBalance" style="color:#ffd34f">0 GOLD</span></span>
     <p style="font:12px/1.4 monospace;color:#d7a980">Purchased powers can appear in future level-ups.</p>
-    <div id="abilityPreview" hidden style="border:2px solid #80523f;background:#21151e;padding:8px;margin-bottom:8px"><strong id="abilityPreviewName" style="font: bold 12px monospace;color:#edc28b"></strong><canvas id="abilityDemo" width="320" height="200" role="img" aria-label="Animated ability demonstration" style="display:block;width:100%;height:auto;image-rendering:pixelated;margin-top:6px"></canvas><small style="color:#d7a980">Preview only · no gold spent</small></div><div id="abilityOffers" style="display:grid;gap:8px"></div><small id="shopMessage" role="status"></small>
+    <div id="abilityPreview" style="border:2px solid #80523f;background:#21151e;padding:8px;margin-bottom:8px"><strong id="abilityPreviewName" style="font: bold 12px monospace;color:#edc28b">WHIRLWIND</strong><canvas id="abilityDemo" width="320" height="200" role="img" aria-label="Animated ability demonstration" style="display:block;width:100%;height:auto;image-rendering:pixelated;margin-top:6px"></canvas><small style="color:#d7a980">Preview only · no gold spent</small></div><div id="abilityOffers" style="display:grid;gap:8px"></div><small id="shopMessage" role="status"></small>
    </div>
-   <div class="detail-section" id="masteryShop"><span class="section-name">Warrior Mastery · <span id="masteryPoints"></span></span><p id="masteryXP" style="font:12px monospace;color:#edc28b"></p><button class="tome-action" type="button" id="masteryToggle" aria-expanded="false">PASSIVE SKILL TREE</button><div id="masteryTree" hidden></div></div><div class="details-foot" id="confirmArea"><a href="/maps.html?class=warrior" id="confirmClass" class="tome-action">Confirm Warrior ✦</a></div>
+   <div class="detail-section character-panel" id="masteryShop" role="tabpanel" aria-labelledby="tab-passives" hidden><span class="section-name">Warrior Mastery · <span id="masteryPoints"></span></span><p id="masteryXP" style="font:12px monospace;color:#edc28b"></p><div id="masteryTree"></div><div id="skillDetail" role="status"></div></div><div class="details-foot" id="confirmArea"><a href="/maps.html?class=warrior" id="confirmClass" class="tome-action">Confirm Warrior ✦</a></div>
   </section>
  </main>
  <p class="roster-legend">Choose a class · Confirm your selection · Cross into the atlas of realms</p>
@@ -214,7 +236,8 @@ function inspectClass(id){
   const active=tile.dataset.class===id;
   tile.dataset.selected=String(active);tile.setAttribute('aria-pressed',String(active));
  }
- document.getElementById('abilityShop').hidden=id!=='warrior';document.getElementById('masteryShop').hidden=id!=='warrior';
+ for(const tab of ['abilities','passives'])document.getElementById('tab-'+tab).disabled=!selected.available;
+ selectTab('overview');
  document.getElementById('classPath').textContent=selected.path;
  document.getElementById('className').textContent=selected.name;
  document.getElementById('classRole').textContent=selected.role;
@@ -236,6 +259,9 @@ function inspectClass(id){
   const message=document.createElement('span');message.className='sealed-message';message.textContent='♜ This exile remains sealed';area.append(message);
  }
 }
+const tabPanels={overview:'overviewPanel',abilities:'abilityShop',passives:'masteryShop'};
+function selectTab(name){for(const [key,panel] of Object.entries(tabPanels)){const active=key===name,tab=document.getElementById('tab-'+key);tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;document.getElementById(panel).hidden=!active;}}
+for(const name of Object.keys(tabPanels)){const tab=document.getElementById('tab-'+name);tab.addEventListener('click',()=>selectTab(name));tab.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const names=Object.keys(tabPanels).filter(k=>!document.getElementById('tab-'+k).disabled),i=names.indexOf(name),next=names[e.key==='Home'?0:e.key==='End'?names.length-1:(i+(e.key==='ArrowRight'?1:-1)+names.length)%names.length];selectTab(next);document.getElementById('tab-'+next).focus();});}
 function saveSelection(){try{localStorage.setItem('sg-selected-class','warrior');}catch{}}
 document.querySelectorAll('[data-class]').forEach(tile=>tile.addEventListener('click',()=>inspectClass(tile.dataset.class)));
 document.getElementById('confirmClass').addEventListener('click',saveSelection);
@@ -244,7 +270,7 @@ document.getElementById('confirmClass').addEventListener('click',saveSelection);
 import {mastery,trees,spendPoint} from './mastery.js';
 import { drawWarrior } from './warrior-animation.js';
 import { getAccount, abilities,readProgress,buyAbility,initProgress,attachSaveStatus,progressBlocked } from './progression.js';
-let purchasing=false,shopReady=false,previewId=null,previewStart=0;
+let purchasing=false,shopReady=false,previewId='whirlwind',previewStart=performance.now();
 function drawAegis(ctx,g){
   const a=g.aegis;if(!a||a.remaining<=0)return;
   const p=g.player,fade=Math.min(1,a.remaining/.65),strength=a.hp>0?.45+.55*a.hp/a.capacity:.25;
@@ -280,18 +306,26 @@ function drawRifts(ctx,g){
 }
 
 attachSaveStatus("accountSaveLabel");
-const tree=document.getElementById('masteryTree'),toggle=document.getElementById('masteryToggle');
+const tree=document.getElementById('masteryTree');let selectedSkill='speed',spending=false;
+const symbols={damage:'✸',haste:'⚔',health:'♥',armor:'▣',heal:'✚',speed:'➤',pickup:'◎',xp:'✦'};
 function renderMastery(){
  const p=mastery();document.getElementById('masteryPoints').textContent=p.points+' POINTS';
- document.getElementById('masteryXP').textContent='Mastery level '+(p.earned+1)+' · '+(p.xp%100)+'/100 XP to next point · '+(getAccount()?'Account save':'Device save');
+ document.getElementById('masteryXP').textContent='Mastery '+(p.earned+1)+' · '+(p.xp%100)+'/100 XP · '+(getAccount()?'Account save':'Device save');
  tree.replaceChildren();
  for(const [name,ids] of [['BERSERKER',['damage','haste']],['GUARDIAN',['health','armor','heal']],['VANGUARD',['speed','pickup','xp']]]){
- const branch=document.createElement('section');branch.style.cssText='border:2px solid #80523f;padding:8px;margin-top:8px;background:#21151e';
+ const branch=document.createElement('section');branch.className='skill-branch';
  const heading=document.createElement('strong');heading.textContent=name;heading.style.color='#edc28b';branch.append(heading);
- for(const id of ids){const skill=trees.warrior.find(s=>s.id===id),row=document.createElement('div');row.style.cssText='display:grid;gap:4px;margin-top:8px;padding:6px;border:1px solid #80523f';const label=document.createElement('strong');label.textContent=skill.name+' · '+p.ranks[id]+'/5';const desc=document.createElement('small');desc.textContent=skill.description;const btn=document.createElement('button');btn.className='tome-action';btn.type='button';btn.textContent=p.ranks[id]===5?'MAX RANK':'UPGRADE · 1 POINT';btn.disabled=!shopReady||progressBlocked()||p.points<1||p.ranks[id]===5;btn.addEventListener('click',async()=>{btn.disabled=true;try{await spendPoint(id);}catch(e){document.getElementById('masteryXP').textContent=e.message;return;}renderMastery();});row.append(label,desc,btn);branch.append(row);}
- tree.append(branch);}
+ const nodes=document.createElement('div');nodes.className='skill-nodes';
+ for(const id of ids){const skill=trees.warrior.find(s=>s.id===id),btn=document.createElement('button');btn.type='button';btn.className='skill-node';btn.setAttribute('aria-pressed',String(id===selectedSkill));const symbol=document.createElement('span');symbol.textContent=symbols[id];btn.append(symbol,skill.name+' '+p.ranks[id]+'/5');btn.addEventListener('click',()=>{selectedSkill=id;renderMastery();});nodes.append(btn);}
+ branch.append(nodes);tree.append(branch);}
+ const skill=trees.warrior.find(s=>s.id===selectedSkill),detail=document.getElementById('skillDetail');detail.replaceChildren();
+ const label=document.createElement('strong');label.textContent=skill.name+' · '+p.ranks[skill.id]+'/5';
+ const desc=document.createElement('div');desc.textContent=skill.description;
+ const btn=document.createElement('button');btn.className='tome-action';btn.type='button';btn.textContent=p.ranks[skill.id]===5?'MAX RANK':'UPGRADE · 1 POINT';btn.disabled=spending||!shopReady||progressBlocked()||p.points<1||p.ranks[skill.id]===5;
+ btn.addEventListener('click',async()=>{if(spending)return;spending=true;renderMastery();let error='';try{if(!await spendPoint(skill.id))error='Unable to spend point.';}catch(e){error=e.message;}finally{spending=false;renderMastery();if(error)document.getElementById('masteryXP').textContent=error;}});
+ detail.append(label,desc,btn);
 }
-toggle.addEventListener('click',()=>{tree.hidden=!tree.hidden;toggle.setAttribute('aria-expanded',String(!tree.hidden));});renderMastery();window.addEventListener('storage',renderMastery);
+renderMastery();window.addEventListener('storage',renderMastery);
 function renderShop(){
  const p=readProgress(),target=document.getElementById('abilityOffers');
  document.getElementById('goldBalance').textContent=p.gold.toLocaleString()+' GOLD';
@@ -307,7 +341,7 @@ function renderShop(){
    if(purchasing)return;purchasing=true;renderShop();const message=document.getElementById('shopMessage');message.textContent='Purchasing…';
    try{message.textContent=await buyAbility(a.id)?a.name+' awakened!':'Unable to purchase. Check your gold balance.';}catch(e){message.textContent=e.message;}finally{purchasing=false;renderShop();}
   });
-  const preview=document.createElement('button');preview.type='button';preview.className='tome-action';preview.style.cssText='padding:6px;font-size:12px;min-height:0';preview.textContent='▶ PREVIEW ABILITY';preview.setAttribute('aria-pressed',String(previewId===a.id));preview.addEventListener('click',()=>{previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreview').hidden=false;document.getElementById('abilityPreviewName').textContent=a.name.toUpperCase();for(const b of target.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===preview));});row.addEventListener('click',e=>{if(!e.target.closest('button'))preview.click();});row.append(name,desc,preview,btn);target.append(row);
+  const preview=document.createElement('button');preview.type='button';preview.className='tome-action';preview.style.cssText='padding:6px;font-size:12px;min-height:0';preview.textContent='▶ PREVIEW';preview.setAttribute('aria-pressed',String(previewId===a.id));preview.addEventListener('click',()=>{previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreview').hidden=false;document.getElementById('abilityPreviewName').textContent=a.name.toUpperCase();for(const b of target.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===preview));});row.addEventListener('click',e=>{if(!e.target.closest('button'))preview.click();});row.append(name,desc,preview,btn);target.append(row);
  }
 }
 renderShop();initProgress().then(()=>{shopReady=true;renderShop();renderMastery();if(progressBlocked())document.getElementById('shopMessage').textContent='Sign in again to restore your account.';});
@@ -343,7 +377,7 @@ function paintAbility(now){
 }
 function animate(now){
  paintAbility(now);
- if(!figure.classList.contains('hidden'))paint(figure,now);
+ if(!figure.classList.contains('hidden')&&!document.hidden)paint(figure,now);
  requestAnimationFrame(animate);
 }
 requestAnimationFrame(animate);
