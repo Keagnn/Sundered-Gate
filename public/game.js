@@ -294,10 +294,14 @@ const upgrades=[
  {id:'energy_burst_damage',global:true,symbol:'✺',name:'SURGING ENERGY',detail:m=>`Energy Burst damage +${Math.round(8*m)}%.`,eligible:g=>!!g.energyBurst&&g.energyBurst.damage<550000,apply:(g,m)=>g.energyBurst.damage=Math.min(550000,g.energyBurst.damage*(1+.08*m))},
  {id:'energy_burst_radius',global:true,symbol:'◎',name:'EXPANDING PULSE',detail:m=>`Energy Burst radius +${Math.round(6*m)}.`,eligible:g=>!!g.energyBurst&&g.energyBurst.radius<300,apply:(g,m)=>g.energyBurst.radius=Math.min(300,g.energyBurst.radius+6*m)},
  {id:'energy_burst_rate',global:true,symbol:'⟳',name:'RAPID SURGE',detail:m=>`Energy Burst triggers ${Math.round(6*m)}% more frequently.`,eligible:g=>!!g.energyBurst&&g.energyBurst.interval>1.5,apply:(g,m)=>g.energyBurst.interval=Math.max(1.5,g.energyBurst.interval/(1+.06*m))},
-  {id:'firebolt',sorcererOnly:true,ability:true,abilityTier:'Uncommon',symbol:'✹',name:'FIREBOLT',detail:()=> 'Every 6s, launch a firebolt that explodes for 85 damage in a 95 radius.',eligible:g=>g.player.weaponId==='sorcerer_staff'&&!g.firebolt,apply:g=>{g.firebolt={interval:6,timer:0,radius:95,damage:85};}},
-  {id:'firebolt_damage',sorcererOnly:true,symbol:'✹',name:'INTENSE FLAME',detail:m=> 'Firebolt damage +'+Math.round(8*m)+'%.',eligible:g=>!!g.firebolt&&g.firebolt.damage<550000,apply:(g,m)=>g.firebolt.damage=Math.min(550000,g.firebolt.damage*(1+.08*m))},
-  {id:'firebolt_radius',sorcererOnly:true,symbol:'◎',name:'FIRESTORM',detail:m=> 'Firebolt radius +'+Math.round(6*m)+'.',eligible:g=>!!g.firebolt&&g.firebolt.radius<300,apply:(g,m)=>g.firebolt.radius=Math.min(300,g.firebolt.radius+6*m)},
-  {id:'firebolt_rate',sorcererOnly:true,symbol:'⌛',name:'QUICK IGNITION',detail:m=> 'Firebolt cooldown reduced.',eligible:g=>!!g.firebolt&&g.firebolt.interval>1.5,apply:(g,m)=>g.firebolt.interval=Math.max(1.5,g.firebolt.interval/(1+.06*m))},
+  {id:'firebolt',sorcererOnly:true,ability:true,abilityTier:'Uncommon',symbol:'✹',name:'FIREBALL',detail:()=> 'Every 6s, launch a fireball that explodes for 85 base damage in a 95 radius.',eligible:g=>!g.firebolt,apply:g=>{g.firebolt={interval:6,timer:0,radius:95,damage:85};}},
+  {id:'firebolt_damage',sorcererOnly:true,symbol:'✹',name:'INTENSE FLAME',detail:m=> 'Fireball damage +'+Math.round(8*m)+'%.',eligible:g=>!!g.firebolt&&g.firebolt.damage<550000,apply:(g,m)=>g.firebolt.damage=Math.min(550000,g.firebolt.damage*(1+.08*m))},
+  {id:'firebolt_radius',sorcererOnly:true,symbol:'◎',name:'FIRESTORM',detail:m=> 'Fireball radius +'+Math.round(6*m)+'.',eligible:g=>!!g.firebolt&&g.firebolt.radius<300,apply:(g,m)=>g.firebolt.radius=Math.min(300,g.firebolt.radius+6*m)},
+  {id:'firebolt_rate',sorcererOnly:true,symbol:'⌛',name:'QUICK IGNITION',detail:m=> 'Fireball cooldown reduced.',eligible:g=>!!g.firebolt&&g.firebolt.interval>1.5,apply:(g,m)=>g.firebolt.interval=Math.max(1.5,g.firebolt.interval/(1+.06*m))},
+  {id:'arcane_beam',sorcererOnly:true,ability:true,abilityTier:'Uncommon',symbol:'⚡',name:'ARCANE BEAM',detail:()=> 'Every 8s, channel a beam at the highest-health enemy for 1.5s, dealing 30 base damage every 0.25s.',eligible:g=>g.player.weaponId==='sorcerer_staff'&&!g.arcaneBeam,apply:g=>{g.arcaneBeam={interval:8,timer:0,duration:1.5,range:420,damage:30,target:null,remaining:0,pulse:0};}},
+  {id:'arcane_beam_damage',sorcererOnly:true,symbol:'✹',name:'FOCUSED ARCANA',detail:m=>`Beam damage +${Math.round(8*m)}%.`,eligible:g=>!!g.arcaneBeam&&g.arcaneBeam.damage<550000,apply:(g,m)=>g.arcaneBeam.damage=Math.min(550000,g.arcaneBeam.damage*(1+.08*m))},
+  {id:'arcane_beam_duration',sorcererOnly:true,symbol:'⌛',name:'SUSTAINED CHANNEL',detail:(m,g)=>`Beam duration: ${g.arcaneBeam.duration.toFixed(2)}s → ${Math.min(3.5,g.arcaneBeam.duration+.25*Math.max(1,Math.round(m))).toFixed(2)}s.`,eligible:g=>!!g.arcaneBeam&&g.arcaneBeam.duration<3.5,apply:(g,m)=>g.arcaneBeam.duration=Math.min(3.5,g.arcaneBeam.duration+.25*Math.max(1,Math.round(m)))},
+  {id:'arcane_beam_rate',sorcererOnly:true,symbol:'⟳',name:'RAPID CHANNEL',detail:(m,g)=>`Beam cooldown: ${Math.max(4.25,g.arcaneBeam.interval/(1+.06*m)).toFixed(2)}s.`,eligible:g=>!!g.arcaneBeam&&g.arcaneBeam.interval>4.25,apply:(g,m)=>g.arcaneBeam.interval=Math.max(4.25,g.arcaneBeam.interval/(1+.06*m))},
   {id:'arcane_power',sorcererOnly:true,symbol:'✵',name:'ARCANE POWER',detail:m=>`Basic bolt damage +${Math.round(8*m)}%.`,eligible:g=>g.basicAttackDamage<RUN_LIMITS.basicAttackDamage,apply:(g,m)=>g.basicAttackDamage=Math.min(RUN_LIMITS.basicAttackDamage,g.basicAttackDamage*(1+.08*m))},
   {id:'arcane_range',sorcererOnly:true,symbol:'⇢',name:'FAR REACH',detail:m=>`Bolt range +${Math.round(12*m)}.`,eligible:g=>g.meleeRange<750,apply:(g,m)=>g.meleeRange=Math.min(750,g.meleeRange+Math.round(12*m))},
   {id:'arcane_blast',sorcererOnly:true,symbol:'◎',name:'EXPANDING NOVA',detail:m=>`Impact radius +${Math.round(5*m)}.`,eligible:g=>g.blastRadius<160,apply:(g,m)=>g.blastRadius=Math.min(160,g.blastRadius+Math.round(5*m))},
@@ -341,7 +345,7 @@ const RUN_ABILITY_LIMIT=3;
 function rollUpgrades(g){
   const pool=upgrades.filter(u=>(u.global|| (sorcerer?u.sorcererOnly||['haste','speed','range','armor'].includes(u.id):!u.sorcererOnly&&(ranger?!/^(rift|whirlwind|aegis|multi$|pierce$|damage$)/.test(u.id):!u.rangerOnly)))&&(!u.ability||(g.runAbilities.size<RUN_ABILITY_LIMIT&&g.unlockedAbilities.includes(u.id)&&!g.runAbilities.has(u.id)))&&(!u.eligible||u.eligible(g))),choices=[];
   // Equipped weapon skills get a guaranteed offer at level 5 only and a 25% bonus offer at other levels, while eligible.
-  const weaponSkillId=({warrior_sword:'whirlwind',warrior_maul:'rift',ranger_void_bow:'void_arrow',sorcerer_staff:'firebolt'})[g.player.weaponId];
+  const weaponSkillId=({warrior_sword:'whirlwind',warrior_maul:'rift',ranger_void_bow:'void_arrow',sorcerer_staff:'arcane_beam'})[g.player.weaponId];
   const weaponSkill=pool.find(u=>u.ability&&u.id===weaponSkillId);
   if(weaponSkill&&(g.level===5||Math.random()<.25)){
     pool.splice(pool.indexOf(weaponSkill),1);
@@ -376,13 +380,13 @@ function resetGame() {
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
     attackCooldown:.65, performanceAttackFloor:RUN_LIMITS.attack, nextBasicAttackSound:0, nextBasicAttackShake:0, basicAttackDamage:55, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,
-    firebolt:null,fireBursts:[],energyBurst:null,energyPulses:[],attackState:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
+    firebolt:null,fireBursts:[],arcaneBeam:null,energyBurst:null,energyPulses:[],attackState:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
     fireTimer:.27, spawnTimer:.8, wave:1,bossSpawned:0,completed:false,portal:null, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
   game.meleeRange=Math.min(170,game.meleeRange+ranks.reach);game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle+ranks.arc*Math.PI/180);game.passives=ranks;game.masteryPending=0;game.basicAttackDamage*=1+.03*ranks.damage;game.attackCooldown/=1+.02*ranks.haste;game.player.maxHp+=ranks.health;game.player.hp=game.player.maxHp;game.pickupRange*=1+.02*ranks.pickup;
   if(ranger){game.unlockedAbilities=game.unlockedAbilities.filter(id=>id==='arrowrain'||id==='void_arrow'||id==='energy_burst');game.rainZones=[];game.player.speed=225;game.player.maxHp=110+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=38*(1+.03*(ranks.arrowPower||0));game.attackCooldown=1.05/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(750,340+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
-  if(sorcerer){game.unlockedAbilities=game.unlockedAbilities.filter(id=>id==='energy_burst');game.unlockedAbilities.push('firebolt');game.player.speed=205;game.player.maxHp=100+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=44;game.attackCooldown=1.15;game.meleeRange=320;game.arrowCount=1;game.arrowPierce=1;game.blastRadius=48;game.passives.armor=0;}
+  if(sorcerer){game.unlockedAbilities=game.unlockedAbilities.filter(id=>id==='energy_burst'||id==='firebolt');game.unlockedAbilities.push('arcane_beam');game.player.speed=205;game.player.maxHp=100+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=44;game.attackCooldown=1.15;game.meleeRange=320;game.arrowCount=1;game.arrowPierce=1;game.blastRadius=48;game.passives.armor=0;}
   if(game.player.weaponId==='ranger_void_bow'){game.basicAttackDamage*=1.65;game.attackCooldown*=.95;game.meleeRange=Math.min(750,game.meleeRange*1.15);game.unlockedAbilities=[...new Set([...game.unlockedAbilities,'void_arrow'])];}
   if(!ranged&&game.player.weaponId==='warrior_sword'&&!game.unlockedAbilities.includes('whirlwind'))game.unlockedAbilities=[...game.unlockedAbilities,'whirlwind'];
   if(game.player.weaponId==='warrior_maul'){game.basicAttackDamage*=2.1;game.attackCooldown*=1.45;game.meleeRange*=1.2;game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle*1.4);if(!game.unlockedAbilities.includes('rift'))game.unlockedAbilities.push('rift');}
@@ -789,7 +793,52 @@ function recycleProjectile(g,b){
   b.hit.clear();if(g.projectilePool.length<512)g.projectilePool.push(b);
 }
 function resolveBasicAttack(g,angle){
-  if(ranged){const cap=projectileCapacity(g);const count=Math.min(g.arrowCount,Math.max(0,cap-g.bullets.length));g.projectileBlocked+=g.arrowCount-count;if(ranger&&count>0)basicAttackSound(g,playBowAttack);for(let i=0;i<count;i++){const a=angle+(i-(g.arrowCount-1)/2)*.13;const voidShot=Boolean(ranger&&g.voidArrow&&g.voidArrow.timer<=0&&i===Math.floor(g.arrowCount/2));if(voidShot)g.voidArrow.timer=g.voidArrow.interval;const fireShot=Boolean(sorcerer&&g.firebolt&&g.firebolt.timer<=0&&i===0);if(fireShot)g.firebolt.timer=g.firebolt.interval;if(sorcerer&&i===0){if(fireShot)playSpellSound('fire');else basicAttackSound(g,()=>playSpellSound('arcane'));}const b=acquireProjectile(g);Object.assign(b,{fireShot,fireRadius:fireShot?g.firebolt.radius:0,x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,angle:a,voidShot,r:sorcerer?7:4,life:g.meleeRange/ARROW_SPEED,damage:fireShot?g.firebolt.damage:voidShot?g.voidArrow.impactDamage:g.basicAttackDamage,remaining:voidShot?1:g.arrowPierce});g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);}}else resolveCleave(angle);
+  if(ranged){const cap=projectileCapacity(g);const count=Math.min(g.arrowCount,Math.max(0,cap-g.bullets.length));g.projectileBlocked+=g.arrowCount-count;if(ranger&&count>0)basicAttackSound(g,playBowAttack);for(let i=0;i<count;i++){const a=angle+(i-(g.arrowCount-1)/2)*.13;const voidShot=Boolean(ranger&&g.voidArrow&&g.voidArrow.timer<=0&&i===Math.floor(g.arrowCount/2));if(voidShot)g.voidArrow.timer=g.voidArrow.interval;if(sorcerer&&i===0)basicAttackSound(g,()=>playSpellSound('arcane'));const b=acquireProjectile(g);Object.assign(b,{fireShot:false,fireRadius:0,x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,angle:a,voidShot,r:sorcerer?7:4,life:g.meleeRange/ARROW_SPEED,damage:voidShot?g.voidArrow.impactDamage:g.basicAttackDamage,remaining:voidShot?1:g.arrowPierce});g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);}}else resolveCleave(angle);
+}
+function advanceFireball(g,dt){
+  const f=g.firebolt;if(!f)return;
+  f.timer=Math.max(0,f.timer-dt);if(f.timer>0||g.bullets.length>=projectileCapacity(g))return;
+  const p=g.player;let target=null,best=g.meleeRange**2;
+  for(const e of g.enemies){if(e.hp<=0)continue;const d=d2(p.x,p.y,e.x,e.y);if(d<best){best=d;target=e;}}
+  if(!target)return;
+  const angle=rangerAim(p,target),dx=Math.cos(angle),dy=Math.sin(angle),b=acquireProjectile(g);
+  Object.assign(b,{fireShot:true,fireRadius:f.radius,voidShot:false,x:p.x+dx*18,y:p.y+dy*18,vx:dx*ARROW_SPEED,vy:dy*ARROW_SPEED,angle,r:7,life:g.meleeRange/ARROW_SPEED,damage:f.damage*(1+.02*(g.level-1)),remaining:1});
+  g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);f.timer=f.interval;playSpellSound('fire');
+}
+function beamTarget(g,b){
+  let best=null;const p=g.player,reach=b.range*b.range;
+  for(const e of g.enemies){if(e.hp>0&&(!best||e.hp>best.hp)&&d2(p.x,p.y,e.x,e.y)<=reach)best=e;}
+  return best;
+}
+function advanceArcaneBeam(g,dt){
+  const b=g.arcaneBeam;if(!b)return;
+  b.timer=Math.max(0,b.timer-dt);
+  if(b.remaining<=0){
+    b.target=null;if(b.timer>0)return;
+    b.target=beamTarget(g,b);if(!b.target){b.timer=.15;return;}
+    b.remaining=b.duration;b.totalDuration=b.duration;b.pulse=.25;b.timer=b.interval;playSpellSound('arcane');
+  }
+  const p=g.player;
+  if(!b.target||b.target.hp<=0||d2(p.x,p.y,b.target.x,b.target.y)>b.range*b.range)b.target=beamTarget(g,b);
+  if(!b.target){b.remaining=0;return;}
+  const step=Math.min(dt,b.remaining);b.pulse-=step;b.remaining=Math.max(0,b.remaining-step);
+  if(b.pulse<=1e-7){
+    b.pulse+=.25;const e=b.target,damage=b.damage*(1+.02*(g.level-1))*(e.kind==='shield'?.55:e.kind==='armored'?.75:1);
+    e.hp-=damage;e.flash=.12;damageNumber(e,damage);newParticle(e.x,e.y,'#91dfff',4,3);if(e.hp<=0)killEnemy(e);
+  }
+  if(b.remaining<=1e-7){b.remaining=0;b.target=null;}
+}
+function drawArcaneBeam(ctx,g){
+  const b=g.arcaneBeam;if(!b||b.remaining<=0||!b.target||b.target.hp<=0)return;
+  const p=g.player,x=p.x+24,y=p.y-48,ex=b.target.x,ey=b.target.y-8;
+  const fade=Math.min(1,b.remaining*8,(b.totalDuration-b.remaining)*12),width=7+Math.sin(g.time*35)*2;
+  ctx.save();ctx.lineCap='round';ctx.globalAlpha=fade*.24;ctx.strokeStyle='#418fff';ctx.lineWidth=width+12;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(ex,ey);ctx.stroke();
+  ctx.globalAlpha=fade*.8;ctx.strokeStyle='#75beff';ctx.lineWidth=width;ctx.stroke();
+  ctx.globalAlpha=fade;ctx.strokeStyle='#e1faff';ctx.lineWidth=3;ctx.stroke();
+  ctx.fillStyle='#b8eaff';ctx.fillRect(ex-5,ey-5,10,10);ctx.fillStyle='#f5ffff';ctx.fillRect(ex-2,ey-2,4,4);
+  if(renderQuality>0){ctx.fillStyle='#d3edff';for(let i=0;i<6;i++){const q=(g.time*2.7+i/6)%1;ctx.fillRect(x+(ex-x)*q-1,y+(ey-y)*q-1,3,3);}}
+  ctx.restore();
 }
 function advanceWarriorCombat(dt){
   const g=game;
@@ -1347,7 +1396,9 @@ function tickGame(dt) {
   g.fireTimer=Math.max(0,g.fireTimer);
   advanceArrowRain(g,dt);
   advanceVoid(g,dt);
-  if(g.firebolt)g.firebolt.timer=Math.max(0,g.firebolt.timer-dt);for(const f of g.fireBursts)f.t+=dt;g.fireBursts=g.fireBursts.filter(f=>f.t<.4);
+  advanceFireball(g,dt);
+  advanceArcaneBeam(g,dt);
+  for(const f of g.fireBursts)f.t+=dt;g.fireBursts=g.fireBursts.filter(f=>f.t<.4);
   const bulletGrid=new Map(),bulletCell=96;let largestEnemy=0;
   if(g.bullets.length)for(let i=0;i<g.enemies.length;i++){const e=g.enemies[i];if(e.hp<=0)continue;largestEnemy=Math.max(largestEnemy,e.r);const key=Math.floor(e.x/bulletCell)+','+Math.floor(e.y/bulletCell);if(!bulletGrid.has(key))bulletGrid.set(key,[]);bulletGrid.get(key).push({e,i});}
   for(const bullet of g.bullets){
@@ -1648,6 +1699,7 @@ function renderGame(timestamp){
   drawRifts(ctx,game);
   for(const f of game.fireBursts){ctx.save();ctx.globalAlpha=1-f.t/.4;ctx.strokeStyle='#ff9b42';ctx.lineWidth=5;ctx.fillStyle='#ff60252a';ctx.beginPath();ctx.arc(f.x,f.y,f.r*Math.min(1,f.t/.14),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
   (sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
+  drawArcaneBeam(ctx,game);
   drawEnergyBurst(ctx,game);
   drawAegis(ctx,game);
   drawFallingMeteors(ctx,game);

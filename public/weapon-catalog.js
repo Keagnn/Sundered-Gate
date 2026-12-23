@@ -2,7 +2,7 @@
 export const weapons=Object.freeze([
  {id:'warrior_sword',classId:'warrior',name:'Iron Greatsword',attack:'Basic Slash',description:'Sweeping melee strikes with the Warrior’s existing sword.',rarity:'common',starter:true,skills:['whirlwind']},
  {id:'ranger_bow',classId:'ranger',name:'Hunter’s Bow',attack:'Bow Shot',description:'The Ranger’s existing ranged arrow attack.',rarity:'common',starter:true},
- {id:'sorcerer_staff',classId:'sorcerer',name:'Arcane Staff',attack:'Arcane Bolt',description:'The Sorcerer’s existing magic attack.',rarity:'common',starter:true,skills:['firebolt']}
+ {id:'sorcerer_staff',classId:'sorcerer',name:'Arcane Staff',attack:'Arcane Bolt',description:'The Sorcerer’s existing magic attack.',rarity:'common',starter:true,skills:['arcane_beam']}
  ,{id:'warrior_maul',classId:'warrior',name:'Hellforged Maul',rarity:'legendary',bossDrop:true,minBossIndex:2,attack:'Molten Smash',description:'A massive molten iron hammer. Slow, wide, heavy strikes.',skills:['rift']}
 ,{id:'ranger_void_bow',classId:'ranger',name:'Void Bow',rarity:'legendary',bossDrop:true,minBossIndex:2,attack:'Void Shot',description:'An obsidian bow infused with violet energy. Stronger arrows and extended reach.',skills:['void_arrow']}
 ].map(Object.freeze));
