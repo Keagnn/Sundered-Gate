@@ -66,10 +66,31 @@ async function readLocalScores() {
   catch (e) { if (e.code === 'ENOENT') return []; throw e; }
 }
 
+function collectBestScores(rows, best, limit) {
+  for (const row of rows) {
+    const key = String(row.player_name || '').trim().toLowerCase();
+    if (!best.has(key)) best.set(key, row);
+    if (best.size >= limit) break;
+  }
+}
+
 async function getScores(limit = 10) {
-  if (dbReady) return cloudRequest('GET', `leaderboard_scores?select=player_name,score,kills,boss_kills,duration_seconds,level,created_at&order=score.desc,created_at.asc&limit=${limit}`);
-  if (isDeployed) throw new Error('Public leaderboard has not been configured yet');
-  return (await readLocalScores()).sort((a, b) => b.score - a.score || a.created_at.localeCompare(b.created_at)).slice(0, limit);
+  const best = new Map();
+  if (dbReady) {
+    // Read ranked runs in pages until we have enough distinct players.
+    const pageSize = 100;
+    let offset = 0;
+    while (best.size < limit) {
+      const rows = await cloudRequest('GET', `leaderboard_scores?select=player_name,score,kills,boss_kills,duration_seconds,level,created_at&order=score.desc,created_at.asc,run_id.asc&limit=${pageSize}&offset=${offset}`);
+      collectBestScores(rows, best, limit);
+      if (rows.length < pageSize) break;
+      offset += rows.length;
+    }
+  } else {
+    if (isDeployed) throw new Error('Public leaderboard has not been configured yet');
+    collectBestScores((await readLocalScores()).sort((a, b) => b.score - a.score || a.created_at.localeCompare(b.created_at)), best, limit);
+  }
+  return [...best.values()];
 }
 
 async function storeScore(entry) {
