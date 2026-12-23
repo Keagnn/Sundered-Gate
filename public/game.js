@@ -302,10 +302,17 @@ function rollRarity(){
 const RUN_ABILITY_LIMIT=3;
 function rollUpgrades(g){
   const pool=upgrades.filter(u=>(u.global|| (sorcerer?u.sorcererOnly||['haste','speed','range','armor'].includes(u.id):!u.sorcererOnly&&(ranger?!/^(rift|whirlwind|aegis|multi$|pierce$|damage$)/.test(u.id):!u.rangerOnly)))&&(!u.ability||(g.runAbilities.size<RUN_ABILITY_LIMIT&&g.unlockedAbilities.includes(u.id)&&!g.runAbilities.has(u.id)))&&(!u.eligible||u.eligible(g))),choices=[];
-  // Unlocked legendary abilities receive an independent 3% offer roll per upgrade screen.
+  // Equipped weapon skills get a dedicated 25% offer roll, retaining their native rarity.
+  const weaponSkillId=({warrior_sword:'whirlwind',warrior_maul:'rift',ranger_void_bow:'void_arrow'})[g.player.weaponId];
+  const weaponSkill=pool.find(u=>u.ability&&u.id===weaponSkillId);
+  if(weaponSkill&&Math.random()<.25){
+    pool.splice(pool.indexOf(weaponSkill),1);
+    choices.push({upgrade:weaponSkill,rarity:rarities.find(r=>r.name===(weaponSkill.abilityTier||'Uncommon'))});
+  }
+  // Other unlocked legendary abilities retain their independent 3% offer roll per upgrade screen.
   // Reserve at most one card, then fill the remaining slots using normal rarity rolls.
-  const legendaryAbilities=pool.filter(u=>u.ability&&u.abilityTier==='Legendary');
-  if(legendaryAbilities.length&&Math.random()<.03){
+  const legendaryAbilities=pool.filter(u=>u.ability&&u.abilityTier==='Legendary'&&u.id!==weaponSkillId);
+  if(!choices.length&&legendaryAbilities.length&&Math.random()<.03){
     const upgrade=legendaryAbilities[Math.floor(Math.random()*legendaryAbilities.length)];
     pool.splice(pool.indexOf(upgrade),1);
     choices.push({upgrade,rarity:rarities.find(r=>r.name==='Legendary')});
