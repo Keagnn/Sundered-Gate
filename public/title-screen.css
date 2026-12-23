@@ -142,3 +142,30 @@ body #landing .embers i:nth-child(5n){--spark:#ffcf80;--aura:#ef713c77}
   body .world-shade::before,body .world-shade::after{animation:none}
   body #homeScreen .menu .menu-button{transition:none!important}
 }
+
+/* Hall of the Fallen: the same iron-and-brass pixel UI as class selection. */
+body #scoresScreen .detail-panel{background:#21151e!important;border:4px solid #80523f!important;box-shadow:inset 3px 3px #62404a,inset -3px -3px #130e17,5px 5px #100912!important;padding:24px clamp(14px,4vw,36px);font-family:"Courier New",monospace;color:#edc28b}
+body #scoresScreen .detail-panel::before,body #scoresScreen .detail-panel::after{width:12px;height:12px;border:0;background:#bd9160;box-shadow:3px 3px #62404a}
+body #scoresScreen .back-button,body #scoresScreen .text-button{font:bold 12px/1.3 "Courier New",monospace;letter-spacing:.5px;background:#39232d;border:2px solid #80523f;box-shadow:inset 2px 2px #62404a,2px 2px #130e17;color:#edc28b;padding:10px 12px;min-height:44px}
+body #scoresScreen button:hover,body #scoresScreen button:focus-visible{background:#87303e;border-color:#bd9160;color:#fff0c8}
+body #scoresScreen .panel-crest{font-size:0;width:36px;height:36px;margin:12px auto;background:#bd9160;clip-path:polygon(8% 0,30% 0,30% 17%,42% 17%,42% 0,58% 0,58% 17%,70% 17%,70% 0,92% 0,92% 33%,75% 33%,75% 45%,67% 45%,67% 72%,83% 72%,83% 83%,100% 83%,100% 100%,0 100%,0 83%,17% 83%,17% 72%,33% 72%,33% 45%,25% 45%,25% 33%,8% 33%);box-shadow:inset 4px 4px #edc28b,inset -4px -4px #80523f}
+body #scoresScreen .panel-kicker{font:bold 11px/1.5 "Courier New",monospace;letter-spacing:2px;color:#bd9160}
+body #scoresScreen h2{font:bold clamp(23px,4.6vw,40px)/1.12 "Courier New",monospace;letter-spacing:-1px;color:#edc28b;text-shadow:2px 3px #80523f;margin:10px 0}
+body #scoresScreen h2 em{color:#c78b62}
+body #scoresScreen .panel-copy{font:13px/1.5 "Courier New",monospace;color:#c5a88e;margin:8px auto 18px}
+body #scoresScreen .board-head,body #scoresScreen .board-columns,body #scoresScreen .board-bottom{font:bold 11px/1.4 "Courier New",monospace;letter-spacing:.3px;color:#edc28b}
+body #scoresScreen .board-head{background:#39232d;border:2px solid #80523f;padding:12px;margin-top:12px}
+body #scoresScreen .board-head span:last-child{font-size:10px;color:#d6a477;text-align:right}
+body #scoresScreen .board-columns{background:#2c1926;border:2px solid #62404a;border-top:0;padding:10px 12px;color:#bd9160}
+body #scoresScreen .score-list{min-height:140px;max-height:min(340px,40svh);border:2px solid #62404a;border-top:0;background:#19111b;scrollbar-color:#80523f #21151e}
+body #scoresScreen .score-row{font-family:"Courier New",monospace;background:#39232d;border:0;border-bottom:2px solid #62404a;padding:12px;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;min-height:62px}
+body #scoresScreen .score-row:nth-child(even){background:#2c1926}
+body #scoresScreen .score-row:first-child{background:#492b31;box-shadow:inset 3px 0 #bd9160}
+body #scoresScreen .score-rank{font:bold 17px/1 "Courier New",monospace;color:#bd9160}
+body #scoresScreen .score-row:first-child .score-rank{color:#ffdc91}
+body #scoresScreen .score-person strong{font:bold 14px/1.2 "Courier New",monospace;color:#f0d6ac;letter-spacing:.4px}
+body #scoresScreen .score-person small{font:11px/1.3 "Courier New",monospace;color:#c0a18b;letter-spacing:0}
+body #scoresScreen .score-points{font:bold 16px/1.2 "Courier New",monospace;color:#edc28b}
+body #scoresScreen .board-message{font:13px/1.5 "Courier New",monospace;color:#c5a88e}
+body #scoresScreen .board-bottom{border:0;margin-top:12px;color:#c5a88e}
+@media(max-width:480px){body #scoresScreen .detail-panel{padding:16px 10px}body #scoresScreen .score-row{grid-template-columns:28px minmax(0,1fr) auto;gap:6px;padding:10px 7px}body #scoresScreen .score-points{font-size:13px}body #scoresScreen .score-person small{font-size:10px}body #scoresScreen .board-bottom{gap:8px}body #scoresScreen .board-head{padding:10px 7px}}
