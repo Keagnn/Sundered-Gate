@@ -12,8 +12,8 @@ export function jsonResponse(status, data) {
   return { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, body: data };
 }
 
-function issueToken() {
-  const payload = { v: 1, id: randomUUID(), at: Date.now() };
+function issueToken(accountId) {
+  const payload = { v: 1, id: randomUUID(), at: Date.now(), accountId };
   const raw = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const sig = createHmac('sha256', privateKey).update(raw).digest('base64url');
   return `${raw}.${sig}`;
@@ -32,7 +32,7 @@ function readToken(token) {
     if (data.v !== 1 || typeof data.id !== 'string' || !Number.isFinite(data.at)) return null;
     const age = Date.now() - data.at;
     if (age < -5000 || age > 3 * 60 * 60 * 1000) return null;
-    return { runId: data.id, secondsSinceStart: Math.max(0, Math.floor(age / 1000)) };
+    return { runId: data.id, accountId: data.accountId, secondsSinceStart: Math.max(0, Math.floor(age / 1000)) };
   } catch { return null; }
 }
 
@@ -68,7 +68,8 @@ async function readLocalScores() {
 
 function collectBestScores(rows, best, limit) {
   for (const row of rows) {
-    const key = String(row.player_name || '').trim().toLowerCase();
+    const key = row.account_id;
+    if (!key) continue;
     if (!best.has(key)) best.set(key, row);
     if (best.size >= limit) break;
   }
@@ -81,7 +82,7 @@ async function getScores(limit = 10) {
     const pageSize = 100;
     let offset = 0;
     while (best.size < limit) {
-      const rows = await cloudRequest('GET', `leaderboard_scores?select=player_name,score,kills,boss_kills,duration_seconds,level,created_at&order=score.desc,created_at.asc,run_id.asc&limit=${pageSize}&offset=${offset}`);
+      const rows = await cloudRequest('GET', `leaderboard_scores?account_id=not.is.null&select=account_id,player_name,score,kills,boss_kills,duration_seconds,level,created_at&order=score.desc,created_at.asc,run_id.asc&limit=${pageSize}&offset=${offset}`);
       collectBestScores(rows, best, limit);
       if (rows.length < pageSize) break;
       offset += rows.length;
@@ -90,7 +91,7 @@ async function getScores(limit = 10) {
     if (isDeployed) throw new Error('Public leaderboard has not been configured yet');
     collectBestScores((await readLocalScores()).sort((a, b) => b.score - a.score || a.created_at.localeCompare(b.created_at)), best, limit);
   }
-  return [...best.values()];
+  return [...best.values()].map(({account_id, ...row}) => row);
 }
 
 async function storeScore(entry) {
@@ -117,18 +118,28 @@ export async function leaderboardHandler(method) {
   } catch (e) { return jsonResponse(503, { error: e.message }); }
 }
 
-export async function startHandler(method) {
-  if (method !== 'POST') return jsonResponse(405, { error: 'Method not allowed' });
-  if (!privateKey || (isDeployed && !dbReady)) return jsonResponse(503, { error: 'Leaderboard is not configured yet' });
-  return jsonResponse(200, { token: issueToken() });
+async function authenticatedAccount(headers) {
+  const { accountHandler } = await import('./accounts.mjs');
+  const result = await accountHandler('GET', null, headers);
+  return result.body.account || null;
 }
 
-export async function finishHandler(method, body) {
+export async function startHandler(method, headers = {}) {
+  if (method !== 'POST') return jsonResponse(405, { error: 'Method not allowed' });
+  if (!privateKey || (isDeployed && !dbReady)) return jsonResponse(503, { error: 'Leaderboard is not configured yet' });
+  const account = await authenticatedAccount(headers);
+  if (!account) return jsonResponse(401, { error: 'Sign in to submit leaderboard scores.' });
+  return jsonResponse(200, { token: issueToken(account.id) });
+}
+
+export async function finishHandler(method, body, headers = {}) {
   if (method !== 'POST') return jsonResponse(405, { error: 'Method not allowed' });
   if (isDeployed && !dbReady) return jsonResponse(503, { error: 'Leaderboard is not configured yet' });
   const session = readToken(body?.token);
   if (!session) return jsonResponse(400, { error: 'Invalid or expired game session' });
-  const name = typeof body?.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : '';
+  const account = await authenticatedAccount(headers);
+  if (!account || session.accountId !== account.id) return jsonResponse(401, { error: 'Sign in to the account that started this run.' });
+  const name = account.username;
   const kills = body?.kills;
   const bossKills = body?.bossKills;
   const duration = body?.durationSeconds;
@@ -145,6 +156,7 @@ export async function finishHandler(method, body) {
   const entry = {
     run_id: session.runId,
     player_name: name,
+    account_id: account.id,
     score, kills, boss_kills: bossKills,
     duration_seconds: duration,
     level, created_at: new Date().toISOString()
