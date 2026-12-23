@@ -432,7 +432,7 @@ async function startRun() {
   mouseMove.active=false; keys.clear(); joystick.x=0;joystick.y=0;drag.x=0;drag.y=0;
   if (window.matchMedia('(max-width: 650px)').matches) shell.scrollIntoView({behavior:'smooth',block:'center'});
   if(developerMode){startingRun=false;return;}
-  try {const response=await requestJson('/api/run/start',{method:'POST',body:'{}'});runToken=response.token;}
+  try {const response=await requestJson('/api/run/start',{method:'POST',body:JSON.stringify({classId})});runToken=response.token;}
   catch {runToken=null;}
   finally{startingRun=false;}
 }
