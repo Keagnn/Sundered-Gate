@@ -359,11 +359,11 @@ attachSaveStatus("accountSaveLabel");
 const tree=document.getElementById('masteryTree');let selectedSkill='pickup',spending=false;
 const symbols={damage:'✸',haste:'⚔',health:'♥',armor:'▣',heal:'✚',pickup:'◎',xp:'✦',reach:'⇢',arc:'✧',arrowPower:'➶',drawSpeed:'⚡',arrowReach:'⇢'};
 function renderMastery(){
- if(document.querySelector('[data-class="sorcerer"]').dataset.selected==='true'){tree.textContent='Sorcerer-specific mastery is not yet available. Global mastery applies to all classes.';document.getElementById('skillDetail').replaceChildren();document.getElementById('masteryPoints').textContent=mastery().globalPoints+' GLOBAL';return;}
- const isRanger=document.querySelector('[data-class="ranger"]').dataset.selected==='true',idsForClass=isRanger?rangerSkills:classSkills; const p=mastery();const available=isRanger?p.rangerPoints:p.classPoints;if(![...globalSkills,...idsForClass].includes(selectedSkill))selectedSkill='pickup';document.getElementById('masteryPoints').textContent=p.globalPoints+' GLOBAL / '+available+(isRanger?' RANGER':' WARRIOR');
- document.getElementById('masteryXP').textContent='Global '+(p.xp%250)+'/250 XP · '+(isRanger?'Ranger':'Warrior')+' '+(p.classXp[isRanger?'ranger':'warrior']%250)+'/250 XP · '+(getAccount()?'Account save':'Device save');
+ const isSorcerer=selectedClass()==='sorcerer';
+ const isRanger=document.querySelector('[data-class="ranger"]').dataset.selected==='true',idsForClass=isSorcerer?[]:isRanger?rangerSkills:classSkills; const p=mastery();const available=isRanger?p.rangerPoints:p.classPoints;if(![...globalSkills,...idsForClass].includes(selectedSkill))selectedSkill='pickup';document.getElementById('masteryPoints').textContent=p.globalPoints+' GLOBAL'+(isSorcerer?'':' / '+available+(isRanger?' RANGER':' WARRIOR'));
+ document.getElementById('masteryXP').textContent='Global '+(p.xp%250)+'/250 XP · '+(isSorcerer?'Sorcerer mastery coming later':(isRanger?'Ranger':'Warrior')+' '+(p.classXp[isRanger?'ranger':'warrior']%250)+'/250 XP')+' · '+(getAccount()?'Account save':'Device save');
  tree.replaceChildren();
- for(const [name,ids] of [['GLOBAL · '+p.globalPoints+' POINTS',globalSkills],[(isRanger?'RANGER':'WARRIOR')+' · '+available+' POINTS',idsForClass]]){
+ for(const [name,ids] of [['GLOBAL · '+p.globalPoints+' POINTS',globalSkills],[(isRanger?'RANGER':'WARRIOR')+' · '+available+' POINTS',idsForClass]].filter(([,ids])=>ids.length)){
  const branch=document.createElement('section');branch.className='skill-branch';
  const heading=document.createElement('strong');heading.textContent=name;heading.style.color='#edc28b';branch.append(heading);
  const nodes=document.createElement('div');nodes.className='skill-nodes';
@@ -371,7 +371,7 @@ function renderMastery(){
  branch.append(nodes);tree.append(branch);}
  const skill=trees.warrior.find(s=>s.id===selectedSkill),detail=document.getElementById('skillDetail');detail.replaceChildren();
  const label=document.createElement('strong');label.textContent=skill.name+' · RANK '+p.ranks[skill.id];
- const desc=document.createElement('div');const rank=p.ranks[skill.id],points=globalSkills.includes(skill.id)?p.globalPoints:available;const bonus=n=>skill.id==='arrowReach'?'+'+2*n+' px':skill.id==='reach'?'+'+n+' px':skill.id==='arc'?'+'+n+'°':skill.id==='armor'?(100*(1-1/(1+.02*n))).toFixed(2)+'% damage reduction':skill.id==='health'||skill.id==='heal'?'+'+(5*n)+' HP':'+'+({damage:3,haste:2,pickup:5,xp:3,arrowPower:3,drawSpeed:2}[skill.id]*n)+'%';desc.textContent=skill.description+' · Current: '+bonus(rank)+(rank>=1000?' · Maximum rank':' → Next: '+bonus(rank+1));
+ const desc=document.createElement('div');const rank=p.ranks[skill.id],points=globalSkills.includes(skill.id)?p.globalPoints:available;const bonus=n=>skill.id==='arrowReach'?'+'+2*n+' px':skill.id==='reach'?'+'+n+' px':skill.id==='arc'?'+'+n+'°':skill.id==='armor'?(100*(1-1/(1+.02*n))).toFixed(2)+'% damage reduction':skill.id==='heal'?'+'+(2*n)+' HP':skill.id==='health'?'+'+(5*n)+' HP':'+'+({damage:3,haste:2,pickup:5,xp:3,arrowPower:3,drawSpeed:2}[skill.id]*n)+'%';desc.textContent=skill.description+' · Current: '+bonus(rank)+(rank>=1000?' · Maximum rank':' → Next: '+bonus(rank+1));
  const btn=document.createElement('button');btn.className='tome-action';btn.type='button';btn.dataset.state=rank>=1000?'owned':points<1?'unaffordable':'available';btn.textContent=rank>=1000?'MAX RANK':points<1?'NEED 1 SKILL POINT':'UPGRADE · 1 POINT';btn.disabled=spending||!shopReady||progressBlocked()||points<1||rank>=1000;
  btn.addEventListener('click',async()=>{if(spending)return;spending=true;renderMastery();let error='';try{if(!await spendPoint(skill.id))error='Unable to spend point.';}catch(e){error=e.message;}finally{spending=false;renderMastery();if(error)document.getElementById('masteryXP').textContent=error;}});
  detail.append(label,desc,btn);
