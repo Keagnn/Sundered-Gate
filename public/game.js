@@ -723,7 +723,7 @@ function shoot(){
   if(!ranged||!p.moving)p.turn=aim;
   const duration=ranger?Math.min(.44,Math.max(.12,g.attackCooldown*.85)):sorcerer?.62:p.weaponId==='warrior_maul'?Math.min(.78,g.attackCooldown*.9):.36;
   const hitAt=ranger?duration*(.28/.44):sorcerer?.38:p.weaponId==='warrior_maul'?duration*.5:.105;
-  if(ranged&&g.bullets.length+g.arrowCount>projectileCapacity(g))return false;
+  if(ranged&&g.bullets.length+g.arrowCount>basicProjectileCapacity(g))return false;
   if(!ranged&&p.weaponId!=='warrior_maul')basicAttackSound(g,playSwordAttack);
   if(effectiveAttackCooldown(g)<duration+.04){resolveBasicAttack(g,aim);return true;}
   g.attackState={t:0,hitAt,duration,resolved:false,angle:aim,target:ranged?closest:null};
@@ -779,7 +779,7 @@ function advanceWhirlwind(dt){
     if(skill.t>=.53)g.skillState=null;
     return;
   }
-  if(!p.moving||g.attackState||g.riftCast||w.cooldown>0)return;
+  if(!p.moving||g.riftCast||w.cooldown>0)return;
   if(!g.enemies.some(e=>e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<=w.radius+e.r))return;
     g.skillState={t:0,angle:p.turn,resolved:false};
   w.cooldown=Math.max(.6,(.8+Math.random()*.4)/w.rate);
@@ -829,7 +829,17 @@ function openVoid(g,bullet,x,y){
 }
 function advanceVoid(g,dt){
  if(!g.voidArrow)return;
- g.voidArrow.timer=Math.max(0,g.voidArrow.timer-dt);
+ const a=g.voidArrow;
+ a.timer=Math.max(0,a.timer-dt);
+ if(a.timer<=0&&g.bullets.length<512){
+   const p=g.player;let target=null,best=g.meleeRange**2;
+   for(const e of g.enemies){if(e.hp<=0)continue;const d=d2(p.x,p.y,e.x,e.y);if(d<best){best=d;target=e;}}
+   if(target){
+     const angle=rangerAim(p,target),dx=Math.cos(angle),dy=Math.sin(angle),b=acquireProjectile(g);
+     Object.assign(b,{fireShot:false,fireRadius:0,voidShot:true,x:p.x+dx*18,y:p.y+dy*18,vx:dx*ARROW_SPEED,vy:dy*ARROW_SPEED,angle,r:4,life:g.meleeRange/ARROW_SPEED,damage:a.impactDamage,remaining:1});
+     g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);a.timer=a.interval;playBowAttack();
+   }
+ }
  for(const hole of g.voidHoles){
    hole.t+=dt;const reach=hole.r*hole.r;
    const pulse=hole.t>=hole.nextPulse&&hole.nextPulse<=hole.duration+.0001;
@@ -853,6 +863,8 @@ function advanceVoid(g,dt){
 function projectileCapacity(g){
   return Math.min(512,Math.max(256,Math.ceil((g.meleeRange/ARROW_SPEED/effectiveAttackCooldown(g)+2)*g.arrowCount*2)));
 }
+// Reserve a projectile slot for automatic weapon/class abilities, even at maximum basic attack speed.
+function basicProjectileCapacity(g){return projectileCapacity(g)-(g.voidArrow||g.firebolt?1:0);}
 function acquireProjectile(g){
   const b=g.projectilePool.pop()||{hit:new Set()};
   b.hit.clear();b.voidOpened=false;return b;
@@ -861,11 +873,11 @@ function recycleProjectile(g,b){
   b.hit.clear();if(g.projectilePool.length<512)g.projectilePool.push(b);
 }
 function resolveBasicAttack(g,angle){
-  if(ranged){const cap=projectileCapacity(g);const count=Math.min(g.arrowCount,Math.max(0,cap-g.bullets.length));g.projectileBlocked+=g.arrowCount-count;if(ranger&&count>0)basicAttackSound(g,playBowAttack);for(let i=0;i<count;i++){const a=angle+(i-(g.arrowCount-1)/2)*.13;const voidShot=Boolean(ranger&&g.voidArrow&&g.voidArrow.timer<=0&&i===Math.floor(g.arrowCount/2));if(voidShot)g.voidArrow.timer=g.voidArrow.interval;if(sorcerer&&i===0)basicAttackSound(g,()=>playSpellSound('arcane'));const b=acquireProjectile(g);Object.assign(b,{fireShot:false,fireRadius:0,x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,angle:a,voidShot,r:sorcerer?7:4,life:g.meleeRange/ARROW_SPEED,damage:voidShot?g.voidArrow.impactDamage:g.basicAttackDamage,remaining:voidShot?1:g.arrowPierce});g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);}}else resolveCleave(angle);
+  if(ranged){const cap=basicProjectileCapacity(g);const count=Math.min(g.arrowCount,Math.max(0,cap-g.bullets.length));g.projectileBlocked+=g.arrowCount-count;if(ranger&&count>0)basicAttackSound(g,playBowAttack);for(let i=0;i<count;i++){const a=angle+(i-(g.arrowCount-1)/2)*.13;if(sorcerer&&i===0)basicAttackSound(g,()=>playSpellSound('arcane'));const b=acquireProjectile(g);Object.assign(b,{fireShot:false,fireRadius:0,x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,angle:a,voidShot:false,r:sorcerer?7:4,life:g.meleeRange/ARROW_SPEED,damage:g.basicAttackDamage,remaining:g.arrowPierce});g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);}}else resolveCleave(angle);
 }
 function advanceFireball(g,dt){
   const f=g.firebolt;if(!f)return;
-  f.timer=Math.max(0,f.timer-dt);if(f.timer>0||g.bullets.length>=projectileCapacity(g))return;
+  f.timer=Math.max(0,f.timer-dt);if(f.timer>0||g.bullets.length>=512)return;
   const p=g.player;let target=null,best=g.meleeRange**2;
   for(const e of g.enemies){if(e.hp<=0)continue;const d=d2(p.x,p.y,e.x,e.y);if(d<best){best=d;target=e;}}
   if(!target)return;
@@ -999,7 +1011,7 @@ function riftTarget(g,r){
 function advanceRift(g,dt){
   const p=g.player,r=g.rift;if(!r)return;
   r.timer=Math.max(0,r.timer-dt);
-  if(!g.riftCast&&r.timer<=0&&!g.attackState&&!g.skillState){
+  if(!g.riftCast&&r.timer<=0&&!g.skillState){
     const target=riftTarget(g,r);
     if(target){
       g.riftCast={t:0,angle:Math.atan2(target.y-p.y,target.x-p.x),target,hit:false};
@@ -1462,6 +1474,10 @@ function tickGame(dt) {
   advanceEnergyBurst(g,dt);
   advanceWhirlwind(dt);
   advanceRift(g,dt);
+  advanceVoid(g,dt);
+  advanceFireball(g,dt);
+  advanceArrowRain(g,dt);
+  advanceArcaneBeam(g,dt);
   advanceWarriorCombat(dt);
   g.fireTimer-=dt;
   // At most two shots per update; never accumulate a burst after a stall.
@@ -1470,10 +1486,6 @@ function tickGame(dt) {
     g.fireTimer+=effectiveAttackCooldown(g);
   }
   g.fireTimer=Math.max(0,g.fireTimer);
-  advanceArrowRain(g,dt);
-  advanceVoid(g,dt);
-  advanceFireball(g,dt);
-  advanceArcaneBeam(g,dt);
   for(const f of g.fireBursts)f.t+=dt;g.fireBursts=g.fireBursts.filter(f=>f.t<.4);
   const bulletGrid=new Map(),bulletCell=96;let largestEnemy=0;
   if(g.bullets.length)for(let i=0;i<g.enemies.length;i++){const e=g.enemies[i];if(e.hp<=0)continue;largestEnemy=Math.max(largestEnemy,e.r);const key=Math.floor(e.x/bulletCell)+','+Math.floor(e.y/bulletCell);if(!bulletGrid.has(key))bulletGrid.set(key,[]);bulletGrid.get(key).push({e,i});}
