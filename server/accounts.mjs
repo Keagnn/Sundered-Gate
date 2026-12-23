@@ -115,7 +115,7 @@ export async function accountHandler(method,body,headers={},ip='unknown'){
     if(method!=='GET'&&method!=='POST')throw fail(405,'Method not allowed');
     const hash=readSession(headers);
     if(method==='GET'){
-      if(!hash)return jsonResponse(200,{account:null,configured:isConfigured()});
+      if(!hash)return jsonResponse(200,{account:null,configured:isConfigured(),...(!isConfigured()?{missingConfiguration:['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY','RUN_SIGNING_SECRET'].filter(name=>!process.env[name])}:{})});
       if(!isConfigured())throw fail(503,'Account storage is not configured.');
       const a=await db.resolve(hash);
       return a?sendAccount(a):sendAccount(null,'');
