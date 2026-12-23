@@ -31,6 +31,43 @@ function prepareSwordAudio(){
     }
   }catch{}
 }
+// Original, lightweight reward sounds. Share the gesture-unlocked combat context.
+let lastXpSound=-Infinity;
+function rewardTone(frequency,start,duration,volume){
+  const ctx=combatAudio;
+  const oscillator=ctx.createOscillator(),gain=ctx.createGain();
+  oscillator.type='sine';
+  oscillator.frequency.value=frequency;
+  gain.gain.setValueAtTime(.00001,start);
+  gain.gain.exponentialRampToValueAtTime(volume,start+.008);
+  gain.gain.exponentialRampToValueAtTime(.00001,start+duration);
+  oscillator.connect(gain);gain.connect(ctx.destination);
+  oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
+  oscillator.start(start);oscillator.stop(start+duration+.01);
+}
+function playXpPickup(){
+  if(!combatAudio||combatAudio.state!=='running')return;
+  const now=combatAudio.currentTime;
+  if(now-lastXpSound<.11)return;
+  lastXpSound=now;
+  try{
+    const pitch=760+Math.random()*70;
+    rewardTone(pitch,now,.075,.009);
+    rewardTone(pitch*2.01,now,.045,.002);
+  }catch{}
+}
+function playLevelUp(){
+  if(!combatAudio||combatAudio.state!=='running')return;
+  try{
+    const now=combatAudio.currentTime;
+    [293.66,440,587.33].forEach((frequency,i)=>{
+      const start=now+i*.105;
+      rewardTone(frequency,start,.48,.047);
+      rewardTone(frequency*2.01,start,.25,.012);
+    });
+    rewardTone(146.83,now,.65,.025);
+  }catch{}
+}
 function playSwordAttack(){
   if(!swordBuffer||!combatAudio||combatAudio.state!=='running')return;
   try{
@@ -387,7 +424,7 @@ function tickGame(dt) {
     const dist=Math.hypot(drop.x-p.x,drop.y-p.y);
     if(dist<g.pickupRange&&dist>1){drop.x+=(p.x-drop.x)/dist*Math.min(dist,280*dt);drop.y+=(p.y-drop.y)/dist*Math.min(dist,280*dt);}
     if(dist<p.r+drop.r+5){
-      if(drop.type==='xp')g.xp+=drop.value;
+      if(drop.type==='xp'){g.xp+=drop.value;playXpPickup();}
       else p.hp=Math.min(p.maxHp,p.hp+drop.value);
       drop.collected=true;newParticle(drop.x,drop.y,drop.type==='xp'?'#e0bc79':'#b7d4a2',4,3);
     }
@@ -398,7 +435,7 @@ function tickGame(dt) {
   for(const f of g.floaters){f.y-=dt*27;f.life-=dt;}
   g.floaters=g.floaters.filter(f=>f.life>0);
   if(p.hp<=0){updateHud();endRun();return;}
-  if(g.xp>=g.xpRequired){g.xp-=g.xpRequired;g.level++;g.xpRequired=Math.ceil(8+g.level*5.5);triggerUpgrade();}
+  if(g.xp>=g.xpRequired){g.xp-=g.xpRequired;g.level++;g.xpRequired=Math.ceil(8+g.level*5.5);playLevelUp();triggerUpgrade();}
   g.lastUiRefresh+=dt;
   if(g.lastUiRefresh>.09){g.lastUiRefresh=0;updateHud();}
 }
