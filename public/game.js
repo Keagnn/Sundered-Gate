@@ -947,7 +947,7 @@ function tickGame(dt) {
       const damage=bullet.damage*(e.kind==='shield'?.55:e.kind==='armored'?.75:1);e.hp-=damage;e.flash=.10;damageNumber(e,damage);
       newParticle(bullet.x,bullet.y,'#f7dca7',3,3);
       if(e.hp<=0)killEnemy(e);
-      if(sorcerer){newParticle(e.x,e.y,'#c49aff',18,5);for(const other of g.enemies){if(other===e||other.hp<=0||d2(other.x,other.y,e.x,e.y)>g.blastRadius**2)continue;const splash=bullet.damage*.55;other.hp-=splash;other.flash=.1;damageNumber(other,splash);if(other.hp<=0)killEnemy(other);}}
+      if(sorcerer){newParticle(e.x,e.y,'#86caff',18,5);for(const other of g.enemies){if(other===e||other.hp<=0||d2(other.x,other.y,e.x,e.y)>g.blastRadius**2)continue;const splash=bullet.damage*.55;other.hp-=splash;other.flash=.1;damageNumber(other,splash);if(other.hp<=0)killEnemy(other);}}
       if(bullet.remaining<=0){bullet.life=0;break;}
     }
   }
@@ -1099,7 +1099,7 @@ function renderGame(timestamp){
   }
   for(const bullet of game.bullets){
     if(bullet.x<minX||bullet.x>maxX||bullet.y<minY||bullet.y>maxY)continue;
-    if(sorcerer){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.fillStyle='#6942a6';ctx.fillRect(-8,-8,16,16);ctx.fillStyle='#b38aff';ctx.fillRect(-5,-5,10,10);ctx.fillStyle='#fff0ff';ctx.fillRect(-2,-3,4,6);ctx.restore();continue;}
+    if(sorcerer){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.fillStyle='#285ba0';ctx.fillRect(-8,-8,16,16);ctx.fillStyle='#78bfff';ctx.fillRect(-5,-5,10,10);ctx.fillStyle='#effaff';ctx.fillRect(-2,-3,4,6);ctx.restore();continue;}
     if(ranger){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.rotate(Math.atan2(bullet.vy,bullet.vx));ctx.fillStyle='#b58b55';ctx.fillRect(-19,-1,19,2);ctx.fillStyle='#f0dfbb';ctx.fillRect(-4,-2,6,4);ctx.fillStyle='#75895b';ctx.fillRect(-19,-3,5,6);ctx.restore();continue;}
     ctx.save();ctx.shadowBlur=20;ctx.shadowColor='#b17e4a';ctx.strokeStyle='#b99b70';ctx.lineWidth=4;ctx.lineCap='round';
     ctx.beginPath();ctx.moveTo(bullet.x,bullet.y);ctx.lineTo(bullet.x-bullet.vx*.027,bullet.y-bullet.vy*.027);ctx.stroke();
