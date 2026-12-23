@@ -4,6 +4,8 @@ import {readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,
 import { drawWarrior } from './warrior-animation.js?v=20261223demon';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawSorcerer} from './sorcerer-animation.js?v=20261223adaptive';
+const developerMode=new URLSearchParams(location.search).get('dev')==='1';
+let devGod=true;
 const requestedClass=new URLSearchParams(location.search).get('class');
 // Sorcerer remains sealed until its full release.
 const classId=requestedClass==='sorcerer'?'warrior':requestedClass;
@@ -336,7 +338,7 @@ async function startRun() {
     $('startOverlay').querySelector('p').textContent='Your cloud save is unavailable. Sign in again before starting a run.';
     $('startBtn').textContent='OPEN ACCOUNT';startingRun=false;return;
   }
-  beginProgressRun();
+  if(!developerMode)beginProgressRun();
   prepareSwordAudio();
   resetGame(); mode='playing'; showOnlyOverlay(null); lastFrame=performance.now();
   $('pauseBtn').textContent='Ⅱ';
@@ -344,13 +346,14 @@ async function startRun() {
   $('formMessage').textContent='';
   mouseMove.active=false; keys.clear(); joystick.x=0;joystick.y=0;drag.x=0;drag.y=0;
   if (window.matchMedia('(max-width: 650px)').matches) shell.scrollIntoView({behavior:'smooth',block:'center'});
+  if(developerMode){startingRun=false;return;}
   try {const response=await requestJson('/api/run/start',{method:'POST',body:'{}'});runToken=response.token;}
   catch {runToken=null;}
   finally{startingRun=false;}
 }
 function pauseRun() {
   if (mode!=='playing') return;
-  void flushProgress();mode='paused';showOnlyOverlay('pauseOverlay');$('pauseBtn').textContent='▶';
+  if(!developerMode)void flushProgress();mode='paused';showOnlyOverlay('pauseOverlay');$('pauseBtn').textContent='▶';
   mouseMove.active=false; keys.clear(); joystick.x=joystick.y=0; drag.x=drag.y=0; updateJoystickKnob();
 }
 function resumeRun() {
@@ -367,18 +370,18 @@ function endRun() {
   $('endTime').textContent=timeLabel(game.time);
   $('endKills').textContent=game.kills.toLocaleString();
   if($('endGold'))$('endGold').textContent='+'+game.runGold.toLocaleString();
-  finishProgressRun({score:scoreNow(),seconds:Math.floor(game.time),kills:game.kills});
+  if(!developerMode)finishProgressRun({score:scoreNow(),seconds:Math.floor(game.time),kills:game.kills});
   $('submitScoreBtn').disabled=false;
   $('scoreForm').classList.remove('hidden');
   $('formMessage').className='form-message';
-  $('formMessage').textContent=runToken ? 'Save your run to the leaderboard.' : 'Practice run — leaderboard connection unavailable. This score cannot be submitted.';
+  $('formMessage').textContent=developerMode?'Developer sandbox — no progress or scores saved.':runToken ? 'Save your run to the leaderboard.' : 'Practice run — leaderboard connection unavailable. This score cannot be submitted.';
   if (!runToken) $('submitScoreBtn').disabled=true;
   try { $('playerName').value=getAccount()?.username||localStorage.getItem('sg-player-name')||''; } catch {}
   $('playerName').readOnly=Boolean(getAccount());
 }
 async function saveScore(event) {
   event.preventDefault();
-  if (!game || mode!=='over' || !runToken) return;
+  if (developerMode || !game || mode!=='over' || !runToken) return;
   const name=$('playerName').value.trim();
   if (!/^[A-Za-z0-9 _-]{2,18}$/.test(name)) {
     $('formMessage').className='form-message error';$('formMessage').textContent='Use 2–18 letters, numbers, spaces, _ or -.';return;
@@ -599,7 +602,7 @@ function damageNumber(e,amount,critical=false){
 function killEnemy(enemy) {
   if(enemy.dead)return;enemy.dead=true;enemy.hp=0;game.kills++;game.masteryPending+=enemy.boss?100:enemy.elite?5:1;
   playEnemyDeath(enemy);
-  if(enemy.boss){game.bossKills++;if(enemy.bossIndex===3&&!game.portal){const p=game.player;game.portal={x:enemy.x,y:enemy.y};if(Math.hypot(enemy.x-p.x,enemy.y-p.y)<100){game.portal.x=p.x+Math.cos(p.turn)*130;game.portal.y=p.y+Math.sin(p.turn)*130;}markThresholdCleared();}}
+  if(enemy.boss){game.bossKills++;if(enemy.bossIndex===3&&!game.portal){const p=game.player;game.portal={x:enemy.x,y:enemy.y};if(Math.hypot(enemy.x-p.x,enemy.y-p.y)<100){game.portal.x=p.x+Math.cos(p.turn)*130;game.portal.y=p.y+Math.sin(p.turn)*130;}if(!developerMode)markThresholdCleared();}}
   if(enemy.elite){game.chests.push({x:enemy.x,y:enemy.y,r:12,type:'chest',bob:0});newParticle(enemy.x,enemy.y,'#ffd34f',18,5);}
   dropLoot(enemy);newParticle(enemy.x,enemy.y,enemy.boss?'#c44c30':'#bc9c74',enemy.boss?25:9,enemy.boss?6:4);
   game.screenShake=Math.max(game.screenShake,enemy.boss?10:2);
@@ -616,6 +619,7 @@ function advanceAegis(g,dt){
   }
 }
 function damagePlayer(g,amount){
+  if(developerMode&&devGod)return;
   const a=g.aegis;
   if(a&&a.remaining>0&&a.hp>0){
     const blocked=Math.min(a.hp,amount);
@@ -1101,7 +1105,8 @@ function tickGame(dt) {
       drop.collected=true;newParticle(drop.x,drop.y,drop.type==='xp'?'#e0bc79':'#ffd34f',4,3);
     }
   }
-  if(goldPickedUp){const before=readProgress().gold;g.gold=addGold(goldPickedUp).gold;g.runGold+=Math.max(0,g.gold-before);playXpPickup();}
+  if(goldPickedUp&&developerMode){g.gold+=goldPickedUp;g.runGold+=goldPickedUp;playXpPickup();}
+  else if(goldPickedUp){const before=readProgress().gold;g.gold=addGold(goldPickedUp).gold;g.runGold+=Math.max(0,g.gold-before);playXpPickup();}
   g.drops=g.drops.filter(d=>!d.collected);
   // Chests stay where elites fell and grant a separate upgrade on contact.
   for(const chest of g.chests){
@@ -1112,9 +1117,9 @@ function tickGame(dt) {
   let alive=0;for(const particle of g.particles){particle.x+=particle.vx*dt;particle.y+=particle.vy*dt;particle.life-=dt;particle.vx*=.97;particle.vy*=.97;if(particle.life>0)g.particles[alive++]=particle;}g.particles.length=alive;
   for(const f of g.floaters){f.y-=dt*27;f.life-=dt;}
   g.floaters=g.floaters.filter(f=>f.life>0);
-  if(g.masteryPending){earnMastery(g.masteryPending);g.masteryPending=0;}
+  if(g.masteryPending){if(!developerMode)earnMastery(g.masteryPending);g.masteryPending=0;}
   if(p.hp<=0){updateHud();endRun();return;}
-  if(g.portal&&Math.hypot(p.x-g.portal.x,p.y-g.portal.y)<32){g.completed=true;earnMastery(250);updateHud();endRun();return;}
+  if(g.portal&&Math.hypot(p.x-g.portal.x,p.y-g.portal.y)<32){g.completed=true;if(!developerMode)earnMastery(250);updateHud();endRun();return;}
   if(g.xp>=g.xpRequired){g.xp-=g.xpRequired;g.level++;g.xpRequired=Math.ceil(8+g.level*5.5);const restored=Math.min(50+5*g.passives.heal,p.maxHp-p.hp);p.hp+=restored;newParticle(p.x,p.y,'#b7d4a2',8,3);const healingLabel=$('upgradeHealing');if(healingLabel)healingLabel.textContent=restored>0?`+${restored} HP restored`:'Health already full';updateHud();playLevelUp();triggerUpgrade();}
   else if(g.pendingChestUpgrades>0){g.pendingChestUpgrades--;playLevelUp();triggerUpgrade('chest');}
   g.lastUiRefresh+=dt;
@@ -1370,7 +1375,7 @@ function renderGame(timestamp){
   }
 }
 
-const perfEnabled=new URLSearchParams(location.search).get('perf')==='1';
+const perfEnabled=developerMode||new URLSearchParams(location.search).get('perf')==='1';
 let perfPanel=null,perfNext=0,perfFrames=0,perfTotal=0,perfWorst=0,perfRender=0,perfUpdate=0,perfMini=0;
 function loop(now){
   requestAnimationFrame(loop);
@@ -1460,6 +1465,24 @@ $('refreshBoardBtn').addEventListener('click',loadLeaderboard);
 $('scoreForm').addEventListener('submit',saveScore);
 
 attachSaveStatus('pauseSaveLabel');attachSaveStatus('endSaveLabel');
+function installDeveloperPanel(){
+  const panel=document.createElement('details');panel.style.cssText='position:fixed;right:12px;bottom:12px;z-index:10000;background:#21151ef5;color:#edc28b;border:1px solid #80523f;padding:10px;max-width: min(280px,85vw);font:12px monospace;max-height:65vh;overflow:auto';
+  const summary=document.createElement('summary');summary.textContent='DEV SANDBOX · NO SAVES';panel.append(summary);
+  const god=document.createElement('input');god.type='checkbox';god.checked=devGod;god.onchange=()=>{devGod=god.checked;if(game&&devGod)game.player.hp=game.player.maxHp;};
+  const label=document.createElement('label');label.append(god,' Invincible');panel.append(label);
+  const wave=document.createElement('input');wave.type='number';wave.min='1';wave.max='100';wave.value='15';wave.style.cssText='width:65px;margin:6px;color:#111;background:#fff';panel.append(document.createElement('br'),'Wave ',wave);
+  const action=(name,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.style.cssText='display:block;width:100%;margin:5px 0;padding:5px;background:#39232d;color:#edc28b;border:1px solid #80523f';b.onclick=()=>{if(!game||mode!=='playing')return;mouseMove.active=false;keys.clear();fn(game);updateHud();};panel.append(b);};
+  action('Jump to wave',g=>{const n=Math.max(1,Math.min(100,Math.floor(Number(wave.value)||1)));wave.value=n;g.wave=n;g.time=(n-1)*60;g.enemies=[];g.bullets=[];g.hostileShots=[];g.drops=[];g.chests=[];g.encounter=null;g.meteors=[];g.magmaBursts=[];g.portal=null;g.bossSpawned=[240,540,840].filter(t=>t<g.time).length;g.nextEncounter=g.time+30;g.nextEliteAt=g.time+20;g.spawnTimer=0;});
+  action('Heal to full',g=>{g.player.hp=g.player.maxHp;});
+  action('Level up',g=>{g.xp=Math.max(g.xp,g.xpRequired);});
+  action('Clear enemies',g=>{g.enemies=[];g.hostileShots=[];});
+  action('Spawn next boss',g=>{if(g.enemies.some(e=>e.boss&&e.hp>0))return;g.bossSpawned=Math.min(3,g.bossSpawned+1);spawnEnemy(true);});
+  action('Trigger encounter',g=>{if(g.wave>=6&&!g.encounter){g.nextEncounter=g.time;advanceEncounters(g,0);}});
+  action('Test magma eruption',g=>{const p=g.player;for(let i=0;i<5;i++){const a=i*Math.PI*2/5;g.magmaBursts.push({sx:p.x+80,sy:p.y,x:p.x+80+Math.cos(a)*65,y:p.y+Math.sin(a)*65,r:25,t:0,hit:false});}});
+  action('Unlock ability cards',g=>{g.unlockedAbilities=upgrades.filter(u=>u.ability&&(ranger?['arrowrain','void_arrow'].includes(u.id):!u.rangerOnly&&!u.sorcererOnly)).map(u=>u.id);});
+  panel.addEventListener('keydown',e=>e.stopPropagation());document.body.append(panel);
+}
+if(developerMode)installDeveloperPanel();
 resizeCanvas();startRun();loadLeaderboard();
 requestAnimationFrame(loop);
 setInterval(()=>{if(!document.hidden)loadLeaderboard();},45000);
