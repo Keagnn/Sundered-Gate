@@ -1,7 +1,7 @@
 import {mastery,earnMastery} from './mastery.js?v=20261223classes';
 import {readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,finishProgressRun,flushProgress,getAccount,attachSaveStatus,equippedCosmetic} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
-import { drawWarrior } from './warrior-animation.js?v=20261223demon';
+import { drawWarrior } from './warrior-animation.js?v=maul1';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawSorcerer} from './sorcerer-animation.js?v=20261223cape';
 const developerMode=new URLSearchParams(location.search).get('dev')==='1';
@@ -246,7 +246,7 @@ const upgrades=[
   {id:'arrow_range',rangerOnly:true,symbol:'⇢',name:'FARSHOT',detail:m=>`Arrow range +${Math.round(12*m)}.`,eligible:g=>g.meleeRange<750,apply:(g,m)=>g.meleeRange=Math.min(750,g.meleeRange+Math.round(12*m))},
   {id:'arrow_pierce',rangerOnly:true,symbol:'✧',name:'PIERCING SHOT',detail:(m,g)=>`Enemies hit per arrow: ${g.arrowPierce} → ${g.arrowPierce+1} (max 8).`,eligible:g=>g.arrowPierce<8,apply:g=>g.arrowPierce++},
   {id:'arrow_volley',rangerOnly:true,symbol:'➶',name:'SPLIT SHOT',detail:()=> 'Fire one additional arrow in a narrow fan.',eligible:g=>g.arrowCount<5,apply:g=>g.arrowCount++},
-  {id:'rift',symbol:'ϟ',name:'HELLFIRE RIFT',ability:true,abilityTier:'Legendary',detail:()=> 'Every 9s, slam toward the highest-health enemy in range, leaving damaging lava for 4s.',eligible:g=>!g.rift,apply:g=>{g.rift={interval:9,timer:0,length:260,width:36,damage:165};}},
+  {id:'rift',symbol:'ϟ',name:'HELLFIRE RIFT',ability:true,abilityTier:'Legendary',detail:()=> 'Every 9s, slam toward the highest-health enemy in range, leaving damaging lava for 4s.',eligible:g=>g.player.weaponId==='warrior_maul'&&!g.rift,apply:g=>{g.rift={interval:9,timer:0,length:260,width:36,damage:165};}},
   {id:'rift_length',symbol:'⇢',name:'SUNDERED EARTH',detail:(m,g)=>`Rift length +${Math.min(RUN_LIMITS.riftLength-g.rift.length,Math.round(15*m))}.`,eligible:g=>!!g.rift&&g.rift.length<RUN_LIMITS.riftLength,apply:(g,m)=>g.rift.length=Math.min(RUN_LIMITS.riftLength,g.rift.length+Math.round(15*m))},
   {id:'rift_width',symbol:'◎',name:'MOLTEN ABYSS',detail:(m,g)=>`Rift half-width +${Math.min(RUN_LIMITS.riftWidth-g.rift.width,Math.round(3*m))}.`,eligible:g=>!!g.rift&&g.rift.width<RUN_LIMITS.riftWidth,apply:(g,m)=>g.rift.width=Math.min(RUN_LIMITS.riftWidth,g.rift.width+Math.round(3*m))},
   {id:'rift_rate',symbol:'⟳',name:'INFERNAL SURGE',detail:(m,g)=>`Rift interval: ${Math.max(3,g.rift.interval/(1+.05*m)).toFixed(2)}s.`,eligible:g=>!!g.rift&&g.rift.interval>3,apply:(g,m)=>g.rift.interval=Math.max(3,g.rift.interval/(1+.05*m))},
@@ -299,7 +299,7 @@ function resetGame() {
   game = {
     runAbilities:new Set(),unlockedAbilities:readProgress().unlocked,gold:readProgress().gold,runGold:0,
     terrainSeed:Math.floor(Math.random()*100000), lavaExposure:0, magmaBursts:[], time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
-    player:{outfit:equippedCosmetic(classId==='ranger'?'ranger':'warrior'),x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0},
+    player:{weaponId:developerMode&&!ranged&&new URLSearchParams(location.search).get('weapon')==='warrior_maul'?'warrior_maul':'warrior_sword',outfit:equippedCosmetic(classId==='ranger'?'ranger':'warrior'),x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0},
     enemies:[], bullets:[], projectilePool:[], projectilePeak:0, projectileBlocked:0, projectileFired:0, hostileShots:[], drops:[], chests:[], pendingChestUpgrades:0, nextEliteAt:20, particles:[], floaters:[],
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
     attackCooldown:.65, basicAttackDamage:55, pickupRange:90,
@@ -311,6 +311,7 @@ function resetGame() {
   game.meleeRange=Math.min(170,game.meleeRange+ranks.reach);game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle+ranks.arc*Math.PI/180);game.passives=ranks;game.masteryPending=0;game.basicAttackDamage*=1+.03*ranks.damage;game.attackCooldown/=1+.02*ranks.haste;game.player.maxHp+=5*ranks.health;game.player.hp=game.player.maxHp;game.pickupRange*=1+.05*ranks.pickup;
   if(ranger){game.unlockedAbilities=game.unlockedAbilities.filter(id=>id==='arrowrain'||id==='void_arrow');game.rainZones=[];game.player.speed=225;game.player.maxHp=110+5*ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=38*(1+.03*(ranks.arrowPower||0));game.attackCooldown=1.05/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(750,340+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
   if(sorcerer){game.unlockedAbilities=[];game.player.speed=205;game.player.maxHp=100+5*ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=44;game.attackCooldown=1.15;game.meleeRange=320;game.arrowCount=1;game.arrowPierce=1;game.blastRadius=48;game.passives.armor=0;}
+  if(game.player.weaponId==='warrior_maul'){game.basicAttackDamage*=1.65;game.attackCooldown*=1.55;game.meleeRange*=1.12;game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle*1.4);if(!game.unlockedAbilities.includes('rift'))game.unlockedAbilities.push('rift');}
   runToken = null;
   updateHud();
 }
@@ -571,8 +572,8 @@ function shoot(){
   if(!closest)return;
   const aim=ranged?rangerAim(p,closest):Math.atan2(closest.y-p.y,closest.x-p.x);
   if(!ranged||!p.moving)p.turn=aim;
-  const duration=ranger?Math.min(.44,Math.max(.12,g.attackCooldown*.85)):sorcerer?.62:.36;
-  const hitAt=ranger?duration*(.28/.44):sorcerer?.38:.105;
+  const duration=ranger?Math.min(.44,Math.max(.12,g.attackCooldown*.85)):sorcerer?.62:p.weaponId==='warrior_maul'?Math.min(.78,g.attackCooldown*.9):.36;
+  const hitAt=ranger?duration*(.28/.44):sorcerer?.38:p.weaponId==='warrior_maul'?duration*.5:.105;
   g.attackState={t:0,hitAt,duration,resolved:false,angle:aim,target:ranged?closest:null};
   if(!ranged)playSwordAttack();
   return true;
