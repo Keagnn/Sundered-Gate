@@ -700,16 +700,44 @@ function tickGame(dt) {
   if(g.spawnTimer<=0&&g.enemies.length<(g.wave>=6?155:175)){spawnEnemy();g.spawnTimer=Math.max(.22,.85-(g.wave-1)*.043)*random(.8,1.2);}
   if(g.bossSpawned<3&&g.time>=[240,540,840][g.bossSpawned]&&!g.enemies.some(e=>e.boss&&e.hp>0)){g.bossSpawned++;spawnEnemy(true);}
   advanceEncounters(g,dt);
+  // Snapshot nearby agents in a spatial grid: soft separation, not solid collision.
+  const cellSize=112,crowd=new Map();
   for(const e of g.enemies){
+    if(e.hp<=0)continue;
+    const cx=Math.floor(e.x/cellSize),cy=Math.floor(e.y/cellSize),key=cx+','+cy;
+    if(!crowd.has(key))crowd.set(key,[]);
+    crowd.get(key).push({e,x:e.x,y:e.y,r:e.r});
+  }
+  for(const e of g.enemies){
+    if(e.hp<=0)continue;
     const prevX=e.x,prevY=e.y;
     const angle=Math.atan2(p.y-e.y,p.x-e.x),dist=Math.hypot(p.x-e.x,p.y-e.y);
     // Demons rush, angels hold distance and fire readable projectiles.
     const preferred=e.kind==='bombardier'?270:e.kind==='celestial'||e.kind==='summoner'?235:e.boss?56:p.r+e.r*.7;
-    e.facing=angle;e.moving=dist>preferred+12||(e.kind==='celestial'&&dist<155);
-    e.animClock=(e.animClock||0)+dt*(e.moving?(e.boss?6:10):3);
-    if(dist>preferred+12){e.x+=Math.cos(angle)*e.speed*dt;e.y+=Math.sin(angle)*e.speed*dt;}
-    else if(e.kind==='celestial'&&dist<155){e.x-=Math.cos(angle)*e.speed*.4*dt;e.y-=Math.sin(angle)*e.speed*.4*dt;}
-    e.moveVX=dt>0?(e.x-prevX)/dt:0;e.moveVY=dt>0?(e.y-prevY)/dt:0;
+    const forward=dist>preferred+12?1:e.kind==='celestial'&&dist<155?-.4:0;
+    let ax=0,ay=0;
+    const cx=Math.floor(e.x/cellSize),cy=Math.floor(e.y/cellSize);
+    for(let iy=cy-1;iy<=cy+1;iy++)for(let ix=cx-1;ix<=cx+1;ix++){
+      for(const other of crowd.get(ix+','+iy)||[]){
+        if(other.e===e||other.e.hp<=0)continue;
+        const ox=e.x-other.x,oy=e.y-other.y,d=Math.hypot(ox,oy),space=(e.r+other.r)*1.15+5;
+        if(d>=space)continue;
+        const weight=(1-d/space)*(other.e.boss?1.6:1);
+        if(d>.001){ax+=ox/d*weight;ay+=oy/d*weight;}
+        else{const a=(g.enemies.indexOf(e)<g.enemies.indexOf(other.e)?0:Math.PI)+angle+Math.PI/2;ax+=Math.cos(a)*weight;ay+=Math.sin(a)*weight;}
+      }
+    }
+    const pressure=Math.hypot(ax,ay),strength=e.boss?.18:.85;
+    if(pressure>1){ax/=pressure;ay/=pressure;}
+    // Preserve pursuit pressure while steering sideways around crowded allies.
+    const ux=Math.cos(angle),uy=Math.sin(angle);
+    const lateral=ax*(-uy)+ay*ux;
+    const radial=ax*ux+ay*uy;
+    let vx=ux*(forward+radial*strength*.55)-uy*lateral*strength;
+    let vy=uy*(forward+radial*strength*.55)+ux*lateral*strength;
+    const speedScale=Math.max(1,Math.hypot(vx,vy));
+    e.x+=vx/speedScale*e.speed*dt;e.y+=vy/speedScale*e.speed*dt;
+    e.facing=angle;
     // Enemies slide around rubble too; lava does not affect their movement.
     for(const o of terrainNear(e.x,e.y,55,55,g.terrainSeed)){
       if(o.lava)continue;
@@ -721,6 +749,9 @@ function tickGame(dt) {
         e.x=o.x+Math.cos(next)*limit;e.y=o.y+Math.sin(next)*limit;
       }
     }
+    e.moveVX=dt>0?(e.x-prevX)/dt:0;e.moveVY=dt>0?(e.y-prevY)/dt:0;
+    e.moving=Math.hypot(e.moveVX,e.moveVY)>3;
+    e.animClock=(e.animClock||0)+dt*(e.moving?(e.boss?6:10):3);
     if(e.kind==='bombardier'){
       if(e.windup>0){e.windup-=dt;if(e.windup<=0&&g.hostileShots.length<110){const a=Math.atan2(p.y-e.y,p.x-e.x);g.hostileShots.push({x:e.x,y:e.y,vx:Math.cos(a)*95,vy:Math.sin(a)*95,r:18,life:5,kind:'bombardier',damage:e.elite?45:30});}}
       else if(dist<440&&g.hostileShots.length<110){e.rangedCooldown-=dt;if(e.rangedCooldown<=0){e.windup=1.1;e.rangedCooldown=random(4.5,6);}}
