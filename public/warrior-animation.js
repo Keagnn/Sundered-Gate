@@ -15,8 +15,8 @@ export function warriorPose(p,g){
  if(p.hurtTimer>0)return {name:'hurt',progress:1-clamp(p.hurtTimer/.28,0,1),angle:p.turn};
  return {name:p.moving?'run':'idle',progress:p.moving?(p.gaitPhase??p.animationClock/TAU):p.animationClock/TAU,angle:p.turn};
 }
-function sprite(dir,name,frame){
- const key=dir+':'+name+':'+frame;
+function sprite(dir,name,frame,demon){
+ const key=dir+':'+name+':'+frame+':'+Number(demon);
  if(cache.has(key)){const frame=cache.get(key);cache.delete(key);cache.set(key,frame);return frame;}
  const c=typeof OffscreenCanvas==='function'?new OffscreenCanvas(112,112):document.createElement('canvas');c.width=112;c.height=112;
  const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.translate(32,32);
@@ -26,7 +26,7 @@ function sprite(dir,name,frame){
  const step=run?Math.round(wave*4):0;
  const bob=run?0:name==='idle'?Math.round(Math.sin(t*TAU)*.6):0;
  const strike=attack?Math.round(Math.sin(t*Math.PI)*5):skill?Math.round(Math.sin(t*TAU)*4):0;
- const ink='#17151e',dark='#33303c',steel='#62616e',light='#a19b9a',gold='#bd9160',red='#87303e',shade='#48202d';
+ const ink='#17151e',dark=demon?'#25232b':'#33303c',steel=demon?'#4d454b':'#62616e',light=demon?'#89848a':'#a19b9a',gold=demon?'#9d272f':'#bd9160',red=demon?'#601c27':'#87303e',shade=demon?'#35141c':'#48202d';
  function rect(a,b,w,h,col){x.fillStyle=col;x.fillRect(a,b,w,h);}
  function poly(points,col){x.fillStyle=col;x.beginPath();points.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();x.fill();}
  x.save();
@@ -39,7 +39,25 @@ function sprite(dir,name,frame){
  function cape(){poly([[15,16],[31,16],[34+sway,36],[27+sway,34],[23+sway,38],[12+sway,35]],ink);
  poly([[17,18],[29,18],[32+sway,34],[25+sway,32],[22+sway,36],[14+sway,33]],red);
  poly([[19,19],[22,20],[19+sway,33],[15+sway,33]],shade);}
- if(!back)cape();
+ // Bat wings articulate with the same cached pose as the body. Their membranes
+ // stay close to the shoulders so neither the sword nor ground telegraphs are obscured.
+ if(demon){
+   const flap=Math.round(Math.sin(t*TAU)*(run?3:2)),fold=side?.65:diagonal?.84:1;
+   for(const sign of [-1,1]){
+     const width=side&&sign===-1?fold*.7:fold;
+     const point=(dx,y)=>[Math.round(24+sign*dx*width),y];
+     const root=point(6,21),joint=point(15,6+flap),tip=point(29,1+flap),edge=point(27,22+flap),notch=point(20,16+flap),lower=point(17,32),inner=point(12,24);
+     poly([root,point(8,10),joint,tip,edge,notch,lower,inner],ink);
+     poly([point(8,19),joint,point(27,3+flap),point(25,19+flap),notch,point(16,29),point(12,22)],'#541821');
+     poly([point(9,18),joint,point(25,5+flap),notch,point(12,22)],'#7c2430');
+     poly([root,point(13,7+flap),joint,point(17,8+flap),point(13,16),inner],'#383139');
+     poly([joint,tip,point(25,5+flap),point(17,9+flap)],'#696067');
+     poly([joint,point(19,15+flap),edge,notch],'#2c2028');
+     poly([point(13,13),notch,lower,point(16,26)],'#2c2028');
+     rect(tip[0]-1,tip[1],2,2,'#a9383c');
+   }
+ }
+ if(!back&&!demon)cape();
  for(const k of [-1,1]){
  const a=side?20+k*3:diagonal?23+k*4:24+k*5;
  const phase=(t+(k===1?.5:0))%1;
@@ -57,7 +75,15 @@ function sprite(dir,name,frame){
  rect(side?19:diagonal?18:16,17,side?11:diagonal?14:16,13,steel);
  rect(side?20:17,19,side?9:14,10,dark);
  rect(side?19:16,28,side?11:16,3,gold);
- if(back)cape();
+ if(demon){
+   // Layered charcoal armor with red seams and angular shoulder plates.
+   const cx=side?24:25;
+   poly([[side?17:14,17],[cx-5,15],[cx+5,15],[side?32:34,17],[cx+6,23],[cx,27],[cx-6,23]],ink);
+   poly([[cx-6,17],[cx+6,17],[cx+5,22],[cx,25],[cx-5,22]],'#52202a');
+   poly([[cx-5,17],[cx,19],[cx+5,17],[cx,23]],'#a02c38');
+   rect(cx-1,20,2,4,'#e74b49');
+   rect(cx-5,28,10,2,'#751e29');
+ }else if(back)cape();
  // Weapon and gauntlet share a single articulated grip. Rasterize the blade
  // by sampling pixel centers, keeping the same hard pixel edges as the armor.
  const swing=attack||skill||smash;
@@ -70,6 +96,8 @@ function sprite(dir,name,frame){
  const offX=Math.round(handX-Math.cos(angle)*6);
  const offY=Math.round(handY-Math.sin(angle)*6);
  function sword(){
+   // Fixed weapon palette: skins never recolor or reshape the original sword.
+   const ink='#17151e',shade='#48202d',gold='#bd9160',light='#a19b9a',dark='#33303c',steel='#62616e';
    const ux=Math.cos(angle),uy=Math.sin(angle),vx=-uy,vy=ux;
    for(let yy=handY-34;yy<=handY+34;yy++)for(let xx=handX-34;xx<=handX+34;xx++){
      const dx=xx+.5-handX,dy=yy+.5-handY;
@@ -93,6 +121,7 @@ function sprite(dir,name,frame){
      rect(xx-3,yy-3,7,7,ink);rect(xx-2,yy-2,5,5,dark);rect(xx-2,yy-2,2,4,steel);
    }
    rect(sx-4,sy-3,8,5,ink);rect(sx-3,sy-2,6,3,light);
+   if(demon){poly([[sx-5,sy-2],[sx-4,sy-6],[sx,sy-4],[sx+4,sy-5],[sx+5,sy],[sx,sy+2]],ink);poly([[sx-3,sy-3],[sx,sy-2],[sx+3,sy-3],[sx+2,sy],[sx-2,sy]],'#842630');}
  }
  if(!back){
  arm(side?18:diagonal?17:14,19,offX,offY);
@@ -103,9 +132,29 @@ function sprite(dir,name,frame){
  }
  }else{
  // Rear view: the cloak occludes the forward-facing arms and hands.
- cape();
+ if(!demon)cape();
  }
  // Helmet is always upright and drawn last, including the rear view.
+ if(demon){
+   // Unmasked demon face, swept horns, and red eyes in all visible views.
+   for(const sign of [-1,1]){
+     const h=24+sign*5,tip=24+sign*(side?8:11);
+     poly([[h-sign*2,8],[h+sign*4,7],[tip+sign*2,1],[tip,-3],[tip-sign*2,1],[h,3]],ink);
+     poly([[h,6],[h+sign*3,5],[tip,0],[tip,-1],[tip-sign*2,2],[h-sign,4]],'#777078');
+     rect(h,5,2,2,'#a1353c');
+   }
+   poly([[19,5],[28,5],[31,9],[30,15],[26,20],[22,20],[17,15],[17,9]],ink);
+   poly([[20,6],[28,6],[29,10],[28,15],[25,18],[22,18],[19,14],[18,10]],'#62242d');
+   if(back){
+     rect(21,7,6,9,'#38252d');rect(23,8,2,9,'#9b2934');
+   }else{
+     const faceX=side?27:diagonal?26:24;
+     poly([[faceX-5,9],[faceX+4,9],[faceX+4,15],[faceX,18],[faceX-4,15]],'#31242b');
+     rect(faceX-4,11,side?2:3,2,'#ed3a3d');rect(faceX-3,11,1,1,'#ffc098');
+     if(!side){rect(faceX+1,11,3,2,'#ed3a3d');rect(faceX+2,11,1,1,'#ffc098');}
+     rect(faceX-2,15,4,2,ink);rect(faceX-2,15,1,1,'#aba0a0');rect(faceX+1,15,1,1,'#aba0a0');
+   }
+ }else{
  rect(19,5,10,2,ink);rect(17,7,14,10,ink);rect(19,17,10,3,ink);
  rect(19,7,10,10,steel);rect(18,9,12,6,steel);rect(20,7,7,2,light);
  rect(19,10,2,5,light);rect(27,10,2,6,dark);
@@ -113,6 +162,7 @@ function sprite(dir,name,frame){
  else if(diagonal){rect(22,11,8,3,ink);rect(23,11,2,1,gold);rect(27,11,2,1,gold);rect(26,14,2,3,light);}
  else if(side){rect(25,11,6,3,ink);rect(27,11,3,1,gold);rect(26,15,4,2,light);}
  else{rect(19,11,10,3,ink);rect(20,11,3,1,gold);rect(25,11,3,1,gold);rect(23,14,2,3,light);}
+ }
  x.restore();
  cache.set(key,c);if(cache.size>160)cache.delete(cache.keys().next().value);return c;
 }
@@ -125,7 +175,18 @@ export function drawWarrior(ctx,p,g,image,time){
  ctx.fillStyle='#08060988';ctx.beginPath();ctx.ellipse(0,9,17,7,0,0,TAU);ctx.fill();
  ctx.globalAlpha=p.invulnerable>0&&Math.sin(time*32)>0?.55:1;
  ctx.imageSmoothingEnabled=false;
- ctx.drawImage(sprite(dir,pose.name,frame),-40-32*80/48,-61-32*80/48,112*80/48,112*80/48);
+ const demon=p.outfit==='warrior_demon';
+ ctx.drawImage(sprite(dir,pose.name,frame,demon),-40-32*80/48,-61-32*80/48,112*80/48,112*80/48);
+ // Eight deterministic, short-lived embers: no particle allocation, gradients or shadows.
+ if(demon&&pose.name!=='death'){
+   for(let i=0;i<8;i++){
+     const life=((time*.55+i*.137)%1+1)%1,angle=i*2.39996+life*.8;
+     const px=Math.round(Math.cos(angle)*(19+life*19)),py=Math.round(4-life*49+Math.sin(angle)*10);
+     const fade=(1-life)*Math.min(1,life*7);
+     ctx.globalAlpha=fade*.32;ctx.fillStyle='#a6222e';ctx.fillRect(px-2,py-2,5,5);
+     ctx.globalAlpha=fade;ctx.fillStyle=i%3===0?'#ff9b69':'#ef4546';ctx.fillRect(px,py,i%3===0?2:1,2);
+   }
+ }
  ctx.globalAlpha=1;
  if(pose.name==='attack'||pose.name==='skill'){
  const skill=pose.name==='skill',t=pose.progress;

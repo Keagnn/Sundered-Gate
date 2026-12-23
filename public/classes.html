@@ -288,7 +288,7 @@ document.getElementById('confirmClass').addEventListener('click',saveSelection);
 </script>
 <script type="module">
 import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills} from './mastery.js';
-import { drawWarrior } from './warrior-animation.js?v=20261223skins';
+import { drawWarrior } from './warrior-animation.js?v=20261223demon';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawSorcerer} from './sorcerer-animation.js';
 import {drawVoidArrow,drawBlackHole} from './void-art.js';
@@ -384,13 +384,13 @@ const figure=document.getElementById('previewFigure');
 const tile=document.getElementById('warriorTile');
 const player={x:0,y:0,hp:150,turn:Math.PI/2,moving:false,animationClock:0,hurtTimer:0,invulnerable:0};
 const game={};
-function paint(canvas,now){
+function paint(canvas,now,forcedSkin=null){
  const ctx=canvas.getContext('2d'),size=canvas.width;
  ctx.setTransform(1,0,0,1,0,0);
  ctx.clearRect(0,0,size,size);
- const scale=size/80;
- ctx.setTransform(scale,0,0,scale,size/2,size*.76);
- player.animationClock=now/500;player.outfit=appearanceFor('warrior',canvas===figure);
+ player.animationClock=now/500;player.outfit=forcedSkin||appearanceFor('warrior',canvas===figure);
+ const demon=player.outfit==='warrior_demon',scale=size/(demon?104:80);
+ ctx.setTransform(scale,0,0,scale,size/2,size*(demon?.72:.76));
  drawWarrior(ctx,player,game,null,now/1000);
 }
 paint(tile,0);
@@ -444,7 +444,7 @@ function renderSkins(){
    const row=document.createElement('div');row.style.cssText='border:2px solid '+(previewing?'#edc28b':'#80523f')+';background:#21151e;padding:8px;display:grid;gap:6px';
    const summary=document.createElement('div');summary.style.cssText='display:flex;align-items:center;gap:9px';
    const portrait=document.createElement('canvas');portrait.width=64;portrait.height=64;portrait.style.cssText='width:64px;height:64px;flex:none;background:#191923;border:1px solid #80523f;image-rendering:pixelated';portrait.setAttribute('aria-hidden','true');
-   if(id==='ranger')paintRanger(portrait,0,false,false,s.id);else paint(portrait,0);
+   if(id==='ranger')paintRanger(portrait,0,false,false,s.id);else paint(portrait,0,s.id);
    const copy=document.createElement('div');copy.style.cssText='display:grid;gap:4px';const title=document.createElement('strong');title.textContent=s.name+(equipped?' · EQUIPPED':'');const desc=document.createElement('small');desc.textContent=s.description;copy.append(title,desc);summary.append(portrait,copy);
    const actions=document.createElement('div');actions.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:5px';
    const preview=document.createElement('button');preview.type='button';preview.className='tome-action';preview.style.cssText='font-size:11px;padding:6px;min-height:0';preview.textContent=previewing?'PREVIEWING':'PREVIEW';preview.setAttribute('aria-pressed',String(previewing));preview.addEventListener('click',()=>{skinPreview={classId:id,id:s.id};renderSkins();});
