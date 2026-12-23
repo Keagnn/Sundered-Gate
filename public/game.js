@@ -823,21 +823,21 @@ function tickGame(dt) {
     for(let iy=cy-1;iy<=cy+1;iy++)for(let ix=cx-1;ix<=cx+1;ix++){
       for(const other of crowd.get(ix+','+iy)||[]){
         if(other.e===e||other.e.hp<=0)continue;
-        const ox=e.x-other.x,oy=e.y-other.y,d=Math.hypot(ox,oy),space=(e.r+other.r)*1.15+5;
+        const ox=e.x-other.x,oy=e.y-other.y,d=Math.hypot(ox,oy),space=(e.r+other.r)*1.45+8;
         if(d>=space)continue;
         const weight=(1-d/space)*(other.e.boss?1.6:1);
         if(d>.001){ax+=ox/d*weight;ay+=oy/d*weight;}
         else{const a=(g.enemies.indexOf(e)<g.enemies.indexOf(other.e)?0:Math.PI)+angle+Math.PI/2;ax+=Math.cos(a)*weight;ay+=Math.sin(a)*weight;}
       }
     }
-    const pressure=Math.hypot(ax,ay),strength=e.boss?.18:.85;
+    const pressure=Math.hypot(ax,ay),strength=e.boss?.18:1.35;
     if(pressure>1){ax/=pressure;ay/=pressure;}
     // Preserve pursuit pressure while steering sideways around crowded allies.
     const ux=Math.cos(angle),uy=Math.sin(angle);
     const lateral=ax*(-uy)+ay*ux;
     const radial=ax*ux+ay*uy;
-    let vx=ux*(forward+radial*strength*.55)-uy*lateral*strength;
-    let vy=uy*(forward+radial*strength*.55)+ux*lateral*strength;
+    let vx=ux*(forward+radial*strength)-uy*lateral*strength;
+    let vy=uy*(forward+radial*strength)+ux*lateral*strength;
     const speedScale=Math.max(1,Math.hypot(vx,vy));
     e.x+=vx/speedScale*e.speed*dt;e.y+=vy/speedScale*e.speed*dt;
     e.facing=angle;
@@ -893,6 +893,33 @@ function tickGame(dt) {
       const damage=e.boss?bossSpecs[e.bossIndex-1].damage:e.kind==='brute'?22:e.elite?16:12;
       damagePlayer(g,damage);p.invulnerable=.75;p.hurtTimer=.28;
       g.screenShake=8;newParticle(p.x,p.y,'#cc6545',12,4);
+    }
+  }
+  // Resolve residual overlaps after steering, with bounded soft pushes.
+  // Rebuild the grid each pass so dense crowds cannot collapse into one point.
+  const agents=g.enemies.filter(e=>e.hp>0);
+  const locked=e=>e.boss||!!e.chargePhase;
+  for(let pass=0;pass<2;pass++){
+    const grid=new Map(),size=112;
+    for(let i=0;i<agents.length;i++){
+      const e=agents[i],cx=Math.floor(e.x/size),cy=Math.floor(e.y/size),key=cx+','+cy;
+      if(!grid.has(key))grid.set(key,[]);
+      grid.get(key).push(i);
+    }
+    for(let i=0;i<agents.length;i++){
+      const a=agents[i],cx=Math.floor(a.x/size),cy=Math.floor(a.y/size);
+      for(let y=cy-1;y<=cy+1;y++)for(let x=cx-1;x<=cx+1;x++)for(const j of grid.get(x+','+y)||[]){
+        if(j<=i)continue;
+        const b=agents[j],wa=locked(a)?0:1,wb=locked(b)?0:1;
+        if(!wa&&!wb)continue;
+        const dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy),target=(a.r+b.r)*.92;
+        if(d>=target)continue;
+        const angle=(i*2.399963+j*.618033)% (Math.PI*2);
+        const ux=d>.001?dx/d:Math.cos(angle),uy=d>.001?dy/d:Math.sin(angle);
+        const push=Math.min((target-d)*.55,150*dt)/(wa+wb);
+        a.x+=ux*push*wa;a.y+=uy*push*wa;b.x-=ux*push*wb;b.y-=uy*push*wb;
+        if(dt>0){a.moveVX=(a.moveVX||0)+ux*push*wa/dt;a.moveVY=(a.moveVY||0)+uy*push*wa/dt;b.moveVX=(b.moveVX||0)-ux*push*wb/dt;b.moveVY=(b.moveVY||0)-uy*push*wb/dt;}
+      }
     }
   }
   advanceWhirlwind(dt);
