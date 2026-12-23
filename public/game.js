@@ -480,6 +480,10 @@ const bossSpecs=[
  {name:'THE GILDED INQUISITOR',hp:3500,speed:55,radius:95,damage:28,interval:4.4},
  {name:'THE GATEBREAKER',hp:6500,speed:65,radius:145,damage:35,interval:3.8}
 ];
+// Wave scaling is continuous and unbounded, with stronger late-run growth.
+function enemyHealthScale(w){const n=Math.max(0,w-1);return 1+.16*n+.012*n*n;}
+function enemyDamageScale(w){const n=Math.max(0,w-1);return 1+.065*n+.003*n*n;}
+function scaledEnemyDamage(g,base){return Math.round(base*enemyDamageScale(g.wave));}
 // Choose the least pressured approach lane around the player.
 function spawnLane(g,distance,ignore=null){
  const p=g.player,step=Math.PI/8,pressure=new Array(16).fill(0);
@@ -526,11 +530,11 @@ function spawnEnemy(boss=false,forcedKind=null,origin=null){
  const elite=!boss&&!origin&&g.time>=g.nextEliteAt&&!g.enemies.some(e=>e.elite&&e.hp>0)&&Math.random()<.018;
  if(elite)g.nextEliteAt=g.time+90;
  const spec=boss?null:enemySpecs[kind],b=boss?bossSpecs[g.bossSpawned-1]:null;
- const hp=boss?b.hp:Math.round((spec[0]+g.time*.13+Math.max(0,g.wave-15)**1.35*12)*(elite?2.2:1));
+ const hp=Math.round((boss?b.hp:spec[0]*(elite?2.2:1))*enemyHealthScale(g.wave));
  g.enemies.push({x:origin?origin.x+Math.cos(angle)*45:p.x+Math.cos(angle)*distance,y:origin?origin.y+Math.sin(angle)*45:p.y+Math.sin(angle)*distance,
  r:boss?36:spec[2]*(elite?1.3:1),speed:boss?b.speed:spec[1]+Math.min(110,g.time*.05),kind,boss,elite,bossIndex:boss?g.bossSpawned:0,bossName:b?.name,
  rangedCooldown:random(2,3.8),windup:0,slamCooldown:boss?3:0,slamWindup:0,summonTimer:6,explodeTimer:0,
- hp,maxHp:hp,spin:random(0,Math.PI*2),flash:0,contact:0});
+ hp,maxHp:hp,healthWave:g.wave,spin:random(0,Math.PI*2),flash:0,contact:0});
  
 }
 function newParticle(x,y,color,n=5,size=3) {
@@ -1003,6 +1007,7 @@ function tickGame(dt) {
   }
   advanceMagma(g,dt);
   const nextWave=Math.floor(g.time/60)+1;if(nextWave>g.wave)g.masteryPending+=25*(nextWave-g.wave);g.wave=nextWave;
+  for(const e of g.enemies){if(e.hp<=0||e.healthWave===g.wave)continue;const ratio=e.hp/e.maxHp;e.maxHp=Math.round(e.maxHp*enemyHealthScale(g.wave)/enemyHealthScale(e.healthWave||g.wave));e.hp=e.maxHp*ratio;e.healthWave=g.wave;}
   g.spawnTimer-=dt;
   // Start with breathing room, then steadily increase both spawn frequency and population.
   const earlyBoost=Math.max(0,5-g.wave);
@@ -1041,7 +1046,7 @@ function tickGame(dt) {
           const step=Math.min(e.chargeRemaining,e.chargeSpeed*dt),ux=Math.cos(e.chargeAngle),uy=Math.sin(e.chargeAngle);
           const along=Math.max(0,Math.min(step,(p.x-e.x)*ux+(p.y-e.y)*uy));
           if(!e.chargeHit&&Math.hypot(p.x-e.x-ux*along,p.y-e.y-uy*along)<p.r+e.r){
-            e.chargeHit=true;if(p.invulnerable<=0){damagePlayer(g,e.elite?65:45);p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=12;}
+            e.chargeHit=true;if(p.invulnerable<=0){damagePlayer(g,scaledEnemyDamage(g,e.elite?65:45));p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=12;}
           }
           e.x+=ux*step;e.y+=uy*step;e.chargeRemaining-=step;e.moveVX=ux*step/Math.max(dt,.001);e.moveVY=uy*step/Math.max(dt,.001);e.moving=true;
           if(e.chargeRemaining<=0){e.chargePhase='recover';e.chargeRecovery=.7;}
@@ -1133,13 +1138,13 @@ function tickGame(dt) {
     }
     if(e.kind==='summoner'&&dist<480){e.summonTimer-=dt;if(e.summonTimer<=0){e.summonTimer=8;if(g.enemies.length<(g.wave>=6?153:173))spawnEnemy(false,'infernal',e);}}
     if(e.kind==='exploder'&&dist<65&&e.explodeTimer===0)e.explodeTimer=.65;
-    if(e.explodeTimer>0){e.explodeTimer-=dt;if(e.explodeTimer<=0){if(dist<85&&p.invulnerable<=0){damagePlayer(g,22);p.invulnerable=.75;}killEnemy(e);continue;}}
+    if(e.explodeTimer>0){e.explodeTimer-=dt;if(e.explodeTimer<=0){if(dist<85&&p.invulnerable<=0){damagePlayer(g,scaledEnemyDamage(g,22));p.invulnerable=.75;}killEnemy(e);continue;}}
     if(e.boss){
       const b=bossSpecs[e.bossIndex-1];
       if(e.slamWindup>0){
         e.slamWindup-=dt;
         if(e.slamWindup<=0 && dist<b.radius){
-          if(p.invulnerable<=0){damagePlayer(g,b.damage);p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=9;}
+          if(p.invulnerable<=0){damagePlayer(g,scaledEnemyDamage(g,b.damage));p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=9;}
           newParticle(e.x,e.y,'#ed7c49',20,6);
         }
       }else{
@@ -1151,7 +1156,7 @@ function tickGame(dt) {
     e.spin+=dt*(e.boss?-.65:1);
     if(dist<p.r+e.r*.75&&p.invulnerable<=0){
       const damage=e.boss?bossSpecs[e.bossIndex-1].damage:e.kind==='brute'?22:e.elite?16:12;
-      damagePlayer(g,damage);p.invulnerable=.75;p.hurtTimer=.28;
+      damagePlayer(g,scaledEnemyDamage(g,damage));p.invulnerable=.75;p.hurtTimer=.28;
       g.screenShake=8;newParticle(p.x,p.y,'#cc6545',12,4);
     }
   }
@@ -1226,7 +1231,7 @@ function tickGame(dt) {
     shot.x+=shot.vx*dt;shot.y+=shot.vy*dt;shot.life-=dt;
     if(shot.life>0 && d2(shot.x,shot.y,p.x,p.y)<(p.r+shot.r)**2){
       shot.life=0;
-      if(p.invulnerable<=0){damagePlayer(g,shot.damage??9);p.invulnerable=.7;p.hurtTimer=.28;
+      if(p.invulnerable<=0){damagePlayer(g,scaledEnemyDamage(g,shot.damage??9));p.invulnerable=.7;p.hurtTimer=.28;
         g.screenShake=Math.max(g.screenShake,shot.kind==='bombardier'?9:4);newParticle(p.x,p.y,shot.kind==='bombardier'?'#ef795c':'#f0dba8',shot.kind==='bombardier'?16:8,4);}
     }
   }
