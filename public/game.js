@@ -173,7 +173,7 @@ function resetGame() {
   game = {
     unlockedAbilities:readProgress().unlocked,gold:readProgress().gold,runGold:0,
     terrainSeed:Math.floor(Math.random()*100000), lavaExposure:0, time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
-    player:{x:0,y:0,r:15,speed:220,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,hurtTimer:0},
+    player:{x:0,y:0,r:15,speed:220,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0},
     enemies:[], bullets:[], hostileShots:[], drops:[], particles:[], floaters:[],
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
     attackCooldown:.65, damage:55, pickupRange:90,
@@ -624,7 +624,7 @@ function tickGame(dt) {
   if(keys.has('KeyA')||keys.has('ArrowLeft'))dx--;
   if(keys.has('KeyD')||keys.has('ArrowRight'))dx++;
   dx+=joystick.x+drag.x;dy+=joystick.y+drag.y;
-  const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*(p.moving?11:2);if(p.moving){p.x+=dx/Math.max(1,mag)*p.speed*dt;p.y+=dy/Math.max(1,mag)*p.speed*dt;if(!g.attackState)p.turn=Math.atan2(dy,dx);}
+  const oldX=p.x,oldY=p.y;const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*2;if(p.moving){p.x+=dx/Math.max(1,mag)*p.speed*dt;p.y+=dy/Math.max(1,mag)*p.speed*dt;if(!g.attackState)p.turn=Math.atan2(dy,dx);}
   // Sparse rubble blocks movement with sliding; lava only burns after a short grace period.
   const terrain=terrainNear(p.x,p.y,100,100,g.terrainSeed);
   for(const o of terrain){
@@ -632,6 +632,7 @@ function tickGame(dt) {
     const dx=p.x-o.x,dy=p.y-o.y,d=Math.hypot(dx,dy),limit=o.r+p.r;
     if(d<limit){p.x=o.x+(d>0?dx/d:1)*limit;p.y=o.y+(d>0?dy/d:0)*limit;}
   }
+  const travelled=Math.hypot(p.x-oldX,p.y-oldY);p.moving=travelled>.001;p.gaitPhase=(p.gaitPhase+travelled/96)%1;
   const inLava=terrain.some(o=>o.lava&&Math.hypot(p.x-o.x,p.y-o.y)<o.r*.88);
   g.lavaExposure=inLava?g.lavaExposure+dt:0;
   if(g.lavaExposure>=.65){
