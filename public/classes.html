@@ -243,7 +243,7 @@ document.getElementById('confirmClass').addEventListener('click',saveSelection);
 <script type="module">
 import {mastery,trees,spendPoint} from './mastery.js';
 import { drawWarrior } from './warrior-animation.js';
-import { abilities,readProgress,buyAbility,initProgress,attachSaveStatus,progressBlocked } from './progression.js';
+import { getAccount, abilities,readProgress,buyAbility,initProgress,attachSaveStatus,progressBlocked } from './progression.js';
 let purchasing=false,shopReady=false,previewId=null,previewStart=0;
 function drawAegis(ctx,g){
   const a=g.aegis;if(!a||a.remaining<=0)return;
@@ -283,12 +283,12 @@ attachSaveStatus("accountSaveLabel");
 const tree=document.getElementById('masteryTree'),toggle=document.getElementById('masteryToggle');
 function renderMastery(){
  const p=mastery();document.getElementById('masteryPoints').textContent=p.points+' POINTS';
- document.getElementById('masteryXP').textContent='Mastery level '+(p.earned+1)+' · '+(p.xp%100)+'/100 XP to next point · Device save';
+ document.getElementById('masteryXP').textContent='Mastery level '+(p.earned+1)+' · '+(p.xp%100)+'/100 XP to next point · '+(getAccount()?'Account save':'Device save');
  tree.replaceChildren();
  for(const [name,ids] of [['BERSERKER',['damage','haste']],['GUARDIAN',['health','armor','heal']],['VANGUARD',['speed','pickup','xp']]]){
  const branch=document.createElement('section');branch.style.cssText='border:2px solid #80523f;padding:8px;margin-top:8px;background:#21151e';
  const heading=document.createElement('strong');heading.textContent=name;heading.style.color='#edc28b';branch.append(heading);
- for(const id of ids){const skill=trees.warrior.find(s=>s.id===id),row=document.createElement('div');row.style.cssText='display:grid;gap:4px;margin-top:8px;padding:6px;border:1px solid #80523f';const label=document.createElement('strong');label.textContent=skill.name+' · '+p.ranks[id]+'/5';const desc=document.createElement('small');desc.textContent=skill.description;const btn=document.createElement('button');btn.className='tome-action';btn.type='button';btn.textContent=p.ranks[id]===5?'MAX RANK':'UPGRADE · 1 POINT';btn.disabled=p.points<1||p.ranks[id]===5;btn.addEventListener('click',()=>{spendPoint(id);renderMastery();});row.append(label,desc,btn);branch.append(row);}
+ for(const id of ids){const skill=trees.warrior.find(s=>s.id===id),row=document.createElement('div');row.style.cssText='display:grid;gap:4px;margin-top:8px;padding:6px;border:1px solid #80523f';const label=document.createElement('strong');label.textContent=skill.name+' · '+p.ranks[id]+'/5';const desc=document.createElement('small');desc.textContent=skill.description;const btn=document.createElement('button');btn.className='tome-action';btn.type='button';btn.textContent=p.ranks[id]===5?'MAX RANK':'UPGRADE · 1 POINT';btn.disabled=!shopReady||progressBlocked()||p.points<1||p.ranks[id]===5;btn.addEventListener('click',async()=>{btn.disabled=true;try{await spendPoint(id);}catch(e){document.getElementById('masteryXP').textContent=e.message;return;}renderMastery();});row.append(label,desc,btn);branch.append(row);}
  tree.append(branch);}
 }
 toggle.addEventListener('click',()=>{tree.hidden=!tree.hidden;toggle.setAttribute('aria-expanded',String(!tree.hidden));});renderMastery();window.addEventListener('storage',renderMastery);
@@ -310,8 +310,8 @@ function renderShop(){
   const preview=document.createElement('button');preview.type='button';preview.className='tome-action';preview.style.cssText='padding:6px;font-size:12px;min-height:0';preview.textContent='▶ PREVIEW ABILITY';preview.setAttribute('aria-pressed',String(previewId===a.id));preview.addEventListener('click',()=>{previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreview').hidden=false;document.getElementById('abilityPreviewName').textContent=a.name.toUpperCase();for(const b of target.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===preview));});row.addEventListener('click',e=>{if(!e.target.closest('button'))preview.click();});row.append(name,desc,preview,btn);target.append(row);
  }
 }
-renderShop();initProgress().then(()=>{shopReady=true;renderShop();if(progressBlocked())document.getElementById('shopMessage').textContent='Sign in again to restore your account.';});
-window.addEventListener('sg-progress',renderShop);window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});window.addEventListener('storage',renderShop);
+renderShop();initProgress().then(()=>{shopReady=true;renderShop();renderMastery();if(progressBlocked())document.getElementById('shopMessage').textContent='Sign in again to restore your account.';});
+window.addEventListener('sg-progress',renderShop);window.addEventListener('sg-progress',renderMastery);window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});window.addEventListener('storage',renderShop);
 const figure=document.getElementById('previewFigure');
 const tile=document.getElementById('warriorTile');
 const player={x:0,y:0,hp:150,turn:Math.PI/2,moving:false,animationClock:0,hurtTimer:0,invulnerable:0};
