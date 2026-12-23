@@ -3,7 +3,9 @@ import {readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js';
 import { drawRanger } from './ranger-animation.js';
-const ranger=new URLSearchParams(location.search).get('class')==='ranger';
+import {drawSorcerer} from './sorcerer-animation.js';
+const classId=new URLSearchParams(location.search).get('class');
+const ranger=classId==='ranger',sorcerer=classId==='sorcerer',ranged=ranger||sorcerer;
 import { drawArenaBackdrop, drawArenaForeground, terrainNear } from './arena-art.js';
 import { drawEnemy } from './enemy-art.js';
 // Gameplay rules, name, weapon graphics, and enemies can be swapped as the theme evolves.
@@ -126,6 +128,9 @@ const rarities=[
 ];
 const RUN_LIMITS=Object.freeze({riftLength:1200,riftWidth:180,riftPower:10000,whirlwindPower:10000,shield:1000000,damage:1000000,health:1000000,speed:650,pickup:650,attack:.18,spinRate:2});
 const upgrades=[
+  {id:'arcane_power',sorcererOnly:true,symbol:'✵',name:'ARCANE POWER',detail:m=>`Bolt damage +${Math.round(8*m)}%.`,eligible:g=>g.damage<RUN_LIMITS.damage,apply:(g,m)=>g.damage=Math.min(RUN_LIMITS.damage,g.damage*(1+.08*m))},
+  {id:'arcane_range',sorcererOnly:true,symbol:'⇢',name:'FAR REACH',detail:m=>`Bolt range +${Math.round(12*m)}.`,eligible:g=>g.meleeRange<750,apply:(g,m)=>g.meleeRange=Math.min(750,g.meleeRange+Math.round(12*m))},
+  {id:'arcane_blast',sorcererOnly:true,symbol:'◎',name:'EXPANDING NOVA',detail:m=>`Impact radius +${Math.round(5*m)}.`,eligible:g=>g.blastRadius<160,apply:(g,m)=>g.blastRadius=Math.min(160,g.blastRadius+Math.round(5*m))},
   {id:'arrowrain',rangerOnly:true,ability:true,symbol:'⇣',name:'ARROW RAIN',detail:()=> 'Periodically rain arrows over nearby enemies.',eligible:g=>!g.arrowrain,apply:g=>{g.arrowrain={interval:8,timer:2,radius:105,power:.65};}},
   {id:'arrowrain_rate',rangerOnly:true,symbol:'⇣',name:'RELENTLESS RAIN',detail:m=>`Arrow Rain triggers ${Math.round(5*m)}% more frequently.`,eligible:g=>!!g.arrowrain&&g.arrowrain.interval>3,apply:(g,m)=>g.arrowrain.interval=Math.max(3,g.arrowrain.interval/(1+.05*m))},
   {id:'arrowrain_radius',rangerOnly:true,symbol:'◎',name:'WIDENING VOLLEY',detail:m=>`Arrow Rain radius +${Math.round(5*m)}.`,eligible:g=>!!g.arrowrain&&g.arrowrain.radius<250,apply:(g,m)=>g.arrowrain.radius=Math.min(250,g.arrowrain.radius+Math.round(5*m))},
@@ -161,7 +166,7 @@ function rollRarity(){
   return rarities[0];
 }
 function rollUpgrades(g){
-  const pool=upgrades.filter(u=>(ranger? !/^(rift|whirlwind|aegis|multi$|pierce$|damage$)/.test(u.id):!u.rangerOnly)&&(!u.ability||g.unlockedAbilities.includes(u.id))&&(!u.eligible||u.eligible(g))),choices=[];
+  const pool=upgrades.filter(u=>(sorcerer?u.sorcererOnly||['haste','speed','range','armor'].includes(u.id):!u.sorcererOnly&&(ranger?!/^(rift|whirlwind|aegis|multi$|pierce$|damage$)/.test(u.id):!u.rangerOnly))&&(!u.ability||g.unlockedAbilities.includes(u.id))&&(!u.eligible||u.eligible(g))),choices=[];
   while(pool.length&&choices.length<3){
     let rarity=rollRarity();
     let eligible=pool.filter(u=>!u.ability||rarity.name===(u.abilityTier||'Uncommon'));
@@ -189,6 +194,7 @@ function resetGame() {
   };
   game.meleeRange=Math.min(170,game.meleeRange+ranks.reach);game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle+ranks.arc*Math.PI/180);game.passives=ranks;game.masteryPending=0;game.damage*=1+.03*ranks.damage;game.attackCooldown/=1+.02*ranks.haste;game.player.maxHp+=5*ranks.health;game.player.hp=game.player.maxHp;game.pickupRange*=1+.05*ranks.pickup;
   if(ranger){game.unlockedAbilities=game.unlockedAbilities.filter(id=>id==='arrowrain');game.rainZones=[];game.player.speed=225;game.player.maxHp=110+5*ranks.health;game.player.hp=game.player.maxHp;game.damage=38*(1+.03*(ranks.arrowPower||0));game.attackCooldown=1.05/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(750,340+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
+  if(sorcerer){game.unlockedAbilities=[];game.player.speed=205;game.player.maxHp=100+5*ranks.health;game.player.hp=game.player.maxHp;game.damage=44;game.attackCooldown=1.15;game.meleeRange=320;game.arrowCount=1;game.arrowPierce=1;game.blastRadius=48;game.passives.armor=0;}
   runToken = null;
   updateHud();
 }
@@ -378,7 +384,7 @@ function newParticle(x,y,color,n=5,size=3) {
   for(let i=0;i<n&&game.particles.length<600;i++)game.particles.push({x,y,vx:random(-150,150),vy:random(-150,150),life:random(.2,.65),maxLife:.65,size:random(1.2,size),color});
 }
 // Warrior clip events are authoritative: the damage lands on the animation impact frame.
-const ARROW_SPEED=460;
+const ARROW_SPEED=sorcerer?340:460;
 function rangerAim(p,e){
   const x=e.x-p.x,y=e.y-p.y,vx=e.moveVX||0,vy=e.moveVY||0;
   const a=vx*vx+vy*vy-ARROW_SPEED**2,b=2*(x*vx+y*vy),c=x*x+y*y;
@@ -395,10 +401,10 @@ function shoot(){
   let closest=null,shortest=g.meleeRange*g.meleeRange;
   for(const e of g.enemies){const d=d2(p.x,p.y,e.x,e.y);if(e.hp>0&&d<shortest){shortest=d;closest=e;}}
   if(!closest)return;
-  const aim=ranger?rangerAim(p,closest):Math.atan2(closest.y-p.y,closest.x-p.x);
-  if(!ranger||!p.moving)p.turn=aim;
-  g.attackState={t:0,hitAt:ranger?.28:.105,duration:ranger?.44:.36,resolved:false,angle:aim,target:ranger?closest:null};
-  if(!ranger)playSwordAttack();
+  const aim=ranged?rangerAim(p,closest):Math.atan2(closest.y-p.y,closest.x-p.x);
+  if(!ranged||!p.moving)p.turn=aim;
+  g.attackState={t:0,hitAt:sorcerer?.38:ranger?.28:.105,duration:sorcerer?.62:ranger?.44:.36,resolved:false,angle:aim,target:ranged?closest:null};
+  if(!ranged)playSwordAttack();
 }
 function resolveCleave(angle){
   const g=game,p=g.player,half=g.cleaveAngle/2;
@@ -482,8 +488,8 @@ function advanceWarriorCombat(dt){
   const g=game;
   if(!g.attackState)return;
   const c=g.attackState;c.t+=dt;
-  if(ranger&&!c.resolved){const p=g.player;if(!c.target||c.target.hp<=0||Math.hypot(c.target.x-p.x,c.target.y-p.y)>g.meleeRange){let best=g.meleeRange**2;c.target=null;for(const e of g.enemies){const d=d2(p.x,p.y,e.x,e.y);if(e.hp>0&&d<best){best=d;c.target=e;}}}if(!c.target){g.attackState=null;return;}c.angle=rangerAim(p,c.target);}
-  if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;if(ranger){if(g.bullets.length<120)playBowAttack();for(let i=0;i<g.arrowCount&&g.bullets.length<120;i++){const a=c.angle+(i-(g.arrowCount-1)/2)*.13;g.bullets.push({x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,r:4,life:g.meleeRange/ARROW_SPEED,damage:g.damage,remaining:g.arrowPierce,hit:new Set()});}}else resolveCleave(c.angle);}
+  if(ranged&&!c.resolved){const p=g.player;if(!c.target||c.target.hp<=0||Math.hypot(c.target.x-p.x,c.target.y-p.y)>g.meleeRange){let best=g.meleeRange**2;c.target=null;for(const e of g.enemies){const d=d2(p.x,p.y,e.x,e.y);if(e.hp>0&&d<best){best=d;c.target=e;}}}if(!c.target){g.attackState=null;return;}c.angle=rangerAim(p,c.target);}
+  if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;if(ranged){if(ranger&&g.bullets.length<120)playBowAttack();for(let i=0;i<g.arrowCount&&g.bullets.length<120;i++){const a=c.angle+(i-(g.arrowCount-1)/2)*.13;g.bullets.push({x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,r:sorcerer?7:4,life:g.meleeRange/ARROW_SPEED,damage:g.damage,remaining:g.arrowPierce,hit:new Set()});}}else resolveCleave(c.angle);}
   if(c.t>=c.duration)g.attackState=null;
 }
 function addBoundedDrop(drop){const drops=game.drops;if(drops.length<600){drops.push(drop);return;}let nearest=null,best=Infinity;for(const d of drops){if(d.type!==drop.type||d.collected)continue;const distance=d2(d.x,d.y,drop.x,drop.y);if(distance<best){best=distance;nearest=d;}}if(nearest)nearest.value+=drop.value;else{const i=drops.findIndex(d=>d.collected);if(i>=0)drops[i]=drop;else{const old=drops[0];if(old){const other=drops.find((d,i)=>i>0&&d.type===old.type);if(other){other.value+=old.value;drops[0]=drop;}}}}}
@@ -755,7 +761,7 @@ function tickGame(dt) {
     if(distance>8){const amount=Math.min(1,(distance-8)/Math.max(1,moveSpeed*dt));dx=mx/distance*amount;dy=my/distance*amount;}
   }
   if(!Number.isFinite(dx)||!Number.isFinite(dy)){dx=0;dy=0;}
-  const oldX=p.x,oldY=p.y;p.lastValidX=oldX;p.lastValidY=oldY;const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*2;if(p.moving){p.x+=dx/Math.max(1,mag)*moveSpeed*dt;p.y+=dy/Math.max(1,mag)*moveSpeed*dt;if(ranger||!g.attackState)p.turn=Math.atan2(dy,dx);}
+  const oldX=p.x,oldY=p.y;p.lastValidX=oldX;p.lastValidY=oldY;const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*2;if(p.moving){p.x+=dx/Math.max(1,mag)*moveSpeed*dt;p.y+=dy/Math.max(1,mag)*moveSpeed*dt;if(ranged||!g.attackState)p.turn=Math.atan2(dy,dx);}
   // Sparse rubble blocks movement with sliding; lava only burns after a short grace period.
   const terrain=terrainNear(p.x,p.y,100,100,g.terrainSeed);
   for(const o of terrain){
@@ -939,6 +945,7 @@ function tickGame(dt) {
       const damage=bullet.damage*(e.kind==='shield'?.55:e.kind==='armored'?.75:1);e.hp-=damage;e.flash=.10;damageNumber(e,damage);
       newParticle(bullet.x,bullet.y,'#f7dca7',3,3);
       if(e.hp<=0)killEnemy(e);
+      if(sorcerer){newParticle(e.x,e.y,'#c49aff',18,5);for(const other of g.enemies){if(other===e||other.hp<=0||d2(other.x,other.y,e.x,e.y)>g.blastRadius**2)continue;const splash=bullet.damage*.55;other.hp-=splash;other.flash=.1;damageNumber(other,splash);if(other.hp<=0)killEnemy(other);}}
       if(bullet.remaining<=0){bullet.life=0;break;}
     }
   }
@@ -1090,6 +1097,7 @@ function renderGame(timestamp){
   }
   for(const bullet of game.bullets){
     if(bullet.x<minX||bullet.x>maxX||bullet.y<minY||bullet.y>maxY)continue;
+    if(sorcerer){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.fillStyle='#6942a6';ctx.fillRect(-8,-8,16,16);ctx.fillStyle='#b38aff';ctx.fillRect(-5,-5,10,10);ctx.fillStyle='#fff0ff';ctx.fillRect(-2,-3,4,6);ctx.restore();continue;}
     if(ranger){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.rotate(Math.atan2(bullet.vy,bullet.vx));ctx.fillStyle='#b58b55';ctx.fillRect(-19,-1,19,2);ctx.fillStyle='#f0dfbb';ctx.fillRect(-4,-2,6,4);ctx.fillStyle='#75895b';ctx.fillRect(-19,-3,5,6);ctx.restore();continue;}
     ctx.save();ctx.shadowBlur=20;ctx.shadowColor='#b17e4a';ctx.strokeStyle='#b99b70';ctx.lineWidth=4;ctx.lineCap='round';
     ctx.beginPath();ctx.moveTo(bullet.x,bullet.y);ctx.lineTo(bullet.x-bullet.vx*.027,bullet.y-bullet.vy*.027);ctx.stroke();
@@ -1148,7 +1156,7 @@ function renderGame(timestamp){
     }
   }
   drawRifts(ctx,game);
-  (ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
+  (sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
   drawAegis(ctx,game);
   drawFallingMeteors(ctx,game);
   drawArrowRain(ctx,game);
