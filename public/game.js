@@ -149,7 +149,7 @@ function resetGame() {
     attackCooldown:.65, damage:55, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,
     attackState:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],modeIsOver:false,
-    fireTimer:.27, spawnTimer:.8, wave:1,bossSpawned:0,completed:false, pendingUpgrade:false, upgradeChoices:[],
+    fireTimer:.27, spawnTimer:.8, wave:1,bossSpawned:0,completed:false,portal:null, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
   runToken = null;
@@ -314,12 +314,12 @@ const bossSpecs=[
 ];
 function spawnEnemy(boss=false,forcedKind=null,origin=null){
  const g=game,p=g.player,angle=random(0,Math.PI*2),distance=Math.hypot(viewWidth,viewHeight)*.55+random(50,180);
- const pool=wavePools[g.wave-1],kind=boss?'boss':forcedKind||pool[Math.floor(Math.random()*pool.length)];
- const elite=!boss&&!origin&&Math.random()<Math.min(.22,.025+g.wave*.012);
+ const pool=wavePools[Math.min(15,g.wave)-1],kind=boss?'boss':forcedKind||pool[Math.floor(Math.random()*pool.length)];
+ const elite=!boss&&!origin&&Math.random()<Math.min(.65,.025+g.wave*.012);
  const spec=boss?null:enemySpecs[kind],b=boss?bossSpecs[g.bossSpawned-1]:null;
- const hp=boss?b.hp:Math.round((spec[0]+g.time*.13)*(elite?2.2:1));
+ const hp=boss?b.hp:Math.round((spec[0]+g.time*.13+Math.max(0,g.wave-15)**1.35*12)*(elite?2.2:1));
  g.enemies.push({x:origin?origin.x+Math.cos(angle)*45:p.x+Math.cos(angle)*distance,y:origin?origin.y+Math.sin(angle)*45:p.y+Math.sin(angle)*distance,
- r:boss?36:spec[2]*(elite?1.3:1),speed:boss?b.speed:spec[1]+Math.min(45,g.time*.05),kind,boss,elite,bossIndex:boss?g.bossSpawned:0,bossName:b?.name,
+ r:boss?36:spec[2]*(elite?1.3:1),speed:boss?b.speed:spec[1]+Math.min(110,g.time*.05),kind,boss,elite,bossIndex:boss?g.bossSpawned:0,bossName:b?.name,
  rangedCooldown:random(2,3.8),windup:0,slamCooldown:boss?3:0,slamWindup:0,summonTimer:6,explodeTimer:0,
  hp,maxHp:hp,spin:random(0,Math.PI*2),flash:0,contact:0});
 }
@@ -398,7 +398,7 @@ function damageNumber(e,amount,critical=false){
 }
 function killEnemy(enemy) {
   enemy.hp=0;game.kills++;
-  if(enemy.boss){game.bossKills++;if(enemy.bossIndex===3)game.completed=true;}
+  if(enemy.boss){game.bossKills++;if(enemy.bossIndex===3&&!game.portal){const p=game.player;game.portal={x:enemy.x,y:enemy.y};if(Math.hypot(enemy.x-p.x,enemy.y-p.y)<100){game.portal.x=p.x+Math.cos(p.turn)*130;game.portal.y=p.y+Math.sin(p.turn)*130;}try{localStorage.setItem('sg-threshold-cleared','1');}catch{}}}
   dropLoot(enemy);newParticle(enemy.x,enemy.y,enemy.boss?'#c44c30':'#bc9c74',enemy.boss?25:9,enemy.boss?6:4);
   game.screenShake=Math.max(game.screenShake,enemy.boss?10:2);
 }
@@ -516,7 +516,7 @@ function tickGame(dt) {
     damagePlayer(g,3);p.hurtTimer=.18;
     newParticle(p.x,p.y,'#ff8a35',5,3);
   }
-  g.wave=Math.min(15,Math.floor(g.time/60)+1);
+  g.wave=Math.floor(g.time/60)+1;
   g.spawnTimer-=dt;
   if(g.spawnTimer<=0&&g.enemies.length<175){spawnEnemy();g.spawnTimer=Math.max(.22,.85-(g.wave-1)*.043)*random(.8,1.2);}
   if(g.bossSpawned<3&&g.time>=[240,540,840][g.bossSpawned]&&!g.enemies.some(e=>e.boss&&e.hp>0)){g.bossSpawned++;spawnEnemy(true);}
@@ -617,7 +617,7 @@ function tickGame(dt) {
   for(const f of g.floaters){f.y-=dt*27;f.life-=dt;}
   g.floaters=g.floaters.filter(f=>f.life>0);
   if(p.hp<=0){updateHud();endRun();return;}
-  if(g.completed){try{localStorage.setItem('sg-threshold-cleared','1');}catch{}updateHud();endRun();return;}
+  if(g.portal&&Math.hypot(p.x-g.portal.x,p.y-g.portal.y)<32){g.completed=true;updateHud();endRun();return;}
   if(g.xp>=g.xpRequired){g.xp-=g.xpRequired;g.level++;g.xpRequired=Math.ceil(8+g.level*5.5);const restored=Math.min(50,p.maxHp-p.hp);p.hp+=restored;newParticle(p.x,p.y,'#b7d4a2',8,3);const healingLabel=$('upgradeHealing');if(healingLabel)healingLabel.textContent=restored>0?`+${restored} HP restored`:'Health already full';updateHud();playLevelUp();triggerUpgrade();}
   g.lastUiRefresh+=dt;
   if(g.lastUiRefresh>.09){g.lastUiRefresh=0;updateHud();}
@@ -645,7 +645,7 @@ function updateHud(){
   if(!game)return;
   $('hudScore').textContent=String(scoreNow()).padStart(6,'0');
   $('hudKills').textContent=game.kills;
-  $('hudTime').textContent=timeLabel(game.time)+' · W'+game.wave+'/15';
+  $('hudTime').textContent=timeLabel(game.time)+' · W'+game.wave+(game.wave>15?' ∞':'/15')+(game.portal?' · PORTAL OPEN':'');
   $('healthBar').style.width=`${100*game.player.hp/game.player.maxHp}%`;
   $('hpText').textContent=`${Math.ceil(game.player.hp)} / ${game.player.maxHp}`;
   $('xpBar').style.width=`${clamp(100*game.xp/game.xpRequired,0,100)}%`;
@@ -713,6 +713,22 @@ function renderGame(timestamp){
     ctx.globalAlpha=Math.max(0,particle.life/particle.maxLife);
     ctx.fillStyle=particle.color;ctx.fillRect(particle.x,particle.y,particle.size,particle.size);
   }ctx.globalAlpha=1;
+  if(game.portal){
+    const q=game.portal;
+    // Keep the exit discoverable even after the player travels far away.
+    const dx=q.x-player.x,dy=q.y-player.y;
+    ctx.save();ctx.translate(q.x,q.y);
+    ctx.shadowColor='#a98aff';ctx.shadowBlur=18;
+    ctx.fillStyle='#241537';ctx.fillRect(-23,-46,46,55);
+    ctx.strokeStyle='#c4a1ff';ctx.lineWidth=4;ctx.strokeRect(-23,-46,46,55);
+    ctx.shadowBlur=0;
+    for(let i=0;i<7;i++){ctx.fillStyle=i%2?'#7955bb':'#b79af0';ctx.globalAlpha=.55;ctx.fillRect(-18+i*5,-40+Math.sin(time*3+i)*5,3,42);}
+    ctx.globalAlpha=1;ctx.fillStyle='#f1d7ff';ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText('EXIT PORTAL',0,-58);ctx.restore();
+    if(Math.abs(dx)>w/2-45||Math.abs(dy)>h/2-45){
+      const f=Math.min((w/2-45)/Math.max(1,Math.abs(dx)),(h/2-45)/Math.max(1,Math.abs(dy)));
+      ctx.save();ctx.translate(player.x+dx*f,player.y+dy*f);ctx.rotate(Math.atan2(dy,dx));ctx.fillStyle='#c4a1ff';ctx.beginPath();ctx.moveTo(13,0);ctx.lineTo(-9,-8);ctx.lineTo(-9,8);ctx.closePath();ctx.fill();ctx.restore();
+    }
+  }
   drawRifts(ctx,game);
   drawWarrior(ctx,game.player,game,warriorImage,time);
   drawAegis(ctx,game);
