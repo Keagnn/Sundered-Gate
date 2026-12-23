@@ -20,6 +20,7 @@ let game = null, mode = 'ready', runToken = null;
 let leaderboardAvailable = false;
 // Decode once, then reuse the buffer for responsive automatic melee attacks.
 let combatAudio=null, swordBuffer=null, swordLoading=null;
+let bowBuffer=null,bowLoading=null;
 let levelUpBuffer=null, levelUpLoading=null;
 function prepareSwordAudio(){
   try {
@@ -33,6 +34,13 @@ function prepareSwordAudio(){
         .then(bytes=>combatAudio.decodeAudioData(bytes))
         .then(buffer=>{levelUpBuffer=buffer;})
         .catch(()=>{}).finally(()=>{levelUpLoading=null;});
+    }
+    if(ranger&&!bowLoading&&!bowBuffer){
+      bowLoading=fetch('/ElevenLabs_bow_string_release%2C_arrow_whoosh_away.mp3')
+        .then(response=>{if(!response.ok)throw new Error('Bow audio unavailable');return response.arrayBuffer();})
+        .then(bytes=>combatAudio.decodeAudioData(bytes))
+        .then(buffer=>{bowBuffer=buffer;})
+        .catch(()=>{}).finally(()=>{bowLoading=null;});
     }
     if(!swordLoading&&!swordBuffer){
       swordLoading=fetch('/musicholder-sword-sound-260274.mp3')
@@ -76,6 +84,16 @@ function playLevelUp(){
     const source=combatAudio.createBufferSource(),gain=combatAudio.createGain();
     source.buffer=levelUpBuffer;
     gain.gain.value=.55;
+    source.connect(gain);gain.connect(combatAudio.destination);
+    source.onended=()=>{source.disconnect();gain.disconnect();};
+    source.start();
+  }catch{}
+}
+function playBowAttack(){
+  if(!bowBuffer||!combatAudio||combatAudio.state!=='running')return;
+  try{
+    const source=combatAudio.createBufferSource(),gain=combatAudio.createGain();
+    source.buffer=bowBuffer;gain.gain.value=.45;
     source.connect(gain);gain.connect(combatAudio.destination);
     source.onended=()=>{source.disconnect();gain.disconnect();};
     source.start();
@@ -412,7 +430,7 @@ function advanceWarriorCombat(dt){
   const g=game;
   if(!g.attackState)return;
   const c=g.attackState;c.t+=dt;
-  if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;if(ranger){for(let i=0;i<g.arrowCount&&g.bullets.length<120;i++){const a=c.angle+(i-(g.arrowCount-1)/2)*.13;g.bullets.push({x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*460,vy:Math.sin(a)*460,r:4,life:g.meleeRange/460,damage:g.damage,remaining:g.arrowPierce,hit:new Set()});}}else resolveCleave(c.angle);}
+  if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;if(ranger){if(g.bullets.length<120)playBowAttack();for(let i=0;i<g.arrowCount&&g.bullets.length<120;i++){const a=c.angle+(i-(g.arrowCount-1)/2)*.13;g.bullets.push({x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*460,vy:Math.sin(a)*460,r:4,life:g.meleeRange/460,damage:g.damage,remaining:g.arrowPierce,hit:new Set()});}}else resolveCleave(c.angle);}
   if(c.t>=c.duration)g.attackState=null;
 }
 function addBoundedDrop(drop){const drops=game.drops;if(drops.length<600){drops.push(drop);return;}let nearest=null,best=Infinity;for(const d of drops){if(d.type!==drop.type||d.collected)continue;const distance=d2(d.x,d.y,drop.x,drop.y);if(distance<best){best=distance;nearest=d;}}if(nearest)nearest.value+=drop.value;else{const i=drops.findIndex(d=>d.collected);if(i>=0)drops[i]=drop;else{const old=drops[0];if(old){const other=drops.find((d,i)=>i>0&&d.type===old.type);if(other){other.value+=old.value;drops[0]=drop;}}}}}
