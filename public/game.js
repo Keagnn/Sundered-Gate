@@ -468,7 +468,7 @@ function recycleDistantEnemies(g,dt){
    if(d2(e.x,e.y,p.x,p.y)<retire*retire)continue;
    const angle=spawnLane(g,range,e);
    e.x=p.x+Math.cos(angle)*range;e.y=p.y+Math.sin(angle)*range;
-   e.moveVX=0;e.moveVY=0;e.contact=0;e.flash=0;
+   e.moveVX=0;e.moveVY=0;e.steerVX=0;e.steerVY=0;e.steerAngle=undefined;e.thinkTimer=0;e.contact=0;e.flash=0;
    moved++;g.recycledEnemies=(g.recycledEnemies||0)+1;
  }
 }
@@ -1021,28 +1021,39 @@ function tickGame(dt) {
     }
     const pressure=Math.hypot(ax,ay),strength=e.boss?.18:1.35;
     if(pressure>1){ax/=pressure;ay/=pressure;}
-    // Persistent approach lanes spread the horde around the player.
+    // Staggered perception and inertial steering avoid frame-perfect tracking.
     if(e.tactic===undefined){e.tactic=Math.random();e.flankSide=Math.random()<.5?-1:1;e.flankOffset=130+Math.random()*180;}
-    let ux=Math.cos(angle),uy=Math.sin(angle),drive=forward;
+    if(e.reaction===undefined){e.reaction=random(.18,.42);e.turnRate=random(3.2,5.5);e.speedBias=random(.94,1.06);e.wanderPhase=random(0,Math.PI*2);e.thinkTimer=0;}
     const rangedEnemy=e.kind==='celestial'||e.kind==='summoner'||e.kind==='bombardier';
-    if(!e.boss&&dist>preferred+20&&e.tactic>=.28){
-      const motion=Math.hypot(p.moveVX||0,p.moveVY||0);
-      const blend=Math.min(1,(dist-preferred-20)/100);
-      const hx=motion>15?p.moveVX/motion:ux,hy=motion>15?p.moveVY/motion:uy;
-      const lead=motion>15?Math.min(2.4,dist/Math.max(1,e.speed)*.8):0;
-      const offset=e.flankOffset*blend*(e.tactic<.78?1:.35);
-      const tx=p.x-hy*e.flankSide*offset+(p.moveVX||0)*lead*blend;
-      const ty=p.y+hx*e.flankSide*offset+(p.moveVY||0)*lead*blend;
-      const dx=tx-e.x,dy=ty-e.y,d=Math.hypot(dx,dy);
-      if(d>1){ux=dx/d;uy=dy/d;}
-      if(rangedEnemy&&dist<preferred+40){ux=Math.cos(angle);uy=Math.sin(angle);}
+    e.thinkTimer-=dt;
+    if(e.thinkTimer<=0||!Number.isFinite(e.goalAngle)){
+      e.thinkTimer=e.reaction*random(.8,1.2);
+      let targetAngle=angle;
+      if(!e.boss&&dist>preferred+20&&e.tactic>=.28){
+        const motion=Math.hypot(p.moveVX||0,p.moveVY||0);
+        const blend=Math.min(1,(dist-preferred-20)/100);
+        const hx=motion>15?p.moveVX/motion:Math.cos(angle),hy=motion>15?p.moveVY/motion:Math.sin(angle);
+        const lead=motion>15?Math.min(1.5,dist/Math.max(1,e.speed)*.65):0;
+        const offset=e.flankOffset*blend*(e.tactic<.78?1:.35);
+        targetAngle=Math.atan2(p.y+hx*e.flankSide*offset+(p.moveVY||0)*lead*blend-e.y,p.x-hy*e.flankSide*offset+(p.moveVX||0)*lead*blend-e.x);
+        if(rangedEnemy&&dist<preferred+40)targetAngle=angle;
+      }
+      e.goalAngle=targetAngle;
     }
+    if(!Number.isFinite(e.steerAngle))e.steerAngle=angle;
+    const sway=e.boss?0:Math.sin(g.time*2.1+e.wanderPhase)*.12*Math.min(1,dist/100);
+    const delta=Math.atan2(Math.sin(e.goalAngle+sway-e.steerAngle),Math.cos(e.goalAngle+sway-e.steerAngle));
+    e.steerAngle+=clamp(delta,-e.turnRate*dt,e.turnRate*dt);
     const separation=e.boss?strength:strength*1.3;
-    let vx=ux*drive+ax*separation;
-    let vy=uy*drive+ay*separation;
+    let vx=Math.cos(e.steerAngle)*forward+ax*separation,vy=Math.sin(e.steerAngle)*forward+ay*separation;
     const speedScale=Math.max(1,Math.hypot(vx,vy));
-    e.x+=vx/speedScale*e.speed*dt;e.y+=vy/speedScale*e.speed*dt;
-    e.facing=angle;
+    const speed=e.speed*(e.boss?1:e.speedBias);
+    vx=vx/speedScale*speed;vy=vy/speedScale*speed;
+    const ease=1-Math.exp(-dt*(e.boss?12:8));
+    e.steerVX=(e.steerVX||0)+(vx-(e.steerVX||0))*ease;
+    e.steerVY=(e.steerVY||0)+(vy-(e.steerVY||0))*ease;
+    e.x+=e.steerVX*dt;e.y+=e.steerVY*dt;
+    e.facing=Math.hypot(e.steerVX,e.steerVY)>5?Math.atan2(e.steerVY,e.steerVX):e.steerAngle;
     // Enemies slide around rubble too; lava does not affect their movement.
     for(const o of terrainNear(e.x,e.y,55,55,g.terrainSeed)){
       if(o.lava)continue;
