@@ -34,6 +34,8 @@ const bucket=label=>createHmac('sha256',process.env.RUN_SIGNING_SECRET||'sg-loca
 const cleanAccount=a=>a?Object.fromEntries(fields.split(',').map(key=>[key,a[key]])):null;
 const fail=(status,message)=>Object.assign(new Error(message),{status});
 const integer=(v,max,min=0)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+const validWeapon=(classId,weaponId)=>weapons.find(w=>w.classId===classId&&w.id===weaponId);
+const canEquipWeapon=(a,classId,weaponId)=>{const w=validWeapon(classId,weaponId);return !!w&&(w.starter||a.unlocked.includes(weaponId));};
 const validSkin=(classId,skinId)=>skins.some(s=>s.classId===classId&&s.id===skinId);
 const canEquip=(a,classId,skinId)=>validSkin(classId,skinId)&&(skinId==='default'||a.unlocked.includes(skinId));
 async function passwordDigest(password,salt){
@@ -114,6 +116,17 @@ const remote={
   async discoverWeapon(id,weaponId){
     for(let attempt=0;attempt<5;attempt++){const a=await this.get(id);if(a.unlocked.includes(weaponId))return a;const revision=Number(a.revision);const updated=await rest('PATCH','sg_accounts?id=eq.'+encodeURIComponent(id)+'&revision=eq.'+revision+'&select='+fields,{unlocked:[...a.unlocked,weaponId],revision:revision+1});if(updated?.length)return updated[0];}throw fail(409,'Retry weapon save.');
   },
+  async equipWeapon(id,classId,weaponId){
+    for(let attempt=0;attempt<5;attempt++){
+      const a=await this.get(id);if(!a||!canEquipWeapon(a,classId,weaponId))return {equipped:false,account:a};
+      if(a.mastery?.equippedWeapons?.[classId]===weaponId)return {equipped:true,account:a};
+      const revision=Number(a.revision);if(!Number.isSafeInteger(revision))throw fail(503,'Account storage unavailable.');
+      const mastery={...a.mastery,equippedWeapons:{...a.mastery?.equippedWeapons,[classId]:weaponId}};
+      const updated=await rest('PATCH','sg_accounts?id=eq.'+encodeURIComponent(id)+'&revision=eq.'+revision+'&select='+fields,{mastery,revision:revision+1});
+      if(updated?.length)return {equipped:true,account:updated[0]};
+    }
+    throw fail(409,'Account changed while equipping weapon. Please retry.');
+  },
   async equipSkin(id,classId,skinId,onlyIfUnset){
     for(let attempt=0;attempt<3;attempt++){
       const a=await this.get(id);if(!a||!canEquip(a,classId,skinId))return {equipped:false,account:a};
@@ -159,6 +172,7 @@ const local={
   spend:(id,skill)=>localTransaction(db=>{const a=db.accounts[id],m=(a.mastery??={}).warrior??={xp:0,ranks:{}};const rank=m.ranks[skill]||0;const purchased=rank<1000&&availablePoints(m,skill)>0;if(purchased){m.ranks[skill]=rank+1;a.revision++;}return {purchased,account:a};}),
   purchase:(id,ability)=>localTransaction(db=>{const a=db.accounts[id],price=prices[ability];const purchased=Boolean(price&&a.gold>=price&&!a.unlocked.includes(ability));if(purchased){a.gold-=price;a.unlocked.push(ability);a.revision++;}return {purchased,account:a};}),
   discoverWeapon:(id,weaponId)=>localTransaction(db=>{const a=db.accounts[id];if(!a.unlocked.includes(weaponId)){a.unlocked.push(weaponId);a.revision++;}return a;}),
+  equipWeapon:(id,classId,weaponId)=>localTransaction(db=>{const a=db.accounts[id];if(!canEquipWeapon(a,classId,weaponId))return {equipped:false,account:a};if(a.mastery?.equippedWeapons?.[classId]!==weaponId){(a.mastery??={}).equippedWeapons??={};a.mastery.equippedWeapons[classId]=weaponId;a.revision++;}return {equipped:true,account:a};}),
   equipSkin:(id,classId,skinId,onlyIfUnset)=>localTransaction(db=>{const a=db.accounts[id];if(!canEquip(a,classId,skinId))return {equipped:false,account:a};const current=a.mastery?.equippedSkins?.[classId];if(current!==skinId&&!(onlyIfUnset&&current!==undefined)){(a.mastery??={}).equippedSkins??={};a.mastery.equippedSkins[classId]=skinId;a.revision++;}return {equipped:true,account:a};})
 };
 const db=dbReady?remote:local;
@@ -236,6 +250,11 @@ export async function accountHandler(method,body,headers={},ip='unknown'){
       if(!Object.hasOwn(prices,body.ability))throw fail(400,'Unknown ability.');
       const result=await db.purchase(a.id,body.ability);
       return jsonResponse(200,{purchased:result.purchased,account:cleanAccount(result.account)});
+    }
+    if(action==='equipWeapon'){
+      if(!validWeapon(body.classId,body.weaponId))throw fail(400,'Unknown weapon.');
+      const result=await db.equipWeapon(a.id,body.classId,body.weaponId);
+      return jsonResponse(200,{equipped:result.equipped,account:cleanAccount(result.account)});
     }
     if(action==='equipSkin'){
       if(!validSkin(body.classId,body.skinId))throw fail(400,'Unknown skin.');

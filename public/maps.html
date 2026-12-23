@@ -174,5 +174,5 @@ if(readProgress().threshold_cleared){
 }
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
 </script>
-<script>const chosen=new URLSearchParams(location.search).get('class');if(['warrior','ranger','sorcerer'].includes(chosen))document.querySelector('[data-realm="threshold"]').href='/play.html?map=broken-threshold&class='+chosen;</script></body>
+<script>const params=new URLSearchParams(location.search),chosen=params.get('class');if(['warrior','ranger','sorcerer'].includes(chosen)){const next=new URLSearchParams({map:'broken-threshold',class:chosen});if(params.has('weapon'))next.set('weapon',params.get('weapon'));if(params.get('dev')==='1')next.set('dev','1');document.querySelector('[data-realm="threshold"]').href='/play.html?'+next;}</script></body>
 </html>

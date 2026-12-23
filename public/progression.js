@@ -1,6 +1,6 @@
 import {classXp} from './mastery-ledger.js';
 import {skins,purchasableSkins,legacyCosmeticIds} from './cosmetics.js';
-import {weapons} from './weapon-catalog.js';
+import {weapons,defaultWeapon} from './weapon-catalog.js';
 import {abilities} from './ability-catalog.js';
 export {abilities};
 const guestKey='sg-warrior-progression-v1',hintKey='sg-account-hint-v1',queuePrefix='sg-cloud-checkpoint-v1:';
@@ -162,6 +162,17 @@ export async function equipCosmetic(classId,id){
  if(blocked||!ownsSkin(classId,id,readProgress().unlocked))return false;
  if(account){const accountId=account.id;const data=await accountRequest({action:'equipSkin',accountId,classId,skinId:id});if(account?.id!==accountId)return false;accept(data.account);remove(outfitKey(classId));notify();return data.equipped;}
  const saved=set(outfitKey(classId),id);if(saved)notify();return saved;
+}
+export function equippedWeapon(classId){
+ const id=account?.mastery?.equippedWeapons?.[classId],w=weapons.find(w=>w.classId===classId&&w.id===id);
+ return w&&(w.starter||readProgress().unlocked.includes(id))?id:defaultWeapon(classId)?.id;
+}
+export async function equipWeapon(classId,weaponId){
+ const w=weapons.find(w=>w.classId===classId&&w.id===weaponId);
+ if(blocked||!w||(!w.starter&&!readProgress().unlocked.includes(weaponId)))return false;
+ if(!account)return !!w.starter;
+ const accountId=account.id,data=await accountRequest({action:'equipWeapon',accountId,classId,weaponId});
+ if(account?.id!==accountId||!data.account)return false;accept(data.account);notify();return data.equipped;
 }
 async function migrateLocalOutfits(){
  if(!account)return;

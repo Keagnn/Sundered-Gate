@@ -278,7 +278,7 @@ function inspectClass(id){
   tile.dataset.selected=String(active);tile.setAttribute('aria-pressed',String(active));
  }
  for(const tab of ['abilities','passives','skins'])document.getElementById('tab-'+tab).disabled=!selected.available;
- selectTab('overview');window.dispatchEvent(new Event('sg-class-change'));
+ selectTab('overview');
  document.getElementById('classPath').textContent=selected.path;
  document.getElementById('className').textContent=selected.name;
  document.getElementById('classRole').textContent=selected.role;
@@ -299,6 +299,7 @@ function inspectClass(id){
  }else{
   const message=document.createElement('span');message.className='sealed-message';message.textContent=id==='ranger'?'♜ Ranger combat in development':'♜ This exile remains sealed';area.append(message);
  }
+ window.dispatchEvent(new Event('sg-class-change'));
 }
 const tabPanels={overview:'overviewPanel',weapons:'weaponShop',abilities:'abilityShop',global:'globalAbilityShop',passives:'masteryShop',skins:'skinShop'};
 function selectTab(name){for(const [key,panel] of Object.entries(tabPanels)){const active=key===name,tab=document.getElementById('tab-'+key);tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;document.getElementById(panel).hidden=!active;}}
@@ -314,12 +315,15 @@ import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 import {drawVoidArrow,drawBlackHole} from './void-art.js';
 import {drawEnemy} from './enemy-art.js';
-import { getAccount, abilities,readProgress,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic } from './progression.js';
+import { getAccount, abilities,readProgress,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic,equippedWeapon,equipWeapon } from './progression.js';
 import {skins,skinTiers} from './cosmetics.js';
-import {weaponsForClass} from './weapon-catalog.js';
+import {weaponsForClass,defaultWeapon} from './weapon-catalog.js';
 let purchasing=false,shopReady=false,previewId='whirlwind',previewStart=performance.now();
 let outfits={warrior:'default',ranger:'default',sorcerer:'default'},skinPreview=null;
 const selectedClass=()=>document.querySelector('[data-class][data-selected="true"]').dataset.class;
+const sandbox=new URLSearchParams(location.search).get('dev')==='1',sandboxWeapons={};
+let selectedWeapons={},weaponSaving=false,weaponMessage='';
+const weaponFor=id=>selectedWeapons[id]||defaultWeapon(id)?.id;
 const appearanceFor=(id,allowPreview=false)=>allowPreview&&!document.getElementById('skinShop').hidden&&skinPreview?.classId===id?skinPreview.id:outfits[id]||'default';
 function drawAegis(ctx,g){
   const a=g.aegis;if(!a||a.remaining<=0)return;
@@ -391,19 +395,38 @@ function weaponPortrait(w,discovered){
  return c;
 }
 function renderWeapons(){
- const root=document.getElementById('weaponOffers');root.replaceChildren();
- for(const w of weaponsForClass(selectedClass())){
+ const root=document.getElementById('weaponOffers'),id=selectedClass(),progress=readProgress(),prior=selectedWeapons;
+ selectedWeapons=Object.fromEntries(['warrior','ranger','sorcerer'].map(cls=>[cls,(sandbox&&sandboxWeapons[cls])||equippedWeapon(cls)]));
+ const equipped=weaponFor(id),current=weaponsForClass(id).find(w=>w.id===equipped);
+ const confirm=document.getElementById('confirmClass');
+ if(confirm){const next=new URLSearchParams({class:id,weapon:equipped});if(sandbox)next.set('dev','1');confirm.href='/maps.html?'+next;confirm.setAttribute('aria-disabled',String(weaponSaving));}
+ if(current&&!current.starter){document.getElementById('attackName').textContent=current.attack;document.getElementById('attackText').textContent=current.description;}
+ else if(current&&options[id]){document.getElementById('attackName').textContent=options[id].attack;document.getElementById('attackText').textContent=options[id].attackText;}
+ if(['warrior','ranger','sorcerer'].some(cls=>prior[cls]!==selectedWeapons[cls]))requestAnimationFrame(()=>{paint(tile,0);paintRanger(rangerTile,0);paintRanger(document.getElementById('sorcererTile'),0,false,true);});
+ root.replaceChildren();
+ for(const w of weaponsForClass(id)){
   const row=document.createElement('div');row.style.cssText='border:2px solid #80523f;background:#21151e;padding:12px;display:grid;gap:6px';
-  const discovered=w.starter||readProgress().unlocked.includes(w.id);
-  const sandbox=new URLSearchParams(location.search).get('dev')==='1';
-  if(!discovered&&!sandbox){row.style.borderColor='#665544';const mystery=document.createElement('strong');mystery.textContent='???';mystery.style.cssText='font-size:32px;text-align:center;color:#a38b69;padding:12px';const label=document.createElement('strong');label.textContent='UNKNOWN WEAPON';const hint=document.createElement('small');hint.textContent='Undiscovered · Defeat bosses to find this weapon.';row.append(weaponPortrait(w,false),label,hint);root.append(row);continue;}
+  const discovered=w.starter||progress.unlocked.includes(w.id),active=equipped===w.id;
+  if(!discovered&&!sandbox){row.style.borderColor='#665544';const label=document.createElement('strong');label.textContent='UNKNOWN WEAPON';const hint=document.createElement('small');hint.textContent='Undiscovered · Defeat bosses to find this weapon.';row.append(weaponPortrait(w,false),label,hint);root.append(row);continue;}
   const name=document.createElement('strong');name.textContent=w.name;name.style.color=({common:'#c5bcae',uncommon:'#83bc80',rare:'#83b8ee',epic:'#c29bea',legendary:'#ffd34f'})[w.rarity]||'#edc28b';
   const attack=document.createElement('small');attack.textContent=w.attack+' · '+w.description;
-  const status=document.createElement('small');status.textContent=!w.starter?(discovered?'LEGENDARY · DISCOVERED':'LEGENDARY · SANDBOX PREVIEW'):'✓ EQUIPPED · STARTER WEAPON';status.style.color=w.starter?'#83bc80':'#ffd34f';
-  const heading=document.createElement('div');heading.style.cssText='display:flex;align-items:center;gap:10px;min-width:0';const copy=document.createElement('div');copy.style.cssText='display:grid;gap:4px;min-width:0';copy.append(name,status);heading.append(weaponPortrait(w,true),copy);row.append(heading,attack);if(w.id==='sorcerer_staff'){const skill=document.createElement('small');skill.textContent='Exclusive skill: Arcane Beam · Available through level-ups';row.append(skill);}if(w.id==='warrior_sword'){const skill=document.createElement('small');skill.textContent='Exclusive skill: Whirlwind · Available through level-ups';row.append(skill);}if(w.id==='ranger_void_bow'){const skill=document.createElement('small');skill.textContent='Exclusive skill: Void Arrow · Available through level-ups';const canvas=document.createElement('canvas');canvas.width=180;canvas.height=130;canvas.style.cssText='width:100%;max-width:180px;image-rendering:pixelated';const ctx=canvas.getContext('2d');ctx.translate(90,88);drawRanger(ctx,{x:0,y:0,hp:110,turn:0,animationClock:0,weaponId:w.id},{},null,0);row.append(skill,canvas);if(discovered){const play=document.createElement('a');play.href='/play.html?class=ranger&weapon=ranger_void_bow';play.className='tome-action';play.textContent='PLAY WITH VOID BOW';row.append(play);}}if(w.id==='warrior_maul'){const skill=document.createElement('small');skill.textContent='Exclusive skill: Hellfire Rift';const canvas=document.createElement('canvas');canvas.width=180;canvas.height=130;canvas.style.cssText='width:100%;max-width:180px;image-rendering:pixelated';const ctx=canvas.getContext('2d');ctx.translate(90,88);drawWarrior(ctx,{x:0,y:0,hp:150,turn:0,animationClock:0,weaponId:w.id},{},null,0);row.append(skill,canvas);if(discovered){const play=document.createElement('a');play.href='/play.html?class=warrior&weapon=warrior_maul';play.className='tome-action';play.textContent='PLAY WITH HAMMER';row.append(play);}if(sandbox){const test=document.createElement('a');test.href='/play.html?class=warrior&dev=1&weapon=warrior_maul';test.className='tome-action';test.textContent='TEST HAMMER · SANDBOX';row.append(test);}}root.append(row);
+  const status=document.createElement('small');status.textContent=active?'✓ EQUIPPED':w.starter?'STARTER WEAPON':discovered?'LEGENDARY · DISCOVERED':'LEGENDARY · SANDBOX';status.style.color=active?'#83bc80':'#ffd34f';
+  const heading=document.createElement('div');heading.style.cssText='display:flex;align-items:center;gap:10px;min-width:0';const copy=document.createElement('div');copy.style.cssText='display:grid;gap:4px;min-width:0';copy.append(name,status);heading.append(weaponPortrait(w,true),copy);row.append(heading,attack);
+  const skillNames={sorcerer_staff:'Arcane Beam',warrior_sword:'Whirlwind',ranger_void_bow:'Void Arrow',warrior_maul:'Hellfire Rift'};
+  if(skillNames[w.id]){const skill=document.createElement('small');skill.textContent='Exclusive skill: '+skillNames[w.id]+' · Available through level-ups';row.append(skill);}
+  const equip=document.createElement('button');equip.type='button';equip.className='tome-action';equip.textContent=active?'EQUIPPED':sandbox?'EQUIP · SANDBOX':'EQUIP';equip.disabled=active||weaponSaving||(!sandbox&&(!shopReady||progressBlocked()));
+  equip.addEventListener('click',async()=>{
+    if(weaponSaving)return;weaponMessage='';
+    if(sandbox){sandboxWeapons[id]=w.id;renderWeapons();return;}
+    weaponSaving=true;renderWeapons();
+    try{weaponMessage=await equipWeapon(id,w.id)?w.name+' equipped.':'Unable to equip this weapon.';}catch(e){weaponMessage=e.message;}finally{weaponSaving=false;renderWeapons();}
+  });
+  row.style.borderColor=active?'#e5bf78':row.style.borderColor;row.append(equip);root.append(row);
  }
+ if(weaponMessage){const note=document.createElement('small');note.setAttribute('role','status');note.textContent=weaponMessage;root.append(note);}
 }
-window.addEventListener('sg-class-change',renderWeapons);window.addEventListener('sg-progress',renderWeapons);renderWeapons();
+document.getElementById('confirmArea').addEventListener('click',e=>{if(weaponSaving)e.preventDefault();});
+window.addEventListener('sg-class-change',()=>{weaponMessage='';renderWeapons();});window.addEventListener('sg-progress',renderWeapons);renderWeapons();
 const rarityColors={Common:'#c5bcae',Uncommon:'#83bc80',Rare:'#83b8ee',Epic:'#c29bea',Legendary:'#ffd34f'};
 function shopActions(...buttons){const actions=document.createElement('div');actions.className='shop-actions';actions.append(...buttons);return actions;}
 function purchaseNote(owned,shortfall,cost){const note=document.createElement('small');note.className='purchase-note';note.textContent=owned?'Already unlocked':shortfall?'Need '+shortfall.toLocaleString()+' more gold':cost.toLocaleString()+' gold';return note;}
@@ -450,7 +473,7 @@ function renderShop(){
   const preview=document.createElement('button');preview.type='button';preview.className='tome-action preview-action';preview.style.cssText='padding:6px;font-size:12px;min-height:0';preview.textContent='▶ PREVIEW';preview.setAttribute('aria-pressed',String(previewId===a.id));preview.addEventListener('click',()=>{previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreview').hidden=false;document.getElementById('abilityPreviewName').textContent=a.name.toUpperCase();for(const b of target.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===preview));});row.addEventListener('click',e=>{if(!e.target.closest('button'))preview.click();});const note=document.createElement('small');note.className='purchase-note';note.textContent=owned?'Already unlocked':shortfall?'Need '+shortfall.toLocaleString()+' more gold':a.cost.toLocaleString()+' gold';row.append(name,desc,shopActions(preview,btn),note);target.append(row);
  }
 }
-window.addEventListener('sg-class-change',renderShop);renderShop();initProgress().then(()=>{shopReady=true;renderShop();renderMastery();renderSkins();if(progressBlocked())document.getElementById('shopMessage').textContent='Sign in again to restore your account.';});
+window.addEventListener('sg-class-change',renderShop);renderShop();initProgress().then(()=>{shopReady=true;renderWeapons();renderShop();renderMastery();renderSkins();if(progressBlocked())document.getElementById('shopMessage').textContent='Sign in again to restore your account.';});
 window.addEventListener('sg-progress',renderShop);window.addEventListener('sg-progress',renderMastery);window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});window.addEventListener('storage',renderShop);
 const figure=document.getElementById('previewFigure');
 const tile=document.getElementById('warriorTile');
@@ -460,8 +483,8 @@ function paint(canvas,now,forcedSkin=null){
  const ctx=canvas.getContext('2d'),size=canvas.width;
  ctx.setTransform(1,0,0,1,0,0);
  ctx.clearRect(0,0,size,size);
- player.animationClock=now/500;player.outfit=forcedSkin||appearanceFor('warrior',canvas===figure);
- const demon=player.outfit==='warrior_demon',scale=size/(demon?104:80);
+ player.animationClock=now/500;player.outfit=forcedSkin||appearanceFor('warrior',canvas===figure);player.weaponId=weaponFor('warrior');
+ const demon=player.outfit==='warrior_demon',maul=player.weaponId==='warrior_maul',scale=size/(demon||maul?104:80);
  ctx.setTransform(scale,0,0,scale,size/2,size*(demon?.72:.76));
  drawWarrior(ctx,player,game,null,now/1000);
 }
@@ -472,7 +495,7 @@ function paintRanger(canvas,now,preview=false,magic=false,forcedSkin=null){
  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,size,size);
  const scale=size/(magic?100:80);c.setTransform(scale,0,0,scale,size/2,size*(magic ? .81 : .76));
  const cycle=Math.floor(now/2400),t=(now%2400)/1000,pose=Math.floor(cycle/8)%5;
- const p={...player,outfit:forcedSkin||appearanceFor(magic?'sorcerer':'ranger',canvas===figure),turn:preview?(cycle%8)*Math.PI/4:Math.PI/2,animationClock:now/100,moving:preview&&pose===1,hurtTimer:preview&&pose===3?Math.max(0,.28-t):0,hp:150};
+ const p={...player,weaponId:weaponFor(magic?'sorcerer':'ranger'),outfit:forcedSkin||appearanceFor(magic?'sorcerer':'ranger',canvas===figure),turn:preview?(cycle%8)*Math.PI/4:Math.PI/2,animationClock:now/100,moving:preview&&pose===1,hurtTimer:preview&&pose===3?Math.max(0,.28-t):0,hp:150};
  const g=preview&&pose===2&&t<.8?{attackState:{t,hitAt:.4,duration:.8,angle:p.turn}}:preview&&pose===4&&t<.8?{skillState:{t,duration:.8,angle:p.turn}}:{};
  (magic?drawSorcerer:drawRanger)(c,p,g,null,now/1000);
 }
@@ -564,7 +587,7 @@ function paintPower(now){
  const age=t-.8,active=age>=0&&age<.45;
  if(active){const q=age/.45,r=120*Math.min(1,q*2.5);ctx.save();ctx.globalAlpha=(1-q)*.2;ctx.fillStyle='#56c7ee';ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1-q;ctx.strokeStyle='#8feaff';ctx.lineWidth=7*(1-q)+2;ctx.stroke();ctx.strokeStyle='#e5fbff';ctx.lineWidth=2;ctx.stroke();for(let i=0;i<20;i++){const a=i*Math.PI/10+q*.2;ctx.fillStyle=i%2?'#b5f5ff':'#4aa6db';ctx.fillRect(Math.round(Math.cos(a)*r),Math.round(Math.sin(a)*r),3,3);}ctx.restore();}
  for(let i=0;i<5;i++){const a=i*Math.PI*2/5+.3,d=72+i*9;const x=Math.cos(a)*d,y=Math.sin(a)*d;drawEnemy(ctx,{x,y,r:13,kind:'infernal',facing:a+Math.PI,moving:false,animClock:now/100,hp:age>=0?35:100,maxHp:100,flash:age>=0&&age<.15?.12:0},now/1000);if(age>=0&&age<.8){ctx.save();ctx.globalAlpha=1-age/.8;ctx.fillStyle='#e5fbff';ctx.font='bold 14px monospace';ctx.textAlign='center';ctx.fillText('65',x,y-25-age*25);ctx.restore();}}
- const id=selectedClass(),p={...player,x:0,y:0,hp:150,turn:Math.PI/2,animationClock:now/500,outfit:appearanceFor(id)};
+ const id=selectedClass(),p={...player,x:0,y:0,hp:150,turn:Math.PI/2,animationClock:now/500,outfit:appearanceFor(id),weaponId:weaponFor(id)};
  (id==='ranger'?drawRanger:id==='sorcerer'?drawSorcerer:drawWarrior)(ctx,p,{},null,now/1000);
 }
 function animate(now){
