@@ -99,7 +99,7 @@ const local={
     const m=(a.mastery??={}).warrior??={xp:0,ranks:{}};m.xp+=Math.max(0,(b.masteryXp||0)-(old.masteryXp||0));
     db.runs[key]={masteryXp:Math.max(old.masteryXp||0,b.masteryXp||0),gold:Math.max(old.gold,b.gold),finished:old.finished||b.finished};a.revision++;return a;
   }),
-  spend:(id,skill)=>localTransaction(db=>{const a=db.accounts[id],m=(a.mastery??={}).warrior??={xp:0,ranks:{}};const rank=m.ranks[skill]||0;const purchased=Object.values(m.ranks).reduce((x,y)=>x+y,0)<Math.floor(m.xp/100);if(purchased){m.ranks[skill]=rank+1;a.revision++;}return {purchased,account:a};}),
+  spend:(id,skill)=>localTransaction(db=>{const a=db.accounts[id],m=(a.mastery??={}).warrior??={xp:0,ranks:{}};const rank=m.ranks[skill]||0;const purchased=rank<1000&&Object.values(m.ranks).reduce((x,y)=>x+y,0)<Math.floor(m.xp/100);if(purchased){m.ranks[skill]=rank+1;a.revision++;}return {purchased,account:a};}),
   purchase:(id,ability)=>localTransaction(db=>{const a=db.accounts[id],price=prices[ability];const purchased=Boolean(price&&a.gold>=price&&!a.unlocked.includes(ability));if(purchased){a.gold-=price;a.unlocked.push(ability);a.revision++;}return {purchased,account:a};})
 };
 const db=dbReady?remote:local;
