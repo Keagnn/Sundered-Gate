@@ -287,7 +287,7 @@ const rarities=[
   {name:'Epic',weight:6,mult:3},
   {name:'Legendary',weight:1,mult:4.5}
 ];
-const RUN_LIMITS=Object.freeze({riftLength:1200,riftWidth:180,riftDamage:550000,whirlwindDamage:550000,shield:1000000,basicAttackDamage:1000000,health:1000000,speed:650,pickup:650,attack:.18,spinRate:2});
+const RUN_LIMITS=Object.freeze({riftLength:1200,riftWidth:180,riftDamage:550000,whirlwindDamage:550000,shield:1000000,basicAttackDamage:1000000,health:1000000,speed:650,pickup:650,attack:.025,spinRate:2});
 // Ability damage is independent of basic attack cards and permanent attack mastery.
 const upgrades=[
  {id:'energy_burst',global:true,ability:true,abilityTier:'Rare',symbol:'✺',name:'ENERGY BURST',detail:()=> 'Every 6s, release a damaging energy pulse around your feet.',eligible:g=>!g.energyBurst,apply:g=>{g.energyBurst={interval:6,timer:6,radius:120,damage:65};}},
@@ -374,7 +374,7 @@ function resetGame() {
     player:{weaponId:sorcerer?'sorcerer_staff':ranger?(new URLSearchParams(location.search).get('weapon')==='ranger_void_bow'&&(developerMode||readProgress().unlocked.includes('ranger_void_bow'))?'ranger_void_bow':'ranger_bow'):!ranged&&new URLSearchParams(location.search).get('weapon')==='warrior_maul'&&(developerMode||readProgress().unlocked.includes('warrior_maul'))?'warrior_maul':'warrior_sword',outfit:equippedCosmetic(classId),x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0},
     enemies:[], bullets:[], projectilePool:[], projectilePeak:0, projectileBlocked:0, projectileFired:0, hostileShots:[], drops:[], chests:[], pendingChestUpgrades:0, nextEliteAt:20, particles:[], floaters:[],
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
-    attackCooldown:.65, basicAttackDamage:55, pickupRange:90,
+    attackCooldown:.65, performanceAttackFloor:RUN_LIMITS.attack, nextBasicAttackSound:0, nextBasicAttackShake:0, basicAttackDamage:55, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,
     firebolt:null,fireBursts:[],energyBurst:null,energyPulses:[],attackState:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
     fireTimer:.27, spawnTimer:.8, wave:1,bossSpawned:0,completed:false,portal:null, pendingUpgrade:false, upgradeChoices:[],
@@ -386,6 +386,7 @@ function resetGame() {
   if(game.player.weaponId==='ranger_void_bow'){game.basicAttackDamage*=1.65;game.attackCooldown*=.95;game.meleeRange=Math.min(750,game.meleeRange*1.15);game.unlockedAbilities=[...new Set([...game.unlockedAbilities,'void_arrow'])];}
   if(!ranged&&game.player.weaponId==='warrior_sword'&&!game.unlockedAbilities.includes('whirlwind'))game.unlockedAbilities=[...game.unlockedAbilities,'whirlwind'];
   if(game.player.weaponId==='warrior_maul'){game.basicAttackDamage*=2.1;game.attackCooldown*=1.45;game.meleeRange*=1.2;game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle*1.4);if(!game.unlockedAbilities.includes('rift'))game.unlockedAbilities.push('rift');}
+  game.attackCooldown=Math.max(RUN_LIMITS.attack,game.attackCooldown);
   runToken = null;
   updateHud();
 }
@@ -626,7 +627,7 @@ function newParticle(x,y,color,n=5,size=3) {
   const cap=[120,240,400][renderQuality];n=Math.max(1,Math.round(n*[.4,.7,1][renderQuality]));
   for(let i=0;i<n&&game.particles.length<cap;i++)game.particles.push({x,y,vx:random(-150,150),vy:random(-150,150),life:random(.2,.65),maxLife:.65,size:random(1.2,size),color});
 }
-// Warrior clip events are authoritative: the damage lands on the animation impact frame.
+// Normal attack clips resolve on their impact frame; rapid attacks bypass the clip.
 const ARROW_SPEED=sorcerer?340:460;
 function rangerAim(p,e){
   const x=e.x-p.x,y=e.y-p.y,vx=e.moveVX||0,vy=e.moveVY||0;
@@ -638,6 +639,8 @@ function rangerAim(p,e){
   t=Math.min(t,game.meleeRange/ARROW_SPEED);
   return Math.atan2(y+vy*t,x+vx*t);
 }
+function effectiveAttackCooldown(g){return Math.max(RUN_LIMITS.attack,g.attackCooldown,g.performanceAttackFloor);}
+function basicAttackSound(g,play){if(g.time<g.nextBasicAttackSound)return;g.nextBasicAttackSound=g.time+.12;play();}
 function shoot(){
   const g=game,p=g.player;
   if(g.attackState||g.skillState||g.riftCast)return;
@@ -648,13 +651,15 @@ function shoot(){
   if(!ranged||!p.moving)p.turn=aim;
   const duration=ranger?Math.min(.44,Math.max(.12,g.attackCooldown*.85)):sorcerer?.62:p.weaponId==='warrior_maul'?Math.min(.78,g.attackCooldown*.9):.36;
   const hitAt=ranger?duration*(.28/.44):sorcerer?.38:p.weaponId==='warrior_maul'?duration*.5:.105;
+  if(ranged&&g.bullets.length+g.arrowCount>projectileCapacity(g))return false;
+  if(!ranged&&p.weaponId!=='warrior_maul')basicAttackSound(g,playSwordAttack);
+  if(effectiveAttackCooldown(g)<duration+.04){resolveBasicAttack(g,aim);return true;}
   g.attackState={t:0,hitAt,duration,resolved:false,angle:aim,target:ranged?closest:null};
-  if(!ranged&&p.weaponId!=='warrior_maul')playSwordAttack();
   return true;
 }
 function resolveCleave(angle){
   const g=game,p=g.player,half=g.cleaveAngle/2;
-  if(p.weaponId==='warrior_maul')playMaulImpact();
+  if(p.weaponId==='warrior_maul')basicAttackSound(g,playMaulImpact);
   for(const e of g.enemies){
     if(e.hp<=0)continue;
     const distance=Math.hypot(e.x-p.x,e.y-p.y);
@@ -668,7 +673,7 @@ function resolveCleave(angle){
     newParticle(e.x,e.y,'#f2b56d',5,4);
     if(e.hp<=0)killEnemy(e);
   }
-  g.screenShake=Math.max(g.screenShake,2.5);
+  if(g.time>=g.nextBasicAttackShake){g.screenShake=Math.max(g.screenShake,effectiveAttackCooldown(g)<.12?1:2.5);g.nextBasicAttackShake=g.time+.12;}
 }
 function advanceEnergyBurst(g,dt){
  const b=g.energyBurst;if(!b)return;
@@ -774,7 +779,7 @@ function advanceVoid(g,dt){
 }
 // Capacity follows the maximum number of arrows that can remain in flight.
 function projectileCapacity(g){
-  return Math.min(512,Math.max(256,Math.ceil((g.meleeRange/ARROW_SPEED/Math.max(.18,g.attackCooldown)+2)*g.arrowCount*2)));
+  return Math.min(512,Math.max(256,Math.ceil((g.meleeRange/ARROW_SPEED/effectiveAttackCooldown(g)+2)*g.arrowCount*2)));
 }
 function acquireProjectile(g){
   const b=g.projectilePool.pop()||{hit:new Set()};
@@ -783,12 +788,15 @@ function acquireProjectile(g){
 function recycleProjectile(g,b){
   b.hit.clear();if(g.projectilePool.length<512)g.projectilePool.push(b);
 }
+function resolveBasicAttack(g,angle){
+  if(ranged){const cap=projectileCapacity(g);const count=Math.min(g.arrowCount,Math.max(0,cap-g.bullets.length));g.projectileBlocked+=g.arrowCount-count;if(ranger&&count>0)basicAttackSound(g,playBowAttack);for(let i=0;i<count;i++){const a=angle+(i-(g.arrowCount-1)/2)*.13;const voidShot=Boolean(ranger&&g.voidArrow&&g.voidArrow.timer<=0&&i===Math.floor(g.arrowCount/2));if(voidShot)g.voidArrow.timer=g.voidArrow.interval;const fireShot=Boolean(sorcerer&&g.firebolt&&g.firebolt.timer<=0&&i===0);if(fireShot)g.firebolt.timer=g.firebolt.interval;if(sorcerer&&i===0){if(fireShot)playSpellSound('fire');else basicAttackSound(g,()=>playSpellSound('arcane'));}const b=acquireProjectile(g);Object.assign(b,{fireShot,fireRadius:fireShot?g.firebolt.radius:0,x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,angle:a,voidShot,r:sorcerer?7:4,life:g.meleeRange/ARROW_SPEED,damage:fireShot?g.firebolt.damage:voidShot?g.voidArrow.impactDamage:g.basicAttackDamage,remaining:voidShot?1:g.arrowPierce});g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);}}else resolveCleave(angle);
+}
 function advanceWarriorCombat(dt){
   const g=game;
   if(!g.attackState)return;
   const c=g.attackState;c.t+=dt;
   if(ranged&&!c.resolved){const p=g.player;if(!c.target||c.target.hp<=0||Math.hypot(c.target.x-p.x,c.target.y-p.y)>g.meleeRange){let best=g.meleeRange**2;c.target=null;for(const e of g.enemies){const d=d2(p.x,p.y,e.x,e.y);if(e.hp>0&&d<best){best=d;c.target=e;}}}if(!c.target){g.attackState=null;return;}c.angle=rangerAim(p,c.target);}
-  if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;if(ranged){const cap=projectileCapacity(g);const count=Math.min(g.arrowCount,Math.max(0,cap-g.bullets.length));g.projectileBlocked+=g.arrowCount-count;if(ranger&&count>0)playBowAttack();for(let i=0;i<count;i++){const a=c.angle+(i-(g.arrowCount-1)/2)*.13;const voidShot=Boolean(ranger&&g.voidArrow&&g.voidArrow.timer<=0&&i===Math.floor(g.arrowCount/2));if(voidShot)g.voidArrow.timer=g.voidArrow.interval;const fireShot=Boolean(sorcerer&&g.firebolt&&g.firebolt.timer<=0&&i===0);if(fireShot)g.firebolt.timer=g.firebolt.interval;if(sorcerer&&i===0)playSpellSound(fireShot?'fire':'arcane');const b=acquireProjectile(g);Object.assign(b,{fireShot,fireRadius:fireShot?g.firebolt.radius:0,x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,angle:a,voidShot,r:sorcerer?7:4,life:g.meleeRange/ARROW_SPEED,damage:fireShot?g.firebolt.damage:voidShot?g.voidArrow.impactDamage:g.basicAttackDamage,remaining:voidShot?1:g.arrowPierce});g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);}}else resolveCleave(c.angle);}
+  if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;resolveBasicAttack(g,c.angle);}
   if(c.t>=c.duration)g.attackState=null;
 }
 function addBoundedDrop(drop){const drops=game.drops;if(drops.length<600){drops.push(drop);return;}let nearest=null,best=Infinity;for(const d of drops){if(d.type!==drop.type||d.collected)continue;const distance=d2(d.x,d.y,drop.x,drop.y);if(distance<best){best=distance;nearest=d;}}if(nearest)nearest.value+=drop.value;else{const i=drops.findIndex(d=>d.collected);if(i>=0)drops[i]=drop;else{const old=drops[0];if(old){const other=drops.find((d,i)=>i>0&&d.type===old.type);if(other){other.value+=old.value;drops[0]=drop;}}}}}
@@ -1099,7 +1107,7 @@ function tickGame(dt) {
   g.time+=dt;
   g.damageVignette=Math.max(0,(g.damageVignette||0)-dt);
   p.speed=Number.isFinite(p.speed)?Math.min(650,p.speed):(ranger?225:210);
-  if(!Number.isFinite(p.x)||!Number.isFinite(p.y)){p.x=Number.isFinite(p.lastValidX)?p.lastValidX:0;p.y=Number.isFinite(p.lastValidY)?p.lastValidY:0;}g.pickupRange=Math.min(650,g.pickupRange);g.attackCooldown=Math.max(.18,g.attackCooldown);
+  if(!Number.isFinite(p.x)||!Number.isFinite(p.y)){p.x=Number.isFinite(p.lastValidX)?p.lastValidX:0;p.y=Number.isFinite(p.lastValidY)?p.lastValidY:0;}g.pickupRange=Math.min(650,g.pickupRange);g.attackCooldown=Math.max(RUN_LIMITS.attack,g.attackCooldown);
   advanceAegis(g,dt);
   if(p.invulnerable>0)p.invulnerable-=dt;
   p.hurtTimer=Math.max(0,p.hurtTimer-dt);
@@ -1329,18 +1337,14 @@ function tickGame(dt) {
   advanceEnergyBurst(g,dt);
   advanceWhirlwind(dt);
   advanceRift(g,dt);
-  if(ranger){
-    advanceWarriorCombat(dt);
-    g.fireTimer-=dt;
-    if(g.fireTimer<=0){
-      if(shoot())g.fireTimer=Math.max(.18,g.attackCooldown)+Math.max(-dt,g.fireTimer);
-      else g.fireTimer=0;
-    }
-  }else{
-    g.fireTimer-=dt;
-    if(g.fireTimer<=0){shoot();g.fireTimer=Math.max(.18,g.attackCooldown);}
-    advanceWarriorCombat(dt);
+  advanceWarriorCombat(dt);
+  g.fireTimer-=dt;
+  // At most two shots per update; never accumulate a burst after a stall.
+  for(let attacks=0;attacks<2&&g.fireTimer<=0;attacks++){
+    if(!shoot()){g.fireTimer=0;break;}
+    g.fireTimer+=effectiveAttackCooldown(g);
   }
+  g.fireTimer=Math.max(0,g.fireTimer);
   advanceArrowRain(g,dt);
   advanceVoid(g,dt);
   if(g.firebolt)g.firebolt.timer=Math.max(0,g.firebolt.timer-dt);for(const f of g.fireBursts)f.t+=dt;g.fireBursts=g.fireBursts.filter(f=>f.t<.4);
@@ -1445,10 +1449,10 @@ function updateHud(){
   $('hpText').textContent=`${Math.ceil(game.player.hp)} / ${game.player.maxHp}`;
   $('xpBar').style.width=`${clamp(100*game.xp/game.xpRequired,0,100)}%`;
   $('levelText').textContent=`LVL ${game.level}`;
-  const attackMaxed=game.attackCooldown<=RUN_LIMITS.attack;
+  const attackMaxed=game.attackCooldown<=RUN_LIMITS.attack,attackThrottled=game.performanceAttackFloor>game.attackCooldown;
   let attackCap=$('attackCapStatus');
-  if(!attackCap&&attackMaxed){attackCap=document.createElement('span');attackCap.id='attackCapStatus';attackCap.setAttribute('role','status');attackCap.style.cssText='display:block;color:#edc28b;font:bold 10px/1.3 monospace;text-align:center;letter-spacing:.3px';$('levelText').insertAdjacentElement('afterend',attackCap);}
-  if(attackCap){attackCap.hidden=!attackMaxed;attackCap.style.display=attackMaxed?'block':'none';if(attackMaxed&&!attackCap.textContent)attackCap.textContent='ATTACK SPEED · MAX';}
+  if(!attackCap&&(attackMaxed||attackThrottled)){attackCap=document.createElement('span');attackCap.id='attackCapStatus';attackCap.setAttribute('role','status');attackCap.style.cssText='display:block;color:#edc28b;font:bold 10px/1.3 monospace;text-align:center;letter-spacing:.3px';$('levelText').insertAdjacentElement('afterend',attackCap);}
+  if(attackCap){const visible=attackMaxed||attackThrottled;attackCap.hidden=!visible;attackCap.style.display=visible?'block':'none';const label=attackThrottled?(attackMaxed?'ATTACK SPEED · MAX (FPS LIMITED)':'ATTACK SPEED · FPS LIMITED'):'ATTACK SPEED · MAX';if(visible&&attackCap.textContent!==label)attackCap.textContent=label;}
   if(attackMaxed&&!game.attackCapNotified){game.attackCapNotified=true;showMaxNotice('ATTACK SPEED LIMIT REACHED');}
 
   const boss=game.enemies.find(e=>e.boss);
@@ -1682,7 +1686,15 @@ function loop(now){
   const dt=Number.isFinite(elapsed)?clamp(elapsed,0,.04):0;
   if(playing){
     if(elapsed>0&&elapsed<.25)frameAverage=frameAverage*.94+elapsed*1000*.06;
-    if(now>qualityCheckAt){qualityCheckAt=now+2000;if(frameAverage>22&&renderQuality>0){renderQuality--;canvasDirty=true;frameAverage=16.7;}}
+    if(now>qualityCheckAt){
+      qualityCheckAt=now+2000;
+      if(frameAverage>22&&renderQuality>0){renderQuality--;canvasDirty=true;frameAverage=16.7;}
+      else if(renderQuality===0&&frameAverage>25&&game.attackCooldown<.12){
+        game.performanceAttackFloor=Math.min(.12,Math.max(game.performanceAttackFloor,game.attackCooldown)*1.25);
+      }else if(frameAverage<19){
+        game.performanceAttackFloor=Math.max(RUN_LIMITS.attack,game.performanceAttackFloor/1.15);
+      }
+    }
     const updateStart=perfEnabled?performance.now():0;
     tickGame(dt);
     if(perfEnabled)perfUpdate+=performance.now()-updateStart;
@@ -1768,7 +1780,7 @@ function installDeveloperPanel(){
   const wave=document.createElement('input');wave.type='number';wave.min='1';wave.max='100';wave.value='15';wave.style.cssText='width:65px;margin:6px;color:#111;background:#fff';panel.append(document.createElement('br'),'Wave ',wave);
   const action=(name,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.style.cssText='display:block;width:100%;margin:5px 0;padding:5px;background:#39232d;color:#edc28b;border:1px solid #80523f';b.onclick=()=>{if(!game||mode!=='playing')return;mouseMove.active=false;keys.clear();fn(game);updateHud();};panel.append(b);};
   action('Jump to wave',g=>{const n=Math.max(1,Math.min(100,Math.floor(Number(wave.value)||1)));wave.value=n;g.wave=n;g.time=(n-1)*60;g.enemies=[];g.bullets=[];g.hostileShots=[];g.drops=[];g.chests=[];g.encounter=null;g.meteors=[];g.magmaBursts=[];g.portal=null;g.bossSpawned=[240,540,840].filter(t=>t<g.time).length;g.nextEncounter=g.time+30;g.nextEliteAt=g.time+20;g.spawnTimer=0;});
-  action('Max ranger attack stats',g=>{if(ranger){g.attackCooldown=.18;g.arrowCount=5;g.meleeRange=750;g.arrowPierce=5;g.fireTimer=0;}});
+  action('Max ranger attack stats',g=>{if(ranger){g.attackCooldown=RUN_LIMITS.attack;g.arrowCount=5;g.meleeRange=750;g.arrowPierce=5;g.fireTimer=0;}});
   action('Heal to full',g=>{g.player.hp=g.player.maxHp;});
   action('Level up',g=>{g.xp=Math.max(g.xp,g.xpRequired);});
   action('Clear enemies',g=>{g.enemies=[];g.hostileShots=[];});
