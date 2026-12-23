@@ -1330,7 +1330,7 @@ function renderGame(timestamp){
   drawMeteorGround(ctx,game);
   for(const hole of game.voidHoles){if(hole.x+hole.r<minX||hole.x-hole.r>maxX||hole.y+hole.r<minY||hole.y-hole.r>maxY)continue;drawBlackHole(ctx,hole.x,hole.y,hole.r,hole.t,hole.duration,renderQuality);}
   for(const e of game.enemies){
-    if(e.hp<=0||e.chargePhase!=='windup')continue;
+    if(game.wave>10||e.hp<=0||e.chargePhase!=='windup')continue;
     const q=e.chargeProgress, length=e.chargeLength;
     ctx.save();ctx.translate(e.x,e.y);ctx.rotate(e.chargeAngle);
     ctx.fillStyle='rgba(190,20,35,.19)';ctx.fillRect(0,-e.r,length,e.r*2);
