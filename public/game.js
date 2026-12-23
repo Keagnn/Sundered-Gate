@@ -1,3 +1,4 @@
+import {readProgress,addGold} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js';
 import { drawArenaBackdrop, drawArenaForeground, terrainNear } from './arena-art.js';
@@ -129,7 +130,7 @@ function rollRarity(){
   return rarities[0];
 }
 function rollUpgrades(g){
-  const pool=upgrades.filter(u=>!u.eligible||u.eligible(g)),choices=[];
+  const pool=upgrades.filter(u=>(!u.ability||g.unlockedAbilities.includes(u.id))&&(!u.eligible||u.eligible(g))),choices=[];
   while(pool.length&&choices.length<3){
     const rarity=rollRarity();
     const eligible=pool.filter(u=>!u.ability||rarity.name===(u.abilityTier||'Uncommon'));
@@ -143,6 +144,7 @@ function rollUpgrades(g){
 
 function resetGame() {
   game = {
+    unlockedAbilities:readProgress().unlocked,gold:readProgress().gold,runGold:0,
     terrainSeed:Math.floor(Math.random()*100000), lavaExposure:0, time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
     player:{x:0,y:0,r:15,speed:220,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,hurtTimer:0},
     enemies:[], bullets:[], hostileShots:[], drops:[], particles:[], floaters:[],
@@ -254,6 +256,7 @@ function endRun() {
   $('endScore').textContent=scoreNow().toLocaleString();
   $('endTime').textContent=timeLabel(game.time);
   $('endKills').textContent=game.kills.toLocaleString();
+  if($('endGold'))$('endGold').textContent='+'+game.runGold.toLocaleString();
   $('submitScoreBtn').disabled=false;
   $('scoreForm').classList.remove('hidden');
   $('formMessage').className='form-message';
@@ -390,6 +393,7 @@ function advanceWarriorCombat(dt){
 function dropLoot(enemy) {
   const xp=enemy.boss?15:enemy.elite?4:Math.random()<.25?2:1;
   game.drops.push({x:enemy.x,y:enemy.y,r:enemy.boss?10:7,type:'xp',value:xp,bob:random(0,6)});
+  if(enemy.boss||enemy.elite||Math.random()<.35)game.drops.push({x:enemy.x+12,y:enemy.y,r:7,type:'gold',value:enemy.boss?75*enemy.bossIndex:enemy.elite?8:2,bob:random(0,6)});
 }
 function damageNumber(e,amount,critical=false){
   const g=game;
@@ -608,7 +612,8 @@ function tickGame(dt) {
     if(dist<g.pickupRange&&dist>1){drop.x+=(p.x-drop.x)/dist*Math.min(dist,280*dt);drop.y+=(p.y-drop.y)/dist*Math.min(dist,280*dt);}
     if(dist<p.r+drop.r+5){
       if(drop.type==='xp'){g.xp+=drop.value;playXpPickup();}
-      drop.collected=true;newParticle(drop.x,drop.y,drop.type==='xp'?'#e0bc79':'#b7d4a2',4,3);
+      else if(drop.type==='gold'){const before=g.gold;g.gold=addGold(drop.value).gold;g.runGold+=Math.max(0,g.gold-before);playXpPickup();}
+      drop.collected=true;newParticle(drop.x,drop.y,drop.type==='xp'?'#e0bc79':'#ffd34f',4,3);
     }
   }
   g.drops=g.drops.filter(d=>!d.collected);
@@ -624,9 +629,7 @@ function tickGame(dt) {
 }
 function triggerUpgrade(){
   mode='upgrade';$('upgradeLevel').textContent=game.level;
-  // TEMPORARY PLAYTEST: guarantee unlearned abilities in the level-up choices.
-  const guaranteed=upgrades.filter(u=>u.ability&&u.eligible(game)).map(upgrade=>({upgrade,rarity:rarities.find(r=>r.name===(upgrade.abilityTier||'Uncommon'))}));
-  const options=[...guaranteed,...rollUpgrades(game).filter(o=>!guaranteed.some(x=>x.upgrade.id===o.upgrade.id))].slice(0,3);
+  const options=rollUpgrades(game);
   const target=$('upgradeOptions');target.replaceChildren();
   for(const {upgrade,rarity} of options){
     const button=document.createElement('button');button.className='upgrade-card rarity-'+rarity.name.toLowerCase();button.type='button';
@@ -645,6 +648,7 @@ function updateHud(){
   if(!game)return;
   $('hudScore').textContent=String(scoreNow()).padStart(6,'0');
   $('hudKills').textContent=game.kills;
+  if($('hudGold'))$('hudGold').textContent=game.gold.toLocaleString();
   $('hudTime').textContent=timeLabel(game.time)+' · W'+game.wave+(game.wave>15?' ∞':'/15')+(game.portal?' · PORTAL OPEN':'');
   $('healthBar').style.width=`${100*game.player.hp/game.player.maxHp}%`;
   $('hpText').textContent=`${Math.ceil(game.player.hp)} / ${game.player.maxHp}`;
@@ -672,11 +676,11 @@ function renderGame(timestamp){
   for(const drop of game.drops){
     if(drop.x<minX||drop.x>maxX||drop.y<minY||drop.y>maxY)continue;
     const yy=drop.y+Math.sin(drop.bob)*3;
-    ctx.save();ctx.shadowBlur=16;ctx.shadowColor=drop.type==='xp'?'#ca9950':'#a1be7e';
+    ctx.save();ctx.shadowBlur=16;ctx.shadowColor=drop.type==='xp'?'#ca9950':'#ffc83c';
     if(drop.type==='xp'){
       ctx.fillStyle='#cba56f';ctx.beginPath();ctx.moveTo(drop.x,yy-9);ctx.lineTo(drop.x+6,yy);ctx.lineTo(drop.x,yy+9);ctx.lineTo(drop.x-6,yy);ctx.fill();
       ctx.fillStyle='#f6deb0';ctx.fillRect(drop.x-1,yy-4,2,7);
-    }else{ctx.fillStyle='#a8c991';ctx.beginPath();ctx.arc(drop.x,yy,7,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#2d4234';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(drop.x-4,yy);ctx.lineTo(drop.x+4,yy);ctx.moveTo(drop.x,yy-4);ctx.lineTo(drop.x,yy+4);ctx.stroke();}
+    }else{ctx.fillStyle='#8d541d';ctx.fillRect(drop.x-6,yy-7,12,14);ctx.fillStyle='#ffd34f';ctx.fillRect(drop.x-4,yy-6,8,12);ctx.fillStyle='#fff1a0';ctx.fillRect(drop.x-3,yy-4,2,7);ctx.fillStyle='#b77a24';ctx.fillRect(drop.x+2,yy-3,2,7);}
     ctx.restore();
   }
   for(const bullet of game.bullets){
