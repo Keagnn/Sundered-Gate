@@ -199,9 +199,9 @@ export async function accountHandler(method,body,headers={},ip='unknown'){
     if(body.accountId!==a.id)throw fail(409,'Your active account changed. Sign in to the original account.');
     if(action==='weaponRoll'||action==='weaponCollect'){
       const run=readToken(body.token),index=body.bossIndex;
-      if(!run||run.accountId!==a.id||!integer(index,3,1)||run.secondsSinceStart<[0,240,540,840][index]-5)throw fail(400,'Invalid boss reward claim.');
+      if(!run||run.accountId!==a.id||!['warrior','ranger','sorcerer'].includes(run.classId)||!integer(index,3,1)||run.secondsSinceStart<[0,240,540,840][index]-5)throw fail(400,'Invalid boss reward claim.');
       const bytes=createHmac('sha256',process.env.RUN_SIGNING_SECRET||'sg-local-weapon-roll').update(run.runId+':'+index).digest();let offset=0;const rng=()=>{const n=bytes.readUInt32BE(offset);offset+=4;return n/4294967296;};
-      const weapon=bossWeaponLoot({boss:true,bossIndex:index},[],rng);
+      const weapon=bossWeaponLoot({boss:true,bossIndex:index},[],rng,run.classId);
       if(!weapon)return jsonResponse(200,{weapon:null});
       if(action==='weaponRoll')return jsonResponse(200,{weapon:a.unlocked.includes(weapon.id)?null:weapon.id});
       if(body.weaponId!==weapon.id)throw fail(400,'Invalid weapon reward.');
