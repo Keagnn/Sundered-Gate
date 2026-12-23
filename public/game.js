@@ -506,9 +506,12 @@ async function startRun() {
   }
   if(!developerMode)beginProgressRun(classId);
   prepareSwordAudio();
-  resetGame(); mode='playing'; showOnlyOverlay(null); lastFrame=performance.now();
+  resetGame();
+  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  game.spawnIntro=reducedMotion?null:{t:0};
+  mode=reducedMotion?'playing':'entering';showOnlyOverlay(null);lastFrame=performance.now();nextRenderAt=0;
   $('pauseBtn').textContent='Ⅱ';
-  $('pauseBtn').disabled = false;
+  $('pauseBtn').disabled = !reducedMotion;
   $('formMessage').textContent='';
   mouseMove.active=false; keys.clear(); joystick.x=0;joystick.y=0;drag.x=0;drag.y=0;
   if (window.matchMedia('(max-width: 650px)').matches) shell.scrollIntoView({behavior:'smooth',block:'center'});
@@ -1662,6 +1665,26 @@ function drawPortalGuide(ctx,g,w,h){
   const label=urgent?'EXIT PORTAL':'EXIT';
   ctx.strokeText(label,x,y+25);ctx.fillText(label,x,y+25);ctx.restore();
 }
+const SPAWN_FALL=.56,SPAWN_DURATION=.98;
+function drawSpawnArrival(ctx,g,time,h){
+  const p=g.player,t=g.spawnIntro.t,fall=Math.min(1,t/SPAWN_FALL),impact=Math.max(0,t-SPAWN_FALL);
+  const height=(h*.5+85)*(1-fall*fall);
+  const drawHero=sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior;
+  ctx.save();ctx.translate(p.x,p.y);
+  if(t<SPAWN_FALL){
+    ctx.globalAlpha=.24+fall*.38;ctx.fillStyle='#080609';ctx.beginPath();ctx.ellipse(0,9,8+fall*7,3+fall*3,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+  }else{
+    const q=Math.min(1,impact/(SPAWN_DURATION-SPAWN_FALL)),r=13+q*46;
+    ctx.globalAlpha=(1-q)*.65;ctx.strokeStyle='#cfae85';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,8,r,r*.36,0,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle='#aa8062';
+    const count=renderQuality===0?8:14;
+    for(let i=0;i<count;i++){const a=i*Math.PI*2/count,travel=r*(.7+(i%3)*.15);ctx.fillRect(Math.round(Math.cos(a)*travel),Math.round(8+Math.sin(a)*travel*.4-Math.sin(q*Math.PI)*(8+i%4*3)),3,3);}
+    ctx.globalAlpha=1;
+  }
+  const squash=t>=SPAWN_FALL?Math.max(0,1-impact/.18)*.2:0;
+  ctx.translate(0,-height+8);ctx.scale(1+squash*.65,1-squash);ctx.translate(-p.x,-p.y-8);
+  drawHero(ctx,p,g,warriorImage,time);ctx.restore();
+}
 function renderGame(timestamp){
   resizeCanvas();ctx.imageSmoothingEnabled=false;
   const w=viewWidth,h=viewHeight;
@@ -1671,7 +1694,8 @@ function renderGame(timestamp){
   drawArenaBackdrop(ctx,{w,h},player,time,game?.terrainSeed||0,renderQuality);
   if(!game)return;
   ctx.save();
-  const shake=game.screenShake;
+  const introImpact=game.spawnIntro?game.spawnIntro.t-SPAWN_FALL:-1;
+  const shake=game.screenShake+(introImpact>=0?Math.max(0,1-introImpact/.16)*3:0);
   if(shake>0)ctx.translate(random(-shake,shake),random(-shake,shake));
   ctx.translate(cx-player.x,cy-player.y);
   const minX=player.x-w/2-60,maxX=player.x+w/2+60,minY=player.y-h/2-60,maxY=player.y+h/2+60;
@@ -1814,7 +1838,7 @@ function renderGame(timestamp){
   }
   drawRifts(ctx,game);
   for(const f of game.fireBursts){ctx.save();ctx.globalAlpha=1-f.t/.4;ctx.strokeStyle='#ff9b42';ctx.lineWidth=5;ctx.fillStyle='#ff60252a';ctx.beginPath();ctx.arc(f.x,f.y,f.r*Math.min(1,f.t/.14),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
-  (sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
+  if(game.spawnIntro)drawSpawnArrival(ctx,game,time,h);else (sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
   drawArcaneBeam(ctx,game);
   drawEnergyBurst(ctx,game);
   drawAegis(ctx,game);
@@ -1856,10 +1880,14 @@ function loop(now){
   requestAnimationFrame(loop);
   if(document.hidden){lastFrame=now;nextRenderAt=0;return;}
   if(now+1<nextRenderAt)return;
-  const playing=mode==='playing',interval=playing?1000/60:1000/15;
+  const playing=mode==='playing',entering=mode==='entering',interval=playing||entering?1000/60:1000/15;
   nextRenderAt=nextRenderAt?Math.max(nextRenderAt+interval,now-2):now+interval;
   const elapsed=(now-lastFrame)/1000;lastFrame=now;
   const dt=Number.isFinite(elapsed)?clamp(elapsed,0,.04):0;
+  if(entering&&game.spawnIntro){
+    game.spawnIntro.t+=dt;
+    if(game.spawnIntro.t>=SPAWN_DURATION){game.spawnIntro=null;mode='playing';$('pauseBtn').disabled=false;}
+  }
   if(playing){
     if(elapsed>0&&elapsed<.25)frameAverage=frameAverage*.94+elapsed*1000*.06;
     if(now>qualityCheckAt){
