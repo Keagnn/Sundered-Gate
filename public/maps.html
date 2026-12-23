@@ -110,7 +110,7 @@ body .realm-marker.current:focus-visible{outline:3px solid #fff0bd;outline-offse
 /* Full rectangular action borders; preserve decorative artwork and lock glyphs. */
 html body button,html body .tome-action,html body .tome-back,html body .realm-marker,html body .primary-btn,html body .secondary-btn,html body .overlay-exit,html body .upgrade-card{clip-path:none!important;border-radius:0!important}
 html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action){cursor:not-allowed;filter:none}
-</style></head>
+</style><style>.atlas-canvas{background:#15252c}.pixel-atlas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:-1}.atlas-canvas:after{box-shadow:inset 0 0 0 4px #39232d;}</style></head>
 <body class="atlas-page">
 <div class="atlas-layout">
 <nav class="tome-top" aria-label="Realm navigation"><a href="/" class="tome-wordmark">✦ Sundered Gate</a><a href="/account.html" class="tome-back" id="accountSaveLabel">CHECKING SAVE…</a><a href="/classes.html" class="tome-back">← Return to the Exiles</a></nav>
@@ -121,7 +121,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
 </header>
 <main>
  <div class="atlas-scroll" id="atlasScroll" aria-label="Scrollable illustrated world map with four realm locations" tabindex="0">
-  <div class="atlas-canvas">
+  <div class="atlas-canvas"><canvas class="pixel-atlas" width="350" height="205" aria-hidden="true"></canvas>
    <a class="realm-marker current r-threshold" href="/play.html?map=broken-threshold" data-realm="threshold" aria-label="Enter The Broken Threshold, playable realm">
      <span class="place-emblem" aria-hidden="true">✧</span><strong>The Broken<br>Threshold</strong><span class="place-status">✦ CLICK TO ENTER</span>
    </a>
@@ -140,7 +140,26 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
  <div class="atlas-footer"><span>✧ Select a realm directly on the map · 🔒 means unavailable</span><span>Drag sideways to explore on smaller screens</span></div>
 </main>
 </div>
-<script type="module">
+<script>
+(()=>{
+const c=document.querySelector('.pixel-atlas'),x=c.getContext('2d'),W=350,H=205;
+let seed=823;const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
+const rect=(a,b,w,h,color)=>{x.fillStyle=color;x.fillRect(Math.round(a),Math.round(b),w,h)};
+const land=(a,b)=>b>12+5*Math.sin(a*.07)+4*Math.cos(a*.13)&&b<193+5*Math.sin(a*.08)&&a>9+5*Math.sin(b*.12)&&a<341+4*Math.sin(b*.15);
+const biome=(a,b)=>a>220&&b>75?['#65443b','#704b3d','#795541']:a>220&&b<75?['#77734e','#827c55','#8c855b']:a<125&&b>110?['#3d4948','#465352','#4d5a57']:['#46583b','#506443','#596d47'];
+for(let b=0;b<H;b+=2)for(let a=0;a<W;a+=2){const inside=land(a,b),coast=inside&&(!land(a-3,b)||!land(a+3,b)||!land(a,b-3)||!land(a,b+3));const p=biome(a,b);rect(a,b,2,2,coast?'#9a8c65':inside?p[Math.floor(rnd()*3)]:['#172b35','#1a303b','#203844'][Math.floor(rnd()*3)]);}
+for(let i=0;i<420;i++){const a=rnd()*W,b=rnd()*H;if(!land(a,b))rect(a,b,2+Math.floor(rnd()*5),1,'#34505a');}
+for(const base of [55,174,292])for(let b=15;b<192;b++){const a=Math.round(base+9*Math.sin(b*.065+base)+4*Math.sin(b*.14));if(land(a,b)){rect(a-2,b,5,1,'#263b3c');rect(a-1,b,3,1,'#527b87');rect(a,b,1,1,'#82a0a0');}}
+function mountain(a,b,h){for(let j=0;j<h;j++){const w=Math.floor(j*.75);rect(a-w,b+j,w*2+1,1,'#303635');rect(a-w+1,b+j,Math.max(1,w),1,j<h*.32?'#c4b99a':'#8b8270');rect(a+1,b+j,Math.max(1,w-1),1,'#53544b');}rect(a-h*.65,b+h,Math.floor(h*1.5),1,'#333b33');}
+function tree(a,b){rect(a,b+5,1,3,'#544332');for(let j=0;j<6;j++){const w=Math.floor(j/2);rect(a-w,b+j,w*2+1,1,'#233d30');if(j>0)rect(a-w,b+j,Math.max(1,w),1,'#6a8050');}}
+for(let i=0;i<235;i++){const a=15+rnd()*320,b=20+rnd()*165;if(land(a,b)&&((b<65&&a<210)||(b>130)||(a<75)||(a>305)))tree(a,b);}
+for(let i=0;i<95;i++){const a=70+rnd()*240,b=52+rnd()*90;if(land(a,b)&&Math.abs(b-(82+18*Math.sin(a*.027)))<25)mountain(a,b,6+Math.floor(rnd()*9));}
+function road(a,b,d,e){for(let t=0;t<=1;t+=.025)rect(a+(d-a)*t,b+(e-b)*t+Math.sin(t*Math.PI)*5,2,1,'#c1a16b');}
+road(172,137,277,129);road(277,129,255,37);road(172,137,103,162);
+function tower(a,b,col){rect(a-6,b-9,13,10,'#25292b');rect(a-5,b-8,11,8,col);for(let k=-5;k<=5;k+=5)rect(a+k,b-11,3,3,col);rect(a-1,b-4,3,5,'#25292b');rect(a-8,b+1,17,2,'#34342d');}
+tower(172,117,'#b7a27a');tower(277,109,'#9d624b');tower(255,17,'#c8b778');tower(103,142,'#838e8b');
+})();
+</script><script type="module">
 import {initProgress,readProgress,attachSaveStatus} from "./progression.js";
 attachSaveStatus("accountSaveLabel");
 const atlas=document.getElementById('atlasScroll');
