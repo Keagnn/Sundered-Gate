@@ -246,7 +246,7 @@ const upgrades=[
   {id:'arrow_range',rangerOnly:true,symbol:'⇢',name:'FARSHOT',detail:m=>`Arrow range +${Math.round(12*m)}.`,eligible:g=>g.meleeRange<750,apply:(g,m)=>g.meleeRange=Math.min(750,g.meleeRange+Math.round(12*m))},
   {id:'arrow_pierce',rangerOnly:true,symbol:'✧',name:'PIERCING SHOT',detail:(m,g)=>`Enemies hit per arrow: ${g.arrowPierce} → ${g.arrowPierce+1} (max 8).`,eligible:g=>g.arrowPierce<8,apply:g=>g.arrowPierce++},
   {id:'arrow_volley',rangerOnly:true,symbol:'➶',name:'SPLIT SHOT',detail:()=> 'Fire one additional arrow in a narrow fan.',eligible:g=>g.arrowCount<5,apply:g=>g.arrowCount++},
-  {id:'rift',symbol:'ϟ',name:'HELLFIRE RIFT',ability:true,abilityTier:'Legendary',detail:()=> 'Every 9s, rupture the ground ahead with a blazing lava shockwave.',eligible:g=>!g.rift,apply:g=>{g.rift={interval:9,timer:0,length:260,width:36,damage:165};}},
+  {id:'rift',symbol:'ϟ',name:'HELLFIRE RIFT',ability:true,abilityTier:'Legendary',detail:()=> 'Every 9s, slam toward the highest-health enemy in range, leaving damaging lava for 4s.',eligible:g=>!g.rift,apply:g=>{g.rift={interval:9,timer:0,length:260,width:36,damage:165};}},
   {id:'rift_length',symbol:'⇢',name:'SUNDERED EARTH',detail:(m,g)=>`Rift length +${Math.min(RUN_LIMITS.riftLength-g.rift.length,Math.round(15*m))}.`,eligible:g=>!!g.rift&&g.rift.length<RUN_LIMITS.riftLength,apply:(g,m)=>g.rift.length=Math.min(RUN_LIMITS.riftLength,g.rift.length+Math.round(15*m))},
   {id:'rift_width',symbol:'◎',name:'MOLTEN ABYSS',detail:(m,g)=>`Rift half-width +${Math.min(RUN_LIMITS.riftWidth-g.rift.width,Math.round(3*m))}.`,eligible:g=>!!g.rift&&g.rift.width<RUN_LIMITS.riftWidth,apply:(g,m)=>g.rift.width=Math.min(RUN_LIMITS.riftWidth,g.rift.width+Math.round(3*m))},
   {id:'rift_rate',symbol:'⟳',name:'INFERNAL SURGE',detail:(m,g)=>`Rift interval: ${Math.max(3,g.rift.interval/(1+.05*m)).toFixed(2)}s.`,eligible:g=>!!g.rift&&g.rift.interval>3,apply:(g,m)=>g.rift.interval=Math.max(3,g.rift.interval/(1+.05*m))},
@@ -759,18 +759,36 @@ function drawAegis(ctx,g){
   ctx.strokeStyle='#bceaff88';ctx.lineWidth=1;ctx.beginPath();ctx.arc(0,0,30,Math.PI*1.05,Math.PI*1.65);ctx.stroke();
   ctx.restore();
 }
+function riftTarget(g,r){
+  const p=g.player;
+  let best=null,bestDistance=Infinity;
+  for(const e of g.enemies){
+    if(e.hp<=0)continue;
+    const distance=d2(p.x,p.y,e.x,e.y);
+    if(distance>(r.length+e.r)**2)continue;
+    if(!best||e.hp>best.hp||(e.hp===best.hp&&distance<bestDistance)){
+      best=e;bestDistance=distance;
+    }
+  }
+  return best;
+}
 function advanceRift(g,dt){
   const p=g.player,r=g.rift;if(!r)return;
-  r.timer-=dt;
-  if(!g.riftCast&&r.timer<=0&&p.moving&&!g.attackState&&!g.skillState){
-    g.riftCast={t:0,angle:p.turn,hit:false};
-    r.timer=r.interval;
+  r.timer=Math.max(0,r.timer-dt);
+  if(!g.riftCast&&r.timer<=0&&!g.attackState&&!g.skillState){
+    const target=riftTarget(g,r);
+    if(target){
+      g.riftCast={t:0,angle:Math.atan2(target.y-p.y,target.x-p.x),target,hit:false};
+    }
   }
   if(g.riftCast){
     const cast=g.riftCast;cast.t+=dt;
     if(!cast.hit&&cast.t>=.32){
-      cast.hit=true;
-      g.riftWaves.push({x:p.x,y:p.y,angle:cast.angle,length:r.length,width:r.width,damage:r.damage,t:0,hit:new Set()});
+      const target=riftTarget(g,r);
+      if(!target){g.riftCast=null;return;}
+      cast.angle=Math.atan2(target.y-p.y,target.x-p.x);
+      cast.hit=true;r.timer=r.interval;
+      g.riftWaves.push({x:p.x,y:p.y,angle:cast.angle,length:r.length,width:r.width,damage:r.damage,t:0,hit:new Set(),nextBurn:1});
       g.screenShake=Math.max(g.screenShake,12);
       newParticle(p.x+Math.cos(cast.angle)*24,p.y+Math.sin(cast.angle)*24,'#ffb052',18,6);
       playSwordAttack();
@@ -780,19 +798,26 @@ function advanceRift(g,dt){
   for(const w of g.riftWaves){
     w.t+=dt;
     const reach=w.length*Math.min(1,w.t/.48),c=Math.cos(w.angle),s=Math.sin(w.angle);
-    if(w.t<=.65)for(const e of g.enemies){
-      if(e.hp<=0||w.hit.has(e))continue;
+    const impact=w.t<=.65;
+    const burn=w.t>=w.nextBurn&&w.nextBurn<=4;
+    if(burn)w.nextBurn+=.5;
+    if(!impact&&!burn)continue;
+    for(const e of g.enemies){
+      if(e.hp<=0||(impact&&w.hit.has(e)))continue;
       const dx=e.x-w.x,dy=e.y-w.y,along=dx*c+dy*s,side=Math.abs(-dx*s+dy*c);
       if(along<0||along>reach+e.r||side>w.width+e.r)continue;
-      w.hit.add(e);e.hp-=w.damage;e.flash=.18;damageNumber(e,w.damage);
-      newParticle(e.x,e.y,'#ff9b39',9,5);if(e.hp<=0)killEnemy(e);
+      const damage=impact?w.damage:w.damage*.10;
+      if(impact)w.hit.add(e);
+      e.hp-=damage;e.flash=.18;damageNumber(e,damage);
+      if(impact)newParticle(e.x,e.y,'#ff9b39',9,5);
+      if(e.hp<=0)killEnemy(e);
     }
   }
-  g.riftWaves=g.riftWaves.filter(w=>w.t<1.35);
+  g.riftWaves=g.riftWaves.filter(w=>w.t<4.5);
 }
 function drawRifts(ctx,g){
   for(const w of g.riftWaves){
-    const reach=w.length*Math.min(1,w.t/.48),fade=Math.min(1,(1.35-w.t)/.55);
+    const reach=w.length*Math.min(1,w.t/.48),fade=Math.min(1,(4.5-w.t)/.5);
     ctx.save();ctx.translate(w.x,w.y);ctx.rotate(w.angle);ctx.globalAlpha=fade;
     const step=12;
     for(let x=0;x<reach;x+=step){
@@ -806,7 +831,7 @@ function drawRifts(ctx,g){
       ctx.fillStyle='#fff0a0';ctx.fillRect(x,j-2,dx,4);
       ctx.fillStyle='#ffb648';ctx.fillRect(x+2,j+(i%2?1:-1)*half*.8,3,3);
     }
-    ctx.globalAlpha=fade*.7;ctx.shadowColor='#ff6b18';ctx.shadowBlur=renderQuality===2?8:0;
+    ctx.globalAlpha=fade*.7*(w.t<.65?1:0);ctx.shadowColor='#ff6b18';ctx.shadowBlur=renderQuality===2?8:0;
     ctx.fillStyle='#ffcf69';ctx.fillRect(Math.max(0,reach-8),-w.width*.35,8,w.width*.7);
     ctx.restore();
   }
