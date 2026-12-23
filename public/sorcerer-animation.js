@@ -13,7 +13,7 @@ const cache=new Map();
 function frameFor(dir,name,frame){
  const key=[dir,name,frame].join(':');if(cache.has(key))return cache.get(key);
  const out=[],t=frame/(counts[name]-(name==='run'||name==='idle'?0:1)),angle=dir*Math.PI/4,dx=Math.cos(angle),dy=Math.sin(angle),back=dy<-.3,side=Math.abs(dy)<.3;
- const ink='#15141a',dark='#30243f',green='#594174',light='#9273ad',leather='#62475c',gold='#c9a36a',skin='#c59c78';
+ const ink='#15141a',dark='#202d48',green='#34558b',light='#729bd0',leather='#465a75',gold='#c9a36a',skin='#c59c78';
  const run=name==='run',attack=name==='attack'||name==='skill',step=run?Math.round(Math.sin(t*TAU)*4):0,bob=run?0:Math.round(Math.sin(t*TAU));
  const rect=(x,y,w,h,c)=>out.push([Math.round(x),Math.round(y-bob),w,h,c]);
  const line=(x,y,xx,yy,c,w=1)=>{const n=Math.max(1,Math.ceil(Math.hypot(xx-x,yy-y)));for(let i=0;i<=n;i++)rect(x+(xx-x)*i/n-w/2,y+(yy-y)*i/n-w/2,w,w,c);};
@@ -39,15 +39,15 @@ function frameFor(dir,name,frame){
  line(24+dy*5,19-dx*3,hx,hy,ink,6);line(24+dy*5,19-dx*3,hx,hy,green,4);
  const tx=hx+dx*cast*10,ty=hy-19+dy*cast*6;
  line(hx-dx*cast*6,hy+15,tx,ty,ink,4);line(hx-dx*cast*6,hy+15,tx,ty,gold,2);
- rect(tx-4,ty-5,9,9,ink);rect(tx-3,ty-4,7,7,'#7649a9');rect(tx-2,ty-3,5,5,'#c49aff');rect(tx-1,ty-3,2,3,'#fff0ff');
- if(attack){const r=4+Math.round(cast*5);for(let i=0;i<8;i++){const a=i*TAU/8+t*TAU;rect(tx+Math.cos(a)*r,ty+Math.sin(a)*r,2,2,'#d9b4ff');}}
+ rect(tx-4,ty-5,9,9,ink);rect(tx-3,ty-4,7,7,'#3269bb');rect(tx-2,ty-3,5,5,'#86caff');rect(tx-1,ty-3,2,3,'#effaff');
+ if(attack){const r=4+Math.round(cast*5);for(let i=0;i<8;i++){const a=i*TAU/8+t*TAU;rect(tx+Math.cos(a)*r,ty+Math.sin(a)*r,2,2,'#b5e3ff');}}
  rect(hx-2,hy-2,4,4,skin);
  if(back){const weapon=out.splice(weaponStart);out.unshift(...weapon);}
  // Shadowed face, silver beard and tall crooked pointed hat.
  block(18,9,12,12,dark);
  if(!back){const x=24+dx*3;rect(x-4,12,8,5,skin);rect(x-3,13,2,1,'#fff0c8');rect(x+1,13,2,1,'#fff0c8');rect(x-3,17,6,5,'#b5a7b9');rect(x-1,22,2,2,'#81778c');}
  const tilt=Math.round(dx*2+step*.25);
- rect(11,9,27,4,ink);rect(12,9,25,2,gold);rect(15,6,19,4,dark);rect(18,1,13,6,green);rect(20,-4,9,6,green);rect(22+tilt,-9,6,6,light);rect(25+tilt,-12,7,4,green);rect(30+tilt,-13,4,3,dark);rect(18,5,14,2,gold);rect(23,4,4,4,'#c49aff');
+ rect(11,9,27,4,ink);rect(12,9,25,2,gold);rect(15,6,19,4,dark);rect(18,1,13,6,green);rect(20,-4,9,6,green);rect(22+tilt,-9,6,6,light);rect(25+tilt,-12,7,4,green);rect(30+tilt,-13,4,3,dark);rect(18,5,14,2,gold);rect(23,4,4,4,'#86caff');
  cache.set(key,out);return out;
 }
 export function drawSorcerer(ctx,p,g={},image,time=0){
@@ -59,6 +59,6 @@ export function drawSorcerer(ctx,p,g={},image,time=0){
  if(pose.name==='death'){ctx.rotate(Math.min(1,pose.progress)*1.4);ctx.globalAlpha*=1-.25*pose.progress;}
  if(pose.name==='hurt')ctx.translate(Math.sin(pose.progress*Math.PI)*3,0);
  ctx.scale(1.4,1.4);ctx.translate(-24,-39);ctx.imageSmoothingEnabled=false;
- for(const [x,y,w,h,c] of frameFor(dir,pose.name,frame)){ctx.fillStyle=pose.name==='hurt'&&frame<2&&c==='#594174'?'#d5a48c':c;ctx.fillRect(x,y,w,h);}
+ for(const [x,y,w,h,c] of frameFor(dir,pose.name,frame)){ctx.fillStyle=pose.name==='hurt'&&frame<2&&c==='#34558b'?'#d5a48c':c;ctx.fillRect(x,y,w,h);}
  ctx.restore();
 }
