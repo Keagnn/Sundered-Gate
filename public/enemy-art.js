@@ -1,71 +1,99 @@
-// Distinct demon, celestial and boss silhouettes — procedural placeholder actors.
-// These are compatible with the future rendered atlas pipeline.
-const TWO_PI=Math.PI*2;
-const path=(c,pts,fill,stroke,width=1)=>{c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke();}};
-function demon(c,r,t,elite){
- const s=r/15; c.scale(s,s);
- c.fillStyle='#08070866';c.beginPath();c.ellipse(0,10,18,7,0,0,TWO_PI);c.fill();
- const breathe=Math.sin(t*3)*1.5;
- // Horns, armored shoulders and exposed infernal core.
- path(c,[[-7,-10],[-13,-25],[-18,-29],[-13,-17],[-12,-7]],'#a69881','#42332d',1);
- path(c,[[7,-10],[13,-25],[18,-29],[13,-17],[12,-7]],'#a69881','#42332d',1);
- path(c,[[-10,0],[-16,8],[-12,14],[-5,9]],'#40282a','#9b5d4e',1);
- path(c,[[10,0],[16,8],[12,14],[5,9]],'#40282a','#9b5d4e',1);
- path(c,[[-13,-10],[-4,-15],[6,-14],[14,-8],[11,7],[2,12],[-8,9]],elite?'#6d4640':'#513338','#ad7155',1.4);
- path(c,[[-10,-11],[-14,-4],[-5,0],[-2,-9]],'#292229','#866255');
- path(c,[[10,-11],[14,-4],[5,0],[2,-9]],'#292229','#866255');
- c.save();c.shadowColor=elite?'#ffc389':'#e66d42';c.shadowBlur=elite?13:8;
- c.fillStyle=elite?'#ffd9a0':'#e07a50';c.beginPath();c.ellipse(0,-2,3.5+breathe*.2,6,0,0,TWO_PI);c.fill();c.restore();
- c.fillStyle='#24191b';c.beginPath();c.ellipse(0,-13,7,5,0,0,TWO_PI);c.fill();
- c.fillStyle='#f0aa78';c.fillRect(-5,-14,3,1.5);c.fillRect(2,-14,3,1.5);
-}
-function angel(c,r,t,elite){
- const s=r/15;c.scale(s,s);
- c.fillStyle='#0008';c.beginPath();c.ellipse(0,11,17,6,0,0,TWO_PI);c.fill();
- const flutter=Math.sin(t*4)*2;
- path(c,[[-5,-5],[-19,-22-flutter],[-16,-4],[-26,2],[-11,3]],'#a4a49b','#e6cfad',1);
- path(c,[[5,-5],[19,-22-flutter],[16,-4],[26,2],[11,3]],'#a4a49b','#e6cfad',1);
- path(c,[[-8,1],[-13,13],[-5,11],[0,4]],'#77736b','#cec6aa');
- path(c,[[8,1],[13,13],[5,11],[0,4]],'#77736b','#cec6aa');
- path(c,[[-10,-12],[-2,-16],[9,-12],[11,4],[0,11],[-11,3]],elite?'#e7d8b2':'#bfb8a6','#897b67',1.2);
- path(c,[[-6,-12],[0,-4],[6,-12]],'#f5ecd4','#bca47b');
- c.fillStyle='#2c343b';c.beginPath();c.ellipse(0,-14,5.5,6,0,0,TWO_PI);c.fill();
- c.save();c.shadowBlur=8;c.shadowColor='#ffe9a7';c.strokeStyle='#f8e5b4';c.lineWidth=2;
- c.beginPath();c.ellipse(0,-23,9,3,0,0,TWO_PI);c.stroke();c.restore();
- c.fillStyle='#edcc90';c.fillRect(-4,-15,8,1.7);
-}
-function boss(c,r,t){
- c.scale(r/34,r/34);
- const pulse=Math.sin(t*2.3)*2;
- c.fillStyle='#09070b88';c.beginPath();c.ellipse(0,21,48,17,0,0,TWO_PI);c.fill();
- // Fallen infernal executioner silhouette with long horns, cape and axe.
- path(c,[[-22,-16],[-29,-42],[-42,-52],[-32,-27],[-24,0]],'#665a59','#d2a982',2);
- path(c,[[22,-16],[29,-42],[42,-52],[32,-27],[24,0]],'#665a59','#d2a982',2);
- path(c,[[-18,-5],[-34,30],[-8,21],[0,37],[18,19],[35,29],[20,-5]],'#49202a','#a44f3c',2);
- path(c,[[-28,-14],[-12,-28],[15,-28],[30,-12],[27,12],[10,26],[-14,23],[-28,10]],'#342b2c','#bf9470',2);
- for(const a of [-1,1]){
-  path(c,[[a*17,-20],[a*32,-16],[a*30,1],[a*16,0]],'#70615b','#d7b889',1.3);
+// Pixel-aligned enemy rigs. Cached rectangle commands avoid per-frame canvas allocation.
+const cache=new Map();
+const palettes={
+ infernal:['#171019','#39212b','#623039','#984b40','#d27b51','#ffd18a'],
+ celestial:['#22212c','#504956','#918479','#c9bda0','#f0e4c8','#fff4b0'],
+ boss:['#160e17','#38232e','#68504b','#a68162','#d8ac79','#ffb36b']
+};
+function makeFrame(kind,elite,dir,pose,frame){
+ const p=palettes[kind],out=[],back=dir>=5,side=dir===0||dir===4,mirror=dir>=3&&dir<=5;
+ const walk=pose==='walk',charge=pose==='charge',hurt=pose==='hurt';
+ const step=walk?Math.round(Math.sin(frame*Math.PI/4)*3):0;
+ const bob=walk?Math.abs(step)%2:Math.round(Math.sin(frame*Math.PI/4));
+ const rect=(x,y,w,h,color)=>{if(w>0&&h>0)out.push([mirror?-x-w:x,y,w,h,color]);};
+ const block=(x,y,w,h,c=2)=>{rect(x,y,w,h,p[0]);rect(x+1,y+1,w-2,h-2,p[c]);rect(x+1,y+1,w-2,1,p[Math.min(c+1,5)]);rect(x+w-2,y+2,1,h-3,p[1]);};
+ const y=-bob+(hurt?1:0),face=side?3:dir%2?2:0;
+ const angel=kind==='celestial',boss=kind==='boss';
+ if(angel){
+   const flap=Math.round(Math.sin(frame*Math.PI/4)*3);
+   for(const sign of [-1,1]){
+     for(let i=0;i<5;i++){
+       const x=sign<0?-11-i*3:7+i*3;
+       const yy=-19+i*2+flap*(i+1)/5;
+       block(x,Math.round(yy),5,13-i,p===palettes.celestial?3:2);
+       rect(x+1,Math.round(yy)+2,2,8-i,p[4]);
+     }
+   }
+   rect(-8,-29+y,16,2,p[0]);rect(-6,-30+y,12,2,p[4]);rect(-9,-27+y,3,2,p[3]);rect(6,-27+y,3,2,p[5]);
+ }else{
+   // Ragged mantle, with separate moving hem strips.
+   rect(-10,-13+y,20,18,p[0]);rect(-9,-12+y,18,15,p[1]);
+   for(let i=0;i<5;i++)rect(-9+i*4,1+y,3,5+(i%2?step:-step),p[2]);
  }
- c.save();c.shadowBlur=22;c.shadowColor='#fb6339';c.fillStyle='#df663f';c.beginPath();c.arc(0,-9,6+pulse*.25,0,TWO_PI);c.fill();c.restore();
- c.fillStyle='#171518';c.beginPath();c.ellipse(0,-29,14,11,0,0,TWO_PI);c.fill();
- c.fillStyle='#ffb689';c.fillRect(-9,-31,6,2);c.fillRect(3,-31,6,2);
- // Great axe held above torso.
- c.save();c.rotate(Math.sin(t*1.7)*.08);
- c.strokeStyle='#c1a076';c.lineWidth=4;c.beginPath();c.moveTo(28,21);c.lineTo(44,-49);c.stroke();
- path(c,[[39,-48],[48,-63],[62,-53],[59,-30],[44,-37]],'#a1a0a0','#f1c48e',2);c.restore();
+ // Boots and greaves articulate independently.
+ for(const sign of [-1,1]){
+   const x=sign<0?-8:2,dy=sign*step;
+   block(x,0+y+dy,6,9,2);rect(x-1,7+y+dy,8,3,p[0]);rect(x,7+y+dy,5,1,p[3]);
+ }
+ // Shoulder armor, chest plates, belt and layered tassets.
+ block(-10,-16+y,20,19,2);
+ rect(-7,-14+y,14,3,p[3]);rect(-6,-10+y,12,2,p[1]);
+ rect(-8,-6+y,16,2,p[3]);rect(-8,-2+y,16,3,p[0]);rect(-2,-2+y,4,3,p[4]);
+ if(!back){rect(-2+face,-12+y,4,7,p[4]);rect(-1+face,-11+y,2,4,p[5]);}
+ else {rect(-1,-14+y,2,12,p[3]);}
+ for(const sign of [-1,1]){
+   const x=sign<0?-15:8,arm=charge?-5:sign*step;
+   block(x,-16+y,7,7,elite?4:3);
+   block(x+1,-10+y+arm,5,10,2);
+   rect(x,-2+y+arm,7,4,p[0]);rect(x+1,-2+y+arm,5,2,p[3]);
+   if(!angel){for(let i=0;i<3;i++)rect(x+i*2,2+y+arm,1,3,p[4]);}
+ }
+ // Helmet and stepped horns, visor or rear seam.
+ block(-7+face,-25+y,14,12,elite?3:2);
+ rect(-5+face,-24+y,10,2,p[4]);
+ if(back){rect(face,-22+y,2,7,p[3]);}
+ else {rect(-5+face,-21+y,10,4,p[0]);rect(-4+face,-20+y,3,1,p[5]);rect(2+face,-20+y,2,1,p[5]);rect(-1+face,-16+y,3,2,p[3]);}
+ if(!angel){
+   for(const sign of [-1,1]){
+     for(let i=0;i<5;i++){
+       const xx=sign<0?-8-i:5+i;
+       rect(xx+face,-25+y-i*2,4,3,p[0]);rect(xx+face+1,-25+y-i*2,2,2,p[3]);rect(xx+face+1,-26+y-i*2,1,1,p[4]);
+     }
+   }
+ }
+ if(elite){rect(-11,-17+y,3,2,p[5]);rect(8,-17+y,3,2,p[5]);rect(-2+face,-26+y,4,2,p[4]);}
+ if(angel&&charge){
+   const size=3+Math.floor(frame/2);
+   rect(13,-12+y,size,size,p[3]);rect(14,-11+y,Math.max(1,size-2),Math.max(1,size-2),p[5]);
+ }
+ if(boss){
+   // Pixel axe, raised during the existing slam telegraph.
+   const lift=charge?Math.round(frame*1.4):0;
+   for(let i=0;i<25;i++)rect(12+Math.floor(i/5),8-i-lift,2,2,p[3]);
+   block(12,-22-lift,12,10,3);rect(22,-21-lift,3,8,p[4]);rect(14,-20-lift,7,2,p[4]);
+   rect(11,-5-lift,5,4,p[2]);rect(12,-4-lift,3,2,p[4]);
+ }
+ return out;
 }
 export function drawEnemy(c,e,time){
- c.save();c.translate(e.x,e.y);
- const t=time+e.spin*.4;
- if(e.boss)boss(c,e.r,t);
- else if(e.kind==='celestial')angel(c,e.r,t,e.elite);
- else demon(c,e.r,t,e.elite);
- if(e.flash>0){c.globalCompositeOperation='screen';c.globalAlpha=Math.min(.8,e.flash*6);c.fillStyle='#fff2da';c.beginPath();c.ellipse(0,-e.r*.35,e.r*.8,e.r*1.1,0,0,TWO_PI);c.fill();}
+ const kind=e.boss?'boss':e.kind==='celestial'?'celestial':'infernal';
+ const dir=((Math.round((e.facing??Math.PI/2)/(Math.PI/4))%8)+8)%8;
+ const charge=e.windup>0||e.slamWindup>0;
+ const pose=e.flash>0?'hurt':charge?'charge':e.moving===false?'idle':'walk';
+ const frame=charge?Math.min(7,Math.floor((1-(e.boss?e.slamWindup/1.15:e.windup/.6))*8)):Math.floor((e.animClock??time*8)%8+8)%8;
+ const key=[kind,!!e.elite,dir,pose,frame].join(':');
+ let commands=cache.get(key);
+ if(!commands){commands=makeFrame(kind,e.elite,dir,pose,frame);cache.set(key,commands);}
+ const scale=e.r/(e.boss?17:11);
+ c.save();c.translate(Math.round(e.x),Math.round(e.y));
+ c.fillStyle='#09070b88';c.beginPath();c.ellipse(0,e.r*.48,e.r*1.1,e.r*.36,0,0,Math.PI*2);c.fill();
+ c.scale(scale,scale);c.imageSmoothingEnabled=false;
+ for(const [x,y,w,h,color] of commands){c.fillStyle=pose==='hurt'&&color===palettes[kind][3]?'#fff0cf':color;c.fillRect(x,y,w,h);}
  c.restore();
  if(e.boss||e.elite){
-  const y=e.y-e.r-20,w=e.r*2.25;
-  c.fillStyle='#140f11eb';c.fillRect(e.x-w/2-2,y-2,w+4,7);
-  c.fillStyle=e.boss?'#e17b51':e.kind==='celestial'?'#e2c993':'#bd7654';
-  c.fillRect(e.x-w/2,y,w*Math.max(0,e.hp/e.maxHp),3);
+   const y=e.y-36*scale-9,w=e.r*2.25;
+   c.fillStyle='#140f11';c.fillRect(e.x-w/2-2,y-2,w+4,7);
+   c.fillStyle=e.boss?'#e17b51':e.kind==='celestial'?'#e2c993':'#bd7654';
+   c.fillRect(e.x-w/2,y,w*Math.max(0,e.hp/e.maxHp),3);
  }
 }
