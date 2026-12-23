@@ -87,5 +87,35 @@ begin
 end; $$;
 revoke all on function public.sg_rate_limit(text,integer),public.sg_checkpoint(uuid,uuid,integer,boolean,boolean,bigint,integer,integer),public.sg_purchase(uuid,text) from public,anon,authenticated;
 grant execute on function public.sg_rate_limit(text,integer),public.sg_checkpoint(uuid,uuid,integer,boolean,boolean,bigint,integer,integer),public.sg_purchase(uuid,text) to service_role;
+alter table public.sg_accounts add column if not exists mastery jsonb not null default '{}';
+alter table public.sg_run_checkpoints add column if not exists mastery_xp integer not null default 0;
+create or replace function public.sg_mastery_checkpoint(p_account uuid,p_run uuid,p_xp integer)
+returns void language plpgsql set search_path='' as $
+declare old_xp integer; m jsonb;
+begin
+ select mastery into m from public.sg_accounts where id=p_account for update;
+ insert into public.sg_run_checkpoints(account_id,run_id) values(p_account,p_run) on conflict do nothing;
+ select mastery_xp into old_xp from public.sg_run_checkpoints where account_id=p_account and run_id=p_run;
+ update public.sg_run_checkpoints set mastery_xp=greatest(mastery_xp,p_xp) where account_id=p_account and run_id=p_run;
+ m=jsonb_set(m,'{warrior}',coalesce(m->'warrior','{"xp":0,"ranks":{}}'::jsonb));
+ m=jsonb_set(m,'{warrior,xp}',to_jsonb(coalesce((m#>>'{warrior,xp}')::bigint,0)+greatest(0,p_xp-old_xp)));
+ update public.sg_accounts set mastery=m,revision=revision+1 where id=p_account;
+end; $;
+create or replace function public.sg_mastery_spend(p_account uuid,p_skill text)
+returns boolean language plpgsql set search_path='' as $
+declare m jsonb; r jsonb; spent bigint; rank integer;
+begin
+ if p_skill not in ('speed','damage','haste','health','armor','pickup','xp','heal') then return false; end if;
+ select mastery into m from public.sg_accounts where id=p_account for update;
+ r=coalesce(m#>'{warrior,ranks}','{}'::jsonb);
+ select coalesce(sum(value::integer),0) into spent from jsonb_each_text(r);
+ rank=coalesce((r->>p_skill)::integer,0);
+ if rank>=5 or spent>=coalesce((m#>>'{warrior,xp}')::bigint,0)/100 then return false; end if;
+ m=jsonb_set(m,'{warrior,ranks}',jsonb_set(r,array[p_skill],to_jsonb(rank+1)));
+ update public.sg_accounts set mastery=m,revision=revision+1 where id=p_account;
+ return true;
+end; $;
+revoke all on function public.sg_mastery_checkpoint(uuid,uuid,integer),public.sg_mastery_spend(uuid,text) from public,anon,authenticated;
+grant execute on function public.sg_mastery_checkpoint(uuid,uuid,integer),public.sg_mastery_spend(uuid,text) to service_role;
 notify pgrst, 'reload schema';
 commit;
