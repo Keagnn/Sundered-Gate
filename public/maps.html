@@ -74,7 +74,17 @@ body.atlas-page{background:#10120e;color:#e9d7ac}
 
 @media(prefers-reduced-motion:reduce){.realm-marker{transition:none}}
 </style>
-</head>
+<style>
+body .tome-action,body .roster-tile,body .tome-back,body .realm-marker{border-radius:0!important;box-shadow:inset 0 2px #a19b9a35,3px 3px #17151e!important;font-family:"Courier New",monospace!important}
+body .tome-action,body .roster-tile{background:#24212b!important;border:2px solid #625966!important;color:#e5d5b9!important;clip-path:none!important}
+body .tome-action,body .roster-tile[data-selected="true"]{background:#48202d!important;border-color:#bd9160!important}
+body .tome-action:hover,body .roster-tile:hover{border-color:#bd9160!important}
+body .roster-tile.locked{background:#17151e!important;color:#a19b9a!important}
+body .realm-marker.current{outline:2px solid #bd9160;outline-offset:2px}
+body .realm-marker.locked{box-shadow:none!important;cursor:not-allowed}
+body h1{font-family:"Courier New",monospace!important;font-weight:bold!important;text-shadow:3px 3px #17151e!important;letter-spacing:.025em!important}
+body .tome-back{color:#e5d5b9!important}
+</style></head>
 <body class="atlas-page">
 <div class="atlas-layout">
 <nav class="tome-top" aria-label="Realm navigation"><a href="/" class="tome-wordmark">✦ Sundered Gate</a><a href="/classes.html" class="tome-back">← Return to the Exiles</a></nav>
