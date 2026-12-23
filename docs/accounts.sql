@@ -90,7 +90,7 @@ grant execute on function public.sg_rate_limit(text,integer),public.sg_checkpoin
 alter table public.sg_accounts add column if not exists mastery jsonb not null default '{}';
 alter table public.sg_run_checkpoints add column if not exists mastery_xp integer not null default 0;
 create or replace function public.sg_mastery_checkpoint(p_account uuid,p_run uuid,p_xp integer)
-returns void language plpgsql set search_path='' as $
+returns void language plpgsql set search_path='' as $$
 declare old_xp integer; m jsonb;
 begin
  select mastery into m from public.sg_accounts where id=p_account for update;
@@ -100,9 +100,9 @@ begin
  m=jsonb_set(m,'{warrior}',coalesce(m->'warrior','{"xp":0,"ranks":{}}'::jsonb));
  m=jsonb_set(m,'{warrior,xp}',to_jsonb(coalesce((m#>>'{warrior,xp}')::bigint,0)+greatest(0,p_xp-old_xp)));
  update public.sg_accounts set mastery=m,revision=revision+1 where id=p_account;
-end; $;
+end; $$;
 create or replace function public.sg_mastery_spend(p_account uuid,p_skill text)
-returns boolean language plpgsql set search_path='' as $
+returns boolean language plpgsql set search_path='' as $$
 declare m jsonb; r jsonb; spent bigint; rank bigint;
 begin
  if p_skill not in ('speed','damage','haste','health','armor','pickup','xp','heal','reach','arc','arrowPower','drawSpeed','arrowReach') then return false; end if;
@@ -114,7 +114,7 @@ begin
  m=jsonb_set(m,'{warrior,ranks}',jsonb_set(r,array[p_skill],to_jsonb(rank+1)));
  update public.sg_accounts set mastery=m,revision=revision+1 where id=p_account;
  return true;
-end; $;
+end; $$;
 revoke all on function public.sg_mastery_checkpoint(uuid,uuid,integer),public.sg_mastery_spend(uuid,text) from public,anon,authenticated;
 grant execute on function public.sg_mastery_checkpoint(uuid,uuid,integer),public.sg_mastery_spend(uuid,text) to service_role;
 notify pgrst, 'reload schema';
