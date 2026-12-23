@@ -4,7 +4,7 @@ export const abilities=[
  {id:'rift',name:'Hellfire Rift',rarity:'Legendary',cost:1000,description:'Overhead ground smash and molten shockwave.'}
 ];
 const guestKey='sg-warrior-progression-v1',hintKey='sg-account-hint-v1',queuePrefix='sg-cloud-checkpoint-v1:';
-let account=null, initialized=false, blocked=false, initPromise=null, syncing=null, syncFailed=false, activeRun=null, ackGold=0;
+let account=null, initialized=false, blocked=false, initPromise=null, syncing=null, syncFailed=false, activeRun=null, ackGold=0,ackMastery=0;
 const pending=new Map();
 function get(key){try{return localStorage.getItem(key);}catch{return null;}}
 function set(key,value){try{localStorage.setItem(key,value);return true;}catch{return false;}}
@@ -77,7 +77,7 @@ function uuid(){
 export function beginProgressRun(){
  if(!account)return;
  if(activeRun&&activeRun.gold>ackGold)queueRun();
- activeRun={action:'checkpoint',accountId:account.id,runId:uuid(),gold:0,cleared:false,finished:false,score:0,seconds:0,kills:0};ackGold=0;
+ activeRun={action:'checkpoint',accountId:account.id,runId:uuid(),gold:0,masteryXp:0,cleared:false,finished:false,score:0,seconds:0,kills:0};ackGold=0;ackMastery=0;
 }
 function queueRun(){
  if(!activeRun)return;
@@ -120,7 +120,7 @@ export function flushProgress(){
        const data=await accountRequest(b);
        if(account?.id!==b.accountId)return false;
        accept(data.account);
-       if(activeRun?.runId===b.runId)ackGold=Math.max(ackGold,b.gold);
+       if(activeRun?.runId===b.runId){ackGold=Math.max(ackGold,b.gold);ackMastery=Math.max(ackMastery,b.masteryXp||0);}
        if(get(key)===raw)remove(key);
        if(pending.get(key)===raw)pending.delete(key);
      }
@@ -149,3 +149,7 @@ window.addEventListener('online',()=>{void flushProgress();});
 window.addEventListener('pagehide',()=>{void flushProgress();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)void flushProgress();});
 setInterval(()=>{if(account)void flushProgress();},10000);
+
+export function cloudMastery(){const m=account?.mastery?.warrior||{xp:0,ranks:{}};return {xp:Number(m.xp||0)+Math.max(0,(activeRun?.masteryXp||0)-ackMastery),ranks:m.ranks||{}};}
+export function earnCloudMastery(amount){if(!account||blocked)return false;if(!activeRun)beginProgressRun();activeRun.masteryXp+=amount;queueRun();return true;}
+export async function spendCloudMastery(skill){if(!account||blocked)return false;if(!await flushProgress())throw new Error('Save pending. Reconnect to spend points.');const data=await accountRequest({action:'masterySpend',accountId:account.id,skill});accept(data.account);notify();return data.purchased;}
