@@ -802,16 +802,25 @@ function renderMiniMap(timestamp){
   const canvas=$('miniMap');if(!canvas)return;
   const c=canvas.getContext('2d');if(!c)return;
   lastMiniMap=timestamp;
-  const p=game.player,half=50,range=900,scale=half/range;
+  const p=game.player,size=canvas.width,half=size/2,range=900,scale=half/range;
   const point=o=>[Math.round(half+(o.x-p.x)*scale),Math.round(half+(o.y-p.y)*scale)];
-  c.fillStyle='#21151e';c.fillRect(0,0,100,100);
+  c.fillStyle='#21151e';c.fillRect(0,0,size,size);
   c.strokeStyle='#39232d';c.lineWidth=1;
-  for(let i=10;i<100;i+=20){c.beginPath();c.moveTo(i,0);c.lineTo(i,100);c.moveTo(0,i);c.lineTo(100,i);c.stroke();}
-  for(const o of terrainNear(p.x,p.y,range,range,game.terrainSeed)){const [x,y]=point(o);c.fillStyle=o.lava?'#a34b32':'#68514b';const size=Math.max(2,Math.round(o.r*scale));c.fillRect(x-size,y-size,size*2,size*2);}
+  const cell=400*scale;
+  for(let x=((half-p.x*scale)%cell+cell)%cell;x<size;x+=cell){c.beginPath();c.moveTo(Math.round(x)+.5,0);c.lineTo(Math.round(x)+.5,size);c.stroke();}
+  for(let y=((half-p.y*scale)%cell+cell)%cell;y<size;y+=cell){c.beginPath();c.moveTo(0,Math.round(y)+.5);c.lineTo(size,Math.round(y)+.5);c.stroke();}
+  for(const o of terrainNear(p.x,p.y,range,range,game.terrainSeed)){
+    const [x,y]=point(o),r=Math.max(3,Math.round(o.r*scale));
+    c.fillStyle='#4a302b';c.fillRect(x-r-2,y-r-2,r*2+4,r*2+4);
+    c.fillStyle=o.lava?'#a34b32':'#68514b';c.fillRect(x-r,y-r,r*2,r*2);
+    if(o.lava){c.fillStyle='#d17b43';c.fillRect(x-r+2,y-1,r*2-4,2);}
+  }
   c.strokeStyle='#80523f';c.strokeRect(half-viewWidth*scale/2,half-viewHeight*scale/2,viewWidth*scale,viewHeight*scale);
-  for(const e of game.enemies){if(e.hp<=0)continue;const [x,y]=point(e);if(x<0||x>=100||y<0||y>=100)continue;c.fillStyle=e.boss?'#ffd083':e.elite?'#e59b62':'#b94b50';const size=e.boss?5:e.elite?3:2;c.fillRect(x-Math.floor(size/2),y-Math.floor(size/2),size,size);}
-  if(game.portal){let [x,y]=point(game.portal);const factor=Math.min(1,45/Math.max(1,Math.abs(x-half),Math.abs(y-half)));x=half+(x-half)*factor;y=half+(y-half)*factor;c.fillStyle='#bd91ff';c.fillRect(Math.round(x)-2,Math.round(y)-2,5,5);}
-  c.fillStyle='#f2e1b5';c.fillRect(48,48,5,5);
+  for(const d of game.drops){if(d.collected)continue;const [x,y]=point(d);if(x<0||x>=size||y<0||y>=size)continue;c.fillStyle=d.type==='gold'?'#d6ac4d':'#769a91';c.fillRect(x,y,d.type==='gold'?2:1,d.type==='gold'?2:1);}
+  for(const e of game.enemies){if(e.hp<=0)continue;const [x,y]=point(e);if(x<0||x>=size||y<0||y>=size)continue;c.fillStyle=e.boss?'#ffd083':e.elite?'#e59b62':'#b94b50';const n=e.boss?6:e.elite?4:2;c.fillRect(x-Math.floor(n/2),y-Math.floor(n/2),n,n);if(e.boss){c.strokeStyle='#ffd083';c.strokeRect(x-5,y-5,10,10);}}
+  if(game.portal){let [x,y]=point(game.portal);const factor=Math.min(1,(half-8)/Math.max(1,Math.abs(x-half),Math.abs(y-half)));x=half+(x-half)*factor;y=half+(y-half)*factor;c.fillStyle='#bd91ff';c.fillRect(Math.round(x)-3,Math.round(y)-3,7,7);c.fillStyle='#4a2c71';c.fillRect(Math.round(x)-1,Math.round(y)-1,3,3);}
+  c.save();c.translate(half,half);c.rotate(p.turn);c.fillStyle='#f2e1b5';c.beginPath();c.moveTo(6,0);c.lineTo(-4,-4);c.lineTo(-2,0);c.lineTo(-4,4);c.closePath();c.fill();c.restore();
+  c.fillStyle='#edc28b';c.font='bold 9px monospace';c.textAlign='center';c.fillText('N',half,10);
 }
 function renderGame(timestamp){
   resizeCanvas();
