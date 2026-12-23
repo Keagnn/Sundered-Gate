@@ -15,27 +15,25 @@ function frameFor(dir,name,frame){
  const key=[dir,name,frame].join(':');if(cache.has(key)){const entry=cache.get(key);cache.delete(key);cache.set(key,entry);return entry;}
  const out=[],t=frame/(counts[name]-(name==='run'||name==='idle'?0:1)),angle=dir*Math.PI/4,dx=Math.cos(angle),dy=Math.sin(angle),back=dy<-.65,side=Math.abs(dy)<.3;
  const ink='#15141a',dark='#202d48',green='#34558b',light='#729bd0',leather='#465a75',gold='#c9a36a',skin='#c59c78';
- const run=name==='run',attack=name==='attack'||name==='skill',step=run?Math.round(Math.sin(t*TAU)*4):0,bob=run?0:Math.round(Math.sin(t*TAU));
+ const run=name==='run',attack=name==='attack'||name==='skill',step=run?Math.round(Math.sin(t*TAU)*2):0,bob=run?Math.round((1-Math.cos(t*TAU*2))*.5):Math.round(Math.sin(t*TAU));
  const rect=(x,y,w,h,c)=>out.push([Math.round(x),Math.round(y-bob),w,h,c]);
  const line=(x,y,xx,yy,c,w=1)=>{const n=Math.max(1,Math.ceil(Math.hypot(xx-x,yy-y)));for(let i=0;i<=n;i++)rect(x+(xx-x)*i/n-w/2,y+(yy-y)*i/n-w/2,w,w,c);};
  const block=(x,y,w,h,c)=>{rect(x,y,w,h,ink);rect(x+1,y+1,w-2,h-2,c);};
- // Keep the stride underneath the robe, with only the boots peeking out.
- const hemSway=run?Math.round(Math.sin(t*TAU)*2):0;
- for(const k of [-1,1]){
- const phase=(t+(k===1?.5:0))%1;
- const stride=run?(phase<.6?1-2*phase/.6:-Math.cos(Math.PI*(phase-.6)/.4)):0;
- const lift=run&&phase>=.6?Math.sin(Math.PI*(phase-.6)/.4)*3:0;
- const x=24+k*4,fx=x+dx*stride*5,fy=38+dy*stride*2-lift;
- const kx=(x+fx)/2+dx*lift*.5,ky=(29+fy)/2;
- line(x,29,kx,ky,ink,6);line(x,29,kx,ky,leather,4);
- line(kx,ky,fx,fy-2,ink,6);line(kx,ky,fx,fy-2,dark,4);
- rect(fx-3+dx,fy-2,7,4,ink);rect(fx-2+dx,fy-2,5,2,leather);
+ // A floor-length robe conceals the legs; only small boot tips emerge on forward steps.
+ const hemSway=run?Math.round(Math.sin(t*TAU)):0;
+ if(!back){
+   for(const k of [-1,1]){
+     const phase=(t+(k===1?.5:0))%1;
+     const stride=run?Math.sin(phase*TAU):0;
+     const x=24+k*4+dx*stride*2,y=39+Math.max(0,dy*stride)*2;
+     rect(x-3,y-2,6,3,ink);rect(x-2,y-1,4,1,leather);
+   }
  }
  block(15,15,18,16,green);rect(18,17,12,3,light);rect(17,26,14,3,leather);rect(23,26,3,3,gold);
  // The robe covers the upper legs in every view, with a swaying hem.
  const robeX=14,robeW=20;
  block(robeX,29,robeW,6,dark);
- block(robeX-2+hemSway,34,robeW+4,5,dark);
+ block(robeX-2+hemSway,34,robeW+4,back?7:5,dark);
  rect(robeX+1+hemSway,32,3,5,green);rect(robeX+robeW-4+hemSway,33,3,5,green);
  if(back){rect(15,15,18,15,dark);rect(17,16,14,2,light);rect(23,18,2,12,green);}
  // Staff and articulated casting arm; rear-facing weapon is layered behind the robe.
