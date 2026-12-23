@@ -271,8 +271,9 @@ function rollRarity(){
   for(const rarity of rarities){roll-=rarity.weight;if(roll<0)return rarity;}
   return rarities[0];
 }
+const RUN_ABILITY_LIMIT=3;
 function rollUpgrades(g){
-  const pool=upgrades.filter(u=>(sorcerer?u.sorcererOnly||['haste','speed','range','armor'].includes(u.id):!u.sorcererOnly&&(ranger?!/^(rift|whirlwind|aegis|multi$|pierce$|damage$)/.test(u.id):!u.rangerOnly))&&(!u.ability||g.unlockedAbilities.includes(u.id))&&(!u.eligible||u.eligible(g))),choices=[];
+  const pool=upgrades.filter(u=>(sorcerer?u.sorcererOnly||['haste','speed','range','armor'].includes(u.id):!u.sorcererOnly&&(ranger?!/^(rift|whirlwind|aegis|multi$|pierce$|damage$)/.test(u.id):!u.rangerOnly))&&(!u.ability||(g.runAbilities.size<RUN_ABILITY_LIMIT&&g.unlockedAbilities.includes(u.id)&&!g.runAbilities.has(u.id)))&&(!u.eligible||u.eligible(g))),choices=[];
   // Unlocked legendary abilities receive an independent 3% offer roll per upgrade screen.
   // Reserve at most one card, then fill the remaining slots using normal rarity rolls.
   const legendaryAbilities=pool.filter(u=>u.ability&&u.abilityTier==='Legendary');
@@ -295,7 +296,7 @@ function rollUpgrades(g){
 function resetGame() {
   const ranks=mastery().ranks;
   game = {
-    unlockedAbilities:readProgress().unlocked,gold:readProgress().gold,runGold:0,
+    runAbilities:new Set(),unlockedAbilities:readProgress().unlocked,gold:readProgress().gold,runGold:0,
     terrainSeed:Math.floor(Math.random()*100000), lavaExposure:0, magmaBursts:[], time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
     player:{outfit:equippedCosmetic(classId==='ranger'?'ranger':'warrior'),x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0},
     enemies:[], bullets:[], projectilePool:[], projectilePeak:0, projectileBlocked:0, projectileFired:0, hostileShots:[], drops:[], chests:[], pendingChestUpgrades:0, nextEliteAt:20, particles:[], floaters:[],
@@ -1299,7 +1300,7 @@ function triggerUpgrade(source='level'){
     const detail=document.createElement('small');detail.textContent=upgrade.detail(rarity.mult,game);
     button.append(tier,symbol,title,detail);
     if(rarity.mult>=2){for(let i=0;i<6;i++){const spark=document.createElement('i');spark.className='rarity-spark';spark.setAttribute('aria-hidden','true');spark.style.setProperty('--sx', (8+i*16)+'%');spark.style.setProperty('--delay',(-i*.37)+'s');button.append(spark);}}
-    button.addEventListener('click',()=>{upgrade.apply(game,rarity.mult);if(!upgrade.ability&&upgrade.eligible&&!upgrade.eligible(game))showMaxNotice(upgrade.name);mode='playing';showOnlyOverlay(null);updateHud();lastFrame=performance.now();});
+    button.addEventListener('click',()=>{if(upgrade.ability&&(game.runAbilities.size>=RUN_ABILITY_LIMIT||game.runAbilities.has(upgrade.id)))return;upgrade.apply(game,rarity.mult);if(upgrade.ability)game.runAbilities.add(upgrade.id);if(!upgrade.ability&&upgrade.eligible&&!upgrade.eligible(game))showMaxNotice(upgrade.name);mode='playing';showOnlyOverlay(null);updateHud();lastFrame=performance.now();});
     target.append(button);
   }
   showOnlyOverlay('upgradeOverlay');
