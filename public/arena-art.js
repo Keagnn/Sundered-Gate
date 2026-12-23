@@ -130,28 +130,37 @@ function groundChunk(cx,cy){
  return canvas;
 }
 function drawCachedLava(c,o,time,quality,seed){
- const key=seed+':'+o.x+','+o.y,frame=Math.floor(time*(quality===0?5:10));
+ // The pool geometry and gradient are static. Animate only a few tiny surface embers.
+ const key=seed+':'+o.x+','+o.y;
  let entry=lavaCache.get(key);
- if(!entry){const pad=Math.ceil(o.r*2+8),canvas=surface(pad*2,pad*2);if(!canvas){drawTerrain(c,o,time);return;}entry={canvas,pad,frame:-1};lavaCache.set(key,entry);if(lavaCache.size>24)lavaCache.delete(lavaCache.keys().next().value);}
- if(entry.frame!==frame){const p=entry.canvas.getContext('2d');p.setTransform(1,0,0,1,0,0);p.clearRect(0,0,entry.canvas.width,entry.canvas.height);p.translate(entry.pad,entry.pad);drawTerrain(p,{...o,x:0,y:0},frame/(quality===0?5:10));entry.frame=frame;}
+ if(!entry){
+   const pad=Math.ceil(o.r*2+8),canvas=surface(pad*2,pad*2);
+   if(!canvas){drawTerrain(c,o,0);return;}
+   const p=canvas.getContext('2d');p.translate(pad,pad);drawTerrain(p,{...o,x:0,y:0},o.k*100);
+   entry={canvas,pad};lavaCache.set(key,entry);
+   if(lavaCache.size>24)lavaCache.delete(lavaCache.keys().next().value);
+ }else{lavaCache.delete(key);lavaCache.set(key,entry);}
  c.drawImage(entry.canvas,o.x-entry.pad,o.y-entry.pad);
+ const n=quality===0?3:6;
+ c.fillStyle='#ffb34d';
+ for(let i=0;i<n;i++){
+   const phase=(time*.55+o.k+i*.167)%1,a=i*2.399+o.k*19,d=o.r*(.18+.55*((i*7)%11)/11);
+   c.globalAlpha=.22+.4*Math.sin(phase*Math.PI);
+   c.fillRect(Math.round(o.x+Math.cos(a)*d),Math.round(o.y+Math.sin(a)*d-phase*4),2,2);
+ }
+ c.globalAlpha=1;
 }
 export function drawArenaBackdrop(c,view,player,time,seed=0,quality=2){
   if(!Number.isFinite(player.x)||!Number.isFinite(player.y))player={...player,x:Number.isFinite(player.x)?player.x:0,y:Number.isFinite(player.y)?player.y:0};
   const {w,h}=view,cx=w/2,cy=h/2;
   c.fillStyle='#1a1718';c.fillRect(0,0,w,h);
-  const ambient=c.createLinearGradient(0,0,w,h);
-  ambient.addColorStop(0,'rgba(206,181,146,.055)');
-  ambient.addColorStop(.52,'rgba(23,15,21,.05)');
-  ambient.addColorStop(1,'rgba(166,58,28,.1)');
-  c.fillStyle=ambient;c.fillRect(0,0,w,h);
   const tile=TILE;
   const left=player.x-cx,top=player.y-cy;
   const minTX=Math.floor(left/tile)-1,maxTX=Math.ceil((left+w)/tile)+1;
   const minTY=Math.floor(top/tile)-1,maxTY=Math.ceil((top+h)/tile)+1;
   c.save();c.translate(cx-player.x,cy-player.y);
   const chunkSize=tile*CHUNK;
-  for(let cy=Math.floor(minTY/CHUNK);cy<=Math.floor(maxTY/CHUNK);cy++)for(let cx=Math.floor(minTX/CHUNK);cx<=Math.floor(maxTX/CHUNK);cx++){
+  for(let cy=Math.floor(top/chunkSize);cy<=Math.floor((top+h)/chunkSize);cy++)for(let cx=Math.floor(left/chunkSize);cx<=Math.floor((left+w)/chunkSize);cx++){
     const chunk=typeof c.drawImage==='function'?groundChunk(cx,cy):null;
     if(chunk)c.drawImage(chunk,cx*chunkSize,cy*chunkSize);
     else for(let y=0;y<CHUNK;y++)for(let x=0;x<CHUNK;x++){const tx=cx*CHUNK+x,ty=cy*CHUNK+y;drawStaticTile(c,tx*tile,ty*tile,hash(tx,ty),hash(tx+63,ty-91));}

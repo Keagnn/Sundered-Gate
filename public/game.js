@@ -8,7 +8,7 @@ const requestedClass=new URLSearchParams(location.search).get('class');
 // Sorcerer remains sealed until its full release.
 const classId=requestedClass==='sorcerer'?'warrior':requestedClass;
 const ranger=classId==='ranger',sorcerer=classId==='sorcerer',ranged=ranger||sorcerer;
-import { drawArenaBackdrop, drawArenaForeground, terrainNear } from './arena-art.js?v=20261223adaptive';
+import { drawArenaBackdrop, drawArenaForeground, terrainNear } from './arena-art.js?v=20261223magma';
 import { drawEnemy } from './enemy-art.js?v=20261223adaptive';
 import {drawVoidArrow,drawBlackHole} from './void-art.js';
 // Gameplay rules, name, weapon graphics, and enemies can be swapped as the theme evolves.
@@ -404,8 +404,8 @@ function resizeCanvas() {
   canvasDirty=false;
   const bounds=canvas.getBoundingClientRect();
   const w=Math.max(1,Math.round(bounds.width)),h=Math.max(1,Math.round(bounds.height));
-  const cap=[.8,1,1.5][renderQuality];
-  const dpr=Math.min(cap,window.devicePixelRatio||1,Math.sqrt(1800000/(w*h)));
+  const cap=[.8,1,1.25][renderQuality];
+  const dpr=Math.min(cap,window.devicePixelRatio||1,Math.sqrt(1500000/(w*h)));
   backingScale=dpr;
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
     canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
@@ -797,40 +797,58 @@ function advanceMagma(g,dt){
         const a=angle+i*Math.PI*2/5,dist=o.r+random(35,95);
         g.magmaBursts.push({sx:o.x,sy:o.y,x:o.x+Math.cos(a)*dist,y:o.y+Math.sin(a)*dist,r:random(20,29),t:0,hit:false});
       }
-      newParticle(o.x,o.y,'#ff9b37',12,5);
+      newParticle(o.x,o.y,'#ff9b37',8,5);
     }
   }
   for(const m of g.magmaBursts){
     m.t+=dt;
     if(!m.hit&&m.t>=.8){
-      m.hit=true;newParticle(m.x,m.y,'#ff8a35',7,4);
+      m.hit=true;newParticle(m.x,m.y,'#ff8a35',4,4);
       if(p.invulnerable<=0&&d2(p.x,p.y,m.x,m.y)<(m.r+p.r)**2){
         damagePlayer(g,18);p.invulnerable=.75;p.hurtTimer=.25;g.screenShake=Math.max(g.screenShake,5);
       }
     }
   }
-  g.magmaBursts=g.magmaBursts.filter(m=>m.t<1.25);
+  let live=0;for(const m of g.magmaBursts)if(m.t<1.25)g.magmaBursts[live++]=m;g.magmaBursts.length=live;
+}
+let magmaSprites=null;
+function magmaArt(){
+  if(!magmaSprites)magmaSprites={
+    warning:effectSprite('magma:warning',104,c=>{c.strokeStyle='#ffb34d';c.lineWidth=3;c.beginPath();c.arc(0,0,48,0,Math.PI*2);c.stroke();}),
+    target:effectSprite('magma:target',56,c=>{c.fillStyle='rgba(160,55,15,.28)';c.strokeStyle='#eaa052';c.lineWidth=2;c.beginPath();c.arc(0,0,24,0,Math.PI*2);c.fill();c.stroke();}),
+    impact:effectSprite('magma:impact',56,c=>{c.fillStyle='#c94c22';c.beginPath();c.arc(0,0,24,0,Math.PI*2);c.fill();c.fillStyle='#ffc15b';c.fillRect(-7,-5,14,10);})
+  };
+  return magmaSprites;
+}
+function magmaCircle(ctx,sprite,x,y,r,base,fill,stroke,width){
+  if(sprite){const size=sprite.width*r/base;ctx.drawImage(sprite,x-size/2,y-size/2,size,size);return;}
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
+  if(fill){ctx.fillStyle=fill;ctx.fill();}
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();}
 }
 function drawMagma(ctx,g){
-  const p=g.player;
+  const p=g.player,left=p.x-viewWidth/2-8,right=p.x+viewWidth/2+8,top=p.y-viewHeight/2-8,bottom=p.y+viewHeight/2+8;
+  const visible=(x,y,r)=>x+r>=left&&x-r<=right&&y+r>=top&&y-r<=bottom;
+  const {warning,target,impact}=magmaArt();
   for(const o of terrainNear(p.x,p.y,viewWidth/2+100,viewHeight/2+100,g.terrainSeed)){
-    const phase=magmaCycle(o,g.time);
-    if(!o.lava||phase>=.9)continue;
-    ctx.save();ctx.translate(o.x,o.y);ctx.strokeStyle='#ffb34d';ctx.globalAlpha=.35+.6*phase/.9;ctx.lineWidth=3;
-    ctx.beginPath();ctx.arc(0,0,o.r+4+phase*7,0,Math.PI*2);ctx.stroke();ctx.restore();
+    if(!o.lava||!visible(o.x,o.y,o.r+12))continue;
+    const phase=magmaCycle(o,g.time);if(phase>=.9)continue;
+    ctx.globalAlpha=.35+.6*phase/.9;
+    magmaCircle(ctx,warning,o.x,o.y,o.r+4+phase*7,48,null,'#ffb34d',3);
   }
+  ctx.globalAlpha=1;
   for(const m of g.magmaBursts){
-    if(Math.abs(m.x-p.x)>viewWidth/2+160||Math.abs(m.y-p.y)>viewHeight/2+180)continue;
-    ctx.save();ctx.translate(m.x,m.y);
-    ctx.beginPath();ctx.arc(0,0,m.r,0,Math.PI*2);
+    const landing=visible(m.x,m.y,m.r+2);
     if(!m.hit){
-      ctx.fillStyle='rgba(160,55,15,.28)';ctx.fill();ctx.strokeStyle='#eaa052';ctx.lineWidth=2;ctx.stroke();
-      const q=Math.min(1,m.t/.8),x=(m.sx-m.x)*(1-q),y=(m.sy-m.y)*(1-q)-Math.sin(q*Math.PI)*65;
-      ctx.fillStyle='#c84a21';ctx.fillRect(x-6,y-6,12,12);ctx.fillStyle='#ffb13b';ctx.fillRect(x-4,y-4,8,8);ctx.fillStyle='#fff0a2';ctx.fillRect(x-2,y-3,4,4);
-    }else{
-      ctx.globalAlpha=Math.max(0,1-(m.t-.8)/.45);ctx.fillStyle='#c94c22';ctx.fill();ctx.fillStyle='#ffc15b';ctx.fillRect(-7,-5,14,10);
+      if(landing)magmaCircle(ctx,target,m.x,m.y,m.r,24,'rgba(160,55,15,.28)','#eaa052',2);
+      const q=Math.min(1,m.t/.8),x=m.x+(m.sx-m.x)*(1-q),y=m.y+(m.sy-m.y)*(1-q)-Math.sin(q*Math.PI)*65;
+      if(visible(x,y,7)){ctx.fillStyle='#c84a21';ctx.fillRect(x-6,y-6,12,12);ctx.fillStyle='#ffb13b';ctx.fillRect(x-4,y-4,8,8);ctx.fillStyle='#fff0a2';ctx.fillRect(x-2,y-3,4,4);}
+    }else if(landing){
+      ctx.globalAlpha=Math.max(0,1-(m.t-.8)/.45);
+      magmaCircle(ctx,impact,m.x,m.y,m.r,24,'#c94c22',null,0);
+      if(!impact){ctx.fillStyle='#ffc15b';ctx.fillRect(m.x-7,m.y-5,14,10);}
+      ctx.globalAlpha=1;
     }
-    ctx.restore();
   }
 }
 function tickGame(dt) {
@@ -1091,8 +1109,7 @@ function tickGame(dt) {
     if(Math.hypot(chest.x-p.x,chest.y-p.y)<p.r+chest.r+5){chest.collected=true;g.pendingChestUpgrades++;newParticle(chest.x,chest.y,'#ffd34f',15,5);}
   }
   g.chests=g.chests.filter(c=>!c.collected);
-  for(const particle of g.particles){particle.x+=particle.vx*dt;particle.y+=particle.vy*dt;particle.life-=dt;particle.vx*=.97;particle.vy*=.97;}
-  g.particles=g.particles.filter(p=>p.life>0).slice(-500);
+  let alive=0;for(const particle of g.particles){particle.x+=particle.vx*dt;particle.y+=particle.vy*dt;particle.life-=dt;particle.vx*=.97;particle.vy*=.97;if(particle.life>0)g.particles[alive++]=particle;}g.particles.length=alive;
   for(const f of g.floaters){f.y-=dt*27;f.life-=dt;}
   g.floaters=g.floaters.filter(f=>f.life>0);
   if(g.masteryPending){earnMastery(g.masteryPending);g.masteryPending=0;}
