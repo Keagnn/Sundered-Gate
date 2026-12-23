@@ -434,8 +434,8 @@ const bossSpecs=[
  {name:'THE GILDED INQUISITOR',hp:3500,speed:55,radius:95,damage:28,interval:4.4},
  {name:'THE GATEBREAKER',hp:6500,speed:65,radius:145,damage:35,interval:3.8}
 ];
-// Finite arena: 2400 world units across, centered on the starting point.
-const ARENA_HALF=1200;
+// Finite arena: 4800 world units across, centered on the starting point.
+const ARENA_HALF=2400;
 function boundActor(e){const limit=ARENA_HALF-(e.r||0);e.x=clamp(e.x,-limit,limit);e.y=clamp(e.y,-limit,limit);}
 function drawArenaBoundary(c,left,top,w,h){
   const b=ARENA_HALF,right=left+w,bottom=top+h;
