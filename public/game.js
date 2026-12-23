@@ -14,6 +14,7 @@ const shell = $('gameShell');
 const layers = ['startOverlay', 'upgradeOverlay', 'pauseOverlay', 'endOverlay'];
 const keys = new Set();
 const joystick = { x: 0, y: 0, pointerId: null };
+const mouseMove={active:false,x:0,y:0};
 const drag = { x: 0, y: 0, pointerId: null, startX: 0, startY: 0 };
 let viewWidth = 800, viewHeight = 550, lastFrame = performance.now();
 let game = null, mode = 'ready', runToken = null;
@@ -277,7 +278,7 @@ async function startRun() {
   $('pauseBtn').textContent='Ⅱ';
   $('pauseBtn').disabled = false;
   $('formMessage').textContent='';
-  keys.clear(); joystick.x=0;joystick.y=0;drag.x=0;drag.y=0;
+  mouseMove.active=false; keys.clear(); joystick.x=0;joystick.y=0;drag.x=0;drag.y=0;
   if (window.matchMedia('(max-width: 650px)').matches) shell.scrollIntoView({behavior:'smooth',block:'center'});
   try {const response=await requestJson('/api/run/start',{method:'POST',body:'{}'});runToken=response.token;}
   catch {runToken=null;}
@@ -286,7 +287,7 @@ async function startRun() {
 function pauseRun() {
   if (mode!=='playing') return;
   void flushProgress();mode='paused';showOnlyOverlay('pauseOverlay');$('pauseBtn').textContent='▶';
-  keys.clear(); joystick.x=joystick.y=0; drag.x=drag.y=0; updateJoystickKnob();
+  mouseMove.active=false; keys.clear(); joystick.x=joystick.y=0; drag.x=drag.y=0; updateJoystickKnob();
 }
 function resumeRun() {
   if (mode!=='paused') return;
@@ -679,6 +680,13 @@ function tickGame(dt) {
   if(keys.has('KeyA')||keys.has('ArrowLeft'))dx--;
   if(keys.has('KeyD')||keys.has('ArrowRight'))dx++;
   dx+=joystick.x+drag.x;dy+=joystick.y+drag.y;
+  if(mouseMove.active&&dx===0&&dy===0){
+    const rect=canvas.getBoundingClientRect();
+    const mx=(mouseMove.x-rect.left)*viewWidth/Math.max(1,rect.width)-viewWidth/2;
+    const my=(mouseMove.y-rect.top)*viewHeight/Math.max(1,rect.height)-viewHeight/2;
+    const distance=Math.hypot(mx,my);
+    if(distance>8){const amount=Math.min(1,(distance-8)/Math.max(1,p.speed*dt));dx=mx/distance*amount;dy=my/distance*amount;}
+  }
   const oldX=p.x,oldY=p.y;const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*2;if(p.moving){p.x+=dx/Math.max(1,mag)*p.speed*dt;p.y+=dy/Math.max(1,mag)*p.speed*dt;if(ranger||!g.attackState)p.turn=Math.atan2(dy,dx);}
   // Sparse rubble blocks movement with sliding; lava only burns after a short grace period.
   const terrain=terrainNear(p.x,p.y,100,100,g.terrainSeed);
@@ -1049,13 +1057,16 @@ $('joystick').addEventListener('pointermove',e=>{if(joystick.pointerId===e.point
 function stopJoystick(e){if(joystick.pointerId!==e.pointerId)return;joystick.pointerId=null;joystick.x=joystick.y=0;updateJoystickKnob();}
 $('joystick').addEventListener('pointerup',stopJoystick);$('joystick').addEventListener('pointercancel',stopJoystick);
 
-// Dragging anywhere on the arena is an additional touch / mouse movement option.
+// Desktop cursor-follow movement; keyboard overrides it. Touch retains drag controls.
+canvas.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&mode==='playing'){mouseMove.active=true;mouseMove.x=e.clientX;mouseMove.y=e.clientY;}});
+canvas.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')mouseMove.active=false;});
 canvas.addEventListener('pointerdown',e=>{
-  if(mode!=='playing'||drag.pointerId!==null)return;
+  if(mode!=='playing'||drag.pointerId!==null||e.pointerType==='mouse')return;
   drag.pointerId=e.pointerId;drag.startX=e.clientX;drag.startY=e.clientY;
   canvas.setPointerCapture(e.pointerId);e.preventDefault();
 });
 canvas.addEventListener('pointermove',e=>{
+  if(e.pointerType==='mouse'){mouseMove.active=mode==='playing';mouseMove.x=e.clientX;mouseMove.y=e.clientY;return;}
   if(drag.pointerId!==e.pointerId)return;
   const dx=e.clientX-drag.startX,dy=e.clientY-drag.startY,dist=Math.hypot(dx,dy);
   const amount=clamp(dist/58,0,1);drag.x=dist?dx/dist*amount:0;drag.y=dist?dy/dist*amount:0;
@@ -1074,7 +1085,7 @@ window.addEventListener('keyup',e=>keys.delete(e.code));
 function unlockCombatAudio(){prepareSwordAudio();if(combatAudio?.state==='running'){window.removeEventListener('pointerdown',unlockCombatAudio);window.removeEventListener('keydown',unlockCombatAudio);}}
 window.addEventListener('pointerdown',unlockCombatAudio);
 window.addEventListener('keydown',unlockCombatAudio);
-window.addEventListener('blur',()=>{keys.clear();if(mode==='playing')pauseRun();});
+window.addEventListener('blur',()=>{mouseMove.active=false;keys.clear();if(mode==='playing')pauseRun();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='playing')pauseRun();});
 $('startBtn').addEventListener('click',()=>{if($('startBtn').textContent==='OPEN ACCOUNT')location.href='/account.html';else startRun();});
 $('restartBtn').addEventListener('click',startRun);
