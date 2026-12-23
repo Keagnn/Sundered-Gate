@@ -8,104 +8,12 @@
   <meta property="og:title" content="Sundered Gate — Enter the Breach">
   <meta property="og:description" content="Neither Heaven nor Hell will claim you. Cross the breach.">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="preload" as="image" href="/realm-menu-pixel.svg" type="image/svg+xml">
+  <link rel="preload" as="image" href="/threshold-chamber.webp" type="image/webp">
   <link rel="stylesheet" href="/home.css">
   <link rel="stylesheet" href="/antiquity.css">
   <script src="/home.js" defer></script>
   <title>Sundered Gate — Enter the Breach</title>
-<style>
-#mainTitle{width:min(640px,94vw);margin:12px auto 0;filter:none!important;line-height:1}
-.pixel-title{display:block;width:100%;height:auto;max-height:25vh;overflow:visible;filter:drop-shadow(4px 4px #17151e)}
-body .landing{background:#21151e}
-body .world-art{background:#21151e url('/realm-menu-pixel.svg') center/cover no-repeat!important;animation:none!important;filter:none!important;opacity:1!important;transform:none!important;image-rendering:pixelated}
-body .world-shade{background:linear-gradient(90deg,#21151e12 0%,#21151e32 35%,#21151e30 50%,#21151e32 65%,#21151e12 100%)!important}
-body .topbar{background:#39232d;border-bottom:4px solid #80523f;box-shadow:inset 0 3px #62404a}
-body .top-brand,body .top-meta,body .overline,body .tagline{font-family:"Courier New",monospace!important;color:#edc28b}
-body .crest,body .sight-lines{display:none}
-body .front-screen{min-height:calc(100svh - 74px);justify-content:flex-start;padding:clamp(24px,6vh,64px) 0 28px}
-
-/* Gate inscriptions: no floating panel, just carved stone joints and lit runes. */
-body #homeScreen .menu{width:min(340px,84vw);gap:0;margin-top:0;padding:0 12px;background:none;border:0;box-shadow:none;clip-path:none}
-body #homeScreen .menu::before,body #homeScreen .menu::after{content:none;display:none}
-body #homeScreen .menu .menu-button,
-body #homeScreen .menu .menu-button.primary{
-  min-height:52px;padding:0 25px;border:0!important;border-radius:0!important;clip-path:none!important;
-  background:none!important;box-shadow:none!important;color:#d4bba2!important;
-  font:bold 16px "Courier New",monospace!important;text-transform:uppercase;letter-spacing:1.2px!important;
-  text-shadow:2px 2px #120e16,0 -1px #100b12;transition:none!important;transform:none;filter:none!important
-}
-body #homeScreen .menu .menu-button .button-icon,
-body #homeScreen .menu .menu-button .button-arrow{display:none}
-body #homeScreen .menu .menu-button::before{
-  content:""!important;position:absolute;inset:auto 13% 0!important;height:2px;border:0!important;
-  background:#62404a!important;box-shadow:0 2px #1b131e;opacity:.7;pointer-events:none
-}
-body #homeScreen .menu .menu-button:last-child::before{display:none}
-body #homeScreen .menu .menu-button.primary,
-body #homeScreen .menu .menu-button:hover,
-body #homeScreen .menu .menu-button:focus-visible{
-  color:#ffe0a6!important;text-shadow:2px 2px #21151e,0 0 8px #b7794444;
-  background:linear-gradient(90deg,transparent 0%,#80523f25 18%,#80523f42 50%,#80523f25 82%,transparent 100%)!important
-}
-body #homeScreen .menu .menu-button.primary::after,
-body #homeScreen .menu .menu-button:hover::after,
-body #homeScreen .menu .menu-button:focus-visible::after{
-  content:"";position:absolute;left:4px;top:calc(50% - 5px);width:10px;height:10px;
-  background:#edc28b;clip-path:polygon(0 0,40% 0,40% 20%,70% 20%,70% 40%,100% 40%,100% 60%,70% 60%,70% 80%,40% 80%,40% 100%,0 100%);
-  filter:drop-shadow(2px 2px #80523f)
-}
-body #homeScreen .menu:has(.menu-button:hover,.menu-button:focus-visible) .menu-button.primary:not(:hover):not(:focus-visible){
-  background:none!important;color:#d4bba2!important;text-shadow:2px 2px #120e16,0 -1px #100b12
-}
-body #homeScreen .menu:has(.menu-button:hover,.menu-button:focus-visible) .menu-button.primary:not(:hover):not(:focus-visible)::after{display:none}
-body #homeScreen .menu .menu-button:focus-visible{outline:2px solid #edc28b;outline-offset:-2px}
-body #homeScreen .menu .menu-button:active{color:#fff4da!important}
-body .detail-panel,body .portrait-panel{background:#39232d!important;border:4px solid #80523f!important;border-radius:0!important;backdrop-filter:none!important;box-shadow:inset 3px 3px #62404a!important}
-body .name-row button{background:#87303e;color:#e5d5b9;border:2px solid #bd9160;font-family:monospace}
-body .music-toggle{background:#39232d!important;border:2px solid #80523f!important;border-radius:0!important;font-family:monospace!important}
-
-/* Two independent particle fields, clipped away from the interactive center. */
-body .embers,body .celestial-dust{
-  inset:0 auto 0 0;width:36%;z-index:-1;pointer-events:none;overflow:hidden;
-  --particle-travel:82vh
-}
-body .embers{inset:0 0 0 auto}
-body #landing .embers i,body #landing .celestial-dust i{
-  bottom:auto;top:var(--y);width:var(--size);height:var(--size);
-  border-radius:0!important;opacity:0;left:var(--x);
-  background:var(--spark);box-shadow:0 0 0 1px var(--aura)!important;
-  animation:gateDust var(--duration) linear var(--delay) infinite
-}
-body #landing .celestial-dust i{--spark:#f7dd9c;--aura:#e8b66d33;--lift:var(--particle-travel)}
-body #landing .embers i{--spark:#f5874d;--aura:#c74b3a66;--lift:calc(-1 * var(--particle-travel))}
-body #landing .celestial-dust i:nth-child(3n){--spark:#ffefd0;--aura:#f4d89166}
-body #landing .embers i:nth-child(3n){--spark:#d94c49;--aura:#8d293666}
-body #landing .embers i:nth-child(5n){--spark:#ffcf80;--aura:#ef713c77}
-@keyframes gateDust{
-  0%{transform:translate(0,0);opacity:0}
-  15%{opacity:.8}
-  43%{transform:translate(var(--drift),calc(var(--lift) * .43));opacity:.4}
-  67%{opacity:.7}
-  100%{transform:translate(calc(var(--drift) * -.35),var(--lift));opacity:0}
-}
-@media(max-width:760px){
-  body .front-screen{min-height:calc(100svh - 61px);padding:75px 0 28px}
-  .pixel-title{max-height:31vh}
-  body .world-shade{background:linear-gradient(90deg,#76536535,transparent 29%,transparent 71%,#8f2b3d38)!important}
-  body .world-art{background-size:auto 100%!important}
-  body #homeScreen .menu .menu-button,body #homeScreen .menu .menu-button.primary{font-size:15px!important;min-height:50px}
-  body .embers,body .celestial-dust{width:19%}
-  body #landing .embers i:nth-child(n+11),body #landing .celestial-dust i:nth-child(n+11){display:none}
-}
-@media(prefers-reduced-motion:reduce){
-  body .embers,body .celestial-dust{display:none}
-}
-
-/* Lower the title and menu together within the gate opening. */
-body #homeScreen.front-screen{padding-top:clamp(56px,14vh,140px)}
-@media(max-width:760px){body #homeScreen.front-screen{padding-top:clamp(88px,15vh,130px)}}
-@media(max-height:540px) and (orientation:landscape){body #homeScreen.front-screen{padding-top:32px}}
-</style></head>
+<link rel="stylesheet" href="/title-screen.css"></head>
 <body>
   <main class="landing" id="landing">
     <audio id="menuSoundtrack" src="/audio/juggernaut-scott-buckley.mp3" loop preload="none"></audio>
@@ -113,12 +21,6 @@ body #homeScreen.front-screen{padding-top:clamp(56px,14vh,140px)}
     <div class="world-shade" aria-hidden="true"></div>
     <div class="embers" aria-hidden="true"><i style="--x:17%;--y:88%;--size:2px;--duration:8s;--delay:-0.4s;--drift:-13px"></i><i style="--x:46%;--y:99%;--size:3px;--duration:15s;--delay:-3.77s;--drift:21px"></i><i style="--x:75%;--y:88%;--size:2px;--duration:13s;--delay:-7.14s;--drift:-26px"></i><i style="--x:21%;--y:99%;--size:4px;--duration:11s;--delay:-10.51s;--drift:16px"></i><i style="--x:50%;--y:88%;--size:3px;--duration:9s;--delay:-4.88s;--drift:11px"></i><i style="--x:79%;--y:99%;--size:2px;--duration:16s;--delay:-1.25s;--drift:-8px"></i><i style="--x:25%;--y:88%;--size:2px;--duration:14s;--delay:-6.62s;--drift:-13px"></i><i style="--x:54%;--y:99%;--size:3px;--duration:12s;--delay:-11.99s;--drift:21px"></i><i style="--x:83%;--y:88%;--size:2px;--duration:10s;--delay:-7.36s;--drift:-26px"></i><i style="--x:29%;--y:99%;--size:4px;--duration:8s;--delay:-6.73s;--drift:16px"></i><i style="--x:58%;--y:88%;--size:3px;--duration:15s;--delay:-4.1s;--drift:11px"></i><i style="--x:87%;--y:99%;--size:2px;--duration:13s;--delay:-11.47s;--drift:-8px"></i><i style="--x:33%;--y:88%;--size:2px;--duration:11s;--delay:-7.84s;--drift:-13px"></i><i style="--x:62%;--y:99%;--size:3px;--duration:9s;--delay:-8.21s;--drift:21px"></i><i style="--x:8%;--y:88%;--size:2px;--duration:16s;--delay:-15.58s;--drift:-26px"></i><i style="--x:37%;--y:99%;--size:4px;--duration:14s;--delay:-8.95s;--drift:16px"></i><i style="--x:66%;--y:88%;--size:3px;--duration:12s;--delay:-6.32s;--drift:11px"></i><i style="--x:12%;--y:99%;--size:2px;--duration:10s;--delay:-7.69s;--drift:-8px"></i></div>
     <div class="celestial-dust" aria-hidden="true"><i style="--x:8%;--y:-14%;--size:2px;--duration:12s;--delay:-0.4s;--drift:-13px"></i><i style="--x:37%;--y:-7%;--size:3px;--duration:19s;--delay:-3.77s;--drift:21px"></i><i style="--x:66%;--y:0%;--size:2px;--duration:17s;--delay:-7.14s;--drift:-26px"></i><i style="--x:12%;--y:7%;--size:4px;--duration:15s;--delay:-10.51s;--drift:16px"></i><i style="--x:41%;--y:-10%;--size:3px;--duration:13s;--delay:-0.88s;--drift:11px"></i><i style="--x:70%;--y:-3%;--size:2px;--duration:20s;--delay:-17.25s;--drift:-8px"></i><i style="--x:16%;--y:4%;--size:2px;--duration:18s;--delay:-2.62s;--drift:-13px"></i><i style="--x:45%;--y:-13%;--size:3px;--duration:16s;--delay:-7.99s;--drift:21px"></i><i style="--x:74%;--y:-6%;--size:2px;--duration:14s;--delay:-13.36s;--drift:-26px"></i><i style="--x:20%;--y:1%;--size:4px;--duration:12s;--delay:-6.73s;--drift:16px"></i><i style="--x:49%;--y:8%;--size:3px;--duration:19s;--delay:-15.1s;--drift:11px"></i><i style="--x:78%;--y:-9%;--size:2px;--duration:17s;--delay:-3.47s;--drift:-8px"></i><i style="--x:24%;--y:-2%;--size:2px;--duration:15s;--delay:-10.84s;--drift:-13px"></i><i style="--x:53%;--y:5%;--size:3px;--duration:13s;--delay:-5.21s;--drift:21px"></i><i style="--x:82%;--y:-12%;--size:2px;--duration:20s;--delay:-7.58s;--drift:-26px"></i><i style="--x:28%;--y:-5%;--size:4px;--duration:18s;--delay:-14.95s;--drift:16px"></i><i style="--x:57%;--y:2%;--size:3px;--duration:16s;--delay:-6.32s;--drift:11px"></i><i style="--x:86%;--y:9%;--size:2px;--duration:14s;--delay:-1.69s;--drift:-8px"></i></div>
-    <div class="sight-lines" aria-hidden="true"><span></span><span></span></div>
-
-    <header class="topbar">
-      <div class="top-brand"><span class="sigil-mini" aria-hidden="true">✦</span><span>THE SUNDERED REALMS <b>✧</b> THE FIRST BREACH</span></div>
-      <div class="top-meta"><span class="status-led" aria-hidden="true"></span> AN UNFINISHED CHRONICLE</div>
-    </header>
 
     <aside class="soundtrack-panel" aria-label="Menu music controls">
       <button type="button" class="music-toggle" id="musicToggle" aria-pressed="false" aria-label="Play menu music">
@@ -128,15 +30,21 @@ body #homeScreen.front-screen{padding-top:clamp(56px,14vh,140px)}
     </aside>
 
     <section class="front-screen" id="homeScreen" aria-labelledby="mainTitle">
-      <div class="crest" aria-hidden="true"><span class="halo-fracture"><span></span></span></div>
-      <div class="overline"><span></span> THE HEAVENS FRACTURED · THE ABYSS AWOKE <span></span></div>
-      <h1 id="mainTitle" aria-label="Sundered Gate"><svg class="pixel-title" viewBox="0 0 64 29" role="img" aria-label="Sundered Gate" shape-rendering="crispEdges"><g transform="translate(0 1)" fill="#17151e"><path d="M8.5 2h1v1h-1zM9.5 2h1v1h-1zM10.5 2h1v1h-1zM11.5 2h1v1h-1zM12.5 2h1v1h-1zM8.5 3h1v1h-1zM8.5 4h1v1h-1zM8.5 5h1v1h-1zM9.5 5h1v1h-1zM10.5 5h1v1h-1zM11.5 5h1v1h-1zM12.5 5h1v1h-1zM12.5 6h1v1h-1zM12.5 7h1v1h-1zM8.5 8h1v1h-1zM9.5 8h1v1h-1zM10.5 8h1v1h-1zM11.5 8h1v1h-1zM12.5 8h1v1h-1zM14.5 2h1v1h-1zM18.5 2h1v1h-1zM14.5 3h1v1h-1zM18.5 3h1v1h-1zM14.5 4h1v1h-1zM18.5 4h1v1h-1zM14.5 5h1v1h-1zM18.5 5h1v1h-1zM14.5 6h1v1h-1zM18.5 6h1v1h-1zM14.5 7h1v1h-1zM18.5 7h1v1h-1zM14.5 8h1v1h-1zM15.5 8h1v1h-1zM16.5 8h1v1h-1zM17.5 8h1v1h-1zM18.5 8h1v1h-1zM20.5 2h1v1h-1zM24.5 2h1v1h-1zM20.5 3h1v1h-1zM21.5 3h1v1h-1zM24.5 3h1v1h-1zM20.5 4h1v1h-1zM21.5 4h1v1h-1zM24.5 4h1v1h-1zM20.5 5h1v1h-1zM22.5 5h1v1h-1zM24.5 5h1v1h-1zM20.5 6h1v1h-1zM23.5 6h1v1h-1zM24.5 6h1v1h-1zM20.5 7h1v1h-1zM23.5 7h1v1h-1zM24.5 7h1v1h-1zM20.5 8h1v1h-1zM24.5 8h1v1h-1zM26.5 2h1v1h-1zM27.5 2h1v1h-1zM28.5 2h1v1h-1zM29.5 2h1v1h-1zM26.5 3h1v1h-1zM30.5 3h1v1h-1zM26.5 4h1v1h-1zM30.5 4h1v1h-1zM26.5 5h1v1h-1zM30.5 5h1v1h-1zM26.5 6h1v1h-1zM30.5 6h1v1h-1zM26.5 7h1v1h-1zM30.5 7h1v1h-1zM26.5 8h1v1h-1zM27.5 8h1v1h-1zM28.5 8h1v1h-1zM29.5 8h1v1h-1zM32.5 2h1v1h-1zM33.5 2h1v1h-1zM34.5 2h1v1h-1zM35.5 2h1v1h-1zM36.5 2h1v1h-1zM32.5 3h1v1h-1zM32.5 4h1v1h-1zM32.5 5h1v1h-1zM33.5 5h1v1h-1zM34.5 5h1v1h-1zM35.5 5h1v1h-1zM32.5 6h1v1h-1zM32.5 7h1v1h-1zM32.5 8h1v1h-1zM33.5 8h1v1h-1zM34.5 8h1v1h-1zM35.5 8h1v1h-1zM36.5 8h1v1h-1zM38.5 2h1v1h-1zM39.5 2h1v1h-1zM40.5 2h1v1h-1zM41.5 2h1v1h-1zM38.5 3h1v1h-1zM42.5 3h1v1h-1zM38.5 4h1v1h-1zM42.5 4h1v1h-1zM38.5 5h1v1h-1zM39.5 5h1v1h-1zM40.5 5h1v1h-1zM41.5 5h1v1h-1zM38.5 6h1v1h-1zM40.5 6h1v1h-1zM38.5 7h1v1h-1zM41.5 7h1v1h-1zM38.5 8h1v1h-1zM42.5 8h1v1h-1zM44.5 2h1v1h-1zM45.5 2h1v1h-1zM46.5 2h1v1h-1zM47.5 2h1v1h-1zM48.5 2h1v1h-1zM44.5 3h1v1h-1zM44.5 4h1v1h-1zM44.5 5h1v1h-1zM45.5 5h1v1h-1zM46.5 5h1v1h-1zM47.5 5h1v1h-1zM44.5 6h1v1h-1zM44.5 7h1v1h-1zM44.5 8h1v1h-1zM45.5 8h1v1h-1zM46.5 8h1v1h-1zM47.5 8h1v1h-1zM48.5 8h1v1h-1zM50.5 2h1v1h-1zM51.5 2h1v1h-1zM52.5 2h1v1h-1zM53.5 2h1v1h-1zM50.5 3h1v1h-1zM54.5 3h1v1h-1zM50.5 4h1v1h-1zM54.5 4h1v1h-1zM50.5 5h1v1h-1zM54.5 5h1v1h-1zM50.5 6h1v1h-1zM54.5 6h1v1h-1zM50.5 7h1v1h-1zM54.5 7h1v1h-1zM50.5 8h1v1h-1zM51.5 8h1v1h-1zM52.5 8h1v1h-1zM53.5 8h1v1h-1z"/><path d="M9 12h2v2h-2zM11 12h2v2h-2zM13 12h2v2h-2zM15 12h2v2h-2zM17 12h2v2h-2zM9 14h2v2h-2zM9 16h2v2h-2zM9 18h2v2h-2zM13 18h2v2h-2zM15 18h2v2h-2zM17 18h2v2h-2zM9 20h2v2h-2zM17 20h2v2h-2zM9 22h2v2h-2zM17 22h2v2h-2zM9 24h2v2h-2zM11 24h2v2h-2zM13 24h2v2h-2zM15 24h2v2h-2zM17 24h2v2h-2zM23 12h2v2h-2zM25 12h2v2h-2zM27 12h2v2h-2zM21 14h2v2h-2zM29 14h2v2h-2zM21 16h2v2h-2zM29 16h2v2h-2zM21 18h2v2h-2zM23 18h2v2h-2zM25 18h2v2h-2zM27 18h2v2h-2zM29 18h2v2h-2zM21 20h2v2h-2zM29 20h2v2h-2zM21 22h2v2h-2zM29 22h2v2h-2zM21 24h2v2h-2zM29 24h2v2h-2zM33 12h2v2h-2zM35 12h2v2h-2zM37 12h2v2h-2zM39 12h2v2h-2zM41 12h2v2h-2zM37 14h2v2h-2zM37 16h2v2h-2zM37 18h2v2h-2zM37 20h2v2h-2zM37 22h2v2h-2zM37 24h2v2h-2zM45 12h2v2h-2zM47 12h2v2h-2zM49 12h2v2h-2zM51 12h2v2h-2zM53 12h2v2h-2zM45 14h2v2h-2zM45 16h2v2h-2zM45 18h2v2h-2zM47 18h2v2h-2zM49 18h2v2h-2zM51 18h2v2h-2zM45 20h2v2h-2zM45 22h2v2h-2zM45 24h2v2h-2zM47 24h2v2h-2zM49 24h2v2h-2zM51 24h2v2h-2zM53 24h2v2h-2z"/></g><path fill="#e5d5b9" d="M8.5 2h1v1h-1zM9.5 2h1v1h-1zM10.5 2h1v1h-1zM11.5 2h1v1h-1zM12.5 2h1v1h-1zM8.5 3h1v1h-1zM8.5 4h1v1h-1zM8.5 5h1v1h-1zM9.5 5h1v1h-1zM10.5 5h1v1h-1zM11.5 5h1v1h-1zM12.5 5h1v1h-1zM12.5 6h1v1h-1zM12.5 7h1v1h-1zM8.5 8h1v1h-1zM9.5 8h1v1h-1zM10.5 8h1v1h-1zM11.5 8h1v1h-1zM12.5 8h1v1h-1zM14.5 2h1v1h-1zM18.5 2h1v1h-1zM14.5 3h1v1h-1zM18.5 3h1v1h-1zM14.5 4h1v1h-1zM18.5 4h1v1h-1zM14.5 5h1v1h-1zM18.5 5h1v1h-1zM14.5 6h1v1h-1zM18.5 6h1v1h-1zM14.5 7h1v1h-1zM18.5 7h1v1h-1zM14.5 8h1v1h-1zM15.5 8h1v1h-1zM16.5 8h1v1h-1zM17.5 8h1v1h-1zM18.5 8h1v1h-1zM20.5 2h1v1h-1zM24.5 2h1v1h-1zM20.5 3h1v1h-1zM21.5 3h1v1h-1zM24.5 3h1v1h-1zM20.5 4h1v1h-1zM21.5 4h1v1h-1zM24.5 4h1v1h-1zM20.5 5h1v1h-1zM22.5 5h1v1h-1zM24.5 5h1v1h-1zM20.5 6h1v1h-1zM23.5 6h1v1h-1zM24.5 6h1v1h-1zM20.5 7h1v1h-1zM23.5 7h1v1h-1zM24.5 7h1v1h-1zM20.5 8h1v1h-1zM24.5 8h1v1h-1zM26.5 2h1v1h-1zM27.5 2h1v1h-1zM28.5 2h1v1h-1zM29.5 2h1v1h-1zM26.5 3h1v1h-1zM30.5 3h1v1h-1zM26.5 4h1v1h-1zM30.5 4h1v1h-1zM26.5 5h1v1h-1zM30.5 5h1v1h-1zM26.5 6h1v1h-1zM30.5 6h1v1h-1zM26.5 7h1v1h-1zM30.5 7h1v1h-1zM26.5 8h1v1h-1zM27.5 8h1v1h-1zM28.5 8h1v1h-1zM29.5 8h1v1h-1zM32.5 2h1v1h-1zM33.5 2h1v1h-1zM34.5 2h1v1h-1zM35.5 2h1v1h-1zM36.5 2h1v1h-1zM32.5 3h1v1h-1zM32.5 4h1v1h-1zM32.5 5h1v1h-1zM33.5 5h1v1h-1zM34.5 5h1v1h-1zM35.5 5h1v1h-1zM32.5 6h1v1h-1zM32.5 7h1v1h-1zM32.5 8h1v1h-1zM33.5 8h1v1h-1zM34.5 8h1v1h-1zM35.5 8h1v1h-1zM36.5 8h1v1h-1zM38.5 2h1v1h-1zM39.5 2h1v1h-1zM40.5 2h1v1h-1zM41.5 2h1v1h-1zM38.5 3h1v1h-1zM42.5 3h1v1h-1zM38.5 4h1v1h-1zM42.5 4h1v1h-1zM38.5 5h1v1h-1zM39.5 5h1v1h-1zM40.5 5h1v1h-1zM41.5 5h1v1h-1zM38.5 6h1v1h-1zM40.5 6h1v1h-1zM38.5 7h1v1h-1zM41.5 7h1v1h-1zM38.5 8h1v1h-1zM42.5 8h1v1h-1zM44.5 2h1v1h-1zM45.5 2h1v1h-1zM46.5 2h1v1h-1zM47.5 2h1v1h-1zM48.5 2h1v1h-1zM44.5 3h1v1h-1zM44.5 4h1v1h-1zM44.5 5h1v1h-1zM45.5 5h1v1h-1zM46.5 5h1v1h-1zM47.5 5h1v1h-1zM44.5 6h1v1h-1zM44.5 7h1v1h-1zM44.5 8h1v1h-1zM45.5 8h1v1h-1zM46.5 8h1v1h-1zM47.5 8h1v1h-1zM48.5 8h1v1h-1zM50.5 2h1v1h-1zM51.5 2h1v1h-1zM52.5 2h1v1h-1zM53.5 2h1v1h-1zM50.5 3h1v1h-1zM54.5 3h1v1h-1zM50.5 4h1v1h-1zM54.5 4h1v1h-1zM50.5 5h1v1h-1zM54.5 5h1v1h-1zM50.5 6h1v1h-1zM54.5 6h1v1h-1zM50.5 7h1v1h-1zM54.5 7h1v1h-1zM50.5 8h1v1h-1zM51.5 8h1v1h-1zM52.5 8h1v1h-1zM53.5 8h1v1h-1z"/><path fill="#bd9160" d="M9 12h2v2h-2zM11 12h2v2h-2zM13 12h2v2h-2zM15 12h2v2h-2zM17 12h2v2h-2zM9 14h2v2h-2zM9 16h2v2h-2zM9 18h2v2h-2zM13 18h2v2h-2zM15 18h2v2h-2zM17 18h2v2h-2zM9 20h2v2h-2zM17 20h2v2h-2zM9 22h2v2h-2zM17 22h2v2h-2zM9 24h2v2h-2zM11 24h2v2h-2zM13 24h2v2h-2zM15 24h2v2h-2zM17 24h2v2h-2zM23 12h2v2h-2zM25 12h2v2h-2zM27 12h2v2h-2zM21 14h2v2h-2zM29 14h2v2h-2zM21 16h2v2h-2zM29 16h2v2h-2zM21 18h2v2h-2zM23 18h2v2h-2zM25 18h2v2h-2zM27 18h2v2h-2zM29 18h2v2h-2zM21 20h2v2h-2zM29 20h2v2h-2zM21 22h2v2h-2zM29 22h2v2h-2zM21 24h2v2h-2zM29 24h2v2h-2zM33 12h2v2h-2zM35 12h2v2h-2zM37 12h2v2h-2zM39 12h2v2h-2zM41 12h2v2h-2zM37 14h2v2h-2zM37 16h2v2h-2zM37 18h2v2h-2zM37 20h2v2h-2zM37 22h2v2h-2zM37 24h2v2h-2zM45 12h2v2h-2zM47 12h2v2h-2zM49 12h2v2h-2zM51 12h2v2h-2zM53 12h2v2h-2zM45 14h2v2h-2zM45 16h2v2h-2zM45 18h2v2h-2zM47 18h2v2h-2zM49 18h2v2h-2zM51 18h2v2h-2zM45 20h2v2h-2zM45 22h2v2h-2zM45 24h2v2h-2zM47 24h2v2h-2zM49 24h2v2h-2zM51 24h2v2h-2zM53 24h2v2h-2z"/></svg></h1>
+      <h1 id="mainTitle" aria-label="Sundered Gate"><svg class="pixel-title" viewBox="0 0 92 40" aria-hidden="true" shape-rendering="crispEdges">
+          <defs>
+            <linearGradient id="bone-title" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f5e6c6"/><stop offset=".26" stop-color="#f5e6c6"/><stop offset=".26" stop-color="#d9b982"/><stop offset=".75" stop-color="#d9b982"/><stop offset=".75" stop-color="#9e7950"/><stop offset="1" stop-color="#9e7950"/></linearGradient>
+            <linearGradient id="brass-title" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f4cc8b"/><stop offset=".22" stop-color="#f4cc8b"/><stop offset=".22" stop-color="#c28a50"/><stop offset=".72" stop-color="#c28a50"/><stop offset=".72" stop-color="#8b543d"/><stop offset="1" stop-color="#8b543d"/></linearGradient>
+            <path id="sundered-letters" d="M2 0h6v1h-6zM1 1h2v1h-2zM7 1h2v1h-2zM0 2h2v1h-2zM8 2h1v1h-1zM0 3h2v1h-2zM1 4h3v1h-3zM2 5h6v1h-6zM6 6h3v1h-3zM8 7h2v1h-2zM8 8h2v1h-2zM1 9h1v1h-1zM8 9h2v1h-2zM1 10h2v1h-2zM7 10h2v1h-2zM2 11h6v1h-6zM11 0h3v1h-3zM18 0h3v1h-3zM12 1h2v1h-2zM18 1h2v1h-2zM12 2h2v1h-2zM18 2h2v1h-2zM12 3h2v1h-2zM18 3h2v1h-2zM12 4h2v1h-2zM18 4h2v1h-2zM12 5h2v1h-2zM18 5h2v1h-2zM12 6h2v1h-2zM18 6h2v1h-2zM12 7h2v1h-2zM18 7h2v1h-2zM12 8h2v1h-2zM18 8h2v1h-2zM12 9h2v1h-2zM18 9h2v1h-2zM13 10h2v1h-2zM17 10h2v1h-2zM14 11h4v1h-4zM22 0h3v1h-3zM29 0h3v1h-3zM23 1h3v1h-3zM30 1h1v1h-1zM23 2h4v1h-4zM30 2h1v1h-1zM23 3h2v1h-2zM26 3h2v1h-2zM30 3h1v1h-1zM23 4h2v1h-2zM26 4h2v1h-2zM30 4h1v1h-1zM23 5h2v1h-2zM27 5h2v1h-2zM30 5h1v1h-1zM23 6h2v1h-2zM27 6h2v1h-2zM30 6h1v1h-1zM23 7h2v1h-2zM28 7h3v1h-3zM23 8h2v1h-2zM28 8h3v1h-3zM23 9h2v1h-2zM29 9h2v1h-2zM23 10h2v1h-2zM29 10h2v1h-2zM22 11h4v1h-4zM30 11h1v1h-1zM33 0h6v1h-6zM34 1h2v1h-2zM38 1h3v1h-3zM34 2h2v1h-2zM40 2h2v1h-2zM34 3h2v1h-2zM41 3h2v1h-2zM34 4h2v1h-2zM41 4h2v1h-2zM34 5h2v1h-2zM41 5h2v1h-2zM34 6h2v1h-2zM41 6h2v1h-2zM34 7h2v1h-2zM41 7h2v1h-2zM34 8h2v1h-2zM41 8h2v1h-2zM34 9h2v1h-2zM40 9h2v1h-2zM34 10h2v1h-2zM38 10h3v1h-3zM33 11h6v1h-6zM44 0h10v1h-10zM45 1h2v1h-2zM52 1h2v1h-2zM45 2h2v1h-2zM53 2h1v1h-1zM45 3h2v1h-2zM45 4h2v1h-2zM50 4h1v1h-1zM45 5h6v1h-6zM45 6h2v1h-2zM50 6h1v1h-1zM45 7h2v1h-2zM45 8h2v1h-2zM45 9h2v1h-2zM53 9h1v1h-1zM45 10h2v1h-2zM52 10h2v1h-2zM44 11h10v1h-10zM55 0h7v1h-7zM56 1h2v1h-2zM60 1h3v1h-3zM56 2h2v1h-2zM62 2h2v1h-2zM56 3h2v1h-2zM62 3h2v1h-2zM56 4h2v1h-2zM62 4h2v1h-2zM56 5h2v1h-2zM60 5h3v1h-3zM56 6h6v1h-6zM56 7h2v1h-2zM60 7h2v1h-2zM56 8h2v1h-2zM61 8h2v1h-2zM56 9h2v1h-2zM62 9h2v1h-2zM56 10h2v1h-2zM62 10h2v1h-2zM55 11h4v1h-4zM62 11h3v1h-3zM66 0h10v1h-10zM67 1h2v1h-2zM74 1h2v1h-2zM67 2h2v1h-2zM75 2h1v1h-1zM67 3h2v1h-2zM67 4h2v1h-2zM72 4h1v1h-1zM67 5h6v1h-6zM67 6h2v1h-2zM72 6h1v1h-1zM67 7h2v1h-2zM67 8h2v1h-2zM67 9h2v1h-2zM75 9h1v1h-1zM67 10h2v1h-2zM74 10h2v1h-2zM66 11h10v1h-10zM77 0h6v1h-6zM78 1h2v1h-2zM82 1h3v1h-3zM78 2h2v1h-2zM84 2h2v1h-2zM78 3h2v1h-2zM85 3h2v1h-2zM78 4h2v1h-2zM85 4h2v1h-2zM78 5h2v1h-2zM85 5h2v1h-2zM78 6h2v1h-2zM85 6h2v1h-2zM78 7h2v1h-2zM85 7h2v1h-2zM78 8h2v1h-2zM85 8h2v1h-2zM78 9h2v1h-2zM84 9h2v1h-2zM78 10h2v1h-2zM82 10h3v1h-3zM77 11h6v1h-6z"/><path id="gate-letters" d="M2 0h6v1h-6zM1 1h2v1h-2zM7 1h2v1h-2zM0 2h2v1h-2zM8 2h1v1h-1zM0 3h2v1h-2zM0 4h2v1h-2zM0 5h2v1h-2zM5 5h5v1h-5zM0 6h2v1h-2zM8 6h2v1h-2zM0 7h2v1h-2zM8 7h2v1h-2zM0 8h2v1h-2zM8 8h2v1h-2zM0 9h2v1h-2zM8 9h2v1h-2zM1 10h2v1h-2zM7 10h2v1h-2zM2 11h6v1h-6zM15 0h2v1h-2zM14 1h4v1h-4zM14 2h4v1h-4zM13 3h2v1h-2zM17 3h2v1h-2zM13 4h2v1h-2zM17 4h2v1h-2zM12 5h2v1h-2zM18 5h2v1h-2zM12 6h2v1h-2zM18 6h2v1h-2zM12 7h8v1h-8zM11 8h2v1h-2zM19 8h2v1h-2zM11 9h2v1h-2zM19 9h2v1h-2zM11 10h2v1h-2zM19 10h2v1h-2zM11 11h3v1h-3zM18 11h3v1h-3zM22 0h10v1h-10zM22 1h1v1h-1zM26 1h2v1h-2zM31 1h1v1h-1zM26 2h2v1h-2zM26 3h2v1h-2zM26 4h2v1h-2zM26 5h2v1h-2zM26 6h2v1h-2zM26 7h2v1h-2zM26 8h2v1h-2zM26 9h2v1h-2zM26 10h2v1h-2zM25 11h4v1h-4zM33 0h10v1h-10zM34 1h2v1h-2zM41 1h2v1h-2zM34 2h2v1h-2zM42 2h1v1h-1zM34 3h2v1h-2zM34 4h2v1h-2zM39 4h1v1h-1zM34 5h6v1h-6zM34 6h2v1h-2zM39 6h1v1h-1zM34 7h2v1h-2zM34 8h2v1h-2zM34 9h2v1h-2zM42 9h1v1h-1zM34 10h2v1h-2zM41 10h2v1h-2zM33 11h10v1h-10z"/>
+          </defs>
+          <g transform="translate(2 2)"><use href="#sundered-letters" transform="translate(1 1)" fill="#4a302a"/><use href="#sundered-letters" fill="url(#bone-title)"/></g>
+          <g transform="translate(9.45 17) scale(1.7)"><use href="#gate-letters" transform="translate(.65 1)" fill="#4c2a27"/><use href="#gate-letters" fill="url(#brass-title)"/></g>
+        </svg></h1>
       <div class="title-stem" aria-hidden="true"><span></span>✧<span></span></div>
       <p class="tagline">The Gate is broken. <em>Neither side offers mercy.</em></p>
       <nav class="menu" aria-label="Main menu">
-        <a class="menu-button primary" href="/classes.html"><span class="button-icon" aria-hidden="true">✦</span><span>Begin Journey</span><span class="button-arrow" aria-hidden="true">↗</span></a>
-        <button class="menu-button" type="button" data-open="scores"><span class="button-icon" aria-hidden="true">♜</span><span>Hall of the Fallen</span><span class="button-arrow" aria-hidden="true">↗</span></button>
-        <button class="menu-button" type="button" data-open="character"><span class="button-icon" aria-hidden="true">◇</span><span>The Exile</span><span class="button-arrow" aria-hidden="true">↗</span></button>
+        <a class="menu-button primary" href="/classes.html"><span>Begin Journey</span></a>
+        <button class="menu-button" type="button" data-open="scores"><span>Hall of the Fallen</span></button>
+        <button class="menu-button" type="button" data-open="character"><span>The Exile</span></button>
       </nav>
       
     </section>

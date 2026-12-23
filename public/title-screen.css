@@ -1,0 +1,143 @@
+/* The threshold: original pixel-art chamber, title, and in-world menu.
+   Loaded only on index.html, after the shared historical UI styles. */
+body .landing{background:#100912}
+body .world-art{
+  inset:0;background:#100912 url('/threshold-chamber.webp') center center/cover no-repeat!important;
+  animation:none!important;filter:none!important;opacity:1!important;transform:none!important;
+  image-rendering:pixelated;will-change:auto
+}
+body .world-shade{
+  background:radial-gradient(ellipse at 50% 45%,transparent 27%,#09060d26 78%,#09060d65 100%)!important
+}
+body .landing::after{border:0;box-shadow:inset 0 0 36px #0b080f50;pointer-events:none}
+body #homeScreen.front-screen{
+  width:min(680px,92vw);min-height:100vh;min-height:100svh;display:flex;
+  justify-content:center;align-items:center;padding:clamp(56px,8svh,100px) 0 clamp(110px,17svh,190px);
+  gap:0
+}
+body #homeScreen h1#mainTitle{
+  width:min(35vw,600px);margin:0 auto;line-height:1;filter:none;text-shadow:none
+}
+.pixel-title{display:block;width:100%;height:auto;overflow:visible;filter:drop-shadow(3px 4px #08050c)}
+body .title-stem{width:min(220px,44vw);gap:12px;margin:14px auto 7px;font-size:14px;color:#b99465}
+body .title-stem span{background:linear-gradient(90deg,transparent,#8d6745);height:2px}
+body .tagline{
+  margin:4px 0 23px;color:#d1b895;font:italic clamp(13px,1.04vw,18px)/1.45 Georgia,serif;
+  letter-spacing:.45px;text-shadow:1px 2px #09060b
+}
+body .tagline em{color:inherit;font-style:inherit}
+
+/* Quiet text choices, an unmistakable active choice, no glass or modern cards. */
+body #homeScreen .menu{
+  width:min(360px,82vw);gap:3px;margin:0 auto;padding:0;background:none;border:0;box-shadow:none;clip-path:none
+}
+body #homeScreen .menu::before,body #homeScreen .menu::after{content:none;display:none}
+body #homeScreen .menu .menu-button,body #homeScreen .menu .menu-button.primary{
+  min-height:clamp(49px,6svh,62px);padding:0 30px;border:0!important;border-radius:0!important;
+  clip-path:none!important;background:none!important;box-shadow:none!important;
+  color:#cfb99c!important;font:bold clamp(16px,1.25vw,21px)/1.15 "Courier New",monospace!important;
+  text-transform:uppercase;letter-spacing:1px!important;text-decoration:none;
+  text-shadow:2px 2px #09060b;transition:color .15s,background .15s!important;transform:none!important;filter:none!important
+}
+body #homeScreen .menu .menu-button::before{
+  content:""!important;position:absolute;inset:auto 15% 1px!important;height:1px;border:0!important;
+  background:linear-gradient(90deg,transparent,#98744f66,transparent)!important;opacity:.75;pointer-events:none
+}
+body #homeScreen .menu .menu-button:last-child::before{display:none}
+body #homeScreen .menu .menu-button.primary,
+body #homeScreen .menu .menu-button:hover,
+body #homeScreen .menu .menu-button:focus-visible{
+  color:#ffde9d!important;text-shadow:2px 2px #271713,0 0 15px #c38b5644;
+  background:linear-gradient(90deg,transparent,#5d3b283d 15%,#a6743e26 50%,#5d3b283d 85%,transparent)!important
+}
+body #homeScreen .menu .menu-button.primary::after,
+body #homeScreen .menu .menu-button:hover::after,
+body #homeScreen .menu .menu-button:focus-visible::after{
+  content:"";position:absolute;left:11px;top:calc(50% - 6px);width:12px;height:12px;background:#efc68a;
+  clip-path:polygon(0 0,33% 0,33% 17%,66% 17%,66% 33%,100% 33%,100% 67%,66% 67%,66% 83%,33% 83%,33% 100%,0 100%);
+  filter:drop-shadow(2px 2px #895839)
+}
+body #homeScreen .menu:has(.menu-button:hover,.menu-button:focus-visible) .menu-button.primary:not(:hover):not(:focus-visible){
+  background:none!important;color:#cfb99c!important;text-shadow:2px 2px #09060b
+}
+body #homeScreen .menu:has(.menu-button:hover,.menu-button:focus-visible) .menu-button.primary:not(:hover):not(:focus-visible)::after{display:none}
+body #homeScreen .menu .menu-button:focus-visible{outline:2px solid #e8bc7d;outline-offset:-3px}
+body #homeScreen .menu .menu-button:active{color:#fff4da!important}
+
+/* Retain existing score/name panels and attributed music control. */
+body .detail-screen{min-height:100svh;padding:90px 20px 50px}
+body .detail-panel,body .portrait-panel{
+  background:#39232d!important;border:4px solid #80523f!important;border-radius:0!important;
+  backdrop-filter:none!important;box-shadow:inset 3px 3px #62404a!important
+}
+body .name-row button{background:#87303e;color:#e5d5b9;border:2px solid #bd9160;font-family:monospace;border-radius:0}
+body .soundtrack-panel{
+  top:max(16px,env(safe-area-inset-top));right:max(18px,env(safe-area-inset-right));gap:5px;max-width:260px
+}
+body .music-toggle{
+  min-height:42px;background:#19121be8!important;border:2px solid #94704f!important;border-radius:0!important;
+  color:#e6c89b;font:bold 12px "Courier New",monospace!important;letter-spacing:.4px;
+  box-shadow:inset 2px 2px #63472e,2px 3px #08050d
+}
+body .music-toggle:hover{background:#3b2927!important;border-color:#e7bd85!important}
+body .music-credit{font:11px/1.35 Georgia,serif;color:#d1bfaa;background:#0c090fbd;padding:2px 5px}
+body .music-credit a{color:inherit}
+
+/* Soft local atmospheric flicker and original square particles. */
+body .world-shade::after,body .world-shade::before{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:.18;animation:shrineLight 5.2s ease-in-out infinite alternate
+}
+body .world-shade::before{background:radial-gradient(ellipse at 12% 65%,#edba703d,transparent 24%)}
+body .world-shade::after{background:radial-gradient(ellipse at 87% 64%,#ef672c38,transparent 22%);animation-delay:-2.1s}
+@keyframes shrineLight{0%,100%{opacity:.14}35%{opacity:.46}65%{opacity:.26}82%{opacity:.4}}
+body .embers,body .celestial-dust{inset:0 auto 0 0;width:30%;z-index:-1;pointer-events:none;overflow:hidden;--particle-travel:68vh}
+body .embers{inset:0 0 0 auto}
+body #landing .embers i,body #landing .celestial-dust i{
+  bottom:auto;top:var(--y);width:var(--size);height:var(--size);border-radius:0!important;opacity:0;left:var(--x);
+  background:var(--spark);box-shadow:0 0 0 1px var(--aura)!important;
+  animation:gateDust var(--duration) linear var(--delay) infinite
+}
+body #landing .celestial-dust i{--spark:#f7dd9c;--aura:#e8b66d33;--lift:var(--particle-travel)}
+body #landing .embers i{--spark:#f5874d;--aura:#c74b3a66;--lift:calc(-1 * var(--particle-travel))}
+body #landing .celestial-dust i:nth-child(3n){--spark:#ffefd0;--aura:#f4d89166}
+body #landing .embers i:nth-child(3n){--spark:#d94c49;--aura:#8d293666}
+body #landing .embers i:nth-child(5n){--spark:#ffcf80;--aura:#ef713c77}
+@keyframes gateDust{
+  0%{transform:translate(0,0);opacity:0}
+  15%{opacity:.65}
+  43%{transform:translate(var(--drift),calc(var(--lift) * .43));opacity:.3}
+  67%{opacity:.55}
+  100%{transform:translate(calc(var(--drift) * -.35),var(--lift));opacity:0}
+}
+
+/* Mobile portrait: retain both sides of the sanctuary and fade the floor into
+   the menu area. Landscape retains the full-bleed desktop composition. */
+@media(max-aspect-ratio:4/5){
+  body .world-art{background-size:100% auto!important;background-position:center 0!important}
+  body .world-shade{background:linear-gradient(180deg,transparent 0%,#10091212 19%,#100912a0 29%,#100912 44%),radial-gradient(ellipse at 50% 28%,transparent 20%,#10091222 80%)!important}
+  body #homeScreen.front-screen{justify-content:center;padding:max(110px,26svh) 0 48px}
+  body #homeScreen h1#mainTitle{width:min(84vw,430px)}
+  body .tagline{max-width:90vw;font-size:14px;margin-bottom:17px}
+  body .embers,body .celestial-dust{height:42%;--particle-travel:28vh}
+  body #landing .embers i:nth-child(n+11),body #landing .celestial-dust i:nth-child(n+11){display:none}
+  body .world-shade::before,body .world-shade::after{display:none}
+}
+@media(max-width:760px){
+  body .music-toggle{min-height:42px;font-size:10px!important;padding:7px 10px}
+  body .music-credit{max-width:190px;font-size:9px}
+  body .soundtrack-panel{top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right))}
+  body .detail-screen{padding:104px 12px 30px}
+}
+@media(max-height:550px) and (min-aspect-ratio:4/5){
+  body #homeScreen.front-screen{padding:18px 0 27px}
+  body #homeScreen h1#mainTitle{width:min(33vw,46vh,420px)}
+  body .title-stem{margin:5px auto}
+  body .tagline{font-size:12px;margin:2px 0 6px}
+  body #homeScreen .menu .menu-button,body #homeScreen .menu .menu-button.primary{min-height:44px;font-size:15px!important}
+  body #homeScreen .menu{gap:0;width:min(310px,55vw)}
+}
+@media(prefers-reduced-motion:reduce){
+  body .embers,body .celestial-dust{display:none}
+  body .world-shade::before,body .world-shade::after{animation:none}
+  body #homeScreen .menu .menu-button{transition:none!important}
+}
