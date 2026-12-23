@@ -99,9 +99,9 @@ function surface(w,h){
 function drawStaticTile(c,x,y,hv,v){
  const tile=TILE;
     c.fillStyle=['#292725','#302b28','#242427','#302c29','#292528'][Math.floor(hv*5)];
-    c.fillRect(x+.8,y+.8,tile-1.6,tile-1.6);
+    c.fillRect(x,y,tile,tile);
     c.strokeStyle=hv>.5?'rgba(139,121,100,.21)':'rgba(10,9,11,.53)';
-    c.lineWidth=1;c.strokeRect(x+.5,y+.5,tile-1,tile-1);
+    c.fillStyle=c.strokeStyle;c.fillRect(x,y,tile,1);c.fillRect(x,y+tile-1,tile,1);c.fillRect(x,y+1,1,tile-2);c.fillRect(x+tile-1,y+1,1,tile-2);
     c.fillStyle='rgba(181,150,119,.07)';
     c.fillRect(x+4,y+3,tile-9,1);
     if(v>.37)crack(c,x+tile*.5,y+tile*.5,v);
@@ -170,14 +170,26 @@ export function drawArenaBackdrop(c,view,player,time,seed=0,quality=2){
   const left=player.x-cx,top=player.y-cy;
   const minTX=Math.floor(left/tile)-1,maxTX=Math.ceil((left+w)/tile)+1;
   const minTY=Math.floor(top/tile)-1,maxTY=Math.ceil((top+h)/tile)+1;
-  c.save();c.translate(cx-player.x,cy-player.y);
+  // Snap ground raster boundaries in backing-store pixels, not CSS pixels.
+  const transform=typeof c.getTransform==='function'?c.getTransform():null;
+  const sx=transform?.a||1,sy=transform?.d||1;
+  const ox=transform?.e||0,oy=transform?.f||0;
+  const snapX=x=>(Math.round(x*sx+ox)-ox)/sx;
+  const snapY=y=>(Math.round(y*sy+oy)-oy)/sy;
+  c.save();c.imageSmoothingEnabled=false;
   const chunkSize=tile*CHUNK;
   for(let cy=Math.floor(top/chunkSize);cy<=Math.floor((top+h)/chunkSize);cy++)for(let cx=Math.floor(left/chunkSize);cx<=Math.floor((left+w)/chunkSize);cx++){
     const chunk=typeof c.drawImage==='function'?groundChunk(cx,cy):null;
-    if(chunk)c.drawImage(chunk,cx*chunkSize,cy*chunkSize);
-    else for(let y=0;y<CHUNK;y++)for(let x=0;x<CHUNK;x++){const tx=cx*CHUNK+x,ty=cy*CHUNK+y;drawStaticTile(c,tx*tile,ty*tile,hash(tx,ty),hash(tx+63,ty-91));}
+    const x0=snapX(cx*chunkSize-left),x1=snapX((cx+1)*chunkSize-left);
+    const y0=snapY(cy*chunkSize-top),y1=snapY((cy+1)*chunkSize-top);
+    if(chunk)c.drawImage(chunk,x0,y0,x1-x0,y1-y0);
+    else {c.save();c.translate(x0,y0);c.scale((x1-x0)/chunkSize,(y1-y0)/chunkSize);
+      for(let y=0;y<CHUNK;y++)for(let x=0;x<CHUNK;x++){const tx=cx*CHUNK+x,ty=cy*CHUNK+y;drawStaticTile(c,x*tile,y*tile,hash(tx,ty),hash(tx+63,ty-91));}
+      c.restore();}
+
   }
   warmGround(left,top,w,h,chunkSize);
+  c.translate(snapX(-left),snapY(-top));
   for(let ty=minTY;ty<=maxTY;ty++)for(let tx=minTX;tx<=maxTX;tx++)if(hash(tx,ty)>.93)rune(c,tx*tile+tile*.52,ty*tile+tile*.5,hash(tx+63,ty-91),quality===0?0:time);
   c.restore();
   c.save();c.translate(cx-player.x,cy-player.y);
