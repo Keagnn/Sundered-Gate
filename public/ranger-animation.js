@@ -1,0 +1,58 @@
+// Eight-direction pixel rig. All frames use the same articulated bow and hands.
+const TAU=Math.PI*2;
+const counts={idle:8,run:12,attack:12,skill:16,hurt:6,death:12};
+export function rangerView(angle){return ((Math.round(angle/(Math.PI/4))%8)+8)%8;}
+export function rangerPose(p,g){
+ if(p.hp<=0)return {name:'death',progress:Math.min(1,p.deathTimer??1),angle:p.turn};
+ if(g.attackState)return {name:'attack',progress:Math.min(1,g.attackState.t/g.attackState.duration),angle:g.attackState.angle};
+ if(g.skillState)return {name:'skill',progress:Math.min(1,g.skillState.t/(g.skillState.duration||.65)),angle:g.skillState.angle??p.turn};
+ if(p.hurtTimer>0)return {name:'hurt',progress:1-p.hurtTimer/.28,angle:p.turn};
+ return {name:p.moving?'run':'idle',progress:p.animationClock/(p.moving?12:8),angle:p.turn};
+}
+const cache=new Map();
+function frameFor(dir,name,frame){
+ const key=[dir,name,frame].join(':');if(cache.has(key))return cache.get(key);
+ const out=[],t=frame/(counts[name]-1),angle=dir*Math.PI/4,dx=Math.cos(angle),dy=Math.sin(angle),back=dy<-.3,side=Math.abs(dy)<.3;
+ const ink='#15141a',dark='#27352e',green='#435c40',light='#788b51',leather='#78543b',gold='#c9a36a',skin='#c59c78';
+ const run=name==='run',attack=name==='attack'||name==='skill',step=run?Math.round(Math.sin(t*TAU)*4):0,bob=run?Math.abs(step)%2:Math.round(Math.sin(t*TAU));
+ const rect=(x,y,w,h,c)=>out.push([Math.round(x),Math.round(y-bob),w,h,c]);
+ const line=(x,y,xx,yy,c,w=1)=>{const n=Math.max(1,Math.ceil(Math.hypot(xx-x,yy-y)));for(let i=0;i<=n;i++)rect(x+(xx-x)*i/n-w/2,y+(yy-y)*i/n-w/2,w,w,c);};
+ const block=(x,y,w,h,c)=>{rect(x,y,w,h,ink);rect(x+1,y+1,w-2,h-2,c);};
+ const cape=()=>{block(15,15,18,19,dark);for(let i=0;i<4;i++)rect(15+i*4+Math.round(step/3),31,4,5+(i%2?2:0),i%2?green:dark);};
+ if(!back)cape();
+ for(const k of [-1,1]){const x=24+k*(side?3:5),y=29+k*step;block(x-3,y,7,10,leather);rect(x-3,y+7,8,3,ink);rect(x-2,y+7,5,1,gold);}
+ block(side?18:15,15,side?13:18,16,green);rect(18,17,side?9:12,3,light);rect(17,26,14,3,leather);rect(23,26,3,3,gold);
+ if(back)cape();
+ // Quiver and visible fletching, worn across the back.
+ if(back||side){line(17,29,29,10,ink,6);line(17,28,28,12,leather,4);for(let i=0;i<3;i++){line(26+i*2,13,29+i*2,6,gold);rect(28+i*2,5,2,3,light);}}
+ const draw=attack?(t<.55?t/.55:t<.67?1:Math.max(0,1-(t-.67)/.33)):0;
+ const hx=24+dx*(attack?15:9),hy=22+dy*(attack?9:5);
+ const bx=hx-dx*(3+draw*9),by=hy-dy*(3+draw*6);
+ const sx=24-dy*5,sy=19+dx*3;
+ line(sx,sy,bx,by,ink,6);line(sx,sy,bx,by,leather,4);
+ line(24+dy*5,19-dx*3,hx,hy,ink,6);line(24+dy*5,19-dx*3,hx,hy,green,4);
+ // Bow limbs bend backward as the string is drawn.
+ const tx=hx-dx*(4+draw*3),ty=hy-dy*(4+draw*2)-13,ux=hx-dx*(4+draw*3),uy=hy-dy*(4+draw*2)+13;
+ line(tx,ty,hx+dx*2,hy-6,ink,3);line(hx+dx*2,hy-6,hx,hy,ink,3);line(hx,hy,hx+dx*2,hy+6,ink,3);line(hx+dx*2,hy+6,ux,uy,ink,3);
+ line(tx,ty,hx+dx*2,hy-6,gold,2);line(hx+dx*2,hy-6,hx,hy,gold,2);line(hx,hy,hx+dx*2,hy+6,gold,2);line(hx+dx*2,hy+6,ux,uy,gold,2);
+ line(tx,ty,bx,by,'#e2d7b4');line(bx,by,ux,uy,'#e2d7b4');
+ if(attack&&t<.67){line(bx,by,hx+dx*11,hy+dy*7,'#e8c98e');rect(hx+dx*11-1,hy+dy*7-1,3,3,'#e9e2cb');}
+ rect(hx-2,hy-2,4,4,skin);rect(bx-2,by-2,4,4,skin);
+ // Hood and directional face.
+ block(19,5,10,3,dark);block(16,7,16,13,green);rect(19,8,10,2,light);
+ if(!back){const x=side?24+dx*4:24+dx*2;rect(x-5,12,10,5,ink);rect(x-3,13,6,3,skin);rect(x-3,13,2,1,'#f0d7a0');if(!side)rect(x+1,13,2,1,'#f0d7a0');}else{rect(23,9,2,8,dark);}
+ rect(19,18,10,2,leather);
+ cache.set(key,out);return out;
+}
+export function drawRanger(ctx,p,g={},image,time=0){
+ const pose=rangerPose(p,g),n=counts[pose.name],loop=pose.name==='idle'||pose.name==='run';
+ const frame=Math.max(0,Math.min(n-1,Math.floor((loop?((pose.progress%1+1)%1):pose.progress)*n)));
+ const dir=rangerView(pose.angle??Math.PI/2);
+ ctx.save();ctx.translate(p.x,p.y);ctx.fillStyle='#08060988';ctx.beginPath();ctx.ellipse(0,9,15,6,0,0,TAU);ctx.fill();
+ ctx.globalAlpha=p.invulnerable>0&&Math.sin(time*32)>0?.55:1;
+ if(pose.name==='death'){ctx.rotate(Math.min(1,pose.progress)*1.4);ctx.globalAlpha*=1-.25*pose.progress;}
+ if(pose.name==='hurt')ctx.translate(Math.sin(pose.progress*Math.PI)*3,0);
+ ctx.scale(1.65,1.65);ctx.translate(-24,-36);ctx.imageSmoothingEnabled=false;
+ for(const [x,y,w,h,c] of frameFor(dir,pose.name,frame)){ctx.fillStyle=pose.name==='hurt'&&frame<2&&c==='#435c40'?'#d5a48c':c;ctx.fillRect(x,y,w,h);}
+ ctx.restore();
+}
