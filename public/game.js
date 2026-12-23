@@ -452,19 +452,25 @@ function spawnLane(g,distance,ignore=null){
  }
  return angle;
 }
-function recycleTrailingEnemy(g){
- const p=g.player,range=Math.hypot(viewWidth,viewHeight)*.55+180;
- let candidate=null,farthest=range*1.65;
+// Retire distant ordinary enemies before expensive AI and collision updates.
+// Reuse their existing objects and health; no loot or kill credit is awarded.
+function recycleDistantEnemies(g,dt){
+ g.recycleTimer=(g.recycleTimer||0)-dt;
+ if(g.recycleTimer>0)return;
+ g.recycleTimer=.25;
+ const p=g.player,range=Math.max(Math.hypot(viewWidth,viewHeight)*.55+180,g.meleeRange+100);
+ const retire=range+Math.max(240,Math.hypot(p.moveVX||0,p.moveVY||0)*.7);
+ let moved=0;
  for(const e of g.enemies){
-   if(e.hp<=0||e.boss||e.elite||e.chargePhase||e.windup>0||e.explodeTimer>0)continue;
-   const d=Math.hypot(e.x-p.x,e.y-p.y);
-   if(d>farthest){candidate=e;farthest=d;}
+   if(moved>=6)break;
+   if(e.hp<=0||e.boss||e.elite||e.chargePhase==='windup'||e.chargePhase==='dash'||e.windup>0||e.explodeTimer>0)continue;
+   if(Math.abs(e.x-p.x)<=viewWidth/2+160&&Math.abs(e.y-p.y)<=viewHeight/2+160)continue;
+   if(d2(e.x,e.y,p.x,p.y)<retire*retire)continue;
+   const angle=spawnLane(g,range,e);
+   e.x=p.x+Math.cos(angle)*range;e.y=p.y+Math.sin(angle)*range;
+   e.moveVX=0;e.moveVY=0;e.contact=0;e.flash=0;
+   moved++;g.recycledEnemies=(g.recycledEnemies||0)+1;
  }
- if(!candidate)return false;
- const angle=spawnLane(g,range,candidate);
- candidate.x=p.x+Math.cos(angle)*range;candidate.y=p.y+Math.sin(angle)*range;
- candidate.moveVX=0;candidate.moveVY=0;candidate.contact=0;
- return true;
 }
 function spawnEnemy(boss=false,forcedKind=null,origin=null){
  const g=game,p=g.player;let angle=random(0,Math.PI*2);
@@ -956,7 +962,8 @@ function tickGame(dt) {
   const earlyBoost=Math.max(0,5-g.wave);
   const spawnCap=Math.min(175,12+(g.wave-1)*11+earlyBoost);
   const spawnInterval=Math.max(.22,(2.8-.1125*earlyBoost)*Math.pow(.82,g.wave-1));
-  if(g.spawnTimer<=0){if(g.enemies.length<spawnCap)spawnEnemy();else if(g.wave>=3)recycleTrailingEnemy(g);g.spawnTimer=spawnInterval*random(.85,1.15);}
+  if(g.spawnTimer<=0){if(g.enemies.length<spawnCap)spawnEnemy();g.spawnTimer=spawnInterval*random(.85,1.15);}
+  recycleDistantEnemies(g,dt);
   if(g.bossSpawned<3&&g.time>=[240,540,840][g.bossSpawned]&&!g.enemies.some(e=>e.boss&&e.hp>0)){g.bossSpawned++;spawnEnemy(true);}
   advanceEncounters(g,dt);
   // Snapshot nearby agents in a spatial grid: soft separation, not solid collision.
@@ -1475,7 +1482,7 @@ function loop(now){
     if(elapsed>0&&elapsed<.25){perfFrames++;perfTotal+=elapsed*1000;perfWorst=Math.max(perfWorst,elapsed*1000);}
     if(now>=perfNext&&perfFrames){
       if(!perfPanel){perfPanel=document.createElement('pre');perfPanel.style.cssText='position:fixed;bottom:8px;left:8px;z-index:9999;pointer-events:none;background:#101010df;color:#b8f4a0;padding:8px;font:11px monospace;margin:0';document.body.appendChild(perfPanel);}
-      perfPanel.textContent='FPS '+(1000*perfFrames/perfTotal).toFixed(1)+' | worst '+perfWorst.toFixed(1)+' ms\\nRender '+(perfRender/perfFrames).toFixed(1)+' ms | update '+(perfUpdate/perfFrames).toFixed(1)+' ms\\nMinimap '+(perfMini/perfFrames).toFixed(1)+' ms | quality '+renderQuality+(ranged&&game?'\\nArrows '+game.bullets.length+'/'+projectileCapacity(game)+' | peak '+game.projectilePeak+' | blocked '+game.projectileBlocked+'\\nFired '+game.projectileFired+' | pooled '+game.projectilePool.length:'');
+      perfPanel.textContent='FPS '+(1000*perfFrames/perfTotal).toFixed(1)+' | worst '+perfWorst.toFixed(1)+' ms\\nRender '+(perfRender/perfFrames).toFixed(1)+' ms | update '+(perfUpdate/perfFrames).toFixed(1)+' ms\\nMinimap '+(perfMini/perfFrames).toFixed(1)+' ms | quality '+renderQuality+' | recycled '+(game?.recycledEnemies||0)+(ranged&&game?'\\nArrows '+game.bullets.length+'/'+projectileCapacity(game)+' | peak '+game.projectilePeak+' | blocked '+game.projectileBlocked+'\\nFired '+game.projectileFired+' | pooled '+game.projectilePool.length:'');
       perfNext=now+1000;perfFrames=perfTotal=perfWorst=perfRender=perfUpdate=perfMini=0;
     }
   }
