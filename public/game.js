@@ -106,7 +106,7 @@ const upgrades=[
   {id:'aegis_rate',symbol:'⟳',name:'RAPID WARD',detail:(m,g)=>`Aegis interval: ${Math.max(2.5,g.aegis.interval/(1+.2*m)).toFixed(2)}s.`,eligible:g=>!!g.aegis&&g.aegis.interval>2.5,apply:(g,m)=>g.aegis.interval=Math.max(2.5,g.aegis.interval/(1+.2*m))},
   {id:'aegis_capacity',symbol:'◈',name:'FORTIFIED WARD',detail:m=>`Aegis absorbs +${Math.round(15*m)} damage.`,eligible:g=>!!g.aegis,apply:(g,m)=>g.aegis.capacity+=Math.round(15*m)},
   {id:'aegis_duration',symbol:'✧',name:'ENDURING WARD',detail:(m,g)=>`Aegis duration: ${Math.min(3.5,g.aegis.duration+.35*m).toFixed(2)}s.`,eligible:g=>!!g.aegis&&g.aegis.duration<3.5,apply:(g,m)=>g.aegis.duration=Math.min(3.5,g.aegis.duration+.35*m)},
-  {id:'whirlwind',symbol:'⟳',name:'WHIRLWIND',ability:true,detail:()=> 'Unlock automatic 360° sword spins while moving.',eligible:g=>!g.whirlwind,apply:g=>{g.whirlwind={rate:1/3.5,radius:115,power:1.5,cooldown:3.5};}},
+  {id:'whirlwind',symbol:'⟳',name:'WHIRLWIND',ability:true,detail:()=> 'Unlock automatic 360° sword spins while moving.',eligible:g=>!g.whirlwind,apply:g=>{g.whirlwind={rate:1/4.5,radius:115,power:1.5,cooldown:4.5};}},
   {id:'whirlwind_rate',symbol:'⟳',name:'RELENTLESS SPIN',detail:m=>`Whirlwind triggers ${Math.round(25*m)}% more frequently.`,eligible:g=>!!g.whirlwind,apply:(g,m)=>g.whirlwind.rate*=1+.25*m},
   {id:'whirlwind_radius',symbol:'◎',name:'EXPANDING STORM',detail:(m,g)=>`Whirlwind radius +${Math.min(260-g.whirlwind.radius,Math.round(18*m))}.`,eligible:g=>!!g.whirlwind&&g.whirlwind.radius<260,apply:(g,m)=>g.whirlwind.radius=Math.min(260,g.whirlwind.radius+Math.round(18*m))},
   {id:'whirlwind_power',symbol:'✸',name:'RAVAGING STORM',detail:m=>`Whirlwind damage +${Math.round(30*m)}%.`,eligible:g=>!!g.whirlwind,apply:(g,m)=>g.whirlwind.power*=1+.30*m},
@@ -406,8 +406,8 @@ function drawAegis(ctx,g){
   const a=g.aegis;if(!a||a.remaining<=0)return;
   const p=g.player,fade=Math.min(1,a.remaining/.65),strength=a.hp>0?.45+.55*a.hp/a.capacity:.25;
   ctx.save();ctx.translate(p.x,p.y-17);
-  ctx.globalAlpha=fade*strength;
-  ctx.fillStyle='#3699e533';ctx.strokeStyle=a.flash>0?'#d9faff':'#70caff';ctx.lineWidth=3;
+  ctx.globalAlpha=fade*strength*.75;
+  ctx.fillStyle='#3699e522';ctx.strokeStyle=a.flash>0?'#d9faff':'#70caff';ctx.lineWidth=3;
   ctx.beginPath();
   for(let i=0;i<=24;i++){const t=i*Math.PI/12,x=Math.round(Math.cos(t)*34/2)*2,y=Math.round(Math.sin(t)*40/2)*2;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
   ctx.closePath();ctx.fill();ctx.stroke();
