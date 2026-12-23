@@ -2,6 +2,8 @@ import {mastery,earnMastery} from './mastery.js';
 import {readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,finishProgressRun,flushProgress,getAccount,attachSaveStatus} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js';
+import { drawRanger } from './ranger-animation.js';
+const ranger=new URLSearchParams(location.search).get('class')==='ranger';
 import { drawArenaBackdrop, drawArenaForeground, terrainNear } from './arena-art.js';
 import { drawEnemy } from './enemy-art.js';
 // Gameplay rules, name, weapon graphics, and enemies can be swapped as the theme evolves.
@@ -105,6 +107,10 @@ const rarities=[
 ];
 const RUN_LIMITS=Object.freeze({riftLength:1200,riftWidth:180,riftPower:10000,whirlwindPower:10000,shield:1000000,damage:1000000,health:1000000,speed:650,pickup:650,attack:.18,spinRate:2});
 const upgrades=[
+  {id:'arrow_damage',rangerOnly:true,symbol:'➶',name:'KEEN ARROWS',detail:m=>`Arrow damage +${Math.round(8*m)}%.`,eligible:g=>g.damage<RUN_LIMITS.damage,apply:(g,m)=>g.damage=Math.min(RUN_LIMITS.damage,g.damage*(1+.08*m))},
+  {id:'arrow_range',rangerOnly:true,symbol:'⇢',name:'FARSHOT',detail:m=>`Arrow range +${Math.round(12*m)}.`,eligible:g=>g.meleeRange<750,apply:(g,m)=>g.meleeRange=Math.min(750,g.meleeRange+Math.round(12*m))},
+  {id:'arrow_pierce',rangerOnly:true,symbol:'✧',name:'PIERCING SHOT',detail:()=> 'Arrows pierce one additional enemy.',eligible:g=>g.arrowPierce<8,apply:g=>g.arrowPierce++},
+  {id:'arrow_volley',rangerOnly:true,symbol:'➶',name:'SPLIT SHOT',detail:()=> 'Fire one additional arrow in a narrow fan.',eligible:g=>g.arrowCount<5,apply:g=>g.arrowCount++},
   {id:'rift',symbol:'ϟ',name:'HELLFIRE RIFT',ability:true,abilityTier:'Legendary',detail:()=> 'Every 9s, rupture the ground ahead with a blazing lava shockwave.',eligible:g=>!g.rift,apply:g=>{g.rift={interval:9,timer:0,length:260,width:36,power:3};}},
   {id:'rift_length',symbol:'⇢',name:'SUNDERED EARTH',detail:(m,g)=>`Rift length +${Math.min(RUN_LIMITS.riftLength-g.rift.length,Math.round(15*m))}.`,eligible:g=>!!g.rift&&g.rift.length<RUN_LIMITS.riftLength,apply:(g,m)=>g.rift.length=Math.min(RUN_LIMITS.riftLength,g.rift.length+Math.round(15*m))},
   {id:'rift_width',symbol:'◎',name:'MOLTEN ABYSS',detail:(m,g)=>`Rift half-width +${Math.min(RUN_LIMITS.riftWidth-g.rift.width,Math.round(3*m))}.`,eligible:g=>!!g.rift&&g.rift.width<RUN_LIMITS.riftWidth,apply:(g,m)=>g.rift.width=Math.min(RUN_LIMITS.riftWidth,g.rift.width+Math.round(3*m))},
@@ -132,7 +138,7 @@ function rollRarity(){
   return rarities[0];
 }
 function rollUpgrades(g){
-  const pool=upgrades.filter(u=>(!u.ability||g.unlockedAbilities.includes(u.id))&&(!u.eligible||u.eligible(g))),choices=[];
+  const pool=upgrades.filter(u=>(ranger? !/^(rift|whirlwind|aegis|multi$|pierce$|damage$)/.test(u.id):!u.rangerOnly)&&(!u.ability||g.unlockedAbilities.includes(u.id))&&(!u.eligible||u.eligible(g))),choices=[];
   while(pool.length&&choices.length<3){
     let rarity=rollRarity();
     let eligible=pool.filter(u=>!u.ability||rarity.name===(u.abilityTier||'Uncommon'));
@@ -159,6 +165,7 @@ function resetGame() {
     lastUiRefresh:0, screenShake:0
   };
   game.meleeRange=Math.min(170,game.meleeRange+ranks.reach);game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle+ranks.arc*Math.PI/180);game.passives=ranks;game.masteryPending=0;game.player.speed*=1+.02*ranks.speed;game.damage*=1+.03*ranks.damage;game.attackCooldown/=1+.02*ranks.haste;game.player.maxHp+=5*ranks.health;game.player.hp=game.player.maxHp;game.pickupRange*=1+.05*ranks.pickup;
+  if(ranger){game.unlockedAbilities=[];game.player.speed=235*(1+.02*ranks.speed);game.player.maxHp=110+5*ranks.health;game.player.hp=game.player.maxHp;game.damage=38*(1+.03*(ranks.arrowPower||0));game.attackCooldown=.8/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(750,340+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
   runToken = null;
   updateHud();
 }
@@ -355,8 +362,8 @@ function shoot(){
   for(const e of g.enemies){const d=d2(p.x,p.y,e.x,e.y);if(d<shortest){shortest=d;closest=e;}}
   if(!closest)return;
   p.turn=Math.atan2(closest.y-p.y,closest.x-p.x);
-  g.attackState={t:0,hitAt:.105,duration:.36,resolved:false,angle:p.turn};
-  playSwordAttack();
+  g.attackState={t:0,hitAt:ranger?.28:.105,duration:ranger?.44:.36,resolved:false,angle:p.turn};
+  if(!ranger)playSwordAttack();
 }
 function resolveCleave(angle){
   const g=game,p=g.player,half=g.cleaveAngle/2;
@@ -405,7 +412,7 @@ function advanceWarriorCombat(dt){
   const g=game;
   if(!g.attackState)return;
   const c=g.attackState;c.t+=dt;
-  if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;resolveCleave(c.angle);}
+  if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;if(ranger){for(let i=0;i<g.arrowCount&&g.bullets.length<120;i++){const a=c.angle+(i-(g.arrowCount-1)/2)*.13;g.bullets.push({x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*460,vy:Math.sin(a)*460,r:4,life:g.meleeRange/460,damage:g.damage,remaining:g.arrowPierce,hit:new Set()});}}else resolveCleave(c.angle);}
   if(c.t>=c.duration)g.attackState=null;
 }
 function addBoundedDrop(drop){const drops=game.drops;if(drops.length<600){drops.push(drop);return;}let nearest=null,best=Infinity;for(const d of drops){if(d.type!==drop.type||d.collected)continue;const distance=d2(d.x,d.y,drop.x,drop.y);if(distance<best){best=distance;nearest=d;}}if(nearest)nearest.value+=drop.value;else{const i=drops.findIndex(d=>d.collected);if(i>=0)drops[i]=drop;else{const old=drops[0];if(old){const other=drops.find((d,i)=>i>0&&d.type===old.type);if(other){other.value+=old.value;drops[0]=drop;}}}}}
@@ -688,7 +695,7 @@ function tickGame(dt) {
     for(const e of g.enemies){
       if(e.hp<=0||bullet.hit.has(e)||d2(bullet.x,bullet.y,e.x,e.y)>(bullet.r+e.r)**2)continue;
       bullet.hit.add(e);bullet.remaining--;
-      e.hp-=bullet.damage;e.flash=.10;
+      const damage=bullet.damage*(e.kind==='shield'?.55:e.kind==='armored'?.75:1);e.hp-=damage;e.flash=.10;damageNumber(e,damage);
       newParticle(bullet.x,bullet.y,'#f7dca7',3,3);
       if(e.hp<=0)killEnemy(e);
       if(bullet.remaining<=0){bullet.life=0;break;}
@@ -793,6 +800,7 @@ function renderGame(timestamp){
   }
   for(const bullet of game.bullets){
     if(bullet.x<minX||bullet.x>maxX||bullet.y<minY||bullet.y>maxY)continue;
+    if(ranger){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.rotate(Math.atan2(bullet.vy,bullet.vx));ctx.fillStyle='#b58b55';ctx.fillRect(-19,-1,19,2);ctx.fillStyle='#f0dfbb';ctx.fillRect(-4,-2,6,4);ctx.fillStyle='#75895b';ctx.fillRect(-19,-3,5,6);ctx.restore();continue;}
     ctx.save();ctx.shadowBlur=20;ctx.shadowColor='#b17e4a';ctx.strokeStyle='#b99b70';ctx.lineWidth=4;ctx.lineCap='round';
     ctx.beginPath();ctx.moveTo(bullet.x,bullet.y);ctx.lineTo(bullet.x-bullet.vx*.027,bullet.y-bullet.vy*.027);ctx.stroke();
     ctx.fillStyle='#f1dbc0';ctx.beginPath();ctx.arc(bullet.x,bullet.y,3.5,0,Math.PI*2);ctx.fill();ctx.restore();
@@ -850,7 +858,7 @@ function renderGame(timestamp){
     }
   }
   drawRifts(ctx,game);
-  drawWarrior(ctx,game.player,game,warriorImage,time);
+  (ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
   drawAegis(ctx,game);
   drawFallingMeteors(ctx,game);
   for(const f of game.floaters){
