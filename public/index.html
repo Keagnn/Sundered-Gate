@@ -15,48 +15,99 @@
   <title>Sundered Gate — Enter the Breach</title>
 <style>
 #mainTitle{width:min(640px,94vw);margin:12px auto 0;filter:none!important;line-height:1}
-.pixel-title{display:block;width:100%;height:auto;max-height:31vh;overflow:visible;filter:drop-shadow(4px 4px #17151e)}
-body .menu-button,body .menu-button.primary{clip-path:none!important;border-radius:0!important;background:#24212b!important;border:2px solid #625966!important;box-shadow:inset 0 3px #a19b9a35,inset 0 -4px #17151e,4px 4px #17151e!important;color:#e5d5b9!important;font:bold 14px "Courier New",monospace!important;letter-spacing:1px!important}
-body .menu-button.primary{background:#87303e!important;border-color:#bd9160!important}
-body .menu-button:hover,body .menu-button.primary:hover{background:#48202d!important;border-color:#bd9160!important;transform:none}
-body .menu-button:before{background:none!important;border:1px solid #a19b9a35!important;inset:4px;border-radius:0!important}
-body .detail-panel,body .portrait-panel{background:#24212b!important;border:2px solid #625966!important;border-radius:0!important;backdrop-filter:none!important;box-shadow:4px 4px #17151e!important}
-body .name-row button{background:#87303e;color:#e5d5b9;border:2px solid #bd9160;font-family:monospace}
-
-/* Classic RPG menu: text choices with a pixel cursor, not web-style cards. */
-body .front-screen{min-height:calc(100svh - 75px);padding-bottom:24px}
-body .menu{width:min(340px,90vw);gap:4px;margin-top:8px}
-body .menu .menu-button,body .menu .menu-button.primary{background:transparent!important;border:0!important;box-shadow:none!important;clip-path:none!important;min-height:48px;color:#d4c4ad!important;font:bold 17px "Courier New",monospace!important;text-transform:uppercase;letter-spacing:1px!important;text-shadow:2px 2px #17151e;transition:none!important}
-body .menu .menu-button:before{content:none!important}
-body .menu .menu-button .button-icon,body .menu .menu-button .button-arrow{display:none}
-body .menu .menu-button.primary{color:#edc28b!important}
-body .menu .menu-button.primary:after,body .menu .menu-button:hover:after,body .menu .menu-button:focus-visible:after{content:"";position:absolute;left:8px;top:calc(50% - 6px);width:12px;height:12px;background:#bd9160;clip-path:polygon(0 0,33% 0,33% 17%,66% 17%,66% 33%,100% 33%,100% 66%,66% 66%,66% 83%,33% 83%,33% 100%,0 100%)}
-body .menu .menu-button:hover,body .menu .menu-button.primary:hover,body .menu .menu-button:focus-visible{background:#17151e88!important;color:#fff0cf!important;filter:none;transform:none}
-body .menu:has(.menu-button:hover) .menu-button.primary:not(:hover):after{display:none}
-@media(max-width:760px){body .front-screen{min-height:calc(100svh - 63px)}body .menu .menu-button{font-size:15px!important}}
-</style><style>
+.pixel-title{display:block;width:100%;height:auto;max-height:25vh;overflow:visible;filter:drop-shadow(4px 4px #17151e)}
 body .landing{background:#21151e}
 body .world-art{background:#21151e url('/realm-menu-pixel.svg') center/cover no-repeat!important;animation:none!important;filter:none!important;opacity:1!important;transform:none!important;image-rendering:pixelated}
-body .world-shade{background:linear-gradient(90deg,#21151e18 0%,#21151e99 36%,#21151ed9 50%,#21151e99 64%,#21151e18 100%)!important}
+body .world-shade{background:linear-gradient(90deg,#21151e12 0%,#21151e32 35%,#21151e30 50%,#21151e32 65%,#21151e12 100%)!important}
 body .topbar{background:#39232d;border-bottom:4px solid #80523f;box-shadow:inset 0 3px #62404a}
 body .top-brand,body .top-meta,body .overline,body .tagline{font-family:"Courier New",monospace!important;color:#edc28b}
 body .crest,body .sight-lines{display:none}
-body .front-screen{padding-top:24px}
-body .menu{background:#39232de8;border:4px solid #80523f;padding:8px 12px;box-shadow:inset 3px 3px #62404a,inset -3px -3px #21151e;clip-path:polygon(8px 0,calc(100% - 8px) 0,calc(100% - 8px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 8px) calc(100% - 4px),calc(100% - 8px) 100%,8px 100%,8px calc(100% - 4px),0 calc(100% - 4px),0 4px,8px 4px)}
-body .menu .menu-button.primary{background:#87303e!important;color:#edc28b!important}
-body .menu .menu-button:hover,body .menu .menu-button.primary:hover{background:#51232b!important}
-body .detail-panel,body .portrait-panel{background:#39232d!important;border:4px solid #80523f!important;box-shadow:inset 3px 3px #62404a!important}
-body .embers i,body .celestial-dust i{border-radius:0!important;box-shadow:none!important}
+body .front-screen{min-height:calc(100svh - 74px);justify-content:flex-start;padding:clamp(24px,6vh,64px) 0 28px}
+
+/* Gate inscriptions: no floating panel, just carved stone joints and lit runes. */
+body #homeScreen .menu{width:min(340px,84vw);gap:0;margin-top:0;padding:0 12px;background:none;border:0;box-shadow:none;clip-path:none}
+body #homeScreen .menu::before,body #homeScreen .menu::after{content:none;display:none}
+body #homeScreen .menu .menu-button,
+body #homeScreen .menu .menu-button.primary{
+  min-height:52px;padding:0 25px;border:0!important;border-radius:0!important;clip-path:none!important;
+  background:none!important;box-shadow:none!important;color:#d4bba2!important;
+  font:bold 16px "Courier New",monospace!important;text-transform:uppercase;letter-spacing:1.2px!important;
+  text-shadow:2px 2px #120e16,0 -1px #100b12;transition:none!important;transform:none;filter:none!important
+}
+body #homeScreen .menu .menu-button .button-icon,
+body #homeScreen .menu .menu-button .button-arrow{display:none}
+body #homeScreen .menu .menu-button::before{
+  content:""!important;position:absolute;inset:auto 13% 0!important;height:2px;border:0!important;
+  background:#62404a!important;box-shadow:0 2px #1b131e;opacity:.7;pointer-events:none
+}
+body #homeScreen .menu .menu-button:last-child::before{display:none}
+body #homeScreen .menu .menu-button.primary,
+body #homeScreen .menu .menu-button:hover,
+body #homeScreen .menu .menu-button:focus-visible{
+  color:#ffe0a6!important;text-shadow:2px 2px #21151e,0 0 8px #b7794444;
+  background:linear-gradient(90deg,transparent 0%,#80523f25 18%,#80523f42 50%,#80523f25 82%,transparent 100%)!important
+}
+body #homeScreen .menu .menu-button.primary::after,
+body #homeScreen .menu .menu-button:hover::after,
+body #homeScreen .menu .menu-button:focus-visible::after{
+  content:"";position:absolute;left:4px;top:calc(50% - 5px);width:10px;height:10px;
+  background:#edc28b;clip-path:polygon(0 0,40% 0,40% 20%,70% 20%,70% 40%,100% 40%,100% 60%,70% 60%,70% 80%,40% 80%,40% 100%,0 100%);
+  filter:drop-shadow(2px 2px #80523f)
+}
+body #homeScreen .menu:has(.menu-button:hover,.menu-button:focus-visible) .menu-button.primary:not(:hover):not(:focus-visible){
+  background:none!important;color:#d4bba2!important;text-shadow:2px 2px #120e16,0 -1px #100b12
+}
+body #homeScreen .menu:has(.menu-button:hover,.menu-button:focus-visible) .menu-button.primary:not(:hover):not(:focus-visible)::after{display:none}
+body #homeScreen .menu .menu-button:focus-visible{outline:2px solid #edc28b;outline-offset:-2px}
+body #homeScreen .menu .menu-button:active{color:#fff4da!important}
+body .detail-panel,body .portrait-panel{background:#39232d!important;border:4px solid #80523f!important;border-radius:0!important;backdrop-filter:none!important;box-shadow:inset 3px 3px #62404a!important}
+body .name-row button{background:#87303e;color:#e5d5b9;border:2px solid #bd9160;font-family:monospace}
 body .music-toggle{background:#39232d!important;border:2px solid #80523f!important;border-radius:0!important;font-family:monospace!important}
-@media(max-width:760px){body .world-shade{background:#21151e66!important}body .world-art{background-size:auto 100%!important}}
+
+/* Two independent particle fields, clipped away from the interactive center. */
+body .embers,body .celestial-dust{
+  inset:0 auto 0 0;width:36%;z-index:-1;pointer-events:none;overflow:hidden;
+  --particle-travel:82vh
+}
+body .embers{inset:0 0 0 auto}
+body #landing .embers i,body #landing .celestial-dust i{
+  bottom:auto;top:var(--y);width:var(--size);height:var(--size);
+  border-radius:0!important;opacity:0;left:var(--x);
+  background:var(--spark);box-shadow:0 0 0 1px var(--aura)!important;
+  animation:gateDust var(--duration) linear var(--delay) infinite
+}
+body #landing .celestial-dust i{--spark:#f7dd9c;--aura:#e8b66d33;--lift:var(--particle-travel)}
+body #landing .embers i{--spark:#f5874d;--aura:#c74b3a66;--lift:calc(-1 * var(--particle-travel))}
+body #landing .celestial-dust i:nth-child(3n){--spark:#ffefd0;--aura:#f4d89166}
+body #landing .embers i:nth-child(3n){--spark:#d94c49;--aura:#8d293666}
+body #landing .embers i:nth-child(5n){--spark:#ffcf80;--aura:#ef713c77}
+@keyframes gateDust{
+  0%{transform:translate(0,0);opacity:0}
+  15%{opacity:.8}
+  43%{transform:translate(var(--drift),calc(var(--lift) * .43));opacity:.4}
+  67%{opacity:.7}
+  100%{transform:translate(calc(var(--drift) * -.35),var(--lift));opacity:0}
+}
+@media(max-width:760px){
+  body .front-screen{min-height:calc(100svh - 61px);padding:75px 0 28px}
+  .pixel-title{max-height:31vh}
+  body .world-shade{background:linear-gradient(90deg,#76536535,transparent 29%,transparent 71%,#8f2b3d38)!important}
+  body .world-art{background-size:auto 100%!important}
+  body #homeScreen .menu .menu-button,body #homeScreen .menu .menu-button.primary{font-size:15px!important;min-height:50px}
+  body .embers,body .celestial-dust{width:19%}
+  body #landing .embers i:nth-child(n+11),body #landing .celestial-dust i:nth-child(n+11){display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  body .embers,body .celestial-dust{display:none}
+}
 </style></head>
 <body>
   <main class="landing" id="landing">
     <audio id="menuSoundtrack" src="/audio/juggernaut-scott-buckley.mp3" loop preload="none"></audio>
     <div class="world-art" aria-hidden="true"></div>
     <div class="world-shade" aria-hidden="true"></div>
-    <div class="embers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="celestial-dust" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="embers" aria-hidden="true"><i style="--x:17%;--y:88%;--size:2px;--duration:8s;--delay:-0.4s;--drift:-13px"></i><i style="--x:46%;--y:99%;--size:3px;--duration:15s;--delay:-3.77s;--drift:21px"></i><i style="--x:75%;--y:88%;--size:2px;--duration:13s;--delay:-7.14s;--drift:-26px"></i><i style="--x:21%;--y:99%;--size:4px;--duration:11s;--delay:-10.51s;--drift:16px"></i><i style="--x:50%;--y:88%;--size:3px;--duration:9s;--delay:-4.88s;--drift:11px"></i><i style="--x:79%;--y:99%;--size:2px;--duration:16s;--delay:-1.25s;--drift:-8px"></i><i style="--x:25%;--y:88%;--size:2px;--duration:14s;--delay:-6.62s;--drift:-13px"></i><i style="--x:54%;--y:99%;--size:3px;--duration:12s;--delay:-11.99s;--drift:21px"></i><i style="--x:83%;--y:88%;--size:2px;--duration:10s;--delay:-7.36s;--drift:-26px"></i><i style="--x:29%;--y:99%;--size:4px;--duration:8s;--delay:-6.73s;--drift:16px"></i><i style="--x:58%;--y:88%;--size:3px;--duration:15s;--delay:-4.1s;--drift:11px"></i><i style="--x:87%;--y:99%;--size:2px;--duration:13s;--delay:-11.47s;--drift:-8px"></i><i style="--x:33%;--y:88%;--size:2px;--duration:11s;--delay:-7.84s;--drift:-13px"></i><i style="--x:62%;--y:99%;--size:3px;--duration:9s;--delay:-8.21s;--drift:21px"></i><i style="--x:8%;--y:88%;--size:2px;--duration:16s;--delay:-15.58s;--drift:-26px"></i><i style="--x:37%;--y:99%;--size:4px;--duration:14s;--delay:-8.95s;--drift:16px"></i><i style="--x:66%;--y:88%;--size:3px;--duration:12s;--delay:-6.32s;--drift:11px"></i><i style="--x:12%;--y:99%;--size:2px;--duration:10s;--delay:-7.69s;--drift:-8px"></i></div>
+    <div class="celestial-dust" aria-hidden="true"><i style="--x:8%;--y:-14%;--size:2px;--duration:12s;--delay:-0.4s;--drift:-13px"></i><i style="--x:37%;--y:-7%;--size:3px;--duration:19s;--delay:-3.77s;--drift:21px"></i><i style="--x:66%;--y:0%;--size:2px;--duration:17s;--delay:-7.14s;--drift:-26px"></i><i style="--x:12%;--y:7%;--size:4px;--duration:15s;--delay:-10.51s;--drift:16px"></i><i style="--x:41%;--y:-10%;--size:3px;--duration:13s;--delay:-0.88s;--drift:11px"></i><i style="--x:70%;--y:-3%;--size:2px;--duration:20s;--delay:-17.25s;--drift:-8px"></i><i style="--x:16%;--y:4%;--size:2px;--duration:18s;--delay:-2.62s;--drift:-13px"></i><i style="--x:45%;--y:-13%;--size:3px;--duration:16s;--delay:-7.99s;--drift:21px"></i><i style="--x:74%;--y:-6%;--size:2px;--duration:14s;--delay:-13.36s;--drift:-26px"></i><i style="--x:20%;--y:1%;--size:4px;--duration:12s;--delay:-6.73s;--drift:16px"></i><i style="--x:49%;--y:8%;--size:3px;--duration:19s;--delay:-15.1s;--drift:11px"></i><i style="--x:78%;--y:-9%;--size:2px;--duration:17s;--delay:-3.47s;--drift:-8px"></i><i style="--x:24%;--y:-2%;--size:2px;--duration:15s;--delay:-10.84s;--drift:-13px"></i><i style="--x:53%;--y:5%;--size:3px;--duration:13s;--delay:-5.21s;--drift:21px"></i><i style="--x:82%;--y:-12%;--size:2px;--duration:20s;--delay:-7.58s;--drift:-26px"></i><i style="--x:28%;--y:-5%;--size:4px;--duration:18s;--delay:-14.95s;--drift:16px"></i><i style="--x:57%;--y:2%;--size:3px;--duration:16s;--delay:-6.32s;--drift:11px"></i><i style="--x:86%;--y:9%;--size:2px;--duration:14s;--delay:-1.69s;--drift:-8px"></i></div>
     <div class="sight-lines" aria-hidden="true"><span></span><span></span></div>
 
     <header class="topbar">
