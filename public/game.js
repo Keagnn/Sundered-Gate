@@ -183,7 +183,7 @@ function resetGame() {
     lastUiRefresh:0, screenShake:0
   };
   game.meleeRange=Math.min(170,game.meleeRange+ranks.reach);game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle+ranks.arc*Math.PI/180);game.passives=ranks;game.masteryPending=0;game.player.speed*=1+.02*ranks.speed;game.damage*=1+.03*ranks.damage;game.attackCooldown/=1+.02*ranks.haste;game.player.maxHp+=5*ranks.health;game.player.hp=game.player.maxHp;game.pickupRange*=1+.05*ranks.pickup;
-  if(ranger){game.unlockedAbilities=[];game.player.speed=235*(1+.02*ranks.speed);game.player.maxHp=110+5*ranks.health;game.player.hp=game.player.maxHp;game.damage=38*(1+.03*(ranks.arrowPower||0));game.attackCooldown=.8/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(750,340+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
+  if(ranger){game.unlockedAbilities=[];game.player.speed=235*(1+.02*ranks.speed);game.player.maxHp=110+5*ranks.health;game.player.hp=game.player.maxHp;game.damage=38*(1+.03*(ranks.arrowPower||0));game.attackCooldown=1.05/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(750,340+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
   runToken = null;
   updateHud();
 }
