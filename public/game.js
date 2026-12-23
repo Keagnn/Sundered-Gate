@@ -508,11 +508,11 @@ function recycleDistantEnemies(g,dt){
  g.recycleTimer=(g.recycleTimer||0)-dt;
  if(g.recycleTimer>0)return;
  g.recycleTimer=.25;
- const p=g.player,range=Math.max(Math.hypot(viewWidth,viewHeight)*.55+180,g.meleeRange+100);
+ const p=g.player,range=Math.hypot(viewWidth,viewHeight)*.5+120;
  const retire=range+Math.max(240,Math.hypot(p.moveVX||0,p.moveVY||0)*.7);
  let moved=0;
  for(const e of g.enemies){
-   if(moved>=6)break;
+   if(moved>=Math.min(16,6+Math.floor(g.wave/4)))break;
    if(e.hp<=0||e.boss||e.elite||e.chargePhase==='windup'||e.chargePhase==='dash'||e.windup>0||e.explodeTimer>0)continue;
    if(Math.abs(e.x-p.x)<=viewWidth/2+160&&Math.abs(e.y-p.y)<=viewHeight/2+160)continue;
    if(d2(e.x,e.y,p.x,p.y)<retire*retire)continue;
@@ -524,7 +524,7 @@ function recycleDistantEnemies(g,dt){
 }
 function spawnEnemy(boss=false,forcedKind=null,origin=null){
  const g=game,p=g.player;let angle=random(0,Math.PI*2);
- const distance=Math.hypot(viewWidth,viewHeight)*.55+random(50,180);
+ const distance=Math.hypot(viewWidth,viewHeight)*.5+random(35,Math.max(65,180-g.wave*3));
  if(!boss&&!origin)angle=spawnLane(g,distance);
  const pool=wavePools[Math.min(15,g.wave)-1],kind=boss?'boss':forcedKind||(g.wave>=7&&Math.random()<.09?'charger':g.wave>=3&&Math.random()<Math.min(.20,.10+(g.wave-3)*.01)?'bombardier':pool[Math.floor(Math.random()*pool.length)]);
  const elite=!boss&&!origin&&g.time>=g.nextEliteAt&&!g.enemies.some(e=>e.elite&&e.hp>0)&&Math.random()<.018;
@@ -1011,9 +1011,11 @@ function tickGame(dt) {
   g.spawnTimer-=dt;
   // Start with breathing room, then steadily increase both spawn frequency and population.
   const earlyBoost=Math.max(0,5-g.wave);
-  const spawnCap=Math.min(175,12+(g.wave-1)*11+earlyBoost);
-  const spawnInterval=Math.max(.22,(2.8-.1125*earlyBoost)*Math.pow(.82,g.wave-1));
-  if(g.spawnTimer<=0){if(g.enemies.length<spawnCap)spawnEnemy();g.spawnTimer=spawnInterval*random(.85,1.15);}
+  const spawnCap=Math.min(300,12+(g.wave-1)*11+earlyBoost);
+  const spawnInterval=Math.max(.18,(2.8-.1125*earlyBoost)*Math.pow(.82,g.wave-1));
+  const spawnBatch=Math.min(5,1+Math.floor((g.wave-1)/10));
+  if(g.spawnTimer<=0){for(let i=0;i<spawnBatch&&g.enemies.length<spawnCap;i++)spawnEnemy();g.spawnTimer=spawnInterval*random(.85,1.15);}
+  g.spawnCap=spawnCap;g.spawnRate=spawnBatch/spawnInterval;
   recycleDistantEnemies(g,dt);
   if(g.bossSpawned<3&&g.time>=[240,540,840][g.bossSpawned]&&!g.enemies.some(e=>e.boss&&e.hp>0)){g.bossSpawned++;spawnEnemy(true);}
   advanceEncounters(g,dt);
@@ -1544,7 +1546,7 @@ function loop(now){
     if(elapsed>0&&elapsed<.25){perfFrames++;perfTotal+=elapsed*1000;perfWorst=Math.max(perfWorst,elapsed*1000);}
     if(now>=perfNext&&perfFrames){
       if(!perfPanel){perfPanel=document.createElement('pre');perfPanel.style.cssText='position:fixed;bottom:8px;left:8px;z-index:9999;pointer-events:none;background:#101010df;color:#b8f4a0;padding:8px;font:11px monospace;margin:0';document.body.appendChild(perfPanel);}
-      perfPanel.textContent='FPS '+(1000*perfFrames/perfTotal).toFixed(1)+' | worst '+perfWorst.toFixed(1)+' ms\\nRender '+(perfRender/perfFrames).toFixed(1)+' ms | update '+(perfUpdate/perfFrames).toFixed(1)+' ms\\nMinimap '+(perfMini/perfFrames).toFixed(1)+' ms | quality '+renderQuality+' | recycled '+(game?.recycledEnemies||0)+(ranged&&game?'\\nArrows '+game.bullets.length+'/'+projectileCapacity(game)+' | peak '+game.projectilePeak+' | blocked '+game.projectileBlocked+'\\nFired '+game.projectileFired+' | pooled '+game.projectilePool.length:'');
+      perfPanel.textContent='FPS '+(1000*perfFrames/perfTotal).toFixed(1)+' | worst '+perfWorst.toFixed(1)+' ms\\nRender '+(perfRender/perfFrames).toFixed(1)+' ms | update '+(perfUpdate/perfFrames).toFixed(1)+' ms\\nMinimap '+(perfMini/perfFrames).toFixed(1)+' ms | quality '+renderQuality+' | recycled '+(game?.recycledEnemies||0)+(game?'\nEnemies '+game.enemies.length+'/'+(game.spawnCap||0)+' | spawn/s '+(game.spawnRate||0).toFixed(1)+' | visible '+game.enemies.filter(e=>e.hp>0&&Math.abs(e.x-game.player.x)<viewWidth/2&&Math.abs(e.y-game.player.y)<viewHeight/2).length:'')+(ranged&&game?'\\nArrows '+game.bullets.length+'/'+projectileCapacity(game)+' | peak '+game.projectilePeak+' | blocked '+game.projectileBlocked+'\\nFired '+game.projectileFired+' | pooled '+game.projectilePool.length:'');
       perfNext=now+1000;perfFrames=perfTotal=perfWorst=perfRender=perfUpdate=perfMini=0;
     }
   }
