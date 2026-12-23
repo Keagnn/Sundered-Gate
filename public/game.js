@@ -16,12 +16,20 @@ let game = null, mode = 'ready', runToken = null;
 let leaderboardAvailable = false;
 // Decode once, then reuse the buffer for responsive automatic melee attacks.
 let combatAudio=null, swordBuffer=null, swordLoading=null;
+let levelUpBuffer=null, levelUpLoading=null;
 function prepareSwordAudio(){
   try {
     const AudioEngine=window.AudioContext||window.webkitAudioContext;
     if(!AudioEngine)return;
     if(!combatAudio)combatAudio=new AudioEngine();
     combatAudio.resume().catch(()=>{});
+    if(!levelUpLoading&&!levelUpBuffer){
+      levelUpLoading=fetch('/floraphonic-arcade-ui-1-229498.mp3')
+        .then(response=>{if(!response.ok)throw new Error('Level-up audio unavailable');return response.arrayBuffer();})
+        .then(bytes=>combatAudio.decodeAudioData(bytes))
+        .then(buffer=>{levelUpBuffer=buffer;})
+        .catch(()=>{}).finally(()=>{levelUpLoading=null;});
+    }
     if(!swordLoading&&!swordBuffer){
       swordLoading=fetch('/musicholder-sword-sound-260274.mp3')
         .then(response=>{if(!response.ok)throw new Error('Sword audio unavailable');return response.arrayBuffer();})
@@ -59,37 +67,14 @@ function playXpPickup(){
   }catch{}
 }
 function playLevelUp(){
-  if(!combatAudio||combatAudio.state!=='running')return;
+  if(!levelUpBuffer||!combatAudio||combatAudio.state!=='running')return;
   try{
-    const ctx=combatAudio, now=ctx.currentTime;
-    const bus=ctx.createGain(), filter=ctx.createBiquadFilter();
-    bus.gain.value=.65;
-    filter.type='lowpass';filter.frequency.value=2900;filter.Q.value=.35;
-    bus.connect(filter);filter.connect(ctx.destination);
-    // Warm, slowly blooming orchestral-style voices with a resolved D minor add9 chord.
-    const voice=(hz,offset,length,volume,type,attack,detune=0)=>{
-      const t=now+offset,o=ctx.createOscillator(),g=ctx.createGain();
-      o.type=type;o.frequency.value=hz;o.detune.value=detune;
-      g.gain.setValueAtTime(.00001,t);
-      g.gain.exponentialRampToValueAtTime(volume,t+attack);
-      g.gain.exponentialRampToValueAtTime(volume*.65,t+length*.58);
-      g.gain.exponentialRampToValueAtTime(.00001,t+length);
-      o.connect(g);g.connect(bus);
-      o.onended=()=>{o.disconnect();g.disconnect();};
-      o.start(t);o.stop(t+length+.02);
-    };
-    [[146.83,0],[220,.12],[293.66,.23],[349.23,.35],[440,.48],[659.25,.63]].forEach(([hz,offset],i)=>{
-      voice(hz,offset,2.1-offset,.025,'sine',.24);
-      voice(hz,offset,2.1-offset,.012,'triangle',.3,-5);
-      voice(hz*2,offset+.04,1.95-offset,.005,'sine',.19,4);
-    });
-    voice(73.42,0,2.15,.035,'sine',.18);
-    voice(587.33,.72,1.35,.022,'sine',.12);
-    voice(1174.66,.72,.8,.008,'sine',.08);
-    const cleanup=ctx.createOscillator(),silent=ctx.createGain();
-    silent.gain.value=0;cleanup.connect(silent);silent.connect(bus);
-    cleanup.onended=()=>{cleanup.disconnect();silent.disconnect();bus.disconnect();filter.disconnect();};
-    cleanup.start(now);cleanup.stop(now+2.3);
+    const source=combatAudio.createBufferSource(),gain=combatAudio.createGain();
+    source.buffer=levelUpBuffer;
+    gain.gain.value=.55;
+    source.connect(gain);gain.connect(combatAudio.destination);
+    source.onended=()=>{source.disconnect();gain.disconnect();};
+    source.start();
   }catch{}
 }
 function playSwordAttack(){
