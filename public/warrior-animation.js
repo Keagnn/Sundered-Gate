@@ -11,12 +11,12 @@ export function warriorPose(p,g){
  if(g.modeIsOver||p.hp<=0)return {name:'death',progress:1,angle:p.turn};
  if(g.riftCast)return {name:'smash',progress:clamp(g.riftCast.t/.65,0,1),angle:g.riftCast.angle};
  if(g.skillState)return {name:'skill',progress:clamp(g.skillState.t/.53,0,1),angle:(g.skillState.angle??p.turn)+TAU*clamp(g.skillState.t/.53,0,1)};
- if(g.attackState)return {name:'attack',progress:clamp(g.attackState.t/g.attackState.duration,0,1),angle:g.attackState.angle};
+ if(g.attackState)return {name:p.weaponId==='warrior_maul'?'smash':'attack',progress:clamp(g.attackState.t/g.attackState.duration,0,1),angle:g.attackState.angle};
  if(p.hurtTimer>0)return {name:'hurt',progress:1-clamp(p.hurtTimer/.28,0,1),angle:p.turn};
  return {name:p.moving?'run':'idle',progress:p.moving?(p.gaitPhase??p.animationClock/TAU):p.animationClock/TAU,angle:p.turn};
 }
-function sprite(dir,name,frame,demon){
- const key=dir+':'+name+':'+frame+':'+Number(demon);
+function sprite(dir,name,frame,demon,hammer){
+ const key=dir+':'+name+':'+frame+':'+Number(demon)+':'+Number(hammer);
  if(cache.has(key)){const frame=cache.get(key);cache.delete(key);cache.set(key,frame);return frame;}
  const c=typeof OffscreenCanvas==='function'?new OffscreenCanvas(112,112):document.createElement('canvas');c.width=112;c.height=112;
  const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.translate(32,32);
@@ -103,6 +103,11 @@ function sprite(dir,name,frame,demon){
      const dx=xx+.5-handX,dy=yy+.5-handY;
      const along=dx*ux+dy*uy,across=dx*vx+dy*vy,abs=Math.abs(across);
      let color=null;
+     if(hammer){
+       if(along>=-15&&along<25&&abs<2.6)color=abs>1.5?ink:'#754a36';
+       if(along>=20&&along<34&&abs<12){color=along<22||along>=32||abs>10?ink:abs>8?'#70646b':'#3d343d';if(along>=24&&along<30&&abs<8&&(Math.floor(across+12)%5===0||along===27))color='#ef6936';if(along>=25&&along<29&&abs<3)color='#ffc36a';}
+       if(color)rect(xx,yy,1,1,color);continue;
+     }
      if(along>=-11&&along<4&&abs<2.4)color=abs>1.3?ink:shade;
      if(along>=-12&&along<-9&&abs<3)color=abs>2?ink:gold;
      if(along>=3&&along<7&&abs<7)color=along<4||along>6||abs>5.7?ink:gold;
@@ -176,7 +181,7 @@ export function drawWarrior(ctx,p,g,image,time){
  ctx.globalAlpha=p.invulnerable>0&&Math.sin(time*32)>0?.55:1;
  ctx.imageSmoothingEnabled=false;
  const demon=p.outfit==='warrior_demon';
- ctx.drawImage(sprite(dir,pose.name,frame,demon),-40-32*80/48,-61-32*80/48,112*80/48,112*80/48);
+ ctx.drawImage(sprite(dir,pose.name,frame,demon,p.weaponId==='warrior_maul'),-40-32*80/48,-61-32*80/48,112*80/48,112*80/48);
  // Eight deterministic, short-lived embers: no particle allocation, gradients or shadows.
  if(demon&&pose.name!=='death'){
    for(let i=0;i<8;i++){
@@ -188,6 +193,7 @@ export function drawWarrior(ctx,p,g,image,time){
    }
  }
  ctx.globalAlpha=1;
+ if(p.weaponId==='warrior_maul'&&pose.name==='smash'&&pose.progress>.48&&pose.progress<.85){const t=(pose.progress-.48)/.37;ctx.globalAlpha=1-t;ctx.strokeStyle='#ff9c4a';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(Math.cos(pose.angle)*48,Math.sin(pose.angle)*48,12+t*34,7+t*19,0,0,TAU);ctx.stroke();ctx.globalAlpha=1;}
  if(pose.name==='attack'||pose.name==='skill'){
  const skill=pose.name==='skill',t=pose.progress;
  if(t>.12&&t<.88){
