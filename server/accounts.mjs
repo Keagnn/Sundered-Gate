@@ -3,7 +3,8 @@ import { randomBytes, randomUUID, createHash, createHmac, scrypt, timingSafeEqua
 import { promisify } from 'node:util';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
-import { jsonResponse } from './core.mjs';
+import {bossWeaponLoot,weapons} from '../public/weapon-catalog.js';
+import { jsonResponse,readToken } from './core.mjs';
 import {abilities} from '../public/ability-catalog.js';
 import {skins,purchasableSkins,legacyCosmeticIds} from '../public/cosmetics.js';
 
@@ -13,7 +14,7 @@ const cookieName=deployed?'__Host-sg_session':'sg_session';
 const ttl=30*24*60*60;
 const hashPassword=promisify(scrypt);
 const skills=[...globalSkills,...classSkills,...rangerSkills];
-const prices=Object.fromEntries([...abilities,...purchasableSkins].map(s=>[s.id,s.cost]));
+const prices=Object.fromEntries([...abilities.filter(a=>!a.weaponId),...purchasableSkins].map(s=>[s.id,s.cost]));
 const usernamePattern=/^[a-z0-9_-]{3,18}$/;
 const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fields='id,username,gold,unlocked,threshold_cleared,best_score,best_seconds,best_kills,runs_finished,revision,mastery';
@@ -86,6 +87,9 @@ const remote={
     }
     throw fail(409,'Account changed during purchase. Please try again.');
   },
+  async discoverWeapon(id,weaponId){
+    for(let attempt=0;attempt<5;attempt++){const a=await this.get(id);if(a.unlocked.includes(weaponId))return a;const revision=Number(a.revision);const updated=await rest('PATCH','sg_accounts?id=eq.'+encodeURIComponent(id)+'&revision=eq.'+revision+'&select='+fields,{unlocked:[...a.unlocked,weaponId],revision:revision+1});if(updated?.length)return updated[0];}throw fail(409,'Retry weapon save.');
+  },
   async equipSkin(id,classId,skinId,onlyIfUnset){
     for(let attempt=0;attempt<3;attempt++){
       const a=await this.get(id);if(!a||!canEquip(a,classId,skinId))return {equipped:false,account:a};
@@ -130,6 +134,7 @@ const local={
   }),
   spend:(id,skill)=>localTransaction(db=>{const a=db.accounts[id],m=(a.mastery??={}).warrior??={xp:0,ranks:{}};const rank=m.ranks[skill]||0;const purchased=rank<1000&&availablePoints(m,skill)>0;if(purchased){m.ranks[skill]=rank+1;a.revision++;}return {purchased,account:a};}),
   purchase:(id,ability)=>localTransaction(db=>{const a=db.accounts[id],price=prices[ability];const purchased=Boolean(price&&a.gold>=price&&!a.unlocked.includes(ability));if(purchased){a.gold-=price;a.unlocked.push(ability);a.revision++;}return {purchased,account:a};}),
+  discoverWeapon:(id,weaponId)=>localTransaction(db=>{const a=db.accounts[id];if(!a.unlocked.includes(weaponId)){a.unlocked.push(weaponId);a.revision++;}return a;}),
   equipSkin:(id,classId,skinId,onlyIfUnset)=>localTransaction(db=>{const a=db.accounts[id];if(!canEquip(a,classId,skinId))return {equipped:false,account:a};const current=a.mastery?.equippedSkins?.[classId];if(current!==skinId&&!(onlyIfUnset&&current!==undefined)){(a.mastery??={}).equippedSkins??={};a.mastery.equippedSkins[classId]=skinId;a.revision++;}return {equipped:true,account:a};})
 };
 const db=dbReady?remote:local;
@@ -192,6 +197,16 @@ export async function accountHandler(method,body,headers={},ip='unknown'){
     const a=hash?await db.resolve(hash):null;
     if(!a)throw fail(401,'Sign in again to save your progress.');
     if(body.accountId!==a.id)throw fail(409,'Your active account changed. Sign in to the original account.');
+    if(action==='weaponRoll'||action==='weaponCollect'){
+      const run=readToken(body.token),index=body.bossIndex;
+      if(!run||run.accountId!==a.id||!integer(index,3,1)||run.secondsSinceStart<[0,240,540,840][index]-5)throw fail(400,'Invalid boss reward claim.');
+      const bytes=createHmac('sha256',process.env.RUN_SIGNING_SECRET||'sg-local-weapon-roll').update(run.runId+':'+index).digest();let offset=0;const rng=()=>{const n=bytes.readUInt32BE(offset);offset+=4;return n/4294967296;};
+      const weapon=bossWeaponLoot({boss:true,bossIndex:index},[],rng);
+      if(!weapon)return jsonResponse(200,{weapon:null});
+      if(action==='weaponRoll')return jsonResponse(200,{weapon:a.unlocked.includes(weapon.id)?null:weapon.id});
+      if(body.weaponId!==weapon.id)throw fail(400,'Invalid weapon reward.');
+      return jsonResponse(200,{weapon:weapon.id,account:cleanAccount(await db.discoverWeapon(a.id,weapon.id))});
+    }
     if(action==='purchase'){
       if(!Object.hasOwn(prices,body.ability))throw fail(400,'Unknown ability.');
       const result=await db.purchase(a.id,body.ability);
