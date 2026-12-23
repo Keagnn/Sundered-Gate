@@ -256,6 +256,10 @@ const rarities=[
 const RUN_LIMITS=Object.freeze({riftLength:1200,riftWidth:180,riftDamage:550000,whirlwindDamage:550000,shield:1000000,basicAttackDamage:1000000,health:1000000,speed:650,pickup:650,attack:.18,spinRate:2});
 // Ability damage is independent of basic attack cards and permanent attack mastery.
 const upgrades=[
+ {id:'energy_burst',global:true,ability:true,abilityTier:'Rare',symbol:'✺',name:'ENERGY BURST',detail:()=> 'Every 6s, release a damaging energy pulse around your feet.',eligible:g=>!g.energyBurst,apply:g=>{g.energyBurst={interval:6,timer:6,radius:120,damage:65};}},
+ {id:'energy_burst_damage',global:true,symbol:'✺',name:'SURGING ENERGY',detail:m=>`Energy Burst damage +${Math.round(8*m)}%.`,eligible:g=>!!g.energyBurst&&g.energyBurst.damage<550000,apply:(g,m)=>g.energyBurst.damage=Math.min(550000,g.energyBurst.damage*(1+.08*m))},
+ {id:'energy_burst_radius',global:true,symbol:'◎',name:'EXPANDING PULSE',detail:m=>`Energy Burst radius +${Math.round(6*m)}.`,eligible:g=>!!g.energyBurst&&g.energyBurst.radius<300,apply:(g,m)=>g.energyBurst.radius=Math.min(300,g.energyBurst.radius+6*m)},
+ {id:'energy_burst_rate',global:true,symbol:'⟳',name:'RAPID SURGE',detail:m=>`Energy Burst triggers ${Math.round(6*m)}% more frequently.`,eligible:g=>!!g.energyBurst&&g.energyBurst.interval>1.5,apply:(g,m)=>g.energyBurst.interval=Math.max(1.5,g.energyBurst.interval/(1+.06*m))},
   {id:'arcane_power',sorcererOnly:true,symbol:'✵',name:'ARCANE POWER',detail:m=>`Basic bolt damage +${Math.round(8*m)}%.`,eligible:g=>g.basicAttackDamage<RUN_LIMITS.basicAttackDamage,apply:(g,m)=>g.basicAttackDamage=Math.min(RUN_LIMITS.basicAttackDamage,g.basicAttackDamage*(1+.08*m))},
   {id:'arcane_range',sorcererOnly:true,symbol:'⇢',name:'FAR REACH',detail:m=>`Bolt range +${Math.round(12*m)}.`,eligible:g=>g.meleeRange<750,apply:(g,m)=>g.meleeRange=Math.min(750,g.meleeRange+Math.round(12*m))},
   {id:'arcane_blast',sorcererOnly:true,symbol:'◎',name:'EXPANDING NOVA',detail:m=>`Impact radius +${Math.round(5*m)}.`,eligible:g=>g.blastRadius<160,apply:(g,m)=>g.blastRadius=Math.min(160,g.blastRadius+Math.round(5*m))},
@@ -297,7 +301,7 @@ function rollRarity(){
 }
 const RUN_ABILITY_LIMIT=3;
 function rollUpgrades(g){
-  const pool=upgrades.filter(u=>(sorcerer?u.sorcererOnly||['haste','speed','range','armor'].includes(u.id):!u.sorcererOnly&&(ranger?!/^(rift|whirlwind|aegis|multi$|pierce$|damage$)/.test(u.id):!u.rangerOnly))&&(!u.ability||(g.runAbilities.size<RUN_ABILITY_LIMIT&&g.unlockedAbilities.includes(u.id)&&!g.runAbilities.has(u.id)))&&(!u.eligible||u.eligible(g))),choices=[];
+  const pool=upgrades.filter(u=>(u.global|| (sorcerer?u.sorcererOnly||['haste','speed','range','armor'].includes(u.id):!u.sorcererOnly&&(ranger?!/^(rift|whirlwind|aegis|multi$|pierce$|damage$)/.test(u.id):!u.rangerOnly)))&&(!u.ability||(g.runAbilities.size<RUN_ABILITY_LIMIT&&g.unlockedAbilities.includes(u.id)&&!g.runAbilities.has(u.id)))&&(!u.eligible||u.eligible(g))),choices=[];
   // Unlocked legendary abilities receive an independent 3% offer roll per upgrade screen.
   // Reserve at most one card, then fill the remaining slots using normal rarity rolls.
   const legendaryAbilities=pool.filter(u=>u.ability&&u.abilityTier==='Legendary');
@@ -327,13 +331,13 @@ function resetGame() {
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
     attackCooldown:.65, basicAttackDamage:55, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,
-    attackState:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
+    energyBurst:null,energyPulses:[],attackState:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
     fireTimer:.27, spawnTimer:.8, wave:1,bossSpawned:0,completed:false,portal:null, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
   game.meleeRange=Math.min(170,game.meleeRange+ranks.reach);game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle+ranks.arc*Math.PI/180);game.passives=ranks;game.masteryPending=0;game.basicAttackDamage*=1+.03*ranks.damage;game.attackCooldown/=1+.02*ranks.haste;game.player.maxHp+=5*ranks.health;game.player.hp=game.player.maxHp;game.pickupRange*=1+.05*ranks.pickup;
-  if(ranger){game.unlockedAbilities=game.unlockedAbilities.filter(id=>id==='arrowrain'||id==='void_arrow');game.rainZones=[];game.player.speed=225;game.player.maxHp=110+5*ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=38*(1+.03*(ranks.arrowPower||0));game.attackCooldown=1.05/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(750,340+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
-  if(sorcerer){game.unlockedAbilities=[];game.player.speed=205;game.player.maxHp=100+5*ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=44;game.attackCooldown=1.15;game.meleeRange=320;game.arrowCount=1;game.arrowPierce=1;game.blastRadius=48;game.passives.armor=0;}
+  if(ranger){game.unlockedAbilities=game.unlockedAbilities.filter(id=>id==='arrowrain'||id==='void_arrow'||id==='energy_burst');game.rainZones=[];game.player.speed=225;game.player.maxHp=110+5*ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=38*(1+.03*(ranks.arrowPower||0));game.attackCooldown=1.05/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(750,340+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
+  if(sorcerer){game.unlockedAbilities=game.unlockedAbilities.filter(id=>id==='energy_burst');game.player.speed=205;game.player.maxHp=100+5*ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=44;game.attackCooldown=1.15;game.meleeRange=320;game.arrowCount=1;game.arrowPierce=1;game.blastRadius=48;game.passives.armor=0;}
   if(!ranged&&game.player.weaponId==='warrior_sword'&&!game.unlockedAbilities.includes('whirlwind'))game.unlockedAbilities=[...game.unlockedAbilities,'whirlwind'];
   if(game.player.weaponId==='warrior_maul'){game.basicAttackDamage*=2.1;game.attackCooldown*=1.45;game.meleeRange*=1.2;game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle*1.4);if(!game.unlockedAbilities.includes('rift'))game.unlockedAbilities.push('rift');}
   runToken = null;
@@ -619,6 +623,18 @@ function resolveCleave(angle){
     if(e.hp<=0)killEnemy(e);
   }
   g.screenShake=Math.max(g.screenShake,2.5);
+}
+function advanceEnergyBurst(g,dt){
+ const b=g.energyBurst;if(!b)return;
+ for(const pulse of g.energyPulses)pulse.t+=dt;
+ g.energyPulses=g.energyPulses.filter(p=>p.t<.45);
+ b.timer-=dt;if(b.timer>0)return;b.timer=b.interval;
+ const p=g.player;g.energyPulses.push({x:p.x,y:p.y,r:b.radius,t:0});
+ for(const e of g.enemies){if(e.hp<=0||Math.hypot(e.x-p.x,e.y-p.y)>b.radius+e.r)continue;e.hp-=b.damage;e.flash=.12;damageNumber(e,b.damage);newParticle(e.x,e.y,'#91dfff',4,3);if(e.hp<=0)killEnemy(e);}
+ if(combatAudio?.state==='running'){try{const now=combatAudio.currentTime;rewardTone(130,now,.18,.07);rewardTone(260,now,.12,.025);}catch{}}
+}
+function drawEnergyBurst(ctx,g){
+ for(const p of g.energyPulses){const t=p.t/.45,r=p.r*Math.min(1,t*2.5);ctx.save();ctx.translate(p.x,p.y);ctx.globalAlpha=(1-t)*.2;ctx.fillStyle='#56c7ee';ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1-t;ctx.strokeStyle='#8feaff';ctx.lineWidth=7*(1-t)+2;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.stroke();ctx.strokeStyle='#e5fbff';ctx.lineWidth=2;ctx.stroke();for(let i=0;i<20;i++){const a=i*Math.PI/10+t*.2;ctx.fillStyle=i%2?'#b5f5ff':'#4aa6db';ctx.fillRect(Math.round(Math.cos(a)*r),Math.round(Math.sin(a)*r),3,3);}ctx.restore();}
 }
 function advanceWhirlwind(dt){
   const g=game,p=g.player,w=g.whirlwind;
@@ -1264,6 +1280,7 @@ function tickGame(dt) {
     }
   }
 
+  advanceEnergyBurst(g,dt);
   advanceWhirlwind(dt);
   advanceRift(g,dt);
   if(ranger){
@@ -1570,6 +1587,7 @@ function renderGame(timestamp){
   }
   drawRifts(ctx,game);
   (sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
+  drawEnergyBurst(ctx,game);
   drawAegis(ctx,game);
   drawFallingMeteors(ctx,game);
   drawArrowRain(ctx,game);
@@ -1700,7 +1718,7 @@ function installDeveloperPanel(){
   action('Spawn next boss',g=>{if(g.enemies.some(e=>e.boss&&e.hp>0))return;g.bossSpawned=Math.min(3,g.bossSpawned+1);spawnEnemy(true);});
   action('Trigger encounter',g=>{if(g.wave>=6&&!g.encounter){g.nextEncounter=g.time;advanceEncounters(g,0);}});
   action('Test magma eruption',g=>{const p=g.player;for(let i=0;i<5;i++){const a=i*Math.PI*2/5;g.magmaBursts.push({sx:p.x+80,sy:p.y,x:p.x+80+Math.cos(a)*65,y:p.y+Math.sin(a)*65,r:25,t:0,hit:false});}});
-  action('Unlock ability cards',g=>{g.unlockedAbilities=upgrades.filter(u=>u.ability&&(ranger?['arrowrain','void_arrow'].includes(u.id):!u.rangerOnly&&!u.sorcererOnly)).map(u=>u.id);});
+  action('Unlock ability cards',g=>{g.unlockedAbilities=upgrades.filter(u=>u.ability&&(ranger?['arrowrain','void_arrow','energy_burst'].includes(u.id):!u.rangerOnly&&!u.sorcererOnly)).map(u=>u.id);});
   panel.addEventListener('keydown',e=>e.stopPropagation());document.body.append(panel);
 }
 if(developerMode)installDeveloperPanel();
