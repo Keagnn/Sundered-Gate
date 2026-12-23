@@ -325,7 +325,7 @@ const wavePools=[
  ['infernal','runner','celestial','armored','exploder','shield','summoner','brute'],['brute','celestial','runner','shield']
 ];
 const enemySpecs={
- infernal:[43,76,14],runner:[30,145,11],celestial:[43,76,14],armored:[125,48,19],
+ bombardier:[90,54,19],infernal:[43,76,14],runner:[30,145,11],celestial:[43,76,14],armored:[125,48,19],
  exploder:[55,105,15],shield:[100,62,17],summoner:[95,48,17],brute:[180,58,23]
 };
 const bossSpecs=[
@@ -335,7 +335,7 @@ const bossSpecs=[
 ];
 function spawnEnemy(boss=false,forcedKind=null,origin=null){
  const g=game,p=g.player,angle=random(0,Math.PI*2),distance=Math.hypot(viewWidth,viewHeight)*.55+random(50,180);
- const pool=wavePools[Math.min(15,g.wave)-1],kind=boss?'boss':forcedKind||pool[Math.floor(Math.random()*pool.length)];
+ const pool=wavePools[Math.min(15,g.wave)-1],kind=boss?'boss':forcedKind||(g.wave>=3&&Math.random()<Math.min(.20,.10+(g.wave-3)*.01)?'bombardier':pool[Math.floor(Math.random()*pool.length)]);
  const elite=!boss&&!origin&&Math.random()<Math.min(.65,.025+g.wave*.012);
  const spec=boss?null:enemySpecs[kind],b=boss?bossSpecs[g.bossSpawned-1]:null;
  const hp=boss?b.hp:Math.round((spec[0]+g.time*.13+Math.max(0,g.wave-15)**1.35*12)*(elite?2.2:1));
@@ -622,7 +622,7 @@ function tickGame(dt) {
   for(const e of g.enemies){
     const angle=Math.atan2(p.y-e.y,p.x-e.x),dist=Math.hypot(p.x-e.x,p.y-e.y);
     // Demons rush, angels hold distance and fire readable projectiles.
-    const preferred=e.kind==='celestial'||e.kind==='summoner'?235:e.boss?56:p.r+e.r*.7;
+    const preferred=e.kind==='bombardier'?270:e.kind==='celestial'||e.kind==='summoner'?235:e.boss?56:p.r+e.r*.7;
     e.facing=angle;e.moving=dist>preferred+12||(e.kind==='celestial'&&dist<155);
     e.animClock=(e.animClock||0)+dt*(e.moving?(e.boss?6:10):3);
     if(dist>preferred+12){e.x+=Math.cos(angle)*e.speed*dt;e.y+=Math.sin(angle)*e.speed*dt;}
@@ -637,6 +637,10 @@ function tickGame(dt) {
         const next=a+turn*e.speed*dt/limit;
         e.x=o.x+Math.cos(next)*limit;e.y=o.y+Math.sin(next)*limit;
       }
+    }
+    if(e.kind==='bombardier'){
+      if(e.windup>0){e.windup-=dt;if(e.windup<=0&&g.hostileShots.length<110){const a=Math.atan2(p.y-e.y,p.x-e.x);g.hostileShots.push({x:e.x,y:e.y,vx:Math.cos(a)*95,vy:Math.sin(a)*95,r:18,life:5,kind:'bombardier',damage:e.elite?45:30});}}
+      else if(dist<440&&g.hostileShots.length<110){e.rangedCooldown-=dt;if(e.rangedCooldown<=0){e.windup=1.1;e.rangedCooldown=random(4.5,6);}}
     }
     if(e.kind==='celestial'&&!e.boss&&dist<460&&g.hostileShots.length<110){
       if(e.windup>0){
@@ -695,8 +699,8 @@ function tickGame(dt) {
     shot.x+=shot.vx*dt;shot.y+=shot.vy*dt;shot.life-=dt;
     if(shot.life>0 && d2(shot.x,shot.y,p.x,p.y)<(p.r+shot.r)**2){
       shot.life=0;
-      if(p.invulnerable<=0){damagePlayer(g,9);p.invulnerable=.7;p.hurtTimer=.28;
-        g.screenShake=Math.max(g.screenShake,4);newParticle(p.x,p.y,'#f0dba8',8,4);}
+      if(p.invulnerable<=0){damagePlayer(g,shot.damage??9);p.invulnerable=.7;p.hurtTimer=.28;
+        g.screenShake=Math.max(g.screenShake,shot.kind==='bombardier'?9:4);newParticle(p.x,p.y,shot.kind==='bombardier'?'#ef795c':'#f0dba8',shot.kind==='bombardier'?16:8,4);}
     }
   }
   g.hostileShots=g.hostileShots.filter(shot=>shot.life>0);
@@ -811,6 +815,14 @@ function renderGame(timestamp){
     drawEnemy(ctx,e,time);
   }
   for(const shot of game.hostileShots){
+    if(shot.x<minX||shot.x>maxX||shot.y<minY||shot.y>maxY)continue;
+    if(shot.kind==='bombardier'){
+      ctx.save();ctx.translate(Math.round(shot.x),Math.round(shot.y));
+      ctx.fillStyle='#51233b';ctx.fillRect(-12,-18,24,36);ctx.fillRect(-18,-12,36,24);
+      ctx.fillStyle='#b43f53';ctx.fillRect(-11,-15,22,30);ctx.fillRect(-15,-11,30,22);
+      ctx.fillStyle='#f17956';ctx.fillRect(-9,-12,18,24);ctx.fillRect(-12,-8,24,16);
+      ctx.fillStyle='#ffd18a';ctx.fillRect(-6,-8,12,16);ctx.fillStyle='#fff1bb';ctx.fillRect(-3,-4,6,8);ctx.restore();continue;
+    }
     ctx.save();ctx.shadowBlur=15;ctx.shadowColor='#f5dba6';
     ctx.strokeStyle='#efcc91';ctx.lineWidth=3.5;ctx.lineCap='round';
     ctx.beginPath();ctx.moveTo(shot.x,shot.y);
