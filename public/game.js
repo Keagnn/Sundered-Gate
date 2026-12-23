@@ -1,4 +1,4 @@
-import {mastery,earnMastery} from './mastery.js';
+import {mastery,earnMastery} from './mastery.js?v=20261223b';
 import {readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,finishProgressRun,flushProgress,getAccount,attachSaveStatus} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js';
@@ -682,7 +682,8 @@ function tickGame(dt) {
   const g=game,p=g.player;
   g.time+=dt;
   g.damageVignette=Math.max(0,(g.damageVignette||0)-dt);
-  p.speed=Math.min(650,p.speed);g.pickupRange=Math.min(650,g.pickupRange);g.attackCooldown=Math.max(.18,g.attackCooldown);
+  p.speed=Number.isFinite(p.speed)?Math.min(650,p.speed):(ranger?225:210);
+  if(!Number.isFinite(p.x)||!Number.isFinite(p.y)){p.x=Number.isFinite(p.lastValidX)?p.lastValidX:0;p.y=Number.isFinite(p.lastValidY)?p.lastValidY:0;}g.pickupRange=Math.min(650,g.pickupRange);g.attackCooldown=Math.max(.18,g.attackCooldown);
   advanceAegis(g,dt);
   if(p.invulnerable>0)p.invulnerable-=dt;
   p.hurtTimer=Math.max(0,p.hurtTimer-dt);
@@ -700,7 +701,8 @@ function tickGame(dt) {
     const distance=Math.hypot(mx,my);
     if(distance>8){const amount=Math.min(1,(distance-8)/Math.max(1,p.speed*dt));dx=mx/distance*amount;dy=my/distance*amount;}
   }
-  const oldX=p.x,oldY=p.y;const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*2;if(p.moving){p.x+=dx/Math.max(1,mag)*p.speed*dt;p.y+=dy/Math.max(1,mag)*p.speed*dt;if(ranger||!g.attackState)p.turn=Math.atan2(dy,dx);}
+  if(!Number.isFinite(dx)||!Number.isFinite(dy)){dx=0;dy=0;}
+  const oldX=p.x,oldY=p.y;p.lastValidX=oldX;p.lastValidY=oldY;const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*2;if(p.moving){p.x+=dx/Math.max(1,mag)*p.speed*dt;p.y+=dy/Math.max(1,mag)*p.speed*dt;if(ranger||!g.attackState)p.turn=Math.atan2(dy,dx);}
   // Sparse rubble blocks movement with sliding; lava only burns after a short grace period.
   const terrain=terrainNear(p.x,p.y,100,100,g.terrainSeed);
   for(const o of terrain){
@@ -708,6 +710,7 @@ function tickGame(dt) {
     const dx=p.x-o.x,dy=p.y-o.y,d=Math.hypot(dx,dy),limit=o.r+p.r;
     if(d<limit){p.x=o.x+(d>0?dx/d:1)*limit;p.y=o.y+(d>0?dy/d:0)*limit;}
   }
+  if(!Number.isFinite(p.x)||!Number.isFinite(p.y)){p.x=oldX;p.y=oldY;}
   p.moveVX=dt>0?(p.x-oldX)/dt:0;p.moveVY=dt>0?(p.y-oldY)/dt:0;
   const travelled=Math.hypot(p.x-oldX,p.y-oldY);p.moving=travelled>.001;p.gaitPhase=(p.gaitPhase+travelled/96)%1;
   const inLava=terrain.some(o=>o.lava&&Math.hypot(p.x-o.x,p.y-o.y)<o.r*.88);
@@ -1077,7 +1080,7 @@ function renderGame(timestamp){
 }
 
 function loop(now){
-  const dt=clamp((now-lastFrame)/1000,0,.04);lastFrame=now;
+  const elapsed=(now-lastFrame)/1000;const dt=Number.isFinite(elapsed)?clamp(elapsed,0,.04):0;lastFrame=now;
   if(mode==='playing')tickGame(dt);
   renderGame(now);
   renderMiniMap(now);
