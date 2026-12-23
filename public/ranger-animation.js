@@ -25,6 +25,7 @@ function frameFor(dir,name,frame){
  if(back)cape();
  // Quiver and visible fletching, worn across the back.
  if(back||side){line(17,29,29,10,ink,6);line(17,28,28,12,leather,4);for(let i=0;i<3;i++){line(26+i*2,13,29+i*2,6,gold);rect(28+i*2,5,2,3,light);}}
+ const weaponStart=out.length;
  const draw=attack?(t<.55?t/.55:t<.67?1:Math.max(0,1-(t-.67)/.33)):0;
  const hx=24+dx*(attack?15:9),hy=22+dy*(attack?9:5);
  const bx=hx-dx*(3+draw*9),by=hy-dy*(3+draw*6);
@@ -38,6 +39,8 @@ function frameFor(dir,name,frame){
  line(tx,ty,bx,by,'#e2d7b4');line(bx,by,ux,uy,'#e2d7b4');
  if(attack&&t<.67){line(bx,by,hx+dx*11,hy+dy*7,'#e8c98e');rect(hx+dx*11-1,hy+dy*7-1,3,3,'#e9e2cb');}
  rect(hx-2,hy-2,4,4,skin);rect(bx-2,by-2,4,4,skin);
+ // Rear-facing bow and hands belong behind the body and quiver, not over the cape.
+ if(back){const weapon=out.splice(weaponStart);if(dir!==6||attack)out.unshift(...weapon);}
  // Hood and directional face.
  block(19,5,10,3,dark);block(16,7,16,13,green);rect(19,8,10,2,light);
  if(!back){const x=side?24+dx*4:24+dx*2;rect(x-5,12,10,5,ink);rect(x-3,13,6,3,skin);rect(x-3,13,2,1,'#f0d7a0');if(!side)rect(x+1,13,2,1,'#f0d7a0');}else{rect(23,9,2,8,dark);}
