@@ -373,14 +373,26 @@ function newParticle(x,y,color,n=5,size=3) {
   for(let i=0;i<n&&game.particles.length<600;i++)game.particles.push({x,y,vx:random(-150,150),vy:random(-150,150),life:random(.2,.65),maxLife:.65,size:random(1.2,size),color});
 }
 // Warrior clip events are authoritative: the damage lands on the animation impact frame.
+const ARROW_SPEED=460;
+function rangerAim(p,e){
+  const x=e.x-p.x,y=e.y-p.y,vx=e.moveVX||0,vy=e.moveVY||0;
+  const a=vx*vx+vy*vy-ARROW_SPEED**2,b=2*(x*vx+y*vy),c=x*x+y*y;
+  const disc=b*b-4*a*c;
+  let t=0;
+  if(disc>=0&&Math.abs(a)>1e-6){const root=Math.sqrt(disc);const times=[(-b-root)/(2*a),(-b+root)/(2*a)].filter(n=>n>0);if(times.length)t=Math.min(...times);}
+  else if(Math.abs(a)<=1e-6&&b<0)t=-c/b;
+  t=Math.min(t,game.meleeRange/ARROW_SPEED);
+  return Math.atan2(y+vy*t,x+vx*t);
+}
 function shoot(){
   const g=game,p=g.player;
   if(g.attackState||g.skillState||g.riftCast)return;
   let closest=null,shortest=g.meleeRange*g.meleeRange;
-  for(const e of g.enemies){const d=d2(p.x,p.y,e.x,e.y);if(d<shortest){shortest=d;closest=e;}}
+  for(const e of g.enemies){const d=d2(p.x,p.y,e.x,e.y);if(e.hp>0&&d<shortest){shortest=d;closest=e;}}
   if(!closest)return;
-  p.turn=Math.atan2(closest.y-p.y,closest.x-p.x);
-  g.attackState={t:0,hitAt:ranger?.28:.105,duration:ranger?.44:.36,resolved:false,angle:p.turn};
+  const aim=ranger?rangerAim(p,closest):Math.atan2(closest.y-p.y,closest.x-p.x);
+  if(!ranger||!p.moving)p.turn=aim;
+  g.attackState={t:0,hitAt:ranger?.28:.105,duration:ranger?.44:.36,resolved:false,angle:aim,target:ranger?closest:null};
   if(!ranger)playSwordAttack();
 }
 function resolveCleave(angle){
@@ -430,7 +442,8 @@ function advanceWarriorCombat(dt){
   const g=game;
   if(!g.attackState)return;
   const c=g.attackState;c.t+=dt;
-  if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;if(ranger){if(g.bullets.length<120)playBowAttack();for(let i=0;i<g.arrowCount&&g.bullets.length<120;i++){const a=c.angle+(i-(g.arrowCount-1)/2)*.13;g.bullets.push({x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*460,vy:Math.sin(a)*460,r:4,life:g.meleeRange/460,damage:g.damage,remaining:g.arrowPierce,hit:new Set()});}}else resolveCleave(c.angle);}
+  if(ranger&&!c.resolved){const p=g.player;if(!c.target||c.target.hp<=0||Math.hypot(c.target.x-p.x,c.target.y-p.y)>g.meleeRange){let best=g.meleeRange**2;c.target=null;for(const e of g.enemies){const d=d2(p.x,p.y,e.x,e.y);if(e.hp>0&&d<best){best=d;c.target=e;}}}if(!c.target){g.attackState=null;return;}c.angle=rangerAim(p,c.target);}
+  if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;if(ranger){if(g.bullets.length<120)playBowAttack();for(let i=0;i<g.arrowCount&&g.bullets.length<120;i++){const a=c.angle+(i-(g.arrowCount-1)/2)*.13;g.bullets.push({x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,r:4,life:g.meleeRange/ARROW_SPEED,damage:g.damage,remaining:g.arrowPierce,hit:new Set()});}}else resolveCleave(c.angle);}
   if(c.t>=c.duration)g.attackState=null;
 }
 function addBoundedDrop(drop){const drops=game.drops;if(drops.length<600){drops.push(drop);return;}let nearest=null,best=Infinity;for(const d of drops){if(d.type!==drop.type||d.collected)continue;const distance=d2(d.x,d.y,drop.x,drop.y);if(distance<best){best=distance;nearest=d;}}if(nearest)nearest.value+=drop.value;else{const i=drops.findIndex(d=>d.collected);if(i>=0)drops[i]=drop;else{const old=drops[0];if(old){const other=drops.find((d,i)=>i>0&&d.type===old.type);if(other){other.value+=old.value;drops[0]=drop;}}}}}
@@ -627,7 +640,7 @@ function tickGame(dt) {
   if(keys.has('KeyA')||keys.has('ArrowLeft'))dx--;
   if(keys.has('KeyD')||keys.has('ArrowRight'))dx++;
   dx+=joystick.x+drag.x;dy+=joystick.y+drag.y;
-  const oldX=p.x,oldY=p.y;const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*2;if(p.moving){p.x+=dx/Math.max(1,mag)*p.speed*dt;p.y+=dy/Math.max(1,mag)*p.speed*dt;if(!g.attackState)p.turn=Math.atan2(dy,dx);}
+  const oldX=p.x,oldY=p.y;const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*2;if(p.moving){p.x+=dx/Math.max(1,mag)*p.speed*dt;p.y+=dy/Math.max(1,mag)*p.speed*dt;if(ranger||!g.attackState)p.turn=Math.atan2(dy,dx);}
   // Sparse rubble blocks movement with sliding; lava only burns after a short grace period.
   const terrain=terrainNear(p.x,p.y,100,100,g.terrainSeed);
   for(const o of terrain){
@@ -649,6 +662,7 @@ function tickGame(dt) {
   if(g.bossSpawned<3&&g.time>=[240,540,840][g.bossSpawned]&&!g.enemies.some(e=>e.boss&&e.hp>0)){g.bossSpawned++;spawnEnemy(true);}
   advanceEncounters(g,dt);
   for(const e of g.enemies){
+    const prevX=e.x,prevY=e.y;
     const angle=Math.atan2(p.y-e.y,p.x-e.x),dist=Math.hypot(p.x-e.x,p.y-e.y);
     // Demons rush, angels hold distance and fire readable projectiles.
     const preferred=e.kind==='bombardier'?270:e.kind==='celestial'||e.kind==='summoner'?235:e.boss?56:p.r+e.r*.7;
@@ -656,6 +670,7 @@ function tickGame(dt) {
     e.animClock=(e.animClock||0)+dt*(e.moving?(e.boss?6:10):3);
     if(dist>preferred+12){e.x+=Math.cos(angle)*e.speed*dt;e.y+=Math.sin(angle)*e.speed*dt;}
     else if(e.kind==='celestial'&&dist<155){e.x-=Math.cos(angle)*e.speed*.4*dt;e.y-=Math.sin(angle)*e.speed*.4*dt;}
+    e.moveVX=dt>0?(e.x-prevX)/dt:0;e.moveVY=dt>0?(e.y-prevY)/dt:0;
     // Enemies slide around rubble too; lava does not affect their movement.
     for(const o of terrainNear(e.x,e.y,55,55,g.terrainSeed)){
       if(o.lava)continue;
@@ -713,9 +728,12 @@ function tickGame(dt) {
   if(g.fireTimer<=0){shoot();g.fireTimer=Math.max(.18,g.attackCooldown);}
   advanceWarriorCombat(dt);
   for(const bullet of g.bullets){
-    bullet.x+=bullet.vx*dt;bullet.y+=bullet.vy*dt;bullet.life-=dt;
-    for(const e of g.enemies){
-      if(e.hp<=0||bullet.hit.has(e)||d2(bullet.x,bullet.y,e.x,e.y)>(bullet.r+e.r)**2)continue;
+    const ox=bullet.x,oy=bullet.y,step=Math.min(dt,Math.max(0,bullet.life));bullet.x+=bullet.vx*step;bullet.y+=bullet.vy*step;bullet.life-=dt;
+    const sx=bullet.x-ox,sy=bullet.y-oy,len=sx*sx+sy*sy;
+    const hits=[];
+    for(const e of g.enemies){if(e.hp<=0||bullet.hit.has(e))continue;const t=len?Math.max(0,Math.min(1,((e.x-ox)*sx+(e.y-oy)*sy)/len)):0;if(d2(ox+t*sx,oy+t*sy,e.x,e.y)<=(bullet.r+e.r)**2)hits.push({e,t});}
+    hits.sort((a,b)=>a.t-b.t);
+    for(const {e} of hits){
       bullet.hit.add(e);bullet.remaining--;
       const damage=bullet.damage*(e.kind==='shield'?.55:e.kind==='armored'?.75:1);e.hp-=damage;e.flash=.10;damageNumber(e,damage);
       newParticle(bullet.x,bullet.y,'#f7dca7',3,3);
