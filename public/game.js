@@ -125,6 +125,10 @@ const rarities=[
 ];
 const RUN_LIMITS=Object.freeze({riftLength:1200,riftWidth:180,riftPower:10000,whirlwindPower:10000,shield:1000000,damage:1000000,health:1000000,speed:650,pickup:650,attack:.18,spinRate:2});
 const upgrades=[
+  {id:'arrowrain',rangerOnly:true,ability:true,symbol:'⇣',name:'ARROW RAIN',detail:()=> 'Periodically rain arrows over nearby enemies.',eligible:g=>!g.arrowrain,apply:g=>{g.arrowrain={interval:8,timer:2,radius:105,power:.65};}},
+  {id:'arrowrain_rate',rangerOnly:true,symbol:'⇣',name:'RELENTLESS RAIN',detail:m=>`Arrow Rain triggers ${Math.round(5*m)}% more frequently.`,eligible:g=>!!g.arrowrain&&g.arrowrain.interval>3,apply:(g,m)=>g.arrowrain.interval=Math.max(3,g.arrowrain.interval/(1+.05*m))},
+  {id:'arrowrain_radius',rangerOnly:true,symbol:'◎',name:'WIDENING VOLLEY',detail:m=>`Arrow Rain radius +${Math.round(5*m)}.`,eligible:g=>!!g.arrowrain&&g.arrowrain.radius<250,apply:(g,m)=>g.arrowrain.radius=Math.min(250,g.arrowrain.radius+Math.round(5*m))},
+  {id:'arrowrain_power',rangerOnly:true,symbol:'✸',name:'PIERCING DOWNPOUR',detail:m=>`Arrow Rain damage +${Math.round(6*m)}%.`,eligible:g=>!!g.arrowrain&&g.arrowrain.power<10000,apply:(g,m)=>g.arrowrain.power=Math.min(10000,g.arrowrain.power*(1+.06*m))},
   {id:'arrow_damage',rangerOnly:true,symbol:'➶',name:'KEEN ARROWS',detail:m=>`Arrow damage +${Math.round(8*m)}%.`,eligible:g=>g.damage<RUN_LIMITS.damage,apply:(g,m)=>g.damage=Math.min(RUN_LIMITS.damage,g.damage*(1+.08*m))},
   {id:'arrow_range',rangerOnly:true,symbol:'⇢',name:'FARSHOT',detail:m=>`Arrow range +${Math.round(12*m)}.`,eligible:g=>g.meleeRange<750,apply:(g,m)=>g.meleeRange=Math.min(750,g.meleeRange+Math.round(12*m))},
   {id:'arrow_pierce',rangerOnly:true,symbol:'✧',name:'PIERCING SHOT',detail:()=> 'Arrows pierce one additional enemy.',eligible:g=>g.arrowPierce<8,apply:g=>g.arrowPierce++},
@@ -183,7 +187,7 @@ function resetGame() {
     lastUiRefresh:0, screenShake:0
   };
   game.meleeRange=Math.min(170,game.meleeRange+ranks.reach);game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle+ranks.arc*Math.PI/180);game.passives=ranks;game.masteryPending=0;game.player.speed*=1+.02*ranks.speed;game.damage*=1+.03*ranks.damage;game.attackCooldown/=1+.02*ranks.haste;game.player.maxHp+=5*ranks.health;game.player.hp=game.player.maxHp;game.pickupRange*=1+.05*ranks.pickup;
-  if(ranger){game.unlockedAbilities=[];game.player.speed=235*(1+.02*ranks.speed);game.player.maxHp=110+5*ranks.health;game.player.hp=game.player.maxHp;game.damage=38*(1+.03*(ranks.arrowPower||0));game.attackCooldown=1.05/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(750,340+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
+  if(ranger){game.unlockedAbilities=game.unlockedAbilities.filter(id=>id==='arrowrain');game.rainZones=[];game.player.speed=235*(1+.02*ranks.speed);game.player.maxHp=110+5*ranks.health;game.player.hp=game.player.maxHp;game.damage=38*(1+.03*(ranks.arrowPower||0));game.attackCooldown=1.05/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(750,340+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
   runToken = null;
   updateHud();
 }
@@ -437,6 +441,41 @@ function advanceWhirlwind(dt){
     g.skillState={t:0,angle:p.turn,resolved:false};
   w.cooldown=Math.max(.6,(.8+Math.random()*.4)/w.rate);
   playSwordAttack();
+}
+function advanceArrowRain(g,dt){
+ if(!ranger||!g.arrowrain)return;
+ const a=g.arrowrain,p=g.player;a.timer-=dt;
+ if(a.timer<=0){
+   let best=null,score=-1;
+   const nearby=g.enemies.filter(e=>e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<=g.meleeRange);
+   for(const e of nearby){let n=0;for(const other of nearby)if(d2(e.x,e.y,other.x,other.y)<=a.radius**2)n++;if(n>score){best=e;score=n;}}
+   if(best){g.rainZones.push({x:best.x,y:best.y,r:a.radius,t:0,pulse:0,power:a.power});a.timer=a.interval;playBowAttack();}
+   else a.timer=.25;
+ }
+ for(const z of g.rainZones){
+   z.t+=dt;
+   while(z.pulse<4&&z.t>=.55+z.pulse*.35){
+     z.pulse++;
+     for(const e of g.enemies){if(e.hp<=0||d2(z.x,z.y,e.x,e.y)>(z.r+e.r)**2)continue;
+       const damage=g.damage*z.power*(e.kind==='shield'?.55:e.kind==='armored'?.75:1);e.hp-=damage;e.flash=.12;damageNumber(e,damage);newParticle(e.x,e.y,'#e8c98e',3,3);if(e.hp<=0)killEnemy(e);
+     }
+   }
+ }
+ g.rainZones=g.rainZones.filter(z=>z.t<1.95);
+}
+function drawArrowRain(ctx,g){
+ for(const z of g.rainZones||[]){
+   ctx.save();ctx.translate(z.x,z.y);
+   ctx.strokeStyle='#bd916088';ctx.fillStyle='#bd916018';ctx.beginPath();ctx.arc(0,0,z.r,0,Math.PI*2);ctx.fill();ctx.stroke();
+   for(let i=0;i<28;i++){
+     const angle=i*2.399963,r=z.r*Math.sqrt((i+.5)/28),x=Math.cos(angle)*r,y=Math.sin(angle)*r;
+     const q=((z.t*2.85+i*.173)%1),height=130*(1-q);
+     ctx.fillStyle='#17151e';ctx.fillRect(x-height*.16-1,y-height-1,4,17);
+     ctx.fillStyle='#c9a36a';ctx.fillRect(x-height*.16,y-height,2,12);
+     ctx.fillStyle='#f2e1b5';ctx.fillRect(x-height*.16-1,y-height+12,4,3);
+   }
+   ctx.restore();
+ }
 }
 function advanceWarriorCombat(dt){
   const g=game;
@@ -727,6 +766,7 @@ function tickGame(dt) {
   g.fireTimer-=dt;
   if(g.fireTimer<=0){shoot();g.fireTimer=Math.max(.18,g.attackCooldown);}
   advanceWarriorCombat(dt);
+  advanceArrowRain(g,dt);
   for(const bullet of g.bullets){
     const ox=bullet.x,oy=bullet.y,step=Math.min(dt,Math.max(0,bullet.life));bullet.x+=bullet.vx*step;bullet.y+=bullet.vy*step;bullet.life-=dt;
     const sx=bullet.x-ox,sy=bullet.y-oy,len=sx*sx+sy*sy;
@@ -927,6 +967,7 @@ function renderGame(timestamp){
   (ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
   drawAegis(ctx,game);
   drawFallingMeteors(ctx,game);
+  drawArrowRain(ctx,game);
   for(const f of game.floaters){
     if(f.x<minX||f.x>maxX||f.y<minY||f.y>maxY)continue;
     ctx.save();ctx.globalAlpha=Math.min(1,f.life/.24);
