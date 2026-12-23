@@ -190,13 +190,9 @@ body .stage:before{background:#17151e}
     <span class="section-name">Starting Weapon</span>
     <div class="attack"><span class="attack-symbol" id="attackIcon" aria-hidden="true">⚔</span><div><strong id="attackName">Basic Slash</strong><small id="attackText">Automatically strikes nearby enemies with a sweeping sword attack.</small></div></div>
    </div>
-   <div class="detail-section"><span class="section-name">Unawakened Powers</span>
-    <div class="slots" aria-label="Four locked future skill slots">
-     <span class="slot" title="Skill slot 1, locked"><span class="slot-lock" aria-hidden="true">♜</span></span>
-     <span class="slot" title="Skill slot 2, locked"><span class="slot-lock" aria-hidden="true">♜</span></span>
-     <span class="slot" title="Passive slot, locked"><span class="slot-lock" aria-hidden="true">♜</span></span>
-     <span class="slot" title="Ultimate slot, locked"><span class="slot-lock" aria-hidden="true">♜</span></span>
-    </div>
+   <div class="detail-section" id="abilityShop"><span class="section-name">Awaken Powers · <span id="goldBalance" style="color:#ffd34f">0 GOLD</span></span>
+    <p style="font:12px/1.4 monospace;color:#d7a980">Purchased powers can appear in future level-ups.</p>
+    <div id="abilityOffers" style="display:grid;gap:8px"></div><small id="shopMessage" role="status"></small>
    </div>
    <div class="details-foot" id="confirmArea"><a href="/maps.html?class=warrior" id="confirmClass" class="tome-action">Confirm Warrior ✦</a></div>
   </section>
@@ -215,6 +211,7 @@ function inspectClass(id){
   const active=tile.dataset.class===id;
   tile.dataset.selected=String(active);tile.setAttribute('aria-pressed',String(active));
  }
+ document.getElementById('abilityShop').hidden=id!=='warrior';
  document.getElementById('classPath').textContent=selected.path;
  document.getElementById('className').textContent=selected.name;
  document.getElementById('classRole').textContent=selected.role;
@@ -242,6 +239,23 @@ document.getElementById('confirmClass').addEventListener('click',saveSelection);
 </script>
 <script type="module">
 import { drawWarrior } from './warrior-animation.js';
+import { abilities,readProgress,buyAbility } from './progression.js';
+function renderShop(){
+ const p=readProgress(),target=document.getElementById('abilityOffers');
+ document.getElementById('goldBalance').textContent=p.gold.toLocaleString()+' GOLD';
+ target.replaceChildren();
+ for(const a of abilities){
+  const owned=p.unlocked.includes(a.id),row=document.createElement('div');
+  row.style.cssText='border:2px solid #80523f;background:#21151e;padding:8px;display:grid;gap:5px';
+  const name=document.createElement('strong');name.textContent=a.name+' · '+a.rarity;name.style.color=a.rarity==='Legendary'?'#ffd34f':'#83bc80';
+  const desc=document.createElement('small');desc.textContent=a.description;
+  const btn=document.createElement('button');btn.type='button';btn.className='tome-action';btn.style.cssText='padding:6px;font-size:12px;min-height:0';
+  btn.textContent=owned?'✓ AWAKENED':'UNLOCK · '+a.cost.toLocaleString()+' GOLD';btn.disabled=owned||p.gold<a.cost;btn.style.opacity=btn.disabled?'.65':'1';
+  btn.addEventListener('click',()=>{document.getElementById('shopMessage').textContent=buyAbility(a.id)?a.name+' awakened!':'Unable to purchase.';renderShop();});
+  row.append(name,desc,btn);target.append(row);
+ }
+}
+renderShop();window.addEventListener('pageshow',renderShop);window.addEventListener('storage',renderShop);
 const figure=document.getElementById('previewFigure');
 const tile=document.getElementById('warriorTile');
 const player={x:0,y:0,hp:150,turn:Math.PI/2,moving:false,animationClock:0,hurtTimer:0,invulnerable:0};
