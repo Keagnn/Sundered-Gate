@@ -1,5 +1,5 @@
 export const abilities=[
- {id:'energy_burst',classId:'global',name:'Energy Burst',rarity:'Rare',cost:600,description:'Release a circular surge of energy from your feet every 6 seconds, damaging nearby enemies.'},
+ {id:'energy_burst',classId:'global',name:'Energy Burst',rarity:'Rare',cost:400,description:'Release a circular surge of energy from your feet every 6 seconds, damaging nearby enemies.'},
  {id:'arrowrain',classId:'ranger',name:'Arrow Rain',rarity:'Uncommon',cost:250,description:'Rain arrows over a nearby enemy cluster.'},
  {id:'void_arrow',classId:'ranger',weaponId:'ranger_void_bow',name:'Void Arrow',rarity:'Legendary',cost:1000,description:'Fire a magic arrow that opens a black hole, pulling in enemies and dealing damage.'},
  {id:'whirlwind',classId:'warrior',weaponId:'warrior_sword',name:'Whirlwind',rarity:'Uncommon',cost:250,description:'Automatic circular sword strikes.'},
