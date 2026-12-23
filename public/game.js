@@ -435,7 +435,16 @@ const bossSpecs=[
  {name:'THE GATEBREAKER',hp:6500,speed:65,radius:145,damage:35,interval:3.8}
 ];
 function spawnEnemy(boss=false,forcedKind=null,origin=null){
- const g=game,p=g.player,angle=random(0,Math.PI*2),distance=Math.hypot(viewWidth,viewHeight)*.55+random(50,180);
+ const g=game,p=g.player;let angle=random(0,Math.PI*2);
+ const distance=Math.hypot(viewWidth,viewHeight)*.55+random(50,180);
+ // Prefer open approach sectors, including ahead of a moving player.
+ if(!boss&&!origin&&g.enemies.length>=8){
+   const sectors=new Array(12).fill(0),step=Math.PI/6;
+   for(const e of g.enemies){if(e.hp<=0)continue;const a=Math.atan2(e.y-p.y,e.x-p.x);sectors[Math.floor((a+Math.PI*2+step/2)%(Math.PI*2)/step)]++;}
+   const heading=Math.atan2(p.moveVY||0,p.moveVX||0),moving=Math.hypot(p.moveVX||0,p.moveVY||0)>15;
+   let best=Infinity;
+   for(let i=0;i<12;i++){const cost=sectors[i]+.35*(sectors[(i+11)%12]+sectors[(i+1)%12])-(moving?2*Math.cos(i*step-heading):0)+Math.random()*2;if(cost<best){best=cost;angle=i*step+random(-.22,.22);}}
+ }
  const pool=wavePools[Math.min(15,g.wave)-1],kind=boss?'boss':forcedKind||(g.wave>=7&&Math.random()<.09?'charger':g.wave>=3&&Math.random()<Math.min(.20,.10+(g.wave-3)*.01)?'bombardier':pool[Math.floor(Math.random()*pool.length)]);
  const elite=!boss&&!origin&&g.time>=g.nextEliteAt&&!g.enemies.some(e=>e.elite&&e.hp>0)&&Math.random()<.018;
  if(elite)g.nextEliteAt=g.time+90;
@@ -954,7 +963,7 @@ function tickGame(dt) {
     for(let iy=cy-1;iy<=cy+1;iy++)for(let ix=cx-1;ix<=cx+1;ix++){
       for(const other of crowd.get(ix+','+iy)||[]){
         if(other.e===e||other.e.hp<=0)continue;
-        const ox=e.x-other.x,oy=e.y-other.y,squared=ox*ox+oy*oy,space=(e.r+other.r)*1.45+8;
+        const ox=e.x-other.x,oy=e.y-other.y,squared=ox*ox+oy*oy,space=(e.r+other.r)*1.75+12;
         if(squared>=space*space)continue;
         const d=Math.sqrt(squared);
         const weight=(1-d/space)*(other.e.boss?1.6:1);
@@ -964,36 +973,25 @@ function tickGame(dt) {
     }
     const pressure=Math.hypot(ax,ay),strength=e.boss?.18:1.35;
     if(pressure>1){ax/=pressure;ay/=pressure;}
-    // Stable individual roles: direct pressure, flank left/right, or intercept.
-    // Assign once, so agents do not oscillate between routes every frame.
-    if(e.tactic===undefined){e.tactic=Math.random();e.flankSide=Math.random()<.5?-1:1;e.flankOffset=85+Math.random()*100;}
+    // Persistent approach lanes spread the horde around the player.
+    if(e.tactic===undefined){e.tactic=Math.random();e.flankSide=Math.random()<.5?-1:1;e.flankOffset=130+Math.random()*180;}
     let ux=Math.cos(angle),uy=Math.sin(angle),drive=forward;
     const rangedEnemy=e.kind==='celestial'||e.kind==='summoner'||e.kind==='bombardier';
-    if(!e.boss&&dist>preferred+18){
-      const blend=Math.min(1,Math.max(0,(dist-preferred-18)/120));
+    if(!e.boss&&dist>preferred+20&&e.tactic>=.28){
       const motion=Math.hypot(p.moveVX||0,p.moveVY||0);
-      const lead=motion>15?Math.min(.85,dist/Math.max(1,e.speed)*.35):0;
-      let tx=p.x,ty=p.y;
-      if(e.tactic<.38){
-        // A core group maintains direct pursuit.
-      }else if(e.tactic<.82){
-        // Route around the player's sides, using movement heading when available.
-        const hx=motion>15?p.moveVX/motion:ux,hy=motion>15?p.moveVY/motion:uy;
-        const offset=e.flankOffset*blend*(rangedEnemy?1.15:1);
-        tx+=-hy*e.flankSide*offset+(p.moveVX||0)*lead*.55*blend;
-        ty+= hx*e.flankSide*offset+(p.moveVY||0)*lead*.55*blend;
-      }else{
-        // Faster interception without increasing the agent's actual speed.
-        tx+=(p.moveVX||0)*lead*blend;ty+=(p.moveVY||0)*lead*blend;
-      }
+      const blend=Math.min(1,(dist-preferred-20)/100);
+      const hx=motion>15?p.moveVX/motion:ux,hy=motion>15?p.moveVY/motion:uy;
+      const lead=motion>15?Math.min(2.4,dist/Math.max(1,e.speed)*.8):0;
+      const offset=e.flankOffset*blend*(e.tactic<.78?1:.35);
+      const tx=p.x-hy*e.flankSide*offset+(p.moveVX||0)*lead*blend;
+      const ty=p.y+hx*e.flankSide*offset+(p.moveVY||0)*lead*blend;
       const dx=tx-e.x,dy=ty-e.y,d=Math.hypot(dx,dy);
       if(d>1){ux=dx/d;uy=dy/d;}
-      // Keep ranged enemies from advancing inside their normal firing range.
       if(rangedEnemy&&dist<preferred+40){ux=Math.cos(angle);uy=Math.sin(angle);}
     }
-    // Reuse the existing spatial separation forces to avoid crowded lanes.
-    let vx=ux*drive+ax*strength;
-    let vy=uy*drive+ay*strength;
+    const separation=e.boss?strength:strength*1.3;
+    let vx=ux*drive+ax*separation;
+    let vy=uy*drive+ay*separation;
     const speedScale=Math.max(1,Math.hypot(vx,vy));
     e.x+=vx/speedScale*e.speed*dt;e.y+=vy/speedScale*e.speed*dt;
     e.facing=angle;
@@ -1068,7 +1066,7 @@ function tickGame(dt) {
         if(j<=i)continue;
         const b=agents[j],wa=locked(a)?0:1,wb=locked(b)?0:1;
         if(!wa&&!wb)continue;
-        const dx=a.x-b.x,dy=a.y-b.y,squared=dx*dx+dy*dy,target=(a.r+b.r)*.92;
+        const dx=a.x-b.x,dy=a.y-b.y,squared=dx*dx+dy*dy,target=(a.r+b.r)*1.12;
         if(squared>=target*target)continue;
         const d=Math.sqrt(squared);
         const angle=(i*2.399963+j*.618033)% (Math.PI*2);
