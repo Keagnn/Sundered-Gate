@@ -1478,11 +1478,17 @@ function triggerUpgrade(source='level'){
   const target=$('upgradeOptions');target.replaceChildren();
   for(const {upgrade,rarity} of options){
     const button=document.createElement('button');button.className='upgrade-card rarity-'+rarity.name.toLowerCase();button.type='button';
-    const tier=document.createElement('span');tier.className='upgrade-rarity';tier.textContent=rarity.name+(upgrade.ability?' · ABILITY':'');
+    if(upgrade.ability)button.classList.add('skill-unlock');
+    const tier=document.createElement('span');tier.className='upgrade-rarity';tier.textContent=rarity.name;
     const symbol=document.createElement('span');symbol.className='upgrade-symbol';symbol.textContent=upgrade.symbol;
     const title=document.createElement('strong');title.textContent=upgrade.name;
     const detail=document.createElement('small');detail.textContent=upgrade.detail(rarity.mult,game);
     button.append(tier,symbol,title,detail);
+    if(upgrade.ability){
+      const badge=document.createElement('span');badge.className='upgrade-skill-label';
+      const icon=document.createElement('span');icon.className='upgrade-skill-icon';icon.setAttribute('aria-hidden','true');icon.textContent='✦';
+      badge.append(icon,document.createTextNode(' NEW SKILL'));button.append(badge);
+    }
     if(rarity.mult>=2){for(let i=0;i<6;i++){const spark=document.createElement('i');spark.className='rarity-spark';spark.setAttribute('aria-hidden','true');spark.style.setProperty('--sx', (8+i*16)+'%');spark.style.setProperty('--delay',(-i*.37)+'s');button.append(spark);}}
     button.addEventListener('click',()=>{if(upgrade.ability&&(game.runAbilities.size>=RUN_ABILITY_LIMIT||game.runAbilities.has(upgrade.id)))return;upgrade.apply(game,rarity.mult);if(upgrade.ability)game.runAbilities.add(upgrade.id);if(!upgrade.ability&&upgrade.eligible&&!upgrade.eligible(game)){if(upgrade.id!=='haste')showMaxNotice(upgrade.name);}mode='playing';showOnlyOverlay(null);updateHud();lastFrame=performance.now();});
     target.append(button);
