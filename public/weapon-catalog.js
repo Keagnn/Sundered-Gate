@@ -3,6 +3,7 @@ export const weapons=Object.freeze([
  {id:'warrior_sword',classId:'warrior',name:'Iron Greatsword',attack:'Basic Slash',description:'Sweeping melee strikes with the Warrior’s existing sword.',rarity:'common',starter:true},
  {id:'ranger_bow',classId:'ranger',name:'Hunter’s Bow',attack:'Bow Shot',description:'The Ranger’s existing ranged arrow attack.',rarity:'common',starter:true},
  {id:'sorcerer_staff',classId:'sorcerer',name:'Arcane Staff',attack:'Arcane Bolt',description:'The Sorcerer’s existing magic attack.',rarity:'common',starter:true}
+ ,{id:'warrior_maul',classId:'warrior',name:'Hellforged Maul',rarity:'legendary',bossDrop:false,minBossIndex:2,attack:'Molten Smash',description:'A massive molten iron hammer. Slow, wide, heavy strikes.',skills:['rift']}
 ].map(Object.freeze));
 export const weaponsForClass=id=>weapons.filter(w=>w.classId===id);
 export const defaultWeapon=id=>weaponsForClass(id).find(w=>w.starter)||null;
