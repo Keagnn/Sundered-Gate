@@ -1,4 +1,4 @@
-// Eight-direction pixel rig. All frames use the same articulated bow and hands.
+// Eight-direction pixel rig. All frames use the same articulated staff and flowing robe.
 const TAU=Math.PI*2;
 const counts={idle:8,run:24,attack:12,skill:16,hurt:6,death:12};
 export function sorcererView(angle){return ((Math.round(angle/(Math.PI/4))%8)+8)%8;}
@@ -18,27 +18,37 @@ function frameFor(dir,name,frame){
  const rect=(x,y,w,h,c)=>out.push([Math.round(x),Math.round(y-bob),w,h,c]);
  const line=(x,y,xx,yy,c,w=1)=>{const n=Math.max(1,Math.ceil(Math.hypot(xx-x,yy-y)));for(let i=0;i<=n;i++)rect(x+(xx-x)*i/n-w/2,y+(yy-y)*i/n-w/2,w,w,c);};
  const block=(x,y,w,h,c)=>{rect(x,y,w,h,ink);rect(x+1,y+1,w-2,h-2,c);};
- const cape=()=>{block(15,15,18,19,dark);for(let i=0;i<4;i++)rect(15+i*4+Math.round(step/3),31,4,5+(i%2?2:0),i%2?green:dark);};
- if(!back)cape();
+ // Keep the stride underneath the robe, with only the boots peeking out.
+ const hemSway=run?Math.round(Math.sin(t*TAU)*2):0;
  for(const k of [-1,1]){
  const phase=(t+(k===1?.5:0))%1;
  const stride=run?(phase<.6?1-2*phase/.6:-Math.cos(Math.PI*(phase-.6)/.4)):0;
  const lift=run&&phase>=.6?Math.sin(Math.PI*(phase-.6)/.4)*3:0;
- const x=24+k*(side?3:5),fx=x+dx*stride*9,fy=38+dy*stride*6-lift;
- const kx=(x+fx)/2+dx*lift,ky=(29+fy)/2;
+ const x=24+k*(side?3:5),fx=x+dx*stride*5,fy=38+dy*stride*2-lift;
+ const kx=(x+fx)/2+dx*lift*.5,ky=(29+fy)/2;
  line(x,29,kx,ky,ink,6);line(x,29,kx,ky,leather,4);
  line(kx,ky,fx,fy-2,ink,6);line(kx,ky,fx,fy-2,dark,4);
  rect(fx-3+dx,fy-2,7,4,ink);rect(fx-2+dx,fy-2,5,2,leather);
  }
  block(side?18:15,15,side?13:18,16,green);rect(18,17,side?9:12,3,light);rect(17,26,14,3,leather);rect(23,26,3,3,gold);
- if(back)cape();
+ // The robe covers the upper legs in every view, with a swaying hem.
+ const robeX=side?17:14,robeW=side?15:20;
+ block(robeX,29,robeW,6,dark);
+ block(robeX-2+hemSway,34,robeW+4,5,dark);
+ rect(robeX+1+hemSway,32,3,5,green);rect(robeX+robeW-4+hemSway,33,3,5,green);
+ if(back){rect(15,15,18,15,dark);rect(17,16,14,2,light);rect(23,18,2,12,green);}
  // Staff and articulated casting arm; rear-facing weapon is layered behind the robe.
  const weaponStart=out.length;
  const cast=attack?Math.sin(Math.PI*Math.min(1,t)):0;
- const hx=24+dx*(9+cast*8),hy=22+dy*(5+cast*5);
- line(24+dy*5,19-dx*3,hx,hy,ink,6);line(24+dy*5,19-dx*3,hx,hy,green,4);
- const tx=hx+dx*cast*10,ty=hy-19+dy*cast*6;
- line(hx-dx*cast*6,hy+15,tx,ty,ink,4);line(hx-dx*cast*6,hy+15,tx,ty,gold,2);
+ // Hold the staff beside the silhouette, not on the hat/face centerline.
+ // The rear-facing arm is occluded naturally, but the staff remains outside the robe.
+ const handSide=Math.abs(dx)>.3?Math.sign(dx):-Math.sign(dy);
+ const sway=run?Math.sin(t*TAU)*1.5:0;
+ const hx=24+handSide*(17+cast*3),hy=23+dy*3+sway+dy*cast*3;
+ line(24+handSide*6,19,hx,hy,ink,6);line(24+handSide*6,19,hx,hy,green,4);
+ const lean=handSide*cast*5,tx=hx+lean,ty=hy-19;
+ const bx=hx-lean*15/19,by=hy+15;
+ line(bx,by,tx,ty,ink,4);line(bx,by,tx,ty,gold,2);
  rect(tx-4,ty-5,9,9,ink);rect(tx-3,ty-4,7,7,'#3269bb');rect(tx-2,ty-3,5,5,'#86caff');rect(tx-1,ty-3,2,3,'#effaff');
  if(attack){const r=4+Math.round(cast*5);for(let i=0;i<8;i++){const a=i*TAU/8+t*TAU;rect(tx+Math.cos(a)*r,ty+Math.sin(a)*r,2,2,'#b5e3ff');}}
  rect(hx-2,hy-2,4,4,skin);
