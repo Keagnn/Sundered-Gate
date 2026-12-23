@@ -824,7 +824,7 @@ $('pauseBtn').addEventListener('click',()=>mode==='playing'?pauseRun():mode==='p
 $('refreshBoardBtn').addEventListener('click',loadLeaderboard);
 $('scoreForm').addEventListener('submit',saveScore);
 
-attachSaveStatus('accountSaveLabel');
+attachSaveStatus('pauseSaveLabel');attachSaveStatus('endSaveLabel');
 resizeCanvas();startRun();loadLeaderboard();
 requestAnimationFrame(loop);
 setInterval(()=>{if(!document.hidden)loadLeaderboard();},45000);
