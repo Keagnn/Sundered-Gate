@@ -11,13 +11,13 @@ export const defaultWeapon=id=>weaponsForClass(id).find(w=>w.starter)||null;
 // Only non-starter weapons explicitly enabled for boss loot can be discovered.
 // Empty rarity pools yield no drop; their probability is never redistributed.
 export const bossWeaponRates=Object.freeze({rare:.04,epic:.02,legendary:.01});
-export function bossWeaponLoot(enemy,ownedIds=[],rng=Math.random){
- if(!enemy?.boss)return null;
+export function bossWeaponLoot(enemy,ownedIds=[],rng=Math.random,classId){
+ if(!enemy?.boss||!classId)return null;
  const roll=rng();let threshold=0;
  for(const [rarity,chance] of Object.entries(bossWeaponRates)){
   threshold+=chance;
   if(roll>=threshold)continue;
-  const pool=weapons.filter(w=>!w.starter&&w.bossDrop===true&&w.rarity===rarity&&!ownedIds.includes(w.id)&&(w.minBossIndex||1)<=(enemy.bossIndex||1));
+  const pool=weapons.filter(w=>w.classId===classId&&!w.starter&&w.bossDrop===true&&w.rarity===rarity&&!ownedIds.includes(w.id)&&(w.minBossIndex||1)<=(enemy.bossIndex||1));
   return pool.length?pool[Math.floor(rng()*pool.length)]:null;
  }
  return null;
