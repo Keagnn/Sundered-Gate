@@ -239,7 +239,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
     <p style="font:12px/1.4 monospace;color:#d7a980">Purchased powers can appear in future level-ups.</p>
     <div id="abilityPreview" style="border:2px solid #80523f;background:#21151e;padding:8px;margin-bottom:8px"><strong id="abilityPreviewName" style="font: bold 12px monospace;color:#edc28b">WHIRLWIND</strong><canvas id="abilityDemo" width="320" height="200" role="img" aria-label="Animated ability demonstration" style="display:block;width:100%;height:auto;image-rendering:pixelated;margin-top:6px"></canvas><small style="color:#d7a980">Preview only · no gold spent</small></div><div id="abilityOffers" style="display:grid;gap:8px"></div><small id="shopMessage" role="status"></small>
    </div>
-   <div class="detail-section character-panel" id="masteryShop" role="tabpanel" aria-labelledby="tab-passives" hidden><span class="section-name">Warrior Mastery · <span id="masteryPoints"></span></span><p id="masteryXP" style="font:12px monospace;color:#edc28b"></p><div id="masteryTree"></div><div id="skillDetail" role="status"></div></div><div class="details-foot" id="confirmArea"><a href="/maps.html?class=warrior" id="confirmClass" class="tome-action">Confirm Warrior ✦</a></div>
+   <div class="detail-section character-panel" id="masteryShop" role="tabpanel" aria-labelledby="tab-passives" hidden><span class="section-name">Passive Mastery · <span id="masteryPoints"></span></span><p id="masteryXP" style="font:12px monospace;color:#edc28b"></p><div id="masteryTree"></div><div id="skillDetail" role="status"></div></div><div class="details-foot" id="confirmArea"><a href="/maps.html?class=warrior" id="confirmClass" class="tome-action">Confirm Warrior ✦</a></div>
   </section>
  </main>
  <p class="roster-legend">Choose a class · Confirm your selection · Cross into the atlas of realms</p>
@@ -287,7 +287,7 @@ document.querySelectorAll('[data-class]').forEach(tile=>tile.addEventListener('c
 document.getElementById('confirmClass').addEventListener('click',saveSelection);
 </script>
 <script type="module">
-import {mastery,trees,spendPoint} from './mastery.js';
+import {mastery,trees,spendPoint,globalSkills,classSkills} from './mastery.js';
 import { drawWarrior } from './warrior-animation.js';
 import { getAccount, abilities,readProgress,buyAbility,initProgress,attachSaveStatus,progressBlocked } from './progression.js';
 let purchasing=false,shopReady=false,previewId='whirlwind',previewStart=performance.now();
@@ -327,12 +327,12 @@ function drawRifts(ctx,g){
 
 attachSaveStatus("accountSaveLabel");
 const tree=document.getElementById('masteryTree');let selectedSkill='speed',spending=false;
-const symbols={damage:'✸',haste:'⚔',health:'♥',armor:'▣',heal:'✚',speed:'➤',pickup:'◎',xp:'✦'};
+const symbols={damage:'✸',haste:'⚔',health:'♥',armor:'▣',heal:'✚',speed:'➤',pickup:'◎',xp:'✦',reach:'⇢',arc:'✧'};
 function renderMastery(){
- const p=mastery();document.getElementById('masteryPoints').textContent=p.points+' POINTS';
+ const p=mastery();document.getElementById('masteryPoints').textContent=p.globalPoints+' GLOBAL / '+p.classPoints+' WARRIOR';
  document.getElementById('masteryXP').textContent='Mastery '+(p.earned+1)+' · '+(p.xp%100)+'/100 XP · '+(getAccount()?'Account save':'Device save');
  tree.replaceChildren();
- for(const [name,ids] of [['BERSERKER',['damage','haste']],['GUARDIAN',['health','armor','heal']],['VANGUARD',['speed','pickup','xp']]]){
+ for(const [name,ids] of [['GLOBAL · '+p.globalPoints+' POINTS',globalSkills],['WARRIOR · '+p.classPoints+' POINTS',classSkills]]){
  const branch=document.createElement('section');branch.className='skill-branch';
  const heading=document.createElement('strong');heading.textContent=name;heading.style.color='#edc28b';branch.append(heading);
  const nodes=document.createElement('div');nodes.className='skill-nodes';
@@ -340,8 +340,8 @@ function renderMastery(){
  branch.append(nodes);tree.append(branch);}
  const skill=trees.warrior.find(s=>s.id===selectedSkill),detail=document.getElementById('skillDetail');detail.replaceChildren();
  const label=document.createElement('strong');label.textContent=skill.name+' · RANK '+p.ranks[skill.id];
- const desc=document.createElement('div');const rank=p.ranks[skill.id];const bonus=n=>skill.id==='armor'?(100*(1-1/(1+.02*n))).toFixed(2)+'% damage reduction':skill.id==='health'||skill.id==='heal'?'+'+(5*n)+' HP':'+'+({speed:2,damage:3,haste:2,pickup:5,xp:3}[skill.id]*n)+'%';desc.textContent=skill.description+' · Current: '+bonus(rank)+(rank>=1000?' · Maximum rank':' → Next: '+bonus(rank+1));
- const btn=document.createElement('button');btn.className='tome-action';btn.type='button';btn.dataset.state=rank>=1000?'owned':p.points<1?'unaffordable':'available';btn.textContent=rank>=1000?'MAX RANK':p.points<1?'NEED 1 SKILL POINT':'UPGRADE · 1 POINT';btn.disabled=spending||!shopReady||progressBlocked()||p.points<1||rank>=1000;
+ const desc=document.createElement('div');const rank=p.ranks[skill.id],points=globalSkills.includes(skill.id)?p.globalPoints:p.classPoints;const bonus=n=>skill.id==='reach'?'+'+n+' px':skill.id==='arc'?'+'+n+'°':skill.id==='armor'?(100*(1-1/(1+.02*n))).toFixed(2)+'% damage reduction':skill.id==='health'||skill.id==='heal'?'+'+(5*n)+' HP':'+'+({speed:2,damage:3,haste:2,pickup:5,xp:3}[skill.id]*n)+'%';desc.textContent=skill.description+' · Current: '+bonus(rank)+(rank>=1000?' · Maximum rank':' → Next: '+bonus(rank+1));
+ const btn=document.createElement('button');btn.className='tome-action';btn.type='button';btn.dataset.state=rank>=1000?'owned':points<1?'unaffordable':'available';btn.textContent=rank>=1000?'MAX RANK':points<1?'NEED 1 SKILL POINT':'UPGRADE · 1 POINT';btn.disabled=spending||!shopReady||progressBlocked()||points<1||rank>=1000;
  btn.addEventListener('click',async()=>{if(spending)return;spending=true;renderMastery();let error='';try{if(!await spendPoint(skill.id))error='Unable to spend point.';}catch(e){error=e.message;}finally{spending=false;renderMastery();if(error)document.getElementById('masteryXP').textContent=error;}});
  detail.append(label,desc,btn);
 }
