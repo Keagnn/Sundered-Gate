@@ -1,5 +1,5 @@
 export const abilities=[
- {id:'firebolt',classId:'sorcerer',name:'Fireball',rarity:'Uncommon',cost:250,description:'Every 6 seconds, launch a fireball that explodes on impact, damaging nearby enemies.'},
+ {id:'firebolt',classId:'sorcerer',name:'Fireball',rarity:'Uncommon',cost:300,description:'Every 6 seconds, launch a fireball that explodes on impact, damaging nearby enemies.'},
  {id:'arcane_beam',classId:'sorcerer',weaponId:'sorcerer_staff',name:'Arcane Beam',rarity:'Uncommon',cost:0,description:'Channel a damaging beam at the highest-health enemy in range for 1.5 seconds every 8 seconds.'},
  {id:'energy_burst',classId:'global',name:'Energy Burst',rarity:'Rare',cost:400,description:'Release a circular surge of energy from your feet every 6 seconds, damaging nearby enemies.'},
  {id:'arrowrain',classId:'ranger',name:'Arrow Rain',rarity:'Uncommon',cost:250,description:'Rain arrows over a nearby enemy cluster.'},
