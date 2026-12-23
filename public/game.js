@@ -177,7 +177,7 @@ function resetGame() {
   const ranks=mastery().ranks;
   game = {
     unlockedAbilities:readProgress().unlocked,gold:readProgress().gold,runGold:0,
-    terrainSeed:Math.floor(Math.random()*100000), lavaExposure:0, time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
+    terrainSeed:Math.floor(Math.random()*100000), lavaExposure:0, magmaBursts:[], time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
     player:{x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0},
     enemies:[], bullets:[], hostileShots:[], drops:[], particles:[], floaters:[],
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
@@ -678,6 +678,57 @@ function drawFallingMeteors(ctx,g){
     ctx.globalAlpha=1;ctx.fillStyle='#8d3023';ctx.fillRect(-13,-13,26,26);ctx.fillStyle='#ed7130';ctx.fillRect(-9,-13,18,26);ctx.fillStyle='#ffc56b';ctx.fillRect(-8,-8,16,16);ctx.fillStyle='#fff0b0';ctx.fillRect(-4,-5,8,10);ctx.restore();
   }
 }
+// Deterministic pit cycles avoid accumulating timers for the infinite arena.
+function magmaCycle(o,time){
+  const period=7+o.k*30, offset=(o.x*.013+o.y*.017)%period;
+  return ((time+offset)%period+period)%period;
+}
+function advanceMagma(g,dt){
+  const p=g.player;
+  for(const o of terrainNear(p.x,p.y,viewWidth/2+180,viewHeight/2+180,g.terrainSeed)){
+    if(!o.lava||Math.abs(o.x-p.x)>viewWidth/2+180||Math.abs(o.y-p.y)>viewHeight/2+180)continue;
+    const phase=magmaCycle(o,g.time);
+    if(phase>=.9&&phase-dt<.9&&g.magmaBursts.length<=42){
+      const angle=random(0,Math.PI*2);
+      for(let i=0;i<5;i++){
+        const a=angle+i*Math.PI*2/5,dist=o.r+random(35,95);
+        g.magmaBursts.push({sx:o.x,sy:o.y,x:o.x+Math.cos(a)*dist,y:o.y+Math.sin(a)*dist,r:random(20,29),t:0,hit:false});
+      }
+      newParticle(o.x,o.y,'#ff9b37',12,5);
+    }
+  }
+  for(const m of g.magmaBursts){
+    m.t+=dt;
+    if(!m.hit&&m.t>=.8){
+      m.hit=true;newParticle(m.x,m.y,'#ff8a35',7,4);
+      if(p.invulnerable<=0&&d2(p.x,p.y,m.x,m.y)<(m.r+p.r)**2){
+        damagePlayer(g,18);p.invulnerable=.75;p.hurtTimer=.25;g.screenShake=Math.max(g.screenShake,5);
+      }
+    }
+  }
+  g.magmaBursts=g.magmaBursts.filter(m=>m.t<1.25);
+}
+function drawMagma(ctx,g){
+  const p=g.player;
+  for(const o of terrainNear(p.x,p.y,viewWidth/2+100,viewHeight/2+100,g.terrainSeed)){
+    const phase=magmaCycle(o,g.time);
+    if(!o.lava||phase>=.9)continue;
+    ctx.save();ctx.translate(o.x,o.y);ctx.strokeStyle='#ffb34d';ctx.globalAlpha=.35+.6*phase/.9;ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(0,0,o.r+4+phase*7,0,Math.PI*2);ctx.stroke();ctx.restore();
+  }
+  for(const m of g.magmaBursts){
+    ctx.save();ctx.translate(m.x,m.y);
+    ctx.beginPath();ctx.arc(0,0,m.r,0,Math.PI*2);
+    if(!m.hit){
+      ctx.fillStyle='rgba(160,55,15,.28)';ctx.fill();ctx.strokeStyle='#eaa052';ctx.lineWidth=2;ctx.stroke();
+      const q=Math.min(1,m.t/.8),x=(m.sx-m.x)*(1-q),y=(m.sy-m.y)*(1-q)-Math.sin(q*Math.PI)*65;
+      ctx.fillStyle='#c84a21';ctx.fillRect(x-6,y-6,12,12);ctx.fillStyle='#ffb13b';ctx.fillRect(x-4,y-4,8,8);ctx.fillStyle='#fff0a2';ctx.fillRect(x-2,y-3,4,4);
+    }else{
+      ctx.globalAlpha=Math.max(0,1-(m.t-.8)/.45);ctx.fillStyle='#c94c22';ctx.fill();ctx.fillStyle='#ffc15b';ctx.fillRect(-7,-5,14,10);
+    }
+    ctx.restore();
+  }
+}
 function tickGame(dt) {
   const g=game,p=g.player;
   g.time+=dt;
@@ -722,6 +773,7 @@ function tickGame(dt) {
     damagePlayer(g,3);p.hurtTimer=.18;
     newParticle(p.x,p.y,'#ff8a35',5,3);
   }
+  advanceMagma(g,dt);
   const nextWave=Math.floor(g.time/60)+1;if(nextWave>g.wave)earnMastery(25*(nextWave-g.wave));g.wave=nextWave;
   g.spawnTimer-=dt;
   if(g.spawnTimer<=0&&g.enemies.length<(g.wave>=6?155:175)){spawnEnemy();g.spawnTimer=Math.max(.22,.85-(g.wave-1)*.043)*random(.8,1.2);}
@@ -988,6 +1040,7 @@ function renderGame(timestamp){
     for(let i=0;i<9;i++){const a=i*Math.PI*2/9;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*55,Math.sin(a)*55);ctx.lineTo(Math.cos(a+.12)*94,Math.sin(a+.12)*94);ctx.lineTo(Math.cos(a-.08)*145,Math.sin(a-.08)*145);ctx.stroke();}
     ctx.restore();
   }
+  drawMagma(ctx,game);
   drawMeteorGround(ctx,game);
   for(const e of game.enemies){
     if(e.hp<=0||e.chargePhase!=='windup')continue;
