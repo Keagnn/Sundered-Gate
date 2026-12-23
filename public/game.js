@@ -145,7 +145,8 @@ function renderLeaderboard(scores) {
 
 async function startRun() {
   prepareSwordAudio();
-  resetGame(); mode='playing'; showOnlyOverlay(null);
+  resetGame(); mode='playing'; showOnlyOverlay(null); lastFrame=performance.now();
+  $('pauseBtn').textContent='Ⅱ';
   $('pauseBtn').disabled = false;
   $('formMessage').textContent='';
   keys.clear(); joystick.x=0;joystick.y=0;drag.x=0;drag.y=0;
@@ -550,6 +551,10 @@ window.addEventListener('keydown',e=>{
   keys.add(e.code);
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
+// Navigation does not carry audio activation into the new document.
+function unlockCombatAudio(){prepareSwordAudio();if(combatAudio?.state==='running'){window.removeEventListener('pointerdown',unlockCombatAudio);window.removeEventListener('keydown',unlockCombatAudio);}}
+window.addEventListener('pointerdown',unlockCombatAudio);
+window.addEventListener('keydown',unlockCombatAudio);
 window.addEventListener('blur',()=>{keys.clear();if(mode==='playing')pauseRun();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='playing')pauseRun();});
 $('startBtn').addEventListener('click',startRun);
@@ -559,6 +564,6 @@ $('pauseBtn').addEventListener('click',()=>mode==='playing'?pauseRun():mode==='p
 $('refreshBoardBtn').addEventListener('click',loadLeaderboard);
 $('scoreForm').addEventListener('submit',saveScore);
 
-resetGame();showOnlyOverlay('startOverlay');resizeCanvas();loadLeaderboard();
+resizeCanvas();startRun();loadLeaderboard();
 requestAnimationFrame(loop);
 setInterval(()=>{if(!document.hidden)loadLeaderboard();},45000);
