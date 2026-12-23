@@ -189,10 +189,10 @@ const upgrades=[
   {id:'arcane_power',sorcererOnly:true,symbol:'✵',name:'ARCANE POWER',detail:m=>`Bolt damage +${Math.round(8*m)}%.`,eligible:g=>g.damage<RUN_LIMITS.damage,apply:(g,m)=>g.damage=Math.min(RUN_LIMITS.damage,g.damage*(1+.08*m))},
   {id:'arcane_range',sorcererOnly:true,symbol:'⇢',name:'FAR REACH',detail:m=>`Bolt range +${Math.round(12*m)}.`,eligible:g=>g.meleeRange<750,apply:(g,m)=>g.meleeRange=Math.min(750,g.meleeRange+Math.round(12*m))},
   {id:'arcane_blast',sorcererOnly:true,symbol:'◎',name:'EXPANDING NOVA',detail:m=>`Impact radius +${Math.round(5*m)}.`,eligible:g=>g.blastRadius<160,apply:(g,m)=>g.blastRadius=Math.min(160,g.blastRadius+Math.round(5*m))},
-  {id:'arrowrain',rangerOnly:true,ability:true,symbol:'⇣',name:'ARROW RAIN',detail:()=> 'Periodically rain arrows over nearby enemies.',eligible:g=>!g.arrowrain,apply:g=>{g.arrowrain={interval:8,timer:2,radius:105,power:.65};}},
+  {id:'arrowrain',rangerOnly:true,ability:true,symbol:'⇣',name:'ARROW RAIN',detail:()=> 'Periodically rain arrows over nearby enemies.',eligible:g=>!g.arrowrain,apply:g=>{g.arrowrain={interval:8,timer:2,radius:105,damage:24.7};}},
   {id:'arrowrain_rate',rangerOnly:true,symbol:'⇣',name:'RELENTLESS RAIN',detail:m=>`Arrow Rain triggers ${Math.round(5*m)}% more frequently.`,eligible:g=>!!g.arrowrain&&g.arrowrain.interval>3,apply:(g,m)=>g.arrowrain.interval=Math.max(3,g.arrowrain.interval/(1+.05*m))},
   {id:'arrowrain_radius',rangerOnly:true,symbol:'◎',name:'WIDENING VOLLEY',detail:m=>`Arrow Rain radius +${Math.round(5*m)}.`,eligible:g=>!!g.arrowrain&&g.arrowrain.radius<250,apply:(g,m)=>g.arrowrain.radius=Math.min(250,g.arrowrain.radius+Math.round(5*m))},
-  {id:'arrowrain_power',rangerOnly:true,symbol:'✸',name:'PIERCING DOWNPOUR',detail:m=>`Arrow Rain damage +${Math.round(6*m)}%.`,eligible:g=>!!g.arrowrain&&g.arrowrain.power<10000,apply:(g,m)=>g.arrowrain.power=Math.min(10000,g.arrowrain.power*(1+.06*m))},
+  {id:'arrowrain_power',rangerOnly:true,symbol:'✸',name:'PIERCING DOWNPOUR',detail:m=>`Arrow Rain damage +${Math.round(6*m)}%.`,eligible:g=>!!g.arrowrain&&g.arrowrain.damage<247000,apply:(g,m)=>g.arrowrain.damage=Math.min(247000,g.arrowrain.damage*(1+.06*m))},
   {id:'void_arrow',rangerOnly:true,ability:true,abilityTier:'Legendary',symbol:'◉',name:'VOID ARROW',detail:()=> 'Every 10s, fire a magic arrow that creates a damaging black hole for 2.4s.',eligible:g=>!g.voidArrow,apply:g=>{g.voidArrow={interval:10,timer:0,radius:125,duration:2.4,power:.45};}},
   {id:'void_radius',rangerOnly:true,symbol:'◎',name:'EVENT HORIZON',detail:(m,g)=>`Pull radius: ${g.voidArrow.radius} → ${Math.min(360,g.voidArrow.radius+Math.round(12*m))}.`,eligible:g=>!!g.voidArrow&&g.voidArrow.radius<360,apply:(g,m)=>g.voidArrow.radius=Math.min(360,g.voidArrow.radius+Math.round(12*m))},
   {id:'arrow_damage',rangerOnly:true,symbol:'➶',name:'KEEN ARROWS',detail:m=>`Arrow damage +${Math.round(8*m)}%.`,eligible:g=>g.damage<RUN_LIMITS.damage,apply:(g,m)=>g.damage=Math.min(RUN_LIMITS.damage,g.damage*(1+.08*m))},
@@ -567,7 +567,7 @@ function advanceArrowRain(g,dt){
    let best=null,score=-1;
    const nearby=g.enemies.filter(e=>e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<=g.meleeRange);
    for(const e of nearby){let n=0;for(const other of nearby)if(d2(e.x,e.y,other.x,other.y)<=a.radius**2)n++;if(n>score){best=e;score=n;}}
-   if(best){g.rainZones.push({x:best.x,y:best.y,r:a.radius,t:0,pulse:0,power:a.power});a.timer=a.interval;playBowAttack();}
+   if(best){g.rainZones.push({x:best.x,y:best.y,r:a.radius,t:0,pulse:0,damage:a.damage});a.timer=a.interval;playBowAttack();}
    else a.timer=.25;
  }
  for(const z of g.rainZones){
@@ -575,7 +575,7 @@ function advanceArrowRain(g,dt){
    while(z.pulse<4&&z.t>=.55+z.pulse*.35){
      z.pulse++;
      for(const e of g.enemies){if(e.hp<=0||d2(z.x,z.y,e.x,e.y)>(z.r+e.r)**2)continue;
-       const damage=g.damage*z.power*(e.kind==='shield'?.55:e.kind==='armored'?.75:1);e.hp-=damage;e.flash=.12;damageNumber(e,damage);newParticle(e.x,e.y,'#e8c98e',3,3);if(e.hp<=0)killEnemy(e);
+       const damage=z.damage*(e.kind==='shield'?.55:e.kind==='armored'?.75:1);e.hp-=damage;e.flash=.12;damageNumber(e,damage);newParticle(e.x,e.y,'#e8c98e',3,3);if(e.hp<=0)killEnemy(e);
      }
    }
  }
