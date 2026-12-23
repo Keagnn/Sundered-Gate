@@ -328,6 +328,10 @@ const upgrades=[
   {id:'firebolt_damage',sorcererOnly:true,symbol:'✹',name:'INTENSE FLAME',detail:m=> 'Fireball damage +'+Math.round(8*m)+'%.',eligible:g=>!!g.firebolt&&g.firebolt.damage<550000,apply:(g,m)=>g.firebolt.damage=Math.min(550000,g.firebolt.damage*(1+.08*m))},
   {id:'firebolt_radius',sorcererOnly:true,symbol:'◎',name:'FIRESTORM',detail:m=> 'Fireball radius +'+Math.round(6*m)+'.',eligible:g=>!!g.firebolt&&g.firebolt.radius<300,apply:(g,m)=>g.firebolt.radius=Math.min(300,g.firebolt.radius+6*m)},
   {id:'firebolt_rate',sorcererOnly:true,symbol:'⌛',name:'QUICK IGNITION',detail:m=> 'Fireball cooldown reduced.',eligible:g=>!!g.firebolt&&g.firebolt.interval>1.5,apply:(g,m)=>g.firebolt.interval=Math.max(1.5,g.firebolt.interval/(1+.06*m))},
+  {id:'arcane_orbs',sorcererOnly:true,ability:true,abilityTier:'Rare',symbol:'◉',name:'ARCANE ORBS',detail:()=> 'Two magical orbs orbit you, dealing 25 base damage on contact. Become explosive after 5 Orb upgrades.',eligible:g=>!g.arcaneOrbs,apply:g=>{g.arcaneOrbs={count:2,radius:76,damage:25,speed:1.8,angle:0,scan:0,ranks:0,recharge:[0,0,0,0,0],blasts:[]};}},
+  {id:'arcane_orbs_damage',sorcererOnly:true,symbol:'◉',name:'ORB POTENCY',detail:(m,g)=>`Orb damage +${Math.round(8*m)}%. ${orbUpgradeText(g)}`,eligible:g=>!!g.arcaneOrbs&&g.arcaneOrbs.damage<550000,apply:(g,m)=>{g.arcaneOrbs.damage=Math.min(550000,g.arcaneOrbs.damage*(1+.08*m));g.arcaneOrbs.ranks++;}},
+  {id:'arcane_orbs_count',sorcererOnly:true,symbol:'✺',name:'ADDITIONAL ORB',detail:(m,g)=>`Orbiting orbs: ${g.arcaneOrbs.count} → ${g.arcaneOrbs.count+1} (max 5). ${orbUpgradeText(g)}`,eligible:g=>!!g.arcaneOrbs&&g.arcaneOrbs.count<5,apply:g=>{g.arcaneOrbs.count++;g.arcaneOrbs.ranks++;}},
+  {id:'arcane_orbs_speed',sorcererOnly:true,symbol:'⟳',name:'ARCANE REVOLUTION',detail:(m,g)=>`Orb rotation speed +${Math.round(100*(Math.min(3.6,g.arcaneOrbs.speed*(1+.10*m))/g.arcaneOrbs.speed-1))}%. ${orbUpgradeText(g)}`,eligible:g=>!!g.arcaneOrbs&&g.arcaneOrbs.speed<3.6,apply:(g,m)=>{g.arcaneOrbs.speed=Math.min(3.6,g.arcaneOrbs.speed*(1+.10*m));g.arcaneOrbs.ranks++;}},
   {id:'arcane_beam',sorcererOnly:true,ability:true,abilityTier:'Uncommon',symbol:'⚡',name:'ARCANE BEAM',detail:()=> 'Every 8s, channel a beam at the highest-health enemy for 1.5s, dealing 30 base damage every 0.25s.',eligible:g=>g.player.weaponId==='sorcerer_staff'&&!g.arcaneBeam,apply:g=>{g.arcaneBeam={interval:8,timer:0,duration:1.5,range:420,damage:30,target:null,remaining:0,pulse:0};}},
   {id:'arcane_beam_damage',sorcererOnly:true,symbol:'✹',name:'FOCUSED ARCANA',detail:m=>`Beam damage +${Math.round(8*m)}%.`,eligible:g=>!!g.arcaneBeam&&g.arcaneBeam.damage<550000,apply:(g,m)=>g.arcaneBeam.damage=Math.min(550000,g.arcaneBeam.damage*(1+.08*m))},
   {id:'arcane_beam_duration',sorcererOnly:true,symbol:'⌛',name:'SUSTAINED CHANNEL',detail:(m,g)=>`Beam duration: ${g.arcaneBeam.duration.toFixed(2)}s → ${Math.min(3.5,g.arcaneBeam.duration+.25*Math.max(1,Math.round(m))).toFixed(2)}s.`,eligible:g=>!!g.arcaneBeam&&g.arcaneBeam.duration<3.5,apply:(g,m)=>g.arcaneBeam.duration=Math.min(3.5,g.arcaneBeam.duration+.25*Math.max(1,Math.round(m)))},
@@ -411,13 +415,13 @@ function resetGame() {
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
     attackCooldown:.65, performanceAttackFloor:RUN_LIMITS.attack, nextBasicAttackSound:0, nextBasicAttackShake:0, basicAttackDamage:55, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,
-    firebolt:null,fireBursts:[],arcaneBeam:null,energyBurst:null,energyPulses:[],attackState:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
+    firebolt:null,fireBursts:[],arcaneBeam:null,arcaneOrbs:null,energyBurst:null,energyPulses:[],attackState:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
     fireTimer:.27, spawnTimer:.8, wave:1,bossSpawned:0,completed:false,portal:null, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
   game.meleeRange=Math.min(170,game.meleeRange+ranks.reach);game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle+ranks.arc*Math.PI/180);game.passives=ranks;game.masteryPending=0;game.masteryRemainder=0;game.basicAttackDamage*=1+.03*ranks.damage;game.attackCooldown/=1+.02*ranks.haste;game.player.maxHp+=ranks.health;game.player.hp=game.player.maxHp;game.pickupRange*=1+.02*ranks.pickup;
   if(ranger){game.unlockedAbilities=game.unlockedAbilities.filter(id=>id==='arrowrain'||id==='void_arrow'||id==='energy_burst');game.rainZones=[];game.player.speed=225;game.player.maxHp=110+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=38*(1+.03*(ranks.arrowPower||0));game.attackCooldown=1.05/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(750,340+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
-  if(sorcerer){game.unlockedAbilities=game.unlockedAbilities.filter(id=>id==='energy_burst'||id==='firebolt');game.unlockedAbilities.push('arcane_beam');game.player.speed=205;game.player.maxHp=100+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=44;game.attackCooldown=1.15;game.meleeRange=320;game.arrowCount=1;game.arrowPierce=1;game.blastRadius=48;game.passives.armor=0;}
+  if(sorcerer){game.unlockedAbilities=game.unlockedAbilities.filter(id=>id==='energy_burst'||id==='firebolt'||id==='arcane_orbs');game.unlockedAbilities.push('arcane_beam');game.player.speed=205;game.player.maxHp=100+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=44;game.attackCooldown=1.15;game.meleeRange=320;game.arrowCount=1;game.arrowPierce=1;game.blastRadius=48;game.passives.armor=0;}
   if(game.player.weaponId==='ranger_void_bow'){game.basicAttackDamage*=1.65;game.attackCooldown*=.95;game.meleeRange=Math.min(750,game.meleeRange*1.15);game.unlockedAbilities=[...new Set([...game.unlockedAbilities,'void_arrow'])];}
   if(!ranged&&game.player.weaponId==='warrior_sword'&&!game.unlockedAbilities.includes('whirlwind'))game.unlockedAbilities=[...game.unlockedAbilities,'whirlwind'];
   if(game.player.weaponId==='warrior_maul'){game.basicAttackDamage*=2.1;game.attackCooldown*=1.45;game.meleeRange*=1.2;game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle*1.4);if(!game.unlockedAbilities.includes('rift'))game.unlockedAbilities.push('rift');}
@@ -747,6 +751,54 @@ function resolveCleave(angle){
     if(e.hp<=0)killEnemy(e);
   }
   if(g.time>=g.nextBasicAttackShake){g.screenShake=Math.max(g.screenShake,effectiveAttackCooldown(g)<.12?1:2.5);g.nextBasicAttackShake=g.time+.12;}
+}
+function orbUpgradeText(g){
+  const ranks=g.arcaneOrbs.ranks;
+  return ranks>=5?'Explosive orbs active.':ranks===4?'Unlocks explosive orbs!':`Explosive orbs: ${ranks+1}/5 upgrades.`;
+}
+function advanceArcaneOrbs(g,dt){
+  const o=g.arcaneOrbs;if(!o)return;
+  o.angle=(o.angle+o.speed*dt)%(Math.PI*2);
+  for(let i=o.blasts.length-1;i>=0;i--){o.blasts[i].t+=dt;if(o.blasts[i].t>=.35)o.blasts.splice(i,1);}
+  o.scan-=dt;if(o.scan>0)return;o.scan=Math.max(0,o.scan+.08);
+  const p=g.player,damage=o.damage*(1+.02*(g.level-1)),explosive=o.ranks>=5;
+  for(let i=0;i<o.count;i++){
+    if(o.recharge[i]>g.time)continue;
+    const a=o.angle+i*Math.PI*2/o.count,x=p.x+Math.cos(a)*o.radius,y=p.y+Math.sin(a)*o.radius;
+    for(const e of g.enemies){
+      if(e.hp<=0||(e.orbHitAt||0)>g.time||d2(x,y,e.x,e.y)>(e.r+12)**2)continue;
+      e.orbHitAt=g.time+.5;
+      const hit=damage*(e.kind==='shield'?.55:e.kind==='armored'?.75:1);
+      e.hp-=hit;e.flash=.12;damageNumber(e,hit);if(e.hp<=0)killEnemy(e);
+      if(!explosive){newParticle(x,y,'#a4c7ff',3,3);continue;}
+      o.recharge[i]=g.time+1.5;
+      o.blasts.push({x,y,t:0});newParticle(x,y,'#a8c2ff',8,4);playSpellSound('impact');
+      for(const other of g.enemies){
+        if(other.hp<=0||d2(x,y,other.x,other.y)>(75+other.r)**2)continue;
+        const splash=damage*1.5*(other.kind==='shield'?.55:other.kind==='armored'?.75:1);
+        other.hp-=splash;other.flash=.12;damageNumber(other,splash);if(other.hp<=0)killEnemy(other);
+      }
+      break;
+    }
+  }
+}
+function drawArcaneOrbs(ctx,g){
+  const o=g.arcaneOrbs;if(!o)return;
+  const p=g.player,explosive=o.ranks>=5;
+  ctx.save();
+  for(let i=0;i<o.count;i++){
+    if(o.recharge[i]>g.time)continue;
+    const a=o.angle+i*Math.PI*2/o.count,x=Math.round(p.x+Math.cos(a)*o.radius),y=Math.round(p.y+Math.sin(a)*o.radius);
+    ctx.fillStyle=explosive?'#9e79ff44':'#398bff44';ctx.fillRect(x-12,y-12,24,24);
+    ctx.fillStyle=explosive?'#8163df':'#377dc5';ctx.fillRect(x-8,y-8,16,16);
+    ctx.fillStyle=explosive?'#c7aaff':'#95d9ff';ctx.fillRect(x-5,y-5,10,10);
+    ctx.fillStyle='#f1f7ff';ctx.fillRect(x-2,y-2,4,4);
+  }
+  for(const b of o.blasts){
+    const q=b.t/.35;ctx.globalAlpha=(1-q)*.8;ctx.strokeStyle='#c8a6ff';ctx.fillStyle='#8869ed28';ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(b.x,b.y,75*Math.min(1,q*2.5),0,Math.PI*2);ctx.fill();ctx.stroke();
+  }
+  ctx.restore();
 }
 function advanceEnergyBurst(g,dt){
  const b=g.energyBurst;if(!b)return;
@@ -1473,6 +1525,7 @@ function tickGame(dt) {
   }
 
   advanceEnergyBurst(g,dt);
+  advanceArcaneOrbs(g,dt);
   advanceWhirlwind(dt);
   advanceRift(g,dt);
   advanceVoid(g,dt);
@@ -1853,6 +1906,7 @@ function renderGame(timestamp){
   for(const f of game.fireBursts){ctx.save();ctx.globalAlpha=1-f.t/.4;ctx.strokeStyle='#ff9b42';ctx.lineWidth=5;ctx.fillStyle='#ff60252a';ctx.beginPath();ctx.arc(f.x,f.y,f.r*Math.min(1,f.t/.14),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
   if(game.spawnIntro)drawSpawnArrival(ctx,game,time,h);else (sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
   drawArcaneBeam(ctx,game);
+  drawArcaneOrbs(ctx,game);
   drawEnergyBurst(ctx,game);
   drawAegis(ctx,game);
   if(player.frostSlow>0){

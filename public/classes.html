@@ -495,6 +495,17 @@ function paintAbility(now){
    if(active)drawBlackHole(ctx,200,-8,125,age,2.4,2);
    if(t<3.34)for(let i=0;i<5;i++){const a=i*Math.PI*2/5+.7,dist=(85+i*6)*(active?Math.max(.06,1-age*.72):1);drawEnemy(ctx,{x:200+Math.cos(a)*dist,y:-8+Math.sin(a)*dist,r:13,kind:'infernal',facing:a+Math.PI,moving:active,animClock:now/100,hp:100,maxHp:100,flash:0},now/1000);}
    drawRanger(ctx,p,g,null,now/1000);
+ }else if(previewId==='arcane_orbs'){
+   drawSorcerer(ctx,p,g,null,now/1000);
+   const explosive=t>=1.5;
+   for(let i=0;i<2;i++){
+     const a=t*2.1+i*Math.PI,x=Math.cos(a)*76,y=Math.sin(a)*76;
+     if(i===0&&t>=2.2&&t<2.8)continue;
+     ctx.fillStyle=explosive?'#9e79ff44':'#398bff44';ctx.fillRect(x-12,y-12,24,24);
+     ctx.fillStyle=explosive?'#8163df':'#377dc5';ctx.fillRect(x-8,y-8,16,16);
+     ctx.fillStyle=explosive?'#c7aaff':'#95d9ff';ctx.fillRect(x-5,y-5,10,10);ctx.fillStyle='#f1f7ff';ctx.fillRect(x-2,y-2,4,4);
+   }
+   if(t>=2.2&&t<2.55){const q=(t-2.2)/.35;ctx.save();ctx.globalAlpha=1-q;ctx.strokeStyle='#c8a6ff';ctx.fillStyle='#8869ed28';ctx.lineWidth=3;ctx.beginPath();ctx.arc(Math.cos(2.2*2.1)*76,Math.sin(2.2*2.1)*76,75*Math.min(1,q*2.5),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
  }else if(previewId==='firebolt'){
    p.turn=0;ctx.translate(-65,0);
    if(t<.45)g.attackState={t,duration:.62,hitAt:.38,angle:0};
