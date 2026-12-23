@@ -208,7 +208,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
    <div class="panel-head"><h2 id="rosterHeading">The Exiles</h2><small>Choose a portrait to inspect</small></div>
    <div class="roster-grid" role="group" aria-label="Available and future classes">
     <button type="button" class="roster-tile" data-class="warrior" data-selected="true" aria-pressed="true"><span class="portrait"><canvas id="warriorTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Warrior</span></button>
-    <button type="button" class="roster-tile locked" data-class="ranger" data-selected="false" aria-pressed="false"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><canvas id="rangerTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Ranger</span></button>
+    <button type="button" class="roster-tile" data-class="ranger" data-selected="false" aria-pressed="false"><span class="portrait"><canvas id="rangerTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Ranger</span></button>
     <button type="button" class="roster-tile locked" data-class="sorcerer" data-selected="false" aria-pressed="false"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">✵</span></span><span class="tile-name">Sorcerer</span></button>
     <button type="button" class="roster-tile locked" data-class="future-1" data-selected="false" aria-pressed="false" aria-label="Unknown exile 4, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
     <button type="button" class="roster-tile locked" data-class="future-2" data-selected="false" aria-pressed="false" aria-label="Unknown exile 5, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
@@ -217,7 +217,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
     <button type="button" class="roster-tile locked" data-class="future-5" data-selected="false" aria-pressed="false" aria-label="Unknown exile 8, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
     <button type="button" class="roster-tile locked" data-class="future-6" data-selected="false" aria-pressed="false" aria-label="Unknown exile 9, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
    </div>
-   <p class="roster-foot">Only the Warrior has awakened. Other paths will open as their powers are forged.</p>
+   <p class="roster-foot">Warrior and Ranger have awakened. Other paths remain sealed.</p>
   </section>
   <section class="preview framed" aria-label="Selected character preview">
    <div class="preview-art" aria-hidden="true"></div><div class="preview-light" aria-hidden="true"></div>
@@ -247,7 +247,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
 <script>
 const options={
  warrior:{name:'Warrior',path:'THE WAY OF STEEL',role:'Melee · Endurance',lore:'Bound by no oath, the Warrior survives with battered iron, steady feet, and relentless sweeping strikes.',attack:'Basic Slash',attackText:'Automatically strikes nearby enemies with a sweeping sword attack.',icon:'⚔',caption:'The Way of Steel · First among the Exiled',available:true},
- ranger:{name:'Ranger',path:'THE WAY OF THE HUNT',role:'Ranged · Mobility',lore:'A hooded wanderer armed with a longbow, hunting the armies of Heaven and Hell.',attack:'Bow Shot',attackText:'Longbow attacks are in development. Inspect the directional animation preview.',icon:'➶',caption:'The Way of the Hunt · Animation Preview',symbol:'♐',available:false},
+ ranger:{name:'Ranger',path:'THE WAY OF THE HUNT',role:'Ranged · Mobility',lore:'A hooded wanderer armed with a longbow, hunting the armies of Heaven and Hell.',attack:'Bow Shot',attackText:'Automatically fires arrows at nearby enemies from a distance.',icon:'➶',caption:'The Way of the Hunt · Awakened',symbol:'♐',available:true},
  sorcerer:{name:'Sorcerer',path:'THE WAY OF THE RIFT',role:'Magic · Area Damage',lore:'A scholar of forbidden power who would seize light and flame without kneeling before either throne.',attack:'Arcane Bolt',attackText:'A magical starting attack planned for a later release.',icon:'✵',caption:'The Way of the Rift · Yet to Awaken',symbol:'✵',available:false}
 };
 function inspectClass(id){
@@ -256,8 +256,8 @@ function inspectClass(id){
   const active=tile.dataset.class===id;
   tile.dataset.selected=String(active);tile.setAttribute('aria-pressed',String(active));
  }
- for(const tab of ['abilities','passives'])document.getElementById('tab-'+tab).disabled=!selected.available;
- selectTab('overview');
+ for(const tab of ['abilities','passives'])document.getElementById('tab-'+tab).disabled=!selected.available||(id==='ranger'&&tab==='abilities');
+ selectTab('overview');window.dispatchEvent(new Event('sg-class-change'));
  document.getElementById('classPath').textContent=selected.path;
  document.getElementById('className').textContent=selected.name;
  document.getElementById('classRole').textContent=selected.role;
@@ -273,7 +273,7 @@ function inspectClass(id){
  const area=document.getElementById('confirmArea');
  area.replaceChildren();
  if(selected.available){
-  const a=document.createElement('a');a.id='confirmClass';a.className='tome-action';a.href='/maps.html?class=warrior';a.textContent='Confirm Warrior ✦';
+  const a=document.createElement('a');a.id='confirmClass';a.className='tome-action';a.href='/maps.html?class='+id;a.textContent='Confirm '+selected.name+' ✦';
   a.addEventListener('click',saveSelection);area.append(a);
  }else{
   const message=document.createElement('span');message.className='sealed-message';message.textContent=id==='ranger'?'♜ Ranger combat in development':'♜ This exile remains sealed';area.append(message);
@@ -282,7 +282,7 @@ function inspectClass(id){
 const tabPanels={overview:'overviewPanel',abilities:'abilityShop',passives:'masteryShop'};
 function selectTab(name){for(const [key,panel] of Object.entries(tabPanels)){const active=key===name,tab=document.getElementById('tab-'+key);tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;document.getElementById(panel).hidden=!active;}}
 for(const name of Object.keys(tabPanels)){const tab=document.getElementById('tab-'+name);tab.addEventListener('click',()=>selectTab(name));tab.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const names=Object.keys(tabPanels).filter(k=>!document.getElementById('tab-'+k).disabled),i=names.indexOf(name),next=names[e.key==='Home'?0:e.key==='End'?names.length-1:(i+(e.key==='ArrowRight'?1:-1)+names.length)%names.length];selectTab(next);document.getElementById('tab-'+next).focus();});}
-function saveSelection(){try{localStorage.setItem('sg-selected-class','warrior');}catch{}}
+function saveSelection(){try{localStorage.setItem('sg-selected-class',document.querySelector('[data-class][data-selected="true"]').dataset.class);}catch{}}
 document.querySelectorAll('[data-class]').forEach(tile=>tile.addEventListener('click',()=>inspectClass(tile.dataset.class)));
 document.getElementById('confirmClass').addEventListener('click',saveSelection);
 </script>
@@ -346,7 +346,7 @@ function renderMastery(){
  btn.addEventListener('click',async()=>{if(spending)return;spending=true;renderMastery();let error='';try{if(!await spendPoint(skill.id))error='Unable to spend point.';}catch(e){error=e.message;}finally{spending=false;renderMastery();if(error)document.getElementById('masteryXP').textContent=error;}});
  detail.append(label,desc,btn);
 }
-renderMastery();window.addEventListener('storage',renderMastery);
+renderMastery();window.addEventListener('storage',renderMastery);window.addEventListener('sg-class-change',renderMastery);
 function renderShop(){
  const p=readProgress(),target=document.getElementById('abilityOffers');
  document.getElementById('goldBalance').textContent=p.gold.toLocaleString()+' GOLD';
