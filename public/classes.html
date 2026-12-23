@@ -174,6 +174,16 @@ body .stage:before{background:#17151e}
 #skillDetail button{width:100%;margin-top:6px}
 @media(min-width:801px){body .selection{height:clamp(640px,calc(100dvh - 170px),820px);min-height:0}.preview{min-height:0}.stage{min-height:0}.details{overflow:hidden}.character-panel{flex:1}.details-foot{padding-top:12px}.roster{overflow:auto}}
 @media(max-width:800px){.roster{order:0}.character-panel{max-height:440px}.details-foot{padding-top:12px}.preview{min-height:260px}.stage{min-height:200px}.figure{height:190px}.character-tabs button{font-size:13px}}
+</style><style>
+body button.tome-action.preview-action{background:#344b65!important;border-color:#91b5d4!important;color:#e4f1ff!important;box-shadow:inset 0 2px #ffffff22,inset 0 -3px #182638!important}
+body button.tome-action.preview-action[aria-pressed=true]{background:#496b88!important;border-color:#c5e4ff!important}
+body button.tome-action:disabled{background:#29262d!important;border-color:#62565d!important;color:#b7a9a8!important;box-shadow:none!important;opacity:1!important;cursor:not-allowed;filter:none!important}
+body button.tome-action[data-state=owned]:disabled{color:#a8d2a0!important;border-color:#587750!important;background:#25342a!important}
+body button.tome-action[data-state=unaffordable]:disabled{color:#e2b6ae!important;border-color:#76555a!important}
+.purchase-note{font:11px/1.3 monospace;color:#efb5a7;text-align:center;min-height:2.6em}
+#abilityOffers>div{min-width:0;grid-template-rows:auto 1fr auto auto auto}
+#abilityOffers .tome-action{font-size:11px!important;padding:7px 3px!important;gap:3px;min-height:34px!important}
+@media(max-width:420px){#abilityOffers{grid-template-columns:1fr!important}}
 </style></head>
 <body>
 <div class="page">
@@ -321,7 +331,7 @@ function renderMastery(){
  const skill=trees.warrior.find(s=>s.id===selectedSkill),detail=document.getElementById('skillDetail');detail.replaceChildren();
  const label=document.createElement('strong');label.textContent=skill.name+' · '+p.ranks[skill.id]+'/5';
  const desc=document.createElement('div');desc.textContent=skill.description;
- const btn=document.createElement('button');btn.className='tome-action';btn.type='button';btn.textContent=p.ranks[skill.id]===5?'MAX RANK':'UPGRADE · 1 POINT';btn.disabled=spending||!shopReady||progressBlocked()||p.points<1||p.ranks[skill.id]===5;
+ const btn=document.createElement('button');btn.className='tome-action';btn.type='button';btn.dataset.state=p.ranks[skill.id]===5?'owned':p.points<1?'unaffordable':'available';btn.textContent=p.ranks[skill.id]===5?'MAX RANK':p.points<1?'NEED 1 SKILL POINT':'UPGRADE · 1 POINT';btn.disabled=spending||!shopReady||progressBlocked()||p.points<1||p.ranks[skill.id]===5;
  btn.addEventListener('click',async()=>{if(spending)return;spending=true;renderMastery();let error='';try{if(!await spendPoint(skill.id))error='Unable to spend point.';}catch(e){error=e.message;}finally{spending=false;renderMastery();if(error)document.getElementById('masteryXP').textContent=error;}});
  detail.append(label,desc,btn);
 }
@@ -336,12 +346,12 @@ function renderShop(){
   const name=document.createElement('strong');name.textContent=a.name+' · '+a.rarity;name.style.color=a.rarity==='Legendary'?'#ffd34f':'#83bc80';
   const desc=document.createElement('small');desc.textContent=a.description;
   const btn=document.createElement('button');btn.type='button';btn.className='tome-action';btn.style.cssText='padding:6px;font-size:12px;min-height:0';
-  btn.textContent=owned?'✓ AWAKENED':'UNLOCK · '+a.cost.toLocaleString()+' GOLD';btn.disabled=!shopReady||purchasing||progressBlocked()||owned||p.gold<a.cost;btn.style.opacity=btn.disabled?'.65':'1';
+  const shortfall=Math.max(0,a.cost-p.gold);btn.dataset.state=owned?'owned':shortfall?'unaffordable':'available';btn.textContent=owned?'✓ AWAKENED':shortfall?'CANNOT AFFORD':'UNLOCK · '+a.cost.toLocaleString()+' GOLD';btn.disabled=!shopReady||purchasing||progressBlocked()||owned||p.gold<a.cost;btn.style.opacity=btn.disabled?'.65':'1';
   btn.addEventListener('click',async()=>{
    if(purchasing)return;purchasing=true;renderShop();const message=document.getElementById('shopMessage');message.textContent='Purchasing…';
    try{message.textContent=await buyAbility(a.id)?a.name+' awakened!':'Unable to purchase. Check your gold balance.';}catch(e){message.textContent=e.message;}finally{purchasing=false;renderShop();}
   });
-  const preview=document.createElement('button');preview.type='button';preview.className='tome-action';preview.style.cssText='padding:6px;font-size:12px;min-height:0';preview.textContent='▶ PREVIEW';preview.setAttribute('aria-pressed',String(previewId===a.id));preview.addEventListener('click',()=>{previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreview').hidden=false;document.getElementById('abilityPreviewName').textContent=a.name.toUpperCase();for(const b of target.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===preview));});row.addEventListener('click',e=>{if(!e.target.closest('button'))preview.click();});row.append(name,desc,preview,btn);target.append(row);
+  const preview=document.createElement('button');preview.type='button';preview.className='tome-action preview-action';preview.style.cssText='padding:6px;font-size:12px;min-height:0';preview.textContent='▶ PREVIEW';preview.setAttribute('aria-pressed',String(previewId===a.id));preview.addEventListener('click',()=>{previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreview').hidden=false;document.getElementById('abilityPreviewName').textContent=a.name.toUpperCase();for(const b of target.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===preview));});row.addEventListener('click',e=>{if(!e.target.closest('button'))preview.click();});const note=document.createElement('small');note.className='purchase-note';note.textContent=owned?'Already unlocked':shortfall?'Need '+shortfall.toLocaleString()+' more gold':a.cost.toLocaleString()+' gold';row.append(name,desc,preview,btn,note);target.append(row);
  }
 }
 renderShop();initProgress().then(()=>{shopReady=true;renderShop();renderMastery();if(progressBlocked())document.getElementById('shopMessage').textContent='Sign in again to restore your account.';});
