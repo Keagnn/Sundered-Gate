@@ -1,4 +1,4 @@
-import {mastery,earnMastery} from './mastery.js?v=20261223b';
+import {mastery,earnMastery} from './mastery.js?v=20261223classes';
 import {readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,finishProgressRun,flushProgress,getAccount,attachSaveStatus,equippedCosmetic} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js?v=20261223demon';
@@ -8,7 +8,7 @@ const developerMode=new URLSearchParams(location.search).get('dev')==='1';
 let devGod=true;
 const requestedClass=new URLSearchParams(location.search).get('class');
 // Sorcerer remains sealed until its full release.
-const classId=requestedClass==='sorcerer'?'warrior':requestedClass;
+const classId=requestedClass==='ranger'?'ranger':'warrior';
 const ranger=classId==='ranger',sorcerer=classId==='sorcerer',ranged=ranger||sorcerer;
 import { drawArenaBackdrop, drawArenaForeground, terrainNear } from './arena-art.js?v=20261223smoothground';
 import { drawEnemy } from './enemy-art.js?v=20261223adaptive';
@@ -393,7 +393,7 @@ async function startRun() {
     $('startOverlay').querySelector('p').textContent='Your cloud save is unavailable. Sign in again before starting a run.';
     $('startBtn').textContent='OPEN ACCOUNT';startingRun=false;return;
   }
-  if(!developerMode)beginProgressRun();
+  if(!developerMode)beginProgressRun(classId);
   prepareSwordAudio();
   resetGame(); mode='playing'; showOnlyOverlay(null); lastFrame=performance.now();
   $('pauseBtn').textContent='Ⅱ';
@@ -1272,9 +1272,9 @@ function tickGame(dt) {
   let alive=0;for(const particle of g.particles){particle.x+=particle.vx*dt;particle.y+=particle.vy*dt;particle.life-=dt;particle.vx*=.97;particle.vy*=.97;if(particle.life>0)g.particles[alive++]=particle;}g.particles.length=alive;
   for(const f of g.floaters){f.y-=dt*27;f.life-=dt;}
   g.floaters=g.floaters.filter(f=>f.life>0);
-  if(g.masteryPending){if(!developerMode)earnMastery(g.masteryPending);g.masteryPending=0;}
+  if(g.masteryPending){if(!developerMode)earnMastery(g.masteryPending,classId);g.masteryPending=0;}
   if(p.hp<=0){updateHud();endRun();return;}
-  if(g.portal&&Math.hypot(p.x-g.portal.x,p.y-g.portal.y)<32){g.completed=true;if(!developerMode)earnMastery(250);updateHud();endRun();return;}
+  if(g.portal&&Math.hypot(p.x-g.portal.x,p.y-g.portal.y)<32){g.completed=true;if(!developerMode)earnMastery(250,classId);updateHud();endRun();return;}
   if(g.xp>=g.xpRequired){g.xp-=g.xpRequired;g.level++;g.xpRequired=Math.ceil(8+g.level*5.5);const restored=Math.min(50+2*g.passives.heal,p.maxHp-p.hp);p.hp+=restored;newParticle(p.x,p.y,'#b7d4a2',8,3);const healingLabel=$('upgradeHealing');if(healingLabel)healingLabel.textContent=restored>0?`+${restored} HP restored`:'Health already full';updateHud();playLevelUp();triggerUpgrade();}
   else if(g.pendingChestUpgrades>0){g.pendingChestUpgrades--;playLevelUp();triggerUpgrade('chest');}
   g.lastUiRefresh+=dt;

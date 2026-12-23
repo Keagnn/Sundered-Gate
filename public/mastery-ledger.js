@@ -1,0 +1,22 @@
+// Global XP stays in the legacy warrior ledger; class XP is tracked separately.
+export const globalSkills=['pickup','health','xp','heal'];
+export const classSkills=['damage','haste','armor','reach','arc'];
+export const rangerSkills=['arrowPower','drawSpeed','arrowReach'];
+export const classGroups={warrior:classSkills,ranger:rangerSkills,sorcerer:[]};
+export const skillGroup=skill=>globalSkills.includes(skill)?globalSkills:rangerSkills.includes(skill)?rangerSkills:classSkills;
+export const skillClass=skill=>globalSkills.includes(skill)?null:rangerSkills.includes(skill)?'ranger':'warrior';
+export const spent=(ranks,group)=>group.reduce((sum,id)=>sum+(Number(ranks?.[id])||0),0);
+// Legacy XP was shared across all classes. Keep paid ranks, not duplicated unspent points.
+export function classXp(m,id){
+ const minimum=250*spent(m?.ranks,classGroups[id]||[]);
+ return Math.max(minimum,Number(m?.classXp?.[id])||0);
+}
+export function addMastery(m,amount,id){
+ if(id)m.classXp={...m.classXp,[id]:classXp(m,id)+amount};
+ m.xp=(Number(m.xp)||0)+amount;
+ return m;
+}
+export function availablePoints(m,skill){
+ const id=skillClass(skill),xp=id?classXp(m,id):Number(m?.xp)||0;
+ return Math.max(0,Math.floor(xp/250)-spent(m?.ranks,skillGroup(skill)));
+}

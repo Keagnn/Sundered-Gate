@@ -1,3 +1,4 @@
+import {classXp} from './mastery-ledger.js';
 import {skins,purchasableSkins,legacyCosmeticIds} from './cosmetics.js';
 import {abilities} from './ability-catalog.js';
 export {abilities};
@@ -74,10 +75,10 @@ function uuid(){
  const b=crypto.getRandomValues(new Uint8Array(16));b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;
  const h=Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
 }
-export function beginProgressRun(){
+export function beginProgressRun(classId='warrior'){
  if(!account)return;
  if(activeRun&&(activeRun.gold>ackGold||activeRun.masteryXp>ackMastery||activeRun.cleared))queueRun();
- activeRun={action:'checkpoint',accountId:account.id,runId:uuid(),gold:0,masteryXp:0,cleared:false,finished:false,score:0,seconds:0,kills:0};ackGold=0;ackMastery=0;
+ activeRun={action:'checkpoint',accountId:account.id,runId:uuid(),classId,gold:0,masteryXp:0,cleared:false,finished:false,score:0,seconds:0,kills:0};ackGold=0;ackMastery=0;
 }
 function queueRun(){
  if(!activeRun)return;
@@ -173,7 +174,7 @@ async function migrateLocalOutfits(){
 export function guestImportProgress(){
  const progress=guestProgress();let warrior={};try{warrior=JSON.parse(get('sg-mastery-v1:warrior')||'{}')||{};}catch{}
  const equippedSkins={};for(const classId of skinClasses){const id=get(outfitKey(classId,'guest'));if(ownsSkin(classId,id,progress.unlocked))equippedSkins[classId]=id;}
- return {...progress,mastery:{warrior:{xp:warrior.xp||0,ranks:warrior.ranks||{}},equippedSkins}};
+ return {...progress,mastery:{warrior:{xp:warrior.xp||0,ranks:warrior.ranks||{},...(warrior.classXp?{classXp:warrior.classXp}:{})},equippedSkins}};
 }
 export function attachSaveStatus(id){
  const el=document.getElementById(id);if(!el)return;
@@ -185,6 +186,6 @@ window.addEventListener('pagehide',()=>{void flushProgress();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)void flushProgress();});
 setInterval(()=>{if(account)void flushProgress();},10000);
 
-export function cloudMastery(){const m=account?.mastery?.warrior||{xp:0,ranks:{}};return {xp:Number(m.xp||0)+Math.max(0,(activeRun?.masteryXp||0)-ackMastery),ranks:m.ranks||{}};}
-export function earnCloudMastery(amount){if(!account||blocked)return false;if(!activeRun)beginProgressRun();activeRun.masteryXp+=amount;queueRun();return true;}
+export function cloudMastery(){const m=account?.mastery?.warrior||{xp:0,ranks:{}};const pendingXp=Math.max(0,(activeRun?.masteryXp||0)-ackMastery);return {xp:Number(m.xp||0)+pendingXp,ranks:m.ranks||{},classXp:Object.fromEntries(['warrior','ranger','sorcerer'].map(id=>[id,classXp(m,id)+(activeRun?.classId===id?pendingXp:0)]))};}
+export function earnCloudMastery(amount,classId){if(!account||blocked)return false;if(!activeRun)beginProgressRun(classId);if(activeRun.classId!==classId)return false;activeRun.masteryXp+=amount;queueRun();return true;}
 export async function spendCloudMastery(skill){if(!account||blocked)return false;if(!await flushAllProgress())throw new Error('Save pending. Reconnect to spend points.');const data=await accountRequest({action:'masterySpend',accountId:account.id,skill});accept(data.account);notify();return data.purchased;}
