@@ -93,6 +93,21 @@ a { color:inherit; }
 }
 @media(max-width:480px){.preview{min-height:370px}.stage{min-height:285px}.figure{height:275px}.heading h1{font-size:29px}.details-header h2{font-size:33px}.lore{margin:14px 0}.roster-grid{grid-template-columns:repeat(6,100px)}}
 @media(prefers-reduced-motion:reduce){.figure{animation:none}.roster-tile{transition:none}}
+
+/* Shared character progression design system. */
+.character-panel .section-name{font:bold 13px/1.4 "Courier New",monospace!important;letter-spacing:.04em;margin-bottom:10px}
+.character-panel p,.character-panel small{font:12px/1.5 "Courier New",monospace!important;color:#d7c4a9}
+#abilityOffers,#globalOffers,#weaponOffers,#skinOffers{display:grid;gap:10px!important}
+:is(#abilityOffers,#globalOffers,#weaponOffers,#skinOffers)>div{display:grid!important;gap:8px!important;padding:12px!important;background:#211b25!important;border:2px solid #80523f!important;min-width:0}
+:is(#abilityOffers,#globalOffers,#weaponOffers,#skinOffers) strong{font:bold 13px/1.4 "Courier New",monospace!important;letter-spacing:.02em}
+.character-panel .tome-action,body #abilityOffers .tome-action{display:flex!important;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;width:100%;min-height:40px!important;padding:8px 6px!important;font:bold 11px/1.3 "Courier New",monospace!important;letter-spacing:.03em;text-decoration:none;white-space:normal;overflow-wrap:anywhere}
+.shop-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:stretch}
+.character-panel .purchase-note{min-height:0!important;text-align:left;font:11px/1.4 "Courier New",monospace!important;color:#bda78d}
+#abilityPreview,#powerPreview{padding:10px!important;border:2px solid #80523f!important;background:#211b25!important}
+#abilityPreviewName,#powerPreviewName{font:bold 13px/1.4 "Courier New",monospace!important;color:#edc28b!important}
+#abilityDemo,#powerDemo{aspect-ratio:8/5;object-fit:contain;background:#262332}
+.character-panel [role=status]{font:12px/1.5 "Courier New",monospace;color:#d7c4a9}
+@media(max-width:420px){.shop-actions{grid-template-columns:1fr}}
 </style>
 <style>
 body .tome-action,body .roster-tile,body .tome-back,body .realm-marker{border-radius:0!important;box-shadow:inset 0 2px #a19b9a35,3px 3px #17151e!important;font-family:"Courier New",monospace!important}
@@ -236,7 +251,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
     <span class="section-name">Starting Weapon</span>
     <div class="attack"><span class="attack-symbol" id="attackIcon" aria-hidden="true">⚔</span><div><strong id="attackName">Basic Slash</strong><small id="attackText">Automatically strikes nearby enemies with a sweeping sword attack.</small></div></div>
    </div>
-   </div><div class="detail-section character-panel" id="weaponShop" role="tabpanel" aria-labelledby="tab-weapons" hidden><span class="section-name">Class Arsenal</span><p style="font:12px/1.4 monospace;color:#d7a980">Your weapon determines your basic attack. Additional weapons will be introduced in future updates.</p><div id="weaponOffers" style="display:grid;gap:8px"></div></div><div class="detail-section character-panel" id="abilityShop" role="tabpanel" aria-labelledby="tab-abilities" hidden><span class="section-name">Awaken Powers · <span id="goldBalance" style="color:#ffd34f">0 GOLD</span></span>
+   </div><div class="detail-section character-panel" id="weaponShop" role="tabpanel" aria-labelledby="tab-weapons" hidden><span class="section-name">Class Arsenal</span><p style="font:12px/1.4 monospace;color:#d7a980">Your weapon determines your basic attack. Additional weapons will be introduced in future updates.</p><div id="weaponOffers" style="display:grid;gap:8px"></div></div><div class="detail-section character-panel" id="abilityShop" role="tabpanel" aria-labelledby="tab-abilities" hidden><span class="section-name">Class Skills · <span id="goldBalance" style="color:#ffd34f">0 GOLD</span></span>
     <p style="font:12px/1.4 monospace;color:#d7a980">Purchased powers can appear in future level-ups.</p>
     <div id="abilityPreview" style="border:2px solid #80523f;background:#21151e;padding:8px;margin-bottom:8px"><strong id="abilityPreviewName" style="font: bold 12px monospace;color:#edc28b">WHIRLWIND</strong><canvas id="abilityDemo" width="320" height="200" role="img" aria-label="Animated ability demonstration" style="display:block;width:100%;height:auto;image-rendering:pixelated;margin-top:6px"></canvas><small style="color:#d7a980">Preview only · no gold spent</small></div><div id="abilityOffers" style="display:grid;gap:8px"></div><small id="shopMessage" role="status"></small>
    </div>
@@ -364,13 +379,16 @@ function renderWeapons(){
   const discovered=w.starter||readProgress().unlocked.includes(w.id);
   const sandbox=new URLSearchParams(location.search).get('dev')==='1';
   if(!discovered&&!sandbox){row.style.borderColor='#665544';const mystery=document.createElement('strong');mystery.textContent='???';mystery.style.cssText='font-size:32px;text-align:center;color:#a38b69;padding:12px';const label=document.createElement('strong');label.textContent='UNKNOWN WEAPON';const hint=document.createElement('small');hint.textContent='Undiscovered · Defeat bosses to find this weapon.';row.append(mystery,label,hint);root.append(row);continue;}
-  const name=document.createElement('strong');name.textContent=w.name;name.style.color='#edc28b';
+  const name=document.createElement('strong');name.textContent=w.name;name.style.color=rarityColors[a.rarity]||'#edc28b';
   const attack=document.createElement('small');attack.textContent=w.attack+' · '+w.description;
   const status=document.createElement('small');status.textContent=!w.starter?(discovered?'LEGENDARY · DISCOVERED':'LEGENDARY · SANDBOX PREVIEW'):selectedClass()==='sorcerer'?'SEALED · STARTER WEAPON':'✓ EQUIPPED · STARTER WEAPON';status.style.color=w.starter?'#83bc80':'#ffd34f';
   row.append(name,attack,status);if(w.id==='warrior_sword'){const skill=document.createElement('small');skill.textContent='Exclusive skill: Whirlwind · Available through level-ups';row.append(skill);}if(w.id==='warrior_maul'){const skill=document.createElement('small');skill.textContent='Exclusive skill: Hellfire Rift';const canvas=document.createElement('canvas');canvas.width=180;canvas.height=130;canvas.style.cssText='width:100%;max-width:180px;image-rendering:pixelated';const ctx=canvas.getContext('2d');ctx.translate(90,88);drawWarrior(ctx,{x:0,y:0,hp:150,turn:0,animationClock:0,weaponId:w.id},{},null,0);row.append(skill,canvas);if(discovered){const play=document.createElement('a');play.href='/play.html?class=warrior&weapon=warrior_maul';play.className='tome-action';play.textContent='PLAY WITH HAMMER';row.append(play);}if(sandbox){const test=document.createElement('a');test.href='/play.html?class=warrior&dev=1&weapon=warrior_maul';test.className='tome-action';test.textContent='TEST HAMMER · SANDBOX';row.append(test);}}root.append(row);
  }
 }
 window.addEventListener('sg-class-change',renderWeapons);window.addEventListener('sg-progress',renderWeapons);renderWeapons();
+const rarityColors={Common:'#c5bcae',Uncommon:'#83bc80',Rare:'#83b8ee',Epic:'#c29bea',Legendary:'#ffd34f'};
+function shopActions(...buttons){const actions=document.createElement('div');actions.className='shop-actions';actions.append(...buttons);return actions;}
+function purchaseNote(owned,shortfall,cost){const note=document.createElement('small');note.className='purchase-note';note.textContent=owned?'Already unlocked':shortfall?'Need '+shortfall.toLocaleString()+' more gold':cost.toLocaleString()+' gold';return note;}
 let powerPreviewId=null,powerPreviewStart=0;
 function renderGlobalShop(p){
  const target=document.getElementById('globalOffers');
@@ -383,11 +401,11 @@ function renderGlobalShop(p){
   const name=document.createElement('strong');name.textContent=a.name+' · '+a.rarity;name.style.color='#edc28b';
   const desc=document.createElement('small');desc.textContent=a.description;
   const btn=document.createElement('button');btn.type='button';btn.className='tome-action';
-  const owned=p.unlocked.includes(a.id);btn.disabled=!shopReady||purchasing||progressBlocked()||owned||p.gold<a.cost;
+  const owned=p.unlocked.includes(a.id),shortfall=Math.max(0,a.cost-p.gold);btn.dataset.state=owned?'owned':shortfall?'unaffordable':'available';btn.disabled=!shopReady||purchasing||progressBlocked()||owned||p.gold<a.cost;
   btn.textContent=owned?'✓ AWAKENED':p.gold<a.cost?'CANNOT AFFORD':'UNLOCK · '+a.cost.toLocaleString()+' GOLD';
   btn.addEventListener('click',async()=>{if(purchasing)return;purchasing=true;renderShop();const msg=document.getElementById('globalMessage');try{msg.textContent=await buyAbility(a.id)?a.name+' awakened!':'Unable to purchase.';}catch(e){msg.textContent=e.message;}finally{purchasing=false;renderShop();}});
   const preview=document.createElement('button');preview.type='button';preview.className='tome-action preview-action';preview.textContent='▶ PREVIEW';preview.setAttribute('aria-pressed',String(powerPreviewId===a.id));preview.addEventListener('click',()=>{powerPreviewId=a.id;powerPreviewStart=performance.now();document.getElementById('powerPreview').hidden=false;document.getElementById('powerPreviewName').textContent=a.name.toUpperCase();for(const b of target.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===preview));});
-  row.append(name,desc,preview,btn);target.append(row);
+  row.append(name,desc,shopActions(preview,btn),purchaseNote(owned,shortfall,a.cost));target.append(row);
  }
 }
 function renderShop(){
@@ -404,7 +422,7 @@ function renderShop(){
  for(const a of offers){
   const owned=p.unlocked.includes(a.id),row=document.createElement('div');
   row.style.cssText='border:2px solid #80523f;background:#21151e;padding:8px;display:grid;gap:5px';
-  const name=document.createElement('strong');name.textContent=a.name+' · '+a.rarity;name.style.color=a.rarity==='Legendary'?'#ffd34f':'#83bc80';
+  const name=document.createElement('strong');name.textContent=a.name+' · '+a.rarity;name.style.color=rarityColors[a.rarity]||'#edc28b';
   const desc=document.createElement('small');desc.textContent=a.description;
   const btn=document.createElement('button');btn.type='button';btn.className='tome-action';btn.style.cssText='padding:6px;font-size:12px;min-height:0';
   const shortfall=Math.max(0,a.cost-p.gold);btn.dataset.state=owned?'owned':shortfall?'unaffordable':'available';btn.textContent=owned?'✓ AWAKENED':shortfall?'CANNOT AFFORD':'UNLOCK · '+a.cost.toLocaleString()+' GOLD';btn.disabled=!shopReady||purchasing||progressBlocked()||owned||p.gold<a.cost;btn.style.opacity=btn.disabled?'.65':'1';
@@ -412,7 +430,7 @@ function renderShop(){
    if(purchasing)return;purchasing=true;renderShop();const message=document.getElementById('shopMessage');message.textContent='Purchasing…';
    try{message.textContent=await buyAbility(a.id)?a.name+' awakened!':'Unable to purchase. Check your gold balance.';}catch(e){message.textContent=e.message;}finally{purchasing=false;renderShop();}
   });
-  const preview=document.createElement('button');preview.type='button';preview.className='tome-action preview-action';preview.style.cssText='padding:6px;font-size:12px;min-height:0';preview.textContent='▶ PREVIEW';preview.setAttribute('aria-pressed',String(previewId===a.id));preview.addEventListener('click',()=>{previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreview').hidden=false;document.getElementById('abilityPreviewName').textContent=a.name.toUpperCase();for(const b of target.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===preview));});row.addEventListener('click',e=>{if(!e.target.closest('button'))preview.click();});const note=document.createElement('small');note.className='purchase-note';note.textContent=owned?'Already unlocked':shortfall?'Need '+shortfall.toLocaleString()+' more gold':a.cost.toLocaleString()+' gold';row.append(name,desc,preview,btn,note);target.append(row);
+  const preview=document.createElement('button');preview.type='button';preview.className='tome-action preview-action';preview.style.cssText='padding:6px;font-size:12px;min-height:0';preview.textContent='▶ PREVIEW';preview.setAttribute('aria-pressed',String(previewId===a.id));preview.addEventListener('click',()=>{previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreview').hidden=false;document.getElementById('abilityPreviewName').textContent=a.name.toUpperCase();for(const b of target.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===preview));});row.addEventListener('click',e=>{if(!e.target.closest('button'))preview.click();});const note=document.createElement('small');note.className='purchase-note';note.textContent=owned?'Already unlocked':shortfall?'Need '+shortfall.toLocaleString()+' more gold':a.cost.toLocaleString()+' gold';row.append(name,desc,shopActions(preview,btn),note);target.append(row);
  }
 }
 window.addEventListener('sg-class-change',renderShop);renderShop();initProgress().then(()=>{shopReady=true;renderShop();renderMastery();renderSkins();if(progressBlocked())document.getElementById('shopMessage').textContent='Sign in again to restore your account.';});
@@ -484,10 +502,10 @@ function renderSkins(){
    const portrait=document.createElement('canvas');portrait.width=64;portrait.height=64;portrait.style.cssText='width:64px;height:64px;flex:none;background:#191923;border:1px solid #80523f;image-rendering:pixelated';portrait.setAttribute('aria-hidden','true');
    if(id==='ranger')paintRanger(portrait,0,false,false,s.id);else paint(portrait,0,s.id);
    const copy=document.createElement('div');copy.style.cssText='display:grid;gap:4px';const title=document.createElement('strong');title.textContent=s.name+(equipped?' · EQUIPPED':'');const desc=document.createElement('small');desc.textContent=s.description;const rarity=document.createElement('small');rarity.textContent=tier.name.toUpperCase()+(s.cost?' · '+s.cost.toLocaleString()+' GOLD':'');rarity.style.cssText='font-weight:bold;letter-spacing:1px;color:'+tier.color;copy.append(rarity,title,desc);summary.append(portrait,copy);
-   const actions=document.createElement('div');actions.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:5px';
-   const preview=document.createElement('button');preview.type='button';preview.className='tome-action';preview.style.cssText='font-size:11px;padding:6px;min-height:0';preview.textContent=previewing?'PREVIEWING':'PREVIEW';preview.setAttribute('aria-pressed',String(previewing));preview.addEventListener('click',()=>{skinPreview={classId:id,id:s.id};renderSkins();});
+   const actions=document.createElement('div');actions.className='shop-actions';
+   const preview=document.createElement('button');preview.type='button';preview.className='tome-action preview-action';preview.style.cssText='font-size:11px;padding:6px;min-height:0';preview.textContent=previewing?'PREVIEWING':'PREVIEW';preview.setAttribute('aria-pressed',String(previewing));preview.addEventListener('click',()=>{skinPreview={classId:id,id:s.id};renderSkins();});
    const buy=document.createElement('button');buy.type='button';buy.className='tome-action';buy.style.cssText='font-size:11px;padding:6px;min-height:0';buy.textContent=equipped?'EQUIPPED':owned?'EQUIP':s.cost.toLocaleString()+' GOLD';
-   buy.disabled=!shopReady||purchasing||equipped||progressBlocked()||(!owned&&progress.gold<s.cost);
+   buy.dataset.state=equipped?'owned':!owned&&progress.gold<s.cost?'unaffordable':'available';buy.disabled=!shopReady||purchasing||equipped||progressBlocked()||(!owned&&progress.gold<s.cost);
    buy.addEventListener('click',async()=>{
      if(purchasing)return;const message=document.getElementById('skinMessage');purchasing=true;renderSkins();renderShop();
      try{if(!owned&&!await buyCosmetic(s.id)){message.textContent='Unable to unlock this skin.';return;}
