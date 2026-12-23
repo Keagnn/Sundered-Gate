@@ -4,7 +4,9 @@ import {readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,
 import { drawWarrior } from './warrior-animation.js';
 import { drawRanger } from './ranger-animation.js';
 import {drawSorcerer} from './sorcerer-animation.js';
-const classId=new URLSearchParams(location.search).get('class');
+const requestedClass=new URLSearchParams(location.search).get('class');
+// Sorcerer remains sealed until its full release.
+const classId=requestedClass==='sorcerer'?'warrior':requestedClass;
 const ranger=classId==='ranger',sorcerer=classId==='sorcerer',ranged=ranger||sorcerer;
 import { drawArenaBackdrop, drawArenaForeground, terrainNear } from './arena-art.js';
 import { drawEnemy } from './enemy-art.js';
