@@ -19,7 +19,7 @@ function issueToken(accountId) {
   return `${raw}.${sig}`;
 }
 
-function readToken(token) {
+export function readToken(token) {
   if (!privateKey || typeof token !== 'string' || token.length > 1000) return null;
   const parts = token.split('.');
   if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
