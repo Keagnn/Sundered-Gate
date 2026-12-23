@@ -334,7 +334,7 @@ function resetGame() {
   game.meleeRange=Math.min(170,game.meleeRange+ranks.reach);game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle+ranks.arc*Math.PI/180);game.passives=ranks;game.masteryPending=0;game.basicAttackDamage*=1+.03*ranks.damage;game.attackCooldown/=1+.02*ranks.haste;game.player.maxHp+=5*ranks.health;game.player.hp=game.player.maxHp;game.pickupRange*=1+.05*ranks.pickup;
   if(ranger){game.unlockedAbilities=game.unlockedAbilities.filter(id=>id==='arrowrain'||id==='void_arrow');game.rainZones=[];game.player.speed=225;game.player.maxHp=110+5*ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=38*(1+.03*(ranks.arrowPower||0));game.attackCooldown=1.05/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(750,340+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
   if(sorcerer){game.unlockedAbilities=[];game.player.speed=205;game.player.maxHp=100+5*ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=44;game.attackCooldown=1.15;game.meleeRange=320;game.arrowCount=1;game.arrowPierce=1;game.blastRadius=48;game.passives.armor=0;}
-  if(game.player.weaponId==='warrior_maul'){game.basicAttackDamage*=1.65;game.attackCooldown*=1.55;game.meleeRange*=1.12;game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle*1.4);if(!game.unlockedAbilities.includes('rift'))game.unlockedAbilities.push('rift');}
+  if(game.player.weaponId==='warrior_maul'){game.basicAttackDamage*=2.1;game.attackCooldown*=1.45;game.meleeRange*=1.2;game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle*1.4);if(!game.unlockedAbilities.includes('rift'))game.unlockedAbilities.push('rift');}
   runToken = null;
   updateHud();
 }
