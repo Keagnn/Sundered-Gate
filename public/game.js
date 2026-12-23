@@ -151,6 +151,7 @@ function resetGame() {
     terrainSeed:Math.floor(Math.random()*100000), lavaExposure:0, time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
     player:{x:0,y:0,r:15,speed:220,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,hurtTimer:0},
     enemies:[], bullets:[], hostileShots:[], drops:[], particles:[], floaters:[],
+    nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
     attackCooldown:.65, damage:55, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,
     attackState:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],modeIsOver:false,
@@ -510,6 +511,80 @@ function drawRifts(ctx,g){
     ctx.restore();
   }
 }
+function announceEncounter(g,title,subtitle){
+  g.encounterNotice={title,subtitle,until:g.time+4};
+}
+function advanceEncounters(g,dt){
+  const p=g.player;
+  if(!g.encounter&&g.wave>=6&&g.time>=g.nextEncounter&&!g.enemies.some(e=>e.boss&&e.hp>0)){
+    const meteor=g.wave>=9&&Math.random()<.25;
+    if(meteor){
+      g.encounter={kind:'meteor',remaining:12,timer:0};
+      announceEncounter(g,'HELLFIRE RAIN','Watch the ground.');
+    }else if(g.enemies.length<=157){
+      const count=Math.min(18,12+Math.floor((g.wave-6)/3),175-g.enemies.length);
+      const radius=Math.max(230,Math.min(440,Math.min(viewWidth,viewHeight)*.65)),offset=random(0,Math.PI*2);
+      for(let i=0;i<count;i++){
+        const angle=offset+i/count*Math.PI*2;
+        spawnEnemy(false,'infernal',{x:p.x,y:p.y});
+        const e=g.enemies[g.enemies.length-1];
+        e.x=p.x+Math.cos(angle)*radius;e.y=p.y+Math.sin(angle)*radius;
+        e.r=19;e.speed=Math.min(150,95+g.wave*2);e.hp=Math.round(e.hp*1.5);e.maxHp=e.hp;
+      }
+      g.encounter={kind:'ring',remaining:10};
+      announceEncounter(g,'THE ENCIRCLEMENT','Break through the ranks.');
+    }else{g.nextEncounter=g.time+8;}
+  }
+  const event=g.encounter;
+  if(event){
+    event.remaining-=dt;
+    if(event.kind==='meteor'&&event.remaining>0){
+      event.timer-=dt;
+      if(event.timer<=0){
+        event.timer=random(.85,1.2);
+        for(let i=0;i<3&&g.meteors.length<12;i++){
+          const angle=random(0,Math.PI*2),distance=i===0?0:random(85,Math.max(100,Math.min(280,Math.min(viewWidth,viewHeight)*.43)));
+          g.meteors.push({x:p.x+Math.cos(angle)*distance,y:p.y+Math.sin(angle)*distance,r:random(42,60),t:0,delay:random(1.35,1.7),hit:false});
+        }
+      }
+    }
+    if(event.remaining<=0){g.encounter=null;g.nextEncounter=g.time+random(65,110);}
+  }
+  for(const m of g.meteors){
+    m.t+=dt;
+    if(!m.hit&&m.t>=m.delay){
+      m.hit=true;newParticle(m.x,m.y,'#ff8739',18,6);newParticle(m.x,m.y,'#f9d18a',8,4);
+      if(Math.hypot(p.x-m.x,p.y-m.y)<m.r+p.r&&p.invulnerable<=0){
+        damagePlayer(g,Math.max(65,p.maxHp*.38));p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=Math.max(g.screenShake,12);
+      }else if(Math.hypot(p.x-m.x,p.y-m.y)<220)g.screenShake=Math.max(g.screenShake,4);
+    }
+  }
+  g.meteors=g.meteors.filter(m=>m.t<m.delay+.45);
+}
+function drawMeteorGround(ctx,g){
+  for(const m of g.meteors){
+    ctx.save();ctx.translate(m.x,m.y);
+    const progress=Math.min(1,m.t/m.delay);
+    ctx.beginPath();ctx.arc(0,0,m.r,0,Math.PI*2);
+    if(!m.hit){
+      ctx.fillStyle='rgba(8,4,9,'+(.28+.35*progress)+')';ctx.fill();
+      ctx.strokeStyle='rgba(235,122,67,'+(.25+.45*progress)+')';ctx.lineWidth=2;ctx.setLineDash([5,5]);ctx.stroke();
+    }else{
+      ctx.globalAlpha=Math.max(0,1-(m.t-m.delay)/.45);
+      ctx.fillStyle='#d9502838';ctx.fill();ctx.strokeStyle='#ffb45e';ctx.lineWidth=3;ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+function drawFallingMeteors(ctx,g){
+  for(const m of g.meteors){
+    if(m.hit||m.t<m.delay-.65)continue;
+    const q=Math.max(0,(m.delay-m.t)/.65),x=m.x-90*q,y=m.y-260*q;
+    ctx.save();ctx.translate(x,y);
+    for(let i=5;i>=1;i--){ctx.fillStyle=i%2?'#b94327':'#ed7932';ctx.globalAlpha=.85-i*.09;ctx.fillRect(-7-i*6,-10-i*13,14+i*2,18);}
+    ctx.globalAlpha=1;ctx.fillStyle='#8d3023';ctx.fillRect(-13,-13,26,26);ctx.fillStyle='#ed7130';ctx.fillRect(-9,-13,18,26);ctx.fillStyle='#ffc56b';ctx.fillRect(-8,-8,16,16);ctx.fillStyle='#fff0b0';ctx.fillRect(-4,-5,8,10);ctx.restore();
+  }
+}
 function tickGame(dt) {
   const g=game,p=g.player;
   g.time+=dt;
@@ -541,8 +616,9 @@ function tickGame(dt) {
   }
   const nextWave=Math.floor(g.time/60)+1;if(nextWave>g.wave)earnMastery(25*(nextWave-g.wave));g.wave=nextWave;
   g.spawnTimer-=dt;
-  if(g.spawnTimer<=0&&g.enemies.length<175){spawnEnemy();g.spawnTimer=Math.max(.22,.85-(g.wave-1)*.043)*random(.8,1.2);}
+  if(g.spawnTimer<=0&&g.enemies.length<(g.wave>=6?155:175)){spawnEnemy();g.spawnTimer=Math.max(.22,.85-(g.wave-1)*.043)*random(.8,1.2);}
   if(g.bossSpawned<3&&g.time>=[240,540,840][g.bossSpawned]&&!g.enemies.some(e=>e.boss&&e.hp>0)){g.bossSpawned++;spawnEnemy(true);}
+  advanceEncounters(g,dt);
   for(const e of g.enemies){
     const angle=Math.atan2(p.y-e.y,p.x-e.x),dist=Math.hypot(p.x-e.x,p.y-e.y);
     // Demons rush, angels hold distance and fire readable projectiles.
@@ -574,7 +650,7 @@ function tickGame(dt) {
         if(e.rangedCooldown<=0){e.windup=.6;e.rangedCooldown=random(2.6,3.6);}
       }
     }
-    if(e.kind==='summoner'&&dist<480){e.summonTimer-=dt;if(e.summonTimer<=0){e.summonTimer=8;if(g.enemies.length<173)spawnEnemy(false,'infernal',e);}}
+    if(e.kind==='summoner'&&dist<480){e.summonTimer-=dt;if(e.summonTimer<=0){e.summonTimer=8;if(g.enemies.length<(g.wave>=6?153:173))spawnEnemy(false,'infernal',e);}}
     if(e.kind==='exploder'&&dist<65&&e.explodeTimer===0)e.explodeTimer=.65;
     if(e.explodeTimer>0){e.explodeTimer-=dt;if(e.explodeTimer<=0){if(dist<85&&p.invulnerable<=0){damagePlayer(g,22);p.invulnerable=.75;}killEnemy(e);continue;}}
     if(e.boss){
@@ -700,6 +776,7 @@ function renderGame(timestamp){
   if(shake>0)ctx.translate(random(-shake,shake),random(-shake,shake));
   ctx.translate(cx-player.x,cy-player.y);
   const minX=player.x-w/2-60,maxX=player.x+w/2+60,minY=player.y-h/2-60,maxY=player.y+h/2+60;
+  drawMeteorGround(ctx,game);
   for(const drop of game.drops){
     if(drop.x<minX||drop.x>maxX||drop.y<minY||drop.y>maxY)continue;
     const yy=drop.y+Math.sin(drop.bob)*3;
@@ -763,6 +840,7 @@ function renderGame(timestamp){
   drawRifts(ctx,game);
   drawWarrior(ctx,game.player,game,warriorImage,time);
   drawAegis(ctx,game);
+  drawFallingMeteors(ctx,game);
   for(const f of game.floaters){
     if(f.x<minX||f.x>maxX||f.y<minY||f.y>maxY)continue;
     ctx.save();ctx.globalAlpha=Math.min(1,f.life/.24);
@@ -772,6 +850,7 @@ function renderGame(timestamp){
   }
   ctx.restore();
   drawArenaForeground(ctx,w,h,time);
+  const notice=game.encounterNotice;if(notice&&game.time<notice.until){ctx.save();ctx.globalAlpha=Math.min(1,(notice.until-game.time)*2);ctx.textAlign='center';ctx.font='bold 14px monospace';ctx.fillStyle='#21151edb';ctx.fillRect(w/2-110,48,220,43);ctx.strokeStyle='#80523f';ctx.strokeRect(w/2-110,48,220,43);ctx.fillStyle='#edc28b';ctx.fillText(notice.title,w/2,65);ctx.font='11px monospace';ctx.fillText(notice.subtitle,w/2,81);ctx.restore();}
   const vignette=ctx.createRadialGradient(cx,cy,Math.min(w,h)*.14,cx,cy,Math.max(w,h)*.82);
   vignette.addColorStop(0,'#00000000');vignette.addColorStop(1,'#03020155');ctx.fillStyle=vignette;ctx.fillRect(0,0,w,h);
 }
