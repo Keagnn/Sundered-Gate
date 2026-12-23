@@ -294,7 +294,7 @@ import {drawSorcerer} from './sorcerer-animation.js';
 import {drawVoidArrow,drawBlackHole} from './void-art.js';
 import {drawEnemy} from './enemy-art.js';
 import { getAccount, abilities,readProgress,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic } from './progression.js';
-import {skins} from './cosmetics.js';
+import {skins,skinTiers} from './cosmetics.js';
 let purchasing=false,shopReady=false,previewId='whirlwind',previewStart=performance.now();
 let outfits={warrior:'default',ranger:'default'},skinPreview=null;
 const selectedClass=()=>document.querySelector('[data-class][data-selected="true"]').dataset.class;
@@ -441,14 +441,15 @@ function renderSkins(){
  target.replaceChildren();
  for(const s of skins.filter(s=>s.classId===id)){
    const owned=!s.cost||progress.unlocked.includes(s.id),equipped=outfits[id]===s.id,previewing=skinPreview?.id===s.id&&skinPreview?.classId===id;
-   const row=document.createElement('div');row.style.cssText='border:2px solid '+(previewing?'#edc28b':'#80523f')+';background:#21151e;padding:8px;display:grid;gap:6px';
+   const tier=skinTiers[s.tier];
+   const row=document.createElement('div');row.style.cssText='border:2px solid '+(previewing?'#fff0bd':tier.color)+';background:#21151e;padding:8px;display:grid;gap:6px';
    const summary=document.createElement('div');summary.style.cssText='display:flex;align-items:center;gap:9px';
    const portrait=document.createElement('canvas');portrait.width=64;portrait.height=64;portrait.style.cssText='width:64px;height:64px;flex:none;background:#191923;border:1px solid #80523f;image-rendering:pixelated';portrait.setAttribute('aria-hidden','true');
    if(id==='ranger')paintRanger(portrait,0,false,false,s.id);else paint(portrait,0,s.id);
-   const copy=document.createElement('div');copy.style.cssText='display:grid;gap:4px';const title=document.createElement('strong');title.textContent=s.name+(equipped?' · EQUIPPED':'');const desc=document.createElement('small');desc.textContent=s.description;copy.append(title,desc);summary.append(portrait,copy);
+   const copy=document.createElement('div');copy.style.cssText='display:grid;gap:4px';const title=document.createElement('strong');title.textContent=s.name+(equipped?' · EQUIPPED':'');const desc=document.createElement('small');desc.textContent=s.description;const rarity=document.createElement('small');rarity.textContent=tier.name.toUpperCase()+(s.cost?' · '+s.cost.toLocaleString()+' GOLD':'');rarity.style.cssText='font-weight:bold;letter-spacing:1px;color:'+tier.color;copy.append(rarity,title,desc);summary.append(portrait,copy);
    const actions=document.createElement('div');actions.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:5px';
    const preview=document.createElement('button');preview.type='button';preview.className='tome-action';preview.style.cssText='font-size:11px;padding:6px;min-height:0';preview.textContent=previewing?'PREVIEWING':'PREVIEW';preview.setAttribute('aria-pressed',String(previewing));preview.addEventListener('click',()=>{skinPreview={classId:id,id:s.id};renderSkins();});
-   const buy=document.createElement('button');buy.type='button';buy.className='tome-action';buy.style.cssText='font-size:11px;padding:6px;min-height:0';buy.textContent=equipped?'EQUIPPED':owned?'EQUIP':s.cost+' GOLD';
+   const buy=document.createElement('button');buy.type='button';buy.className='tome-action';buy.style.cssText='font-size:11px;padding:6px;min-height:0';buy.textContent=equipped?'EQUIPPED':owned?'EQUIP':s.cost.toLocaleString()+' GOLD';
    buy.disabled=!shopReady||purchasing||equipped||progressBlocked()||(!owned&&progress.gold<s.cost);
    buy.addEventListener('click',async()=>{
      if(purchasing)return;const message=document.getElementById('skinMessage');purchasing=true;renderSkins();renderShop();
