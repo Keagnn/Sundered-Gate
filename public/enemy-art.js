@@ -1,6 +1,14 @@
 // Pixel-aligned enemy rigs. Cached rectangle commands avoid per-frame canvas allocation.
 const cache=new Map();
 const palettes={
+ runner:['#171019','#40252b','#713139','#c05242','#ee9261','#ffe0a0'],
+ armored:['#17151e','#30323c','#515968','#777e8c','#b5bac3','#f3d8a0'],
+ exploder:['#241019','#54242b','#993b24','#d85c24','#ff9c38','#fff0a0'],
+ shield:['#17151e','#342e38','#625660','#a28b6a','#d6bc88','#fff1b5'],
+ summoner:['#171019','#33203e','#593568','#8653a0','#bf87d0','#f2c9ff'],
+ brute:['#160e17','#43252b','#75403b','#a95b42','#db8a56','#ffcb8c'],
+ boss2:['#22212c','#504956','#918479','#c9bda0','#f0e4c8','#fff4b0'],
+ boss3:['#160e17','#42202b','#88352c','#cf5530','#ff9c45','#fff0a0'],
  infernal:['#171019','#39212b','#623039','#984b40','#d27b51','#ffd18a'],
  celestial:['#22212c','#504956','#918479','#c9bda0','#f0e4c8','#fff4b0'],
  boss:['#160e17','#38232e','#68504b','#a68162','#d8ac79','#ffb36b']
@@ -13,7 +21,7 @@ function makeFrame(kind,elite,dir,pose,frame){
  const rect=(x,y,w,h,color)=>{if(w>0&&h>0)out.push([mirror?-x-w:x,y,w,h,color]);};
  const block=(x,y,w,h,c=2)=>{rect(x,y,w,h,p[0]);rect(x+1,y+1,w-2,h-2,p[c]);rect(x+1,y+1,w-2,1,p[Math.min(c+1,5)]);rect(x+w-2,y+2,1,h-3,p[1]);};
  const y=-bob+(hurt?1:0),face=side?3:dir%2?2:0;
- const angel=kind==='celestial',boss=kind==='boss';
+ const angel=kind==='celestial',boss=kind.startsWith('boss');
  if(angel){
    const flap=Math.round(Math.sin(frame*Math.PI/4)*3);
    for(const sign of [-1,1]){
@@ -61,6 +69,10 @@ function makeFrame(kind,elite,dir,pose,frame){
      }
    }
  }
+ if(kind==='shield'){block(7,-15+y,12,21,3);rect(11,-12+y,4,14,p[4]);}
+ if(kind==='summoner'){rect(15,-26+y,3,34,p[3]);block(12,-30+y,9,9,4);}
+ if(kind==='exploder'){block(-6,-12+y,12,12,4);rect(-3,-9+y,6,6,p[5]);}
+ if(kind==='armored'||kind==='brute'){block(-13,-16+y,8,8,3);block(5,-16+y,8,8,3);}
  if(elite){rect(-11,-17+y,3,2,p[5]);rect(8,-17+y,3,2,p[5]);rect(-2+face,-26+y,4,2,p[4]);}
  if(angel&&charge){
    const size=3+Math.floor(frame/2);
@@ -76,7 +88,7 @@ function makeFrame(kind,elite,dir,pose,frame){
  return out;
 }
 export function drawEnemy(c,e,time){
- const kind=e.boss?'boss':e.kind==='celestial'?'celestial':'infernal';
+ const kind=e.boss?(e.bossIndex===2?'boss2':e.bossIndex===3?'boss3':'boss'):(palettes[e.kind]?e.kind:'infernal');
  const dir=((Math.round((e.facing??Math.PI/2)/(Math.PI/4))%8)+8)%8;
  const charge=e.windup>0||e.slamWindup>0;
  const pose=e.flash>0?'hurt':charge?'charge':e.moving===false?'idle':'walk';
