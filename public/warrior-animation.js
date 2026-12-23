@@ -4,8 +4,8 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const counts={idle:8,run:12,attack:12,skill:16,hurt:6,death:12};
 const cache=new Map();
 export function warriorView(angle){
- const d=Math.round(angle/(Math.PI/2));
- return {column:((d%4)+4)%4,mirror:false};
+ const d=Math.round(angle/(Math.PI/4));
+ return {column:((d%8)+8)%8,mirror:false};
 }
 export function warriorPose(p,g){
  if(g.modeIsOver||p.hp<=0)return {name:'death',progress:1,angle:p.turn};
@@ -21,7 +21,7 @@ function sprite(dir,name,frame){
  const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.translate(32,32);
  const t=frame/(counts[name]-(name==='idle'||name==='run'?0:1));
  const wave=Math.sin(t*TAU),run=name==='run',attack=name==='attack',skill=name==='skill';
- const back=dir===3,side=dir===0||dir===2;
+ const back=dir===5||dir===6||dir===7,side=dir===0||dir===4,diagonal=dir%2===1;
  const step=run?Math.round(wave*4):0;
  const bob=run?Math.round(Math.abs(wave)):name==='idle'?Math.round(Math.sin(t*TAU)*.6):0;
  const strike=attack?Math.round(Math.sin(t*Math.PI)*5):skill?Math.round(Math.sin(t*TAU)*4):0;
@@ -29,7 +29,7 @@ function sprite(dir,name,frame){
  function rect(a,b,w,h,col){x.fillStyle=col;x.fillRect(a,b,w,h);}
  function poly(points,col){x.fillStyle=col;x.beginPath();points.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();x.fill();}
  x.save();
- if(dir===2){x.translate(48,0);x.scale(-1,1);}
+ if(dir===3||dir===4||dir===5){x.translate(48,0);x.scale(-1,1);}
  x.translate(0,-bob);
  if(name==='hurt')x.translate(Math.round(Math.sin(t*Math.PI)*2),0);
  if(name==='death'){x.translate(24,36);x.rotate(t*1.35);x.scale(1,1-t*.3);x.translate(-24,-36);}
@@ -40,14 +40,14 @@ function sprite(dir,name,frame){
  poly([[19,19],[22,20],[19+sway,33],[15+sway,33]],shade);}
  if(!back)cape();
  for(const k of [-1,1]){
- const a=side?20+k*3:24+k*5;
- const y=30+k*step;
+ const a=side?20+k*3:diagonal?23+k*4:24+k*5;
+ const y=30+k*step+(diagonal?k*2:0);
  rect(a-4,y,8,10,ink);rect(a-3,y+1,6,7,dark);rect(a-2,y+1,3,5,steel);
  rect(a-4+(side?2:0),y+7,9,4,ink);rect(a-3+(side?2:0),y+7,7,2,light);
  }
  // torso and articulated arms
- rect(side?17:14,16,side?15:20,16,ink);
- rect(side?19:16,17,side?11:16,13,steel);
+ rect(side?17:diagonal?16:14,16,side?15:diagonal?18:20,16,ink);
+ rect(side?19:diagonal?18:16,17,side?11:diagonal?14:16,13,steel);
  rect(side?20:17,19,side?9:14,10,dark);
  rect(side?19:16,28,side?11:16,3,gold);
  if(back)cape();
@@ -55,10 +55,10 @@ function sprite(dir,name,frame){
  // by sampling pixel centers, keeping the same hard pixel edges as the armor.
  const swing=attack||skill;
  const progress=swing?(t<.18?-.95-.5*t/.18:t<.52?-1.45+2.85*(t-.18)/.34:1.4*(1-(t-.52)/.48)):0;
- const base=side?-.52:back?-1.12:.9;
+ const base=side?-.52:diagonal?(back?-.8:.42):back?-1.12:.9;
  const angle=base+progress;
- const shoulderX=side?26:34,shoulderY=19;
- const handX=Math.round((side?27:28)+Math.cos(angle)*(swing?9:5));
+ const shoulderX=side?26:diagonal?31:34,shoulderY=19;
+ const handX=Math.round((side?27:diagonal?30:28)+Math.cos(angle)*(swing?9:5));
  const handY=Math.round((swing?24:27)+Math.sin(angle)*(swing?7:3))+(run?Math.round(step/3):0);
  const offX=Math.round(handX-Math.cos(angle)*6);
  const offY=Math.round(handY-Math.sin(angle)*6);
@@ -88,7 +88,7 @@ function sprite(dir,name,frame){
    rect(sx-4,sy-3,8,5,ink);rect(sx-3,sy-2,6,3,light);
  }
  if(!back){
- arm(side?18:14,19,offX,offY);
+ arm(side?18:diagonal?17:14,19,offX,offY);
  arm(shoulderX,shoulderY,handX,handY);
  sword();
  for(const [hx,hy] of [[offX,offY],[handX,handY]]){
@@ -102,7 +102,8 @@ function sprite(dir,name,frame){
  rect(19,5,10,2,ink);rect(17,7,14,10,ink);rect(19,17,10,3,ink);
  rect(19,7,10,10,steel);rect(18,9,12,6,steel);rect(20,7,7,2,light);
  rect(19,10,2,5,light);rect(27,10,2,6,dark);
- if(back){rect(23,9,2,8,dark);rect(20,16,8,2,gold);}
+ if(back){rect(diagonal?21:23,9,2,8,dark);rect(20,16,8,2,gold);}
+ else if(diagonal){rect(22,11,8,3,ink);rect(23,11,2,1,gold);rect(27,11,2,1,gold);rect(26,14,2,3,light);}
  else if(side){rect(25,11,6,3,ink);rect(27,11,3,1,gold);rect(26,15,4,2,light);}
  else{rect(19,11,10,3,ink);rect(20,11,3,1,gold);rect(25,11,3,1,gold);rect(23,14,2,3,light);}
  x.restore();
