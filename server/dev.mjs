@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { execFileSync } from 'node:child_process';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +14,11 @@ const app = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
     const pathname = url.pathname;
+    if (pathname === '/__local_revision' && process.env.SG_AUTO_SYNC === '1') {
+      const revision = execFileSync('git', ['rev-parse','HEAD'], {cwd:resolve(root,'..'),encoding:'utf8'}).trim();
+      res.writeHead(200, {'Content-Type':'text/plain','Cache-Control':'no-store'});
+      res.end(revision); return;
+    }
     if (pathname.startsWith('/api/')) {
       let body = null;
       if (req.method === 'POST') {
@@ -39,7 +45,12 @@ const app = createServer(async (req, res) => {
     const s = await stat(filePath);
     if (!s.isFile()) throw new Error('Not a file');
     res.writeHead(200, { 'Content-Type': types[extname(filePath)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-    res.end(await readFile(filePath));
+    const bytes = await readFile(filePath);
+    if (process.env.SG_AUTO_SYNC === '1' && extname(filePath) === '.html' && pathname !== '/play.html') {
+      const revision = execFileSync('git',['rev-parse','HEAD'],{cwd:resolve(root,'..'),encoding:'utf8'}).trim();
+      const reload = '<script>setInterval(async()=>{try{const r=await fetch("/__local_revision",{cache:"no-store"});if(r.ok&&(await r.text()).trim()!=='+JSON.stringify(revision)+')location.reload()}catch{}},3000)</script>';
+      res.end(bytes.toString('utf8').replace('</body>',reload+'</body>'));
+    } else res.end(bytes);
   } catch (e) {
     res.writeHead(e.code === 'ENOENT' ? 404 : 500);
     res.end(e.code === 'ENOENT' ? 'Not found' : 'Server error');
