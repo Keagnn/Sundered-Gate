@@ -365,7 +365,7 @@ const bossSpecs=[
 ];
 function spawnEnemy(boss=false,forcedKind=null,origin=null){
  const g=game,p=g.player,angle=random(0,Math.PI*2),distance=Math.hypot(viewWidth,viewHeight)*.55+random(50,180);
- const pool=wavePools[Math.min(15,g.wave)-1],kind=boss?'boss':forcedKind||(g.wave>=5&&Math.random()<.09?'charger':g.wave>=3&&Math.random()<Math.min(.20,.10+(g.wave-3)*.01)?'bombardier':pool[Math.floor(Math.random()*pool.length)]);
+ const pool=wavePools[Math.min(15,g.wave)-1],kind=boss?'boss':forcedKind||(g.wave>=7&&Math.random()<.09?'charger':g.wave>=3&&Math.random()<Math.min(.20,.10+(g.wave-3)*.01)?'bombardier':pool[Math.floor(Math.random()*pool.length)]);
  const elite=!boss&&!origin&&Math.random()<Math.min(.65,.025+g.wave*.012);
  const spec=boss?null:enemySpecs[kind],b=boss?bossSpecs[g.bossSpawned-1]:null;
  const hp=boss?b.hp:Math.round((spec[0]+g.time*.13+Math.max(0,g.wave-15)**1.35*12)*(elite?2.2:1));
@@ -738,7 +738,7 @@ function tickGame(dt) {
       e.chargeCooldown=Math.max(0,(e.chargeCooldown??2)-dt);
       if(!e.chargePhase&&e.chargeCooldown===0&&dist>=85&&dist<=420){
         e.chargePhase='windup';e.chargeProgress=0;e.chargeAngle=angle;e.chargeLength=Math.min(520,dist+100);
-        e.chargeDuration=Math.max(.8,1.65-(g.wave-5)*.045);
+        e.chargeDuration=Math.max(.8,1.65-(g.wave-7)*.045);
       }
       if(e.chargePhase){
         e.facing=e.chargeAngle;e.moving=false;e.moveVX=e.moveVY=0;
