@@ -1,7 +1,7 @@
 export const abilities=[
  {id:'arrowrain',classId:'ranger',name:'Arrow Rain',rarity:'Uncommon',cost:250,description:'Rain arrows over a nearby enemy cluster.'},
  {id:'void_arrow',classId:'ranger',name:'Void Arrow',rarity:'Legendary',cost:1000,description:'Fire a magic arrow that opens a black hole, pulling in enemies and dealing damage.'},
- {id:'whirlwind',name:'Whirlwind',rarity:'Uncommon',cost:250,description:'Automatic circular sword strikes.'},
+ {id:'whirlwind',classId:'warrior',weaponId:'warrior_sword',name:'Whirlwind',rarity:'Uncommon',cost:250,description:'Automatic circular sword strikes.'},
  {id:'aegis',name:'Arcane Aegis',rarity:'Uncommon',cost:350,description:'Periodic protective shield.'},
  {id:'rift',classId:'warrior',weaponId:'warrior_maul',name:'Hellfire Rift',rarity:'Legendary',cost:1000,description:'Overhead ground smash and molten shockwave.'}
 ];
