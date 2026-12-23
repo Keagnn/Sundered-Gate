@@ -110,7 +110,7 @@ begin
  r=coalesce(m#>'{warrior,ranks}','{}'::jsonb);
  select coalesce(sum(value::bigint),0) into spent from jsonb_each_text(r);
  rank=coalesce((r->>p_skill)::bigint,0);
- if spent>=coalesce((m#>>'{warrior,xp}')::bigint,0)/100 then return false; end if;
+ if rank>=1000 or spent>=coalesce((m#>>'{warrior,xp}')::bigint,0)/100 then return false; end if;
  m=jsonb_set(m,'{warrior,ranks}',jsonb_set(r,array[p_skill],to_jsonb(rank+1)));
  update public.sg_accounts set mastery=m,revision=revision+1 where id=p_account;
  return true;
