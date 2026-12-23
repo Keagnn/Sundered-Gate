@@ -441,7 +441,7 @@ function damagePlayer(g,amount){
     newParticle(g.player.x,g.player.y,'#8bdcff',7,3);
     if(a.hp<=0)a.remaining=Math.min(a.remaining,.25);
   }
-  g.player.hp=Math.max(0,g.player.hp-amount*(1-.02*g.passives.armor));
+  g.player.hp=Math.max(0,g.player.hp-amount/(1+.02*g.passives.armor));
   return amount;
 }
 function drawAegis(ctx,g){
