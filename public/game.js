@@ -479,8 +479,11 @@ function shoot(){
   if(!closest)return;
   const aim=ranged?rangerAim(p,closest):Math.atan2(closest.y-p.y,closest.x-p.x);
   if(!ranged||!p.moving)p.turn=aim;
-  g.attackState={t:0,hitAt:sorcerer?.38:ranger?.28:.105,duration:sorcerer?.62:ranger?.44:.36,resolved:false,angle:aim,target:ranged?closest:null};
+  const duration=ranger?Math.min(.44,Math.max(.12,g.attackCooldown*.85)):sorcerer?.62:.36;
+  const hitAt=ranger?duration*(.28/.44):sorcerer?.38:.105;
+  g.attackState={t:0,hitAt,duration,resolved:false,angle:aim,target:ranged?closest:null};
   if(!ranged)playSwordAttack();
+  return true;
 }
 function resolveCleave(angle){
   const g=game,p=g.player,half=g.cleaveAngle/2;
@@ -1079,9 +1082,18 @@ function tickGame(dt) {
   }
   advanceWhirlwind(dt);
   advanceRift(g,dt);
-  g.fireTimer-=dt;
-  if(g.fireTimer<=0){shoot();g.fireTimer=Math.max(.18,g.attackCooldown);}
-  advanceWarriorCombat(dt);
+  if(ranger){
+    advanceWarriorCombat(dt);
+    g.fireTimer-=dt;
+    if(g.fireTimer<=0){
+      if(shoot())g.fireTimer=Math.max(.18,g.attackCooldown)+Math.max(-dt,g.fireTimer);
+      else g.fireTimer=0;
+    }
+  }else{
+    g.fireTimer-=dt;
+    if(g.fireTimer<=0){shoot();g.fireTimer=Math.max(.18,g.attackCooldown);}
+    advanceWarriorCombat(dt);
+  }
   advanceArrowRain(g,dt);
   advanceVoid(g,dt);
   const bulletGrid=new Map(),bulletCell=96;let largestEnemy=0;
