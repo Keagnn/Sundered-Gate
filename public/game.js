@@ -102,6 +102,10 @@ const rarities=[
   {name:'Legendary',weight:1,mult:4.5}
 ];
 const upgrades=[
+  {id:'aegis',symbol:'◈',name:'ARCANE AEGIS',ability:true,detail:()=> 'Every 5s, gain a shield for 2s that blocks up to 35 damage.',eligible:g=>!g.aegis,apply:g=>{g.aegis={interval:5,duration:2,capacity:35,remaining:0,hp:0,timer:0,flash:0};}},
+  {id:'aegis_rate',symbol:'⟳',name:'RAPID WARD',detail:(m,g)=>`Aegis interval: ${Math.max(2.5,g.aegis.interval/(1+.2*m)).toFixed(2)}s.`,eligible:g=>!!g.aegis&&g.aegis.interval>2.5,apply:(g,m)=>g.aegis.interval=Math.max(2.5,g.aegis.interval/(1+.2*m))},
+  {id:'aegis_capacity',symbol:'◈',name:'FORTIFIED WARD',detail:m=>`Aegis absorbs +${Math.round(15*m)} damage.`,eligible:g=>!!g.aegis,apply:(g,m)=>g.aegis.capacity+=Math.round(15*m)},
+  {id:'aegis_duration',symbol:'✧',name:'ENDURING WARD',detail:(m,g)=>`Aegis duration: ${Math.min(3.5,g.aegis.duration+.35*m).toFixed(2)}s.`,eligible:g=>!!g.aegis&&g.aegis.duration<3.5,apply:(g,m)=>g.aegis.duration=Math.min(3.5,g.aegis.duration+.35*m)},
   {id:'whirlwind',symbol:'⟳',name:'WHIRLWIND',ability:true,detail:()=> 'Unlock automatic 360° sword spins while moving.',eligible:g=>!g.whirlwind,apply:g=>{g.whirlwind={rate:1/3.5,radius:115,power:1.5,cooldown:3.5};}},
   {id:'whirlwind_rate',symbol:'⟳',name:'RELENTLESS SPIN',detail:m=>`Whirlwind triggers ${Math.round(25*m)}% more frequently.`,eligible:g=>!!g.whirlwind,apply:(g,m)=>g.whirlwind.rate*=1+.25*m},
   {id:'whirlwind_radius',symbol:'◎',name:'EXPANDING STORM',detail:(m,g)=>`Whirlwind radius +${Math.min(260-g.whirlwind.radius,Math.round(18*m))}.`,eligible:g=>!!g.whirlwind&&g.whirlwind.radius<260,apply:(g,m)=>g.whirlwind.radius=Math.min(260,g.whirlwind.radius+Math.round(18*m))},
@@ -139,7 +143,7 @@ function resetGame() {
     enemies:[], bullets:[], hostileShots:[], drops:[], particles:[], floaters:[],
     attackCooldown:.65, damage:55, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,
-    attackState:null,skillState:null,whirlwind:null,modeIsOver:false,
+    attackState:null,skillState:null,whirlwind:null,aegis:null,modeIsOver:false,
     fireTimer:.27, spawnTimer:.8, nextBossAt:75, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
@@ -376,9 +380,44 @@ function killEnemy(enemy) {
   dropLoot(enemy);newParticle(enemy.x,enemy.y,enemy.boss?'#c44c30':'#bc9c74',enemy.boss?25:9,enemy.boss?6:4);
   game.screenShake=Math.max(game.screenShake,enemy.boss?10:2);
 }
+function advanceAegis(g,dt){
+  const a=g.aegis;if(!a)return;
+  a.flash=Math.max(0,a.flash-dt);
+  a.remaining=Math.max(0,a.remaining-dt);
+  if(a.remaining===0)a.hp=0;
+  a.timer-=dt;
+  if(a.timer<=0){
+    a.timer=Math.max(a.interval,a.duration+.5);
+    a.remaining=a.duration;a.hp=a.capacity;
+  }
+}
+function damagePlayer(g,amount){
+  const a=g.aegis;
+  if(a&&a.remaining>0&&a.hp>0){
+    const blocked=Math.min(a.hp,amount);
+    a.hp-=blocked;amount-=blocked;a.flash=.18;
+    newParticle(g.player.x,g.player.y,'#8bdcff',7,3);
+    if(a.hp<=0)a.remaining=Math.min(a.remaining,.25);
+  }
+  g.player.hp=Math.max(0,g.player.hp-amount);
+  return amount;
+}
+function drawAegis(ctx,g){
+  const a=g.aegis;if(!a||a.remaining<=0)return;
+  const p=g.player,fade=Math.min(1,a.remaining/.65),strength=a.hp>0?.45+.55*a.hp/a.capacity:.25;
+  ctx.save();ctx.translate(p.x,p.y-17);
+  ctx.globalAlpha=fade*strength;
+  ctx.fillStyle='#3699e533';ctx.strokeStyle=a.flash>0?'#d9faff':'#70caff';ctx.lineWidth=3;
+  ctx.beginPath();
+  for(let i=0;i<=24;i++){const t=i*Math.PI/12,x=Math.round(Math.cos(t)*34/2)*2,y=Math.round(Math.sin(t)*40/2)*2;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
+  ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.strokeStyle='#bceaff88';ctx.lineWidth=1;ctx.beginPath();ctx.arc(0,0,30,Math.PI*1.05,Math.PI*1.65);ctx.stroke();
+  ctx.restore();
+}
 function tickGame(dt) {
   const g=game,p=g.player;
   g.time+=dt;
+  advanceAegis(g,dt);
   if(p.invulnerable>0)p.invulnerable-=dt;
   p.hurtTimer=Math.max(0,p.hurtTimer-dt);
   g.screenShake=Math.max(0,g.screenShake-dt*22);
@@ -400,7 +439,7 @@ function tickGame(dt) {
   g.lavaExposure=inLava?g.lavaExposure+dt:0;
   if(g.lavaExposure>=.65){
     g.lavaExposure=0;
-    p.hp=Math.max(0,p.hp-3);p.hurtTimer=.18;
+    damagePlayer(g,3);p.hurtTimer=.18;
     newParticle(p.x,p.y,'#ff8a35',5,3);
   }
   g.spawnTimer-=dt;
@@ -441,7 +480,7 @@ function tickGame(dt) {
       if(e.slamWindup>0){
         e.slamWindup-=dt;
         if(e.slamWindup<=0 && dist<112){
-          if(p.invulnerable<=0){p.hp=Math.max(0,p.hp-24);p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=9;}
+          if(p.invulnerable<=0){damagePlayer(g,24);p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=9;}
           newParticle(e.x,e.y,'#ed7c49',20,6);
         }
       }else{
@@ -453,7 +492,7 @@ function tickGame(dt) {
     e.spin+=dt*(e.boss?-.65:1);
     if(dist<p.r+e.r*.75&&p.invulnerable<=0){
       const damage=e.boss?24:e.elite?16:12;
-      p.hp=Math.max(0,p.hp-damage);p.invulnerable=.75;p.hurtTimer=.28;
+      damagePlayer(g,damage);p.invulnerable=.75;p.hurtTimer=.28;
       g.screenShake=8;newParticle(p.x,p.y,'#cc6545',12,4);
     }
   }
@@ -477,7 +516,7 @@ function tickGame(dt) {
     shot.x+=shot.vx*dt;shot.y+=shot.vy*dt;shot.life-=dt;
     if(shot.life>0 && d2(shot.x,shot.y,p.x,p.y)<(p.r+shot.r)**2){
       shot.life=0;
-      if(p.invulnerable<=0){p.hp=Math.max(0,p.hp-9);p.invulnerable=.7;p.hurtTimer=.28;
+      if(p.invulnerable<=0){damagePlayer(g,9);p.invulnerable=.7;p.hurtTimer=.28;
         g.screenShake=Math.max(g.screenShake,4);newParticle(p.x,p.y,'#f0dba8',8,4);}
     }
   }
@@ -592,6 +631,7 @@ function renderGame(timestamp){
     ctx.fillStyle=particle.color;ctx.fillRect(particle.x,particle.y,particle.size,particle.size);
   }ctx.globalAlpha=1;
   drawWarrior(ctx,game.player,game,warriorImage,time);
+  drawAegis(ctx,game);
   for(const f of game.floaters){
     if(f.x<minX||f.x>maxX||f.y<minY||f.y>maxY)continue;
     ctx.save();ctx.globalAlpha=Math.min(1,f.life/.24);
