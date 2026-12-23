@@ -93,7 +93,7 @@ function playBowAttack(){
   if(!bowBuffer||!combatAudio||combatAudio.state!=='running')return;
   try{
     const source=combatAudio.createBufferSource(),gain=combatAudio.createGain();
-    source.buffer=bowBuffer;gain.gain.value=.45;
+    source.buffer=bowBuffer;gain.gain.value=.12;
     source.connect(gain);gain.connect(combatAudio.destination);
     source.onended=()=>{source.disconnect();gain.disconnect();};
     source.start();
