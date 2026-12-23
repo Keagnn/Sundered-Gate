@@ -38,12 +38,19 @@ function frameFor(dir,name,frame){
  rect(robeX+1+hemSway,32,3,5,green);rect(robeX+robeW-4+hemSway,33,3,5,green);
  if(back){rect(15,15,18,15,dark);rect(17,16,14,2,light);rect(23,18,2,12,green);}
  // Staff and articulated casting arm; rear-facing weapon is layered behind the robe.
- const weaponStart=out.length;
  const cast=attack?Math.sin(Math.PI*Math.min(1,t)):0;
  // Hold the staff beside the silhouette, not on the hat/face centerline.
  // The rear-facing arm is occluded naturally, but the staff remains outside the robe.
  const handSide=Math.abs(dx)>.3?Math.sign(dx):-Math.sign(dy);
  const sway=run?Math.sin(t*TAU)*1.5:0;
+ // Free arm swings opposite the staff and extends for spellcasting.
+ const freeSide=-handSide,shoulderX=24+freeSide*(side?5:8),shoulderY=19;
+ const elbowX=24+freeSide*(side?9:12),elbowY=24-sway*.5-cast*2;
+ const handX=24+freeSide*(side?10:13)+dx*cast*4,handY=29-sway*1.5-cast*7;
+ line(shoulderX,shoulderY,elbowX,elbowY,ink,6);line(elbowX,elbowY,handX,handY,ink,6);
+ line(shoulderX,shoulderY,elbowX,elbowY,green,4);line(elbowX,elbowY,handX,handY,green,4);
+ rect(handX-2,handY-3,4,3,light);rect(handX-2,handY-1,4,4,ink);rect(handX-1,handY,2,2,skin);
+ const weaponStart=out.length;
  const hx=24+handSide*(17+cast*3),hy=23+dy*3+sway+dy*cast*3;
  line(24+handSide*6,19,hx,hy,ink,6);line(24+handSide*6,19,hx,hy,green,4);
  const lean=handSide*cast*5,tx=hx+lean,ty=hy-19;
