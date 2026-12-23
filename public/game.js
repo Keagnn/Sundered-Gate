@@ -355,7 +355,7 @@ const wavePools=[
  ['infernal','runner','celestial','armored','exploder','shield','summoner','brute'],['brute','celestial','runner','shield']
 ];
 const enemySpecs={
- bombardier:[90,54,19],infernal:[43,76,14],runner:[30,145,11],celestial:[43,76,14],armored:[125,48,19],
+ charger:[150,82,22],bombardier:[90,54,19],infernal:[43,76,14],runner:[30,145,11],celestial:[43,76,14],armored:[125,48,19],
  exploder:[55,105,15],shield:[100,62,17],summoner:[95,48,17],brute:[180,58,23]
 };
 const bossSpecs=[
@@ -365,7 +365,7 @@ const bossSpecs=[
 ];
 function spawnEnemy(boss=false,forcedKind=null,origin=null){
  const g=game,p=g.player,angle=random(0,Math.PI*2),distance=Math.hypot(viewWidth,viewHeight)*.55+random(50,180);
- const pool=wavePools[Math.min(15,g.wave)-1],kind=boss?'boss':forcedKind||(g.wave>=3&&Math.random()<Math.min(.20,.10+(g.wave-3)*.01)?'bombardier':pool[Math.floor(Math.random()*pool.length)]);
+ const pool=wavePools[Math.min(15,g.wave)-1],kind=boss?'boss':forcedKind||(g.wave>=5&&Math.random()<.09?'charger':g.wave>=3&&Math.random()<Math.min(.20,.10+(g.wave-3)*.01)?'bombardier':pool[Math.floor(Math.random()*pool.length)]);
  const elite=!boss&&!origin&&Math.random()<Math.min(.65,.025+g.wave*.012);
  const spec=boss?null:enemySpecs[kind],b=boss?bossSpecs[g.bossSpawned-1]:null;
  const hp=boss?b.hp:Math.round((spec[0]+g.time*.13+Math.max(0,g.wave-15)**1.35*12)*(elite?2.2:1));
@@ -734,6 +734,30 @@ function tickGame(dt) {
     if(e.hp<=0)continue;
     const prevX=e.x,prevY=e.y;
     const angle=Math.atan2(p.y-e.y,p.x-e.x),dist=Math.hypot(p.x-e.x,p.y-e.y);
+    if(e.kind==='charger'){
+      e.chargeCooldown=Math.max(0,(e.chargeCooldown??2)-dt);
+      if(!e.chargePhase&&e.chargeCooldown===0&&dist>=85&&dist<=420){
+        e.chargePhase='windup';e.chargeProgress=0;e.chargeAngle=angle;e.chargeLength=Math.min(520,dist+100);
+        e.chargeDuration=Math.max(.8,1.65-(g.wave-5)*.045);
+      }
+      if(e.chargePhase){
+        e.facing=e.chargeAngle;e.moving=false;e.moveVX=e.moveVY=0;
+        if(e.chargePhase==='windup'){
+          e.chargeProgress=Math.min(1,e.chargeProgress+dt/e.chargeDuration);
+          if(e.chargeProgress>=1){e.chargePhase='dash';e.chargeRemaining=e.chargeLength;e.chargeSpeed=260;e.chargeHit=false;}
+        }else if(e.chargePhase==='dash'){
+          e.chargeSpeed=Math.min(760,e.chargeSpeed+1400*dt);
+          const step=Math.min(e.chargeRemaining,e.chargeSpeed*dt),ux=Math.cos(e.chargeAngle),uy=Math.sin(e.chargeAngle);
+          const along=Math.max(0,Math.min(step,(p.x-e.x)*ux+(p.y-e.y)*uy));
+          if(!e.chargeHit&&Math.hypot(p.x-e.x-ux*along,p.y-e.y-uy*along)<p.r+e.r){
+            e.chargeHit=true;if(p.invulnerable<=0){damagePlayer(g,e.elite?65:45);p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=12;}
+          }
+          e.x+=ux*step;e.y+=uy*step;e.chargeRemaining-=step;e.moveVX=ux*step/Math.max(dt,.001);e.moveVY=uy*step/Math.max(dt,.001);e.moving=true;
+          if(e.chargeRemaining<=0){e.chargePhase='recover';e.chargeRecovery=.7;}
+        }else{e.chargeRecovery-=dt;if(e.chargeRecovery<=0){e.chargePhase=null;e.chargeCooldown=random(3.5,5);}}
+        e.animClock=(e.animClock||0)+dt*(e.moving?18:3);e.flash=Math.max(0,e.flash-dt);continue;
+      }
+    }
     // Demons rush, angels hold distance and fire readable projectiles.
     const preferred=e.kind==='bombardier'?270:e.kind==='celestial'||e.kind==='summoner'?235:e.boss?56:p.r+e.r*.7;
     const forward=dist>preferred+12?1:e.kind==='celestial'&&dist<155?-.4:0;
@@ -947,6 +971,15 @@ function renderGame(timestamp){
   ctx.translate(cx-player.x,cy-player.y);
   const minX=player.x-w/2-60,maxX=player.x+w/2+60,minY=player.y-h/2-60,maxY=player.y+h/2+60;
   drawMeteorGround(ctx,game);
+  for(const e of game.enemies){
+    if(e.hp<=0||e.chargePhase!=='windup')continue;
+    const q=e.chargeProgress, length=e.chargeLength;
+    ctx.save();ctx.translate(e.x,e.y);ctx.rotate(e.chargeAngle);
+    ctx.fillStyle='rgba(190,20,35,.19)';ctx.fillRect(0,-e.r,length,e.r*2);
+    ctx.fillStyle='rgba(255,45,55,'+(.25+.45*q)+')';ctx.fillRect(0,-e.r,length*q*q,e.r*2);
+    ctx.strokeStyle='#f34b4b';ctx.lineWidth=2;ctx.strokeRect(0,-e.r,length,e.r*2);
+    ctx.restore();
+  }
   for(const drop of game.drops){
     if(drop.x<minX||drop.x>maxX||drop.y<minY||drop.y>maxY)continue;
     const yy=drop.y+Math.sin(drop.bob)*3;
