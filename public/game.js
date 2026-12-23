@@ -51,9 +51,9 @@ function playXpPickup(){
   if(now-lastXpSound<.11)return;
   lastXpSound=now;
   try{
-    const pitch=760+Math.random()*70;
-    rewardTone(pitch,now,.075,.009);
-    rewardTone(pitch*2.01,now,.045,.002);
+    const pitch=1040+Math.random()*90;
+    rewardTone(pitch,now,.12,.045);
+    rewardTone(pitch*2.01,now,.075,.012);
   }catch{}
 }
 function playLevelUp(){
