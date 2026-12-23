@@ -273,6 +273,14 @@ function rollRarity(){
 }
 function rollUpgrades(g){
   const pool=upgrades.filter(u=>(sorcerer?u.sorcererOnly||['haste','speed','range','armor'].includes(u.id):!u.sorcererOnly&&(ranger?!/^(rift|whirlwind|aegis|multi$|pierce$|damage$)/.test(u.id):!u.rangerOnly))&&(!u.ability||g.unlockedAbilities.includes(u.id))&&(!u.eligible||u.eligible(g))),choices=[];
+  // Unlocked legendary abilities receive an independent 3% offer roll per upgrade screen.
+  // Reserve at most one card, then fill the remaining slots using normal rarity rolls.
+  const legendaryAbilities=pool.filter(u=>u.ability&&u.abilityTier==='Legendary');
+  if(legendaryAbilities.length&&Math.random()<.03){
+    const upgrade=legendaryAbilities[Math.floor(Math.random()*legendaryAbilities.length)];
+    pool.splice(pool.indexOf(upgrade),1);
+    choices.push({upgrade,rarity:rarities.find(r=>r.name==='Legendary')});
+  }
   while(pool.length&&choices.length<3){
     let rarity=rollRarity();
     let eligible=pool.filter(u=>!u.ability||rarity.name===(u.abilityTier||'Uncommon'));
