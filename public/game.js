@@ -102,6 +102,11 @@ const rarities=[
   {name:'Legendary',weight:1,mult:4.5}
 ];
 const upgrades=[
+  {id:'rift',symbol:'ϟ',name:'HELLFIRE RIFT',ability:true,abilityTier:'Legendary',detail:()=> 'Every 9s, rupture the ground ahead with a blazing lava shockwave.',eligible:g=>!g.rift,apply:g=>{g.rift={interval:9,timer:0,length:260,width:36,power:3};}},
+  {id:'rift_length',symbol:'⇢',name:'SUNDERED EARTH',detail:m=>`Rift length +${Math.round(55*m)}.`,eligible:g=>!!g.rift,apply:(g,m)=>g.rift.length+=Math.round(55*m)},
+  {id:'rift_width',symbol:'◎',name:'MOLTEN ABYSS',detail:m=>`Rift half-width +${Math.round(10*m)}.`,eligible:g=>!!g.rift,apply:(g,m)=>g.rift.width+=Math.round(10*m)},
+  {id:'rift_rate',symbol:'⟳',name:'INFERNAL SURGE',detail:(m,g)=>`Rift interval: ${Math.max(3,g.rift.interval/(1+.2*m)).toFixed(2)}s.`,eligible:g=>!!g.rift&&g.rift.interval>3,apply:(g,m)=>g.rift.interval=Math.max(3,g.rift.interval/(1+.2*m))},
+  {id:'rift_power',symbol:'✸',name:'WORLD BREAKER',detail:m=>`Rift damage +${Math.round(30*m)}%.`,eligible:g=>!!g.rift,apply:(g,m)=>g.rift.power*=1+.3*m},
   {id:'aegis',symbol:'◈',name:'ARCANE AEGIS',ability:true,detail:()=> 'Every 7s, gain a shield for 2s that blocks up to 35 damage.',eligible:g=>!g.aegis,apply:g=>{g.aegis={interval:7,duration:2,capacity:35,remaining:0,hp:0,timer:0,flash:0};}},
   {id:'aegis_rate',symbol:'⟳',name:'RAPID WARD',detail:(m,g)=>`Aegis interval: ${Math.max(2.5,g.aegis.interval/(1+.2*m)).toFixed(2)}s.`,eligible:g=>!!g.aegis&&g.aegis.interval>2.5,apply:(g,m)=>g.aegis.interval=Math.max(2.5,g.aegis.interval/(1+.2*m))},
   {id:'aegis_capacity',symbol:'◈',name:'FORTIFIED WARD',detail:m=>`Aegis absorbs +${Math.round(15*m)} damage.`,eligible:g=>!!g.aegis,apply:(g,m)=>g.aegis.capacity+=Math.round(15*m)},
@@ -127,7 +132,7 @@ function rollUpgrades(g){
   const pool=upgrades.filter(u=>!u.eligible||u.eligible(g)),choices=[];
   while(pool.length&&choices.length<3){
     const rarity=rollRarity();
-    const eligible=pool.filter(u=>!u.ability||rarity.name==='Uncommon');
+    const eligible=pool.filter(u=>!u.ability||rarity.name===(u.abilityTier||'Uncommon'));
     if(!eligible.length)break;
     const upgrade=eligible[Math.floor(Math.random()*eligible.length)];
     pool.splice(pool.indexOf(upgrade),1);
@@ -143,7 +148,7 @@ function resetGame() {
     enemies:[], bullets:[], hostileShots:[], drops:[], particles:[], floaters:[],
     attackCooldown:.65, damage:55, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,
-    attackState:null,skillState:null,whirlwind:null,aegis:null,modeIsOver:false,
+    attackState:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftWaves:[],modeIsOver:false,
     fireTimer:.27, spawnTimer:.8, nextBossAt:75, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
@@ -414,6 +419,49 @@ function drawAegis(ctx,g){
   ctx.strokeStyle='#bceaff88';ctx.lineWidth=1;ctx.beginPath();ctx.arc(0,0,30,Math.PI*1.05,Math.PI*1.65);ctx.stroke();
   ctx.restore();
 }
+function advanceRift(g,dt){
+  const p=g.player,r=g.rift;if(!r)return;
+  r.timer-=dt;
+  if(r.timer<=0&&p.moving){
+    const angle=p.turn;
+    g.riftWaves.push({x:p.x,y:p.y,angle,length:r.length,width:r.width,damage:g.damage*r.power,t:0,hit:new Set()});
+    r.timer=r.interval;g.screenShake=Math.max(g.screenShake,8);
+    playSwordAttack();
+  }
+  for(const w of g.riftWaves){
+    w.t+=dt;
+    const reach=w.length*Math.min(1,w.t/.48),c=Math.cos(w.angle),s=Math.sin(w.angle);
+    if(w.t<=.65)for(const e of g.enemies){
+      if(e.hp<=0||w.hit.has(e))continue;
+      const dx=e.x-w.x,dy=e.y-w.y,along=dx*c+dy*s,side=Math.abs(-dx*s+dy*c);
+      if(along<0||along>reach+e.r||side>w.width+e.r)continue;
+      w.hit.add(e);e.hp-=w.damage;e.flash=.18;damageNumber(e,w.damage);
+      newParticle(e.x,e.y,'#ff9b39',9,5);if(e.hp<=0)killEnemy(e);
+    }
+  }
+  g.riftWaves=g.riftWaves.filter(w=>w.t<1.35);
+}
+function drawRifts(ctx,g){
+  for(const w of g.riftWaves){
+    const reach=w.length*Math.min(1,w.t/.48),fade=Math.min(1,(1.35-w.t)/.55);
+    ctx.save();ctx.translate(w.x,w.y);ctx.rotate(w.angle);ctx.globalAlpha=fade;
+    const step=12;
+    for(let x=0;x<reach;x+=step){
+      const i=Math.floor(x/step),j=Math.sin(i*2.31)*w.width*.23,half=w.width*(.72+.28*Math.sin(i*1.7)**2);
+      const dx=Math.min(step,reach-x);
+      ctx.fillStyle='#e64a181f';ctx.fillRect(x,j-half-12,dx,half*2+24);
+      ctx.fillStyle='#75271988';ctx.fillRect(x,j-half,dx,half*2);
+      ctx.fillStyle='#29171c';ctx.fillRect(x,j-half*.72,dx,half*1.44);
+      ctx.fillStyle='#e94a20';ctx.fillRect(x,j-half*.48,dx,half*.96);
+      ctx.fillStyle='#ff9d32';ctx.fillRect(x,j-half*.22,dx,half*.44);
+      ctx.fillStyle='#fff0a0';ctx.fillRect(x,j-2,dx,4);
+      ctx.fillStyle='#ffb648';ctx.fillRect(x+2,j+(i%2?1:-1)*half*.8,3,3);
+    }
+    ctx.globalAlpha=fade*.7;ctx.shadowColor='#ff6b18';ctx.shadowBlur=18;
+    ctx.fillStyle='#ffcf69';ctx.fillRect(Math.max(0,reach-8),-w.width*.35,8,w.width*.7);
+    ctx.restore();
+  }
+}
 function tickGame(dt) {
   const g=game,p=g.player;
   g.time+=dt;
@@ -497,6 +545,7 @@ function tickGame(dt) {
     }
   }
   advanceWhirlwind(dt);
+  advanceRift(g,dt);
   g.fireTimer-=dt;
   if(g.fireTimer<=0){shoot();g.fireTimer=Math.max(.18,g.attackCooldown);}
   advanceWarriorCombat(dt);
@@ -544,7 +593,7 @@ function tickGame(dt) {
 function triggerUpgrade(){
   mode='upgrade';$('upgradeLevel').textContent=game.level;
   // TEMPORARY PLAYTEST: guarantee unlearned abilities in the level-up choices.
-  const guaranteed=upgrades.filter(u=>u.ability&&u.eligible(game)).map(upgrade=>({upgrade,rarity:rarities.find(r=>r.name==='Uncommon')}));
+  const guaranteed=upgrades.filter(u=>u.ability&&u.eligible(game)).map(upgrade=>({upgrade,rarity:rarities.find(r=>r.name===(upgrade.abilityTier||'Uncommon'))}));
   const options=[...guaranteed,...rollUpgrades(game).filter(o=>!guaranteed.some(x=>x.upgrade.id===o.upgrade.id))].slice(0,3);
   const target=$('upgradeOptions');target.replaceChildren();
   for(const {upgrade,rarity} of options){
@@ -632,6 +681,7 @@ function renderGame(timestamp){
     ctx.globalAlpha=Math.max(0,particle.life/particle.maxLife);
     ctx.fillStyle=particle.color;ctx.fillRect(particle.x,particle.y,particle.size,particle.size);
   }ctx.globalAlpha=1;
+  drawRifts(ctx,game);
   drawWarrior(ctx,game.player,game,warriorImage,time);
   drawAegis(ctx,game);
   for(const f of game.floaters){
