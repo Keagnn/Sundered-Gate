@@ -1355,7 +1355,7 @@ function tickGame(dt) {
     hits.sort((a,b)=>a.t-b.t||a.i-b.i);
     for(const {e,t} of hits){
       if(e.hp<=0)continue;
-      if(bullet.fireShot){playSpellSound('impact');g.fireBursts.push({x:e.x,y:e.y,r:bullet.fireRadius,t:0});newParticle(e.x,e.y,'#ff8735',16,5);for(const other of g.enemies){if(other.hp<=0||d2(other.x,other.y,e.x,e.y)>bullet.fireRadius**2)continue;const damage=bullet.damage*(other.kind==='shield'?.55:other.kind==='armored'?.75:1);other.hp-=damage;other.flash=.12;damageNumber(other,damage);if(other.hp<=0)killEnemy(other);}bullet.life=0;break;}
+      if(bullet.fireShot){playSpellSound('impact');g.fireBursts.push({x:e.x,y:e.y,r:bullet.fireRadius,t:0});newParticle(e.x,e.y,'#ff8735',16,5);for(const other of g.enemies){if(other.hp<=0||d2(other.x,other.y,e.x,e.y)>bullet.fireRadius**2)continue;const distance=Math.hypot(other.x-e.x,other.y-e.y);const falloff=1-.65*Math.min(1,distance/bullet.fireRadius);const damage=bullet.damage*falloff*(other.kind==='shield'?.55:other.kind==='armored'?.75:1);other.hp-=damage;other.flash=.12;damageNumber(other,damage);if(other.hp<=0)killEnemy(other);}bullet.life=0;break;}
       if(bullet.voidShot)openVoid(g,bullet,ox+t*sx,oy+t*sy);
       bullet.hit.add(e);bullet.remaining--;
       const damage=bullet.damage*(e.kind==='shield'?.55:e.kind==='armored'?.75:1);e.hp-=damage;e.flash=.10;damageNumber(e,damage);
