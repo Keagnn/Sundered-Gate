@@ -378,6 +378,8 @@ function tickGame(dt) {
     const angle=Math.atan2(p.y-e.y,p.x-e.x),dist=Math.hypot(p.x-e.x,p.y-e.y);
     // Demons rush, angels hold distance and fire readable projectiles.
     const preferred=e.kind==='celestial'?235:e.boss?56:p.r+e.r*.7;
+    e.facing=angle;e.moving=dist>preferred+12||(e.kind==='celestial'&&dist<155);
+    e.animClock=(e.animClock||0)+dt*(e.moving?(e.boss?6:10):3);
     if(dist>preferred+12){e.x+=Math.cos(angle)*e.speed*dt;e.y+=Math.sin(angle)*e.speed*dt;}
     else if(e.kind==='celestial'&&dist<155){e.x-=Math.cos(angle)*e.speed*.4*dt;e.y-=Math.sin(angle)*e.speed*.4*dt;}
     // Enemies slide around rubble too; lava does not affect their movement.
