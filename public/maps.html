@@ -84,6 +84,26 @@ body .realm-marker.current{outline:2px solid #bd9160;outline-offset:2px}
 body .realm-marker.locked{box-shadow:none!important;cursor:not-allowed}
 body h1{font-family:"Courier New",monospace!important;font-weight:bold!important;text-shadow:3px 3px #17151e!important;letter-spacing:.025em!important}
 body .tome-back{color:#e5d5b9!important}
+</style><style>
+body.atlas-page{background:#21151e;background-image:repeating-linear-gradient(0deg,#2c1926 0 3px,transparent 3px 38px),repeating-linear-gradient(90deg,#2c1926 0 3px,transparent 3px 76px);color:#edc28b}
+body .tome-top{background:#39232d;border:0;border-bottom:4px solid #80523f;padding:10px;box-shadow:inset 0 3px #62404a}
+body .tome-wordmark,body .tome-back,body .tome-eyebrow{font:bold 13px "Courier New",monospace!important;text-transform:uppercase;color:#edc28b!important}
+body .tome-back{background:#51232b;border:2px solid #80523f;padding:8px}
+body .atlas-intro h1{font-size:clamp(24px,3.6vw,48px);text-transform:uppercase;color:#edc28b;text-shadow:3px 3px #51232b!important}
+body .atlas-intro p,body .atlas-footer{font: bold 13px/1.5 "Courier New",monospace;color:#d7a980}
+body .atlas-scroll{border:5px solid #80523f;box-shadow:0 0 0 3px #bd9160,0 0 0 7px #39232d,5px 8px #17151e}
+body .atlas-canvas{image-rendering:pixelated}
+body .atlas-canvas:after{box-shadow:inset 0 0 0 4px #39232d}
+body .realm-marker,body .realm-marker.current,body .realm-marker.locked{min-width:0;width:17%;min-height:0;padding:12px 5px 8px;background:#21151e!important;border:3px solid #80523f;outline:none;filter:none;clip-path:polygon(8px 0,calc(100% - 8px) 0,calc(100% - 8px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 8px) calc(100% - 4px),calc(100% - 8px) 100%,8px 100%,8px calc(100% - 4px),0 calc(100% - 4px),0 4px,8px 4px);box-shadow:inset 0 3px #62404a!important;text-shadow:2px 2px #17151e}
+body .realm-marker strong{font:bold clamp(15px,1.6vw,24px)/1.15 "Courier New",monospace;text-transform:uppercase;color:#edc28b;letter-spacing:0}
+body .realm-marker:before,body .realm-marker.locked:after{display:none}
+body .realm-marker.locked .place-emblem{font-size:0;width:16px;height:18px;background:#bd9160;clip-path:polygon(25% 0,75% 0,75% 40%,100% 40%,100% 100%,0 100%,0 40%,25% 40%,25% 15%,40% 15%,40% 40%,60% 40%,60% 15%,25% 15%);filter:none}
+body .realm-marker .place-status{font:bold 11px/1.4 "Courier New",monospace;letter-spacing:0;background:#51232b;border:2px solid #80523f;color:#edc28b;padding:4px}
+body .realm-marker.current{width:19%;border-color:#edc28b;background:#39232d!important}
+body .realm-marker.current .place-status{background:#87303e;border:2px solid #bd9160;color:#ffe0a6}
+body .realm-marker.current:hover,body .realm-marker.current:focus-visible{background:#51232b!important;border-color:#fff0bd;transform:translate(-50%,-50%)}
+body .realm-marker.current:focus-visible{outline:3px solid #fff0bd;outline-offset:-5px}
+@media(max-width:750px){body .realm-marker strong{font-size:16px}body .realm-marker .place-status{font-size:10px}body .atlas-scroll{margin:0 5px}}
 </style></head>
 <body class="atlas-page">
 <div class="atlas-layout">
