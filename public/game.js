@@ -82,6 +82,45 @@ function playEnemyDeath(enemy){
     lastDeathSound=now;
   }catch{}
 }
+// Short original vocal-like injury grunts, synthesized once per audio context.
+let hurtBuffers=null,lastHurtSound=-Infinity,hurtVariant=0;
+function prepareHurtAudio(ctx){
+ if(hurtBuffers)return;
+ hurtBuffers={};
+ for(const type of ['warrior','ranger','sorcerer']){
+   hurtBuffers[type]=[];
+   for(let v=0;v<3;v++){
+     const heavy=type==='warrior',duration=heavy?.29:.21,rate=ctx.sampleRate,n=Math.ceil(rate*duration);
+     const buffer=ctx.createBuffer(1,n,rate),out=buffer.getChannelData(0);
+     let phase=0,breath=0;
+     for(let i=0;i<n;i++){
+       const t=i/rate,q=t/duration,f=(heavy?112:178)+(v-1)*9;
+       phase+=2*Math.PI*f*(1.15-.38*q+.08*Math.sin(q*8))/rate;
+       const env=Math.min(1,t/.018)*Math.pow(1-q,1.7);
+       breath=.75*breath+.25*(Math.random()*2-1);
+       let voice=0;
+       for(let h=1;h<=12;h++){
+         const hz=h*f,formant=Math.exp(-Math.pow((hz-(heavy?520:760))/330,2))+.55*Math.exp(-Math.pow((hz-(heavy?1150:1450))/430,2));
+         voice+=Math.sin(phase*h+.12*h)*formant/Math.sqrt(h);
+       }
+       out[i]=Math.tanh((voice*.48+breath*.65)*env)*.8;
+     }
+     hurtBuffers[type].push(buffer);
+   }
+ }
+}
+function playPlayerHurt(){
+ const ctx=combatAudio;if(!ctx||ctx.state!=='running'||!hurtBuffers)return;
+ const now=ctx.currentTime;if(now-lastHurtSound<.38)return;
+ try{
+   const variants=hurtBuffers[ranger?'ranger':sorcerer?'sorcerer':'warrior'];
+   const source=ctx.createBufferSource(),gain=ctx.createGain();
+   source.buffer=variants[hurtVariant++%variants.length];gain.gain.value=.13;
+   source.connect(gain);gain.connect(ctx.destination);
+   source.onended=()=>{source.disconnect();gain.disconnect();};
+   source.start();lastHurtSound=now;
+ }catch{}
+}
 function prepareSwordAudio(){
   try {
     const AudioEngine=window.AudioContext||window.webkitAudioContext;
@@ -89,6 +128,7 @@ function prepareSwordAudio(){
     if(!combatAudio)combatAudio=new AudioEngine();
     combatAudio.resume().catch(()=>{});
     prepareDeathAudio(combatAudio);
+    prepareHurtAudio(combatAudio);
     if(!levelUpLoading&&!levelUpBuffer){
       levelUpLoading=fetch('/floraphonic-arcade-ui-1-229498.mp3')
         .then(response=>{if(!response.ok)throw new Error('Level-up audio unavailable');return response.arrayBuffer();})
@@ -684,7 +724,7 @@ function damagePlayer(g,amount){
   }
   const previousHp=g.player.hp;
   g.player.hp=Math.max(0,g.player.hp-amount/(1+.02*g.passives.armor));
-  if(g.player.hp<previousHp)g.damageVignette=1;
+  if(g.player.hp<previousHp){g.damageVignette=1;playPlayerHurt();}
   return amount;
 }
 function drawAegis(ctx,g){
