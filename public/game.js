@@ -1,3 +1,4 @@
+import {mastery,earnMastery} from './mastery.js';
 import {readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,finishProgressRun,flushProgress,getAccount,attachSaveStatus} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js';
@@ -143,6 +144,7 @@ function rollUpgrades(g){
 }
 
 function resetGame() {
+  const ranks=mastery().ranks;
   game = {
     unlockedAbilities:readProgress().unlocked,gold:readProgress().gold,runGold:0,
     terrainSeed:Math.floor(Math.random()*100000), lavaExposure:0, time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
@@ -154,6 +156,7 @@ function resetGame() {
     fireTimer:.27, spawnTimer:.8, wave:1,bossSpawned:0,completed:false,portal:null, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
+  game.passives=ranks;game.masteryPending=0;game.player.speed*=1+.02*ranks.speed;game.damage*=1+.03*ranks.damage;game.attackCooldown/=1+.02*ranks.haste;game.player.maxHp+=5*ranks.health;game.player.hp=game.player.maxHp;game.pickupRange*=1+.05*ranks.pickup;
   runToken = null;
   updateHud();
 }
@@ -414,7 +417,7 @@ function damageNumber(e,amount,critical=false){
   g.floaters.push({x:e.x+random(-8,8),y:e.y-e.r-8,amount:Math.round(amount),life:.7,maxLife:.7,critical});
 }
 function killEnemy(enemy) {
-  enemy.hp=0;game.kills++;
+  enemy.hp=0;game.kills++;earnMastery(enemy.boss?100:enemy.elite?5:1);
   if(enemy.boss){game.bossKills++;if(enemy.bossIndex===3&&!game.portal){const p=game.player;game.portal={x:enemy.x,y:enemy.y};if(Math.hypot(enemy.x-p.x,enemy.y-p.y)<100){game.portal.x=p.x+Math.cos(p.turn)*130;game.portal.y=p.y+Math.sin(p.turn)*130;}markThresholdCleared();}}
   dropLoot(enemy);newParticle(enemy.x,enemy.y,enemy.boss?'#c44c30':'#bc9c74',enemy.boss?25:9,enemy.boss?6:4);
   game.screenShake=Math.max(game.screenShake,enemy.boss?10:2);
@@ -438,7 +441,7 @@ function damagePlayer(g,amount){
     newParticle(g.player.x,g.player.y,'#8bdcff',7,3);
     if(a.hp<=0)a.remaining=Math.min(a.remaining,.25);
   }
-  g.player.hp=Math.max(0,g.player.hp-amount);
+  g.player.hp=Math.max(0,g.player.hp-amount*(1-.02*g.passives.armor));
   return amount;
 }
 function drawAegis(ctx,g){
@@ -533,7 +536,7 @@ function tickGame(dt) {
     damagePlayer(g,3);p.hurtTimer=.18;
     newParticle(p.x,p.y,'#ff8a35',5,3);
   }
-  g.wave=Math.floor(g.time/60)+1;
+  const nextWave=Math.floor(g.time/60)+1;if(nextWave>g.wave)earnMastery(25*(nextWave-g.wave));g.wave=nextWave;
   g.spawnTimer-=dt;
   if(g.spawnTimer<=0&&g.enemies.length<175){spawnEnemy();g.spawnTimer=Math.max(.22,.85-(g.wave-1)*.043)*random(.8,1.2);}
   if(g.bossSpawned<3&&g.time>=[240,540,840][g.bossSpawned]&&!g.enemies.some(e=>e.boss&&e.hp>0)){g.bossSpawned++;spawnEnemy(true);}
@@ -624,7 +627,7 @@ function tickGame(dt) {
     const dist=Math.hypot(drop.x-p.x,drop.y-p.y);
     if(dist<g.pickupRange&&dist>1){drop.x+=(p.x-drop.x)/dist*Math.min(dist,280*dt);drop.y+=(p.y-drop.y)/dist*Math.min(dist,280*dt);}
     if(dist<p.r+drop.r+5){
-      if(drop.type==='xp'){g.xp+=drop.value;playXpPickup();}
+      if(drop.type==='xp'){g.xp+=drop.value*(1+.03*g.passives.xp);playXpPickup();}
       else if(drop.type==='gold'){const before=readProgress().gold;g.gold=addGold(drop.value).gold;g.runGold+=Math.max(0,g.gold-before);playXpPickup();}
       drop.collected=true;newParticle(drop.x,drop.y,drop.type==='xp'?'#e0bc79':'#ffd34f',4,3);
     }
@@ -635,8 +638,8 @@ function tickGame(dt) {
   for(const f of g.floaters){f.y-=dt*27;f.life-=dt;}
   g.floaters=g.floaters.filter(f=>f.life>0);
   if(p.hp<=0){updateHud();endRun();return;}
-  if(g.portal&&Math.hypot(p.x-g.portal.x,p.y-g.portal.y)<32){g.completed=true;updateHud();endRun();return;}
-  if(g.xp>=g.xpRequired){g.xp-=g.xpRequired;g.level++;g.xpRequired=Math.ceil(8+g.level*5.5);const restored=Math.min(50,p.maxHp-p.hp);p.hp+=restored;newParticle(p.x,p.y,'#b7d4a2',8,3);const healingLabel=$('upgradeHealing');if(healingLabel)healingLabel.textContent=restored>0?`+${restored} HP restored`:'Health already full';updateHud();playLevelUp();triggerUpgrade();}
+  if(g.portal&&Math.hypot(p.x-g.portal.x,p.y-g.portal.y)<32){g.completed=true;earnMastery(250);updateHud();endRun();return;}
+  if(g.xp>=g.xpRequired){g.xp-=g.xpRequired;g.level++;g.xpRequired=Math.ceil(8+g.level*5.5);const restored=Math.min(50+5*g.passives.heal,p.maxHp-p.hp);p.hp+=restored;newParticle(p.x,p.y,'#b7d4a2',8,3);const healingLabel=$('upgradeHealing');if(healingLabel)healingLabel.textContent=restored>0?`+${restored} HP restored`:'Health already full';updateHud();playLevelUp();triggerUpgrade();}
   g.lastUiRefresh+=dt;
   if(g.lastUiRefresh>.09){g.lastUiRefresh=0;updateHud();}
 }
