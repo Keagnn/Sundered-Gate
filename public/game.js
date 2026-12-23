@@ -4,7 +4,7 @@ import {accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProg
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
-import {drawSorcerer} from './sorcerer-animation.js?v=20261223cape';
+import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 const developerMode=new URLSearchParams(location.search).get('dev')==='1';
 let devGod=true;
 const requestedClass=new URLSearchParams(location.search).get('class');

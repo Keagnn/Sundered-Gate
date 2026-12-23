@@ -311,14 +311,14 @@ document.getElementById('confirmClass').addEventListener('click',saveSelection);
 import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills,sorcererSkills} from './mastery.js';
 import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
-import {drawSorcerer} from './sorcerer-animation.js';
+import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 import {drawVoidArrow,drawBlackHole} from './void-art.js';
 import {drawEnemy} from './enemy-art.js';
 import { getAccount, abilities,readProgress,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic } from './progression.js';
 import {skins,skinTiers} from './cosmetics.js';
 import {weaponsForClass} from './weapon-catalog.js';
 let purchasing=false,shopReady=false,previewId='whirlwind',previewStart=performance.now();
-let outfits={warrior:'default',ranger:'default'},skinPreview=null;
+let outfits={warrior:'default',ranger:'default',sorcerer:'default'},skinPreview=null;
 const selectedClass=()=>document.querySelector('[data-class][data-selected="true"]').dataset.class;
 const appearanceFor=(id,allowPreview=false)=>allowPreview&&!document.getElementById('skinShop').hidden&&skinPreview?.classId===id?skinPreview.id:outfits[id]||'default';
 function drawAegis(ctx,g){
@@ -472,7 +472,7 @@ function paintRanger(canvas,now,preview=false,magic=false,forcedSkin=null){
  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,size,size);
  const scale=size/(magic?100:80);c.setTransform(scale,0,0,scale,size/2,size*(magic ? .81 : .76));
  const cycle=Math.floor(now/2400),t=(now%2400)/1000,pose=Math.floor(cycle/8)%5;
- const p={...player,outfit:magic?'default':forcedSkin||appearanceFor('ranger',canvas===figure),turn:preview?(cycle%8)*Math.PI/4:Math.PI/2,animationClock:now/100,moving:preview&&pose===1,hurtTimer:preview&&pose===3?Math.max(0,.28-t):0,hp:150};
+ const p={...player,outfit:forcedSkin||appearanceFor(magic?'sorcerer':'ranger',canvas===figure),turn:preview?(cycle%8)*Math.PI/4:Math.PI/2,animationClock:now/100,moving:preview&&pose===1,hurtTimer:preview&&pose===3?Math.max(0,.28-t):0,hp:150};
  const g=preview&&pose===2&&t<.8?{attackState:{t,hitAt:.4,duration:.8,angle:p.turn}}:preview&&pose===4&&t<.8?{skillState:{t,duration:.8,angle:p.turn}}:{};
  (magic?drawSorcerer:drawRanger)(c,p,g,null,now/1000);
 }
@@ -525,9 +525,9 @@ function paintAbility(now){
 function renderSkins(){
  const progress=readProgress(),id=selectedClass(),target=document.getElementById('skinOffers');
  document.getElementById('skinGold').textContent=progress.gold.toLocaleString()+' GOLD';
- const next={warrior:equippedCosmetic('warrior'),ranger:equippedCosmetic('ranger')};
- const warriorChanged=next.warrior!==outfits.warrior,rangerChanged=next.ranger!==outfits.ranger;outfits=next;
- if(warriorChanged)paint(tile,0);if(rangerChanged)paintRanger(rangerTile,0);
+ const next={warrior:equippedCosmetic('warrior'),ranger:equippedCosmetic('ranger'),sorcerer:equippedCosmetic('sorcerer')};
+ const warriorChanged=next.warrior!==outfits.warrior,rangerChanged=next.ranger!==outfits.ranger,sorcererChanged=next.sorcerer!==outfits.sorcerer;outfits=next;
+ if(warriorChanged)paint(tile,0);if(rangerChanged)paintRanger(rangerTile,0);if(sorcererChanged)paintRanger(document.getElementById('sorcererTile'),0,false,true);
  target.replaceChildren();
  for(const s of skins.filter(s=>s.classId===id)){
    const owned=!s.cost||progress.unlocked.includes(s.id),equipped=outfits[id]===s.id,previewing=skinPreview?.id===s.id&&skinPreview?.classId===id;
@@ -535,7 +535,7 @@ function renderSkins(){
    const row=document.createElement('div');row.style.cssText='border:2px solid '+(previewing?'#fff0bd':tier.color)+';background:#21151e;padding:8px;display:grid;gap:6px';
    const summary=document.createElement('div');summary.style.cssText='display:flex;align-items:center;gap:9px';
    const portrait=document.createElement('canvas');portrait.width=64;portrait.height=64;portrait.style.cssText='width:64px;height:64px;flex:none;background:#191923;border:1px solid #80523f;image-rendering:pixelated';portrait.setAttribute('aria-hidden','true');
-   if(id==='ranger')paintRanger(portrait,0,false,false,s.id);else paint(portrait,0,s.id);
+   if(id==='ranger'||id==='sorcerer')paintRanger(portrait,0,false,id==='sorcerer',s.id);else paint(portrait,0,s.id);
    const copy=document.createElement('div');copy.style.cssText='display:grid;gap:4px';const title=document.createElement('strong');title.textContent=s.name+(equipped?' · EQUIPPED':'');const desc=document.createElement('small');desc.textContent=s.description;const rarity=document.createElement('small');rarity.textContent=tier.name.toUpperCase()+(s.cost?' · '+s.cost.toLocaleString()+' GOLD':'');rarity.style.cssText='font-weight:bold;letter-spacing:1px;color:'+tier.color;copy.append(rarity,title,desc);summary.append(portrait,copy);
    const actions=document.createElement('div');actions.className='shop-actions';
    const preview=document.createElement('button');preview.type='button';preview.className='tome-action preview-action';preview.style.cssText='font-size:11px;padding:6px;min-height:0';preview.textContent=previewing?'PREVIEWING':'PREVIEW';preview.setAttribute('aria-pressed',String(previewing));preview.addEventListener('click',()=>{skinPreview={classId:id,id:s.id};renderSkins();});

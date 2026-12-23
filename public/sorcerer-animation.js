@@ -11,10 +11,10 @@ export function sorcererPose(p,g){
  return {name:p.moving?'run':'idle',progress:p.moving?(p.gaitPhase??p.animationClock/12):p.animationClock/8,angle:p.turn};
 }
 const cache=new Map();
-function frameFor(dir,name,frame){
- const key=[dir,name,frame].join(':');if(cache.has(key)){const entry=cache.get(key);cache.delete(key);cache.set(key,entry);return entry;}
+function frameFor(dir,name,frame,angel=false){
+ const key=[dir,name,frame,angel?1:0].join(':');if(cache.has(key)){const entry=cache.get(key);cache.delete(key);cache.set(key,entry);return entry;}
  const out=[],t=frame/(counts[name]-(name==='run'||name==='idle'?0:1)),angle=dir*Math.PI/4,dx=Math.cos(angle),dy=Math.sin(angle),back=dy<-.65,side=Math.abs(dy)<.3;
- const ink='#15141a',dark='#202d48',green='#34558b',light='#729bd0',leather='#465a75',gold='#c9a36a',skin='#c59c78';
+ const ink='#15141a',dark=angel?'#c5c8ce':'#202d48',green=angel?'#fffdf4':'#34558b',light=angel?'#ffffff':'#729bd0',leather=angel?'#bc8b40':'#465a75',gold=angel?'#f7cd72':'#c9a36a',skin='#c59c78';
  const run=name==='run',attack=name==='attack'||name==='skill',step=run?Math.round(Math.sin(t*TAU)*2):0,bob=run?Math.round((1-Math.cos(t*TAU*2))*.5):Math.round(Math.sin(t*TAU));
  const rect=(x,y,w,h,c)=>out.push([Math.round(x),Math.round(y-bob),w,h,c]);
  const line=(x,y,xx,yy,c,w=1)=>{const n=Math.max(1,Math.ceil(Math.hypot(xx-x,yy-y)));for(let i=0;i<=n;i++)rect(x+(xx-x)*i/n-w/2,y+(yy-y)*i/n-w/2,w,w,c);};
@@ -22,6 +22,11 @@ function frameFor(dir,name,frame){
  // Distinct trousers and boots under a blue tunic; the rear cape fully covers them.
  const hemSway=run?Math.round(Math.sin(t*TAU)):0;
  const rear=dy<-.3;
+ if(angel){
+   // Thin golden nimbus behind the original wizard hat, rasterized with every pose.
+   rect(10,-8,4,2,'#b88a43');rect(14,-10,20,2,'#e4b858');rect(34,-8,4,2,'#b88a43');
+   rect(12,-7,5,2,'#fff1bc');rect(31,-7,5,2,'#fff1bc');rect(17,-10,14,1,'#fffceb');
+ }
  if(!rear){
    for(const k of [-1,1]){
      const phase=(t+(k===1?.5:0))%1;
@@ -34,7 +39,19 @@ function frameFor(dir,name,frame){
    }
  }
  block(15,15,18,16,green);rect(18,17,12,3,light);rect(17,26,14,3,leather);rect(23,26,3,3,gold);
- if(rear){
+ if(angel){
+   // Full-length stepped ceremonial robe, same height, feet and collision as the base rig.
+   rect(14,27,20,7,ink);rect(15,28,18,8,green);
+   rect(12+hemSway,33,24,6,ink);rect(13+hemSway,33,22,5,green);
+   rect(11+hemSway,38,26,4,ink);rect(12+hemSway,38,24,3,dark);
+   rect(13+hemSway,39,22,2,gold);rect(15+hemSway,38,18,1,'#fff0b6');
+   rect(15,18,3,14,gold);rect(30,18,3,14,gold);
+   rect(16,18,1,12,'#fff6d0');rect(31,18,1,12,'#fff6d0');
+   rect(19,27,2,11,'#d7c5a6');rect(27,27,2,11,'#d7c5a6');
+   rect(23,28,3,10,gold);rect(24,29,1,8,'#fff5cf');
+   if(rear){rect(18,16,12,13,green);rect(23,19,3,8,gold);rect(20,22,9,2,gold);rect(24,20,1,6,'#fff8d2');}
+   else{rect(18,16,12,3,gold);rect(21,19,6,5,light);rect(23,19,2,6,gold);rect(21,21,6,2,gold);}
+ }else if(rear){
    // Opaque cape from shoulders to ground, no exposed rear leg geometry.
    rect(14,15,20,17,ink);rect(16,16,16,16,dark);
    rect(13,29,22,7,ink);rect(15,29,18,7,green);
@@ -64,18 +81,36 @@ function frameFor(dir,name,frame){
  line(24+handSide*6,19,hx,hy,ink,6);line(24+handSide*6,19,hx,hy,green,4);
  const lean=handSide*cast*5,tx=hx+lean,ty=hy-19;
  const bx=hx-lean*15/19,by=hy+15;
- line(bx,by,tx,ty,ink,4);line(bx,by,tx,ty,gold,2);
+ line(bx,by,tx,ty,ink,4);line(bx,by,tx,ty,'#c9a36a',2);
  rect(tx-4,ty-5,9,9,ink);rect(tx-3,ty-4,7,7,'#3269bb');rect(tx-2,ty-3,5,5,'#86caff');rect(tx-1,ty-3,2,3,'#effaff');
  if(attack){const r=4+Math.round(cast*5);for(let i=0;i<8;i++){const a=i*TAU/8+t*TAU;rect(tx+Math.cos(a)*r,ty+Math.sin(a)*r,2,2,'#b5e3ff');}}
  rect(hx-2,hy-2,4,4,skin);
  // Keep the staff visible in every direction; its grip stays on the same screen side.
  // Shadowed face, silver beard and tall crooked pointed hat.
  block(18,9,12,12,dark);
- if(!back){const x=24+dx*3;rect(x-4,12,8,5,skin);rect(x-3,13,2,1,'#fff0c8');rect(x+1,13,2,1,'#fff0c8');rect(x-3,17,6,5,'#b5a7b9');rect(x-1,22,2,2,'#81778c');}
+ if(!back){const x=24+dx*3;rect(x-4,12,8,5,skin);rect(x-3,13,2,1,'#fff0c8');rect(x+1,13,2,1,'#fff0c8');rect(x-3,17,6,5,angel?'#fff8e8':'#b5a7b9');rect(x-1,22,2,2,angel?'#d5d0c5':'#81778c');}
  const tilt=Math.round(dx*2+step*.25);
- rect(11,9,27,4,ink);rect(12,9,25,2,gold);rect(15,6,19,4,dark);rect(18,1,13,6,green);rect(20,-4,9,6,green);rect(22+tilt,-9,6,6,light);rect(25+tilt,-12,7,4,green);rect(30+tilt,-13,4,3,dark);rect(18,5,14,2,gold);rect(23,4,4,4,'#86caff');
- const entry=makePixelFrame(out,c=>name==='hurt'&&frame<2&&c==='#34558b'?'#d5a48c':c);
+ rect(11,9,27,4,ink);rect(12,9,25,2,gold);rect(15,6,19,4,dark);rect(18,1,13,6,green);rect(20,-4,9,6,green);rect(22+tilt,-9,6,6,light);rect(25+tilt,-12,7,4,green);rect(30+tilt,-13,4,3,dark);rect(18,5,14,2,gold);rect(23,4,4,4,angel?'#fff2a8':'#86caff');
+ const entry=makePixelFrame(out,c=>name==='hurt'&&frame<2&&c===green?'#d5a48c':c);
  cache.set(key,entry);if(cache.size>160)cache.delete(cache.keys().next().value);return entry;
+}
+let angelGlow;
+function drawAngelAura(ctx,time){
+ if(!angelGlow){
+   angelGlow=document.createElement('canvas');angelGlow.width=104;angelGlow.height=116;
+   const c=angelGlow.getContext('2d'),gradient=c.createRadialGradient(52,58,8,52,58,50);
+   gradient.addColorStop(0,'#fff8c844');gradient.addColorStop(.55,'#ffe9a83a');gradient.addColorStop(1,'#ffdc8000');
+   c.fillStyle=gradient;c.fillRect(0,0,104,116);
+ }
+ ctx.save();ctx.globalAlpha=.72+.16*Math.sin(time*2.2);
+ ctx.drawImage(angelGlow,-52,-91);ctx.globalAlpha=1;
+ for(let i=0;i<8;i++){
+   const t=(time*.52+i*.137)%1,a=i*2.399963+time*.35,r=24+8*Math.sin(i*1.7);
+   const x=Math.round(Math.cos(a)*r),y=Math.round(4-t*67);
+   ctx.globalAlpha=Math.sin(t*Math.PI)*.82;ctx.fillStyle=i%3?'#ffe4a4':'#fffef5';
+   ctx.fillRect(x,y,2,2);if(i%3===0)ctx.fillRect(x-1,y+1,4,1);
+ }
+ ctx.restore();
 }
 export function drawSorcerer(ctx,p,g={},image,time=0){
  const pose=sorcererPose(p,g),n=counts[pose.name],loop=pose.name==='idle'||pose.name==='run';
@@ -85,12 +120,13 @@ export function drawSorcerer(ctx,p,g={},image,time=0){
  if(!Number.isFinite(p.sorcererDir))p.sorcererDir=target;
  const diff=Math.atan2(Math.sin(angle-p.sorcererDir*Math.PI/4),Math.cos(angle-p.sorcererDir*Math.PI/4));
  if(Math.abs(diff)>Math.PI/8+.13)p.sorcererDir=target;
- const dir=p.sorcererDir;
+ const dir=p.sorcererDir,angel=p.outfit==='sorcerer_seraph';
  ctx.save();ctx.translate(p.x,p.y);ctx.fillStyle='#08060988';ctx.beginPath();ctx.ellipse(0,9,15,6,0,0,TAU);ctx.fill();
+ if(angel&&p.hp>0)drawAngelAura(ctx,time);
  ctx.globalAlpha=p.invulnerable>0&&Math.sin(time*32)>0?.55:1;
  if(pose.name==='death'){ctx.rotate(Math.min(1,pose.progress)*1.4);ctx.globalAlpha*=1-.25*pose.progress;}
  if(pose.name==='hurt')ctx.translate(Math.sin(pose.progress*Math.PI)*3,0);
  ctx.scale(1.4,1.4);ctx.translate(-24,-39);ctx.imageSmoothingEnabled=false;
- drawPixelFrame(ctx,frameFor(dir,pose.name,frame));
+ drawPixelFrame(ctx,frameFor(dir,pose.name,frame,angel));
  ctx.restore();
 }
