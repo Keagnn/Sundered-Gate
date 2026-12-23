@@ -796,6 +796,23 @@ function updateHud(){
 }
 
 function poly(cx,cy,r,sides,rotation=0){ctx.beginPath();for(let i=0;i<sides;i++){const a=i/sides*Math.PI*2+rotation;if(i===0)ctx.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);else ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);}ctx.closePath();}
+let lastMiniMap=-Infinity;
+function renderMiniMap(timestamp){
+  if(!game||timestamp-lastMiniMap<100)return;
+  const canvas=$('miniMap');if(!canvas)return;
+  const c=canvas.getContext('2d');if(!c)return;
+  lastMiniMap=timestamp;
+  const p=game.player,half=50,range=900,scale=half/range;
+  const point=o=>[Math.round(half+(o.x-p.x)*scale),Math.round(half+(o.y-p.y)*scale)];
+  c.fillStyle='#21151e';c.fillRect(0,0,100,100);
+  c.strokeStyle='#39232d';c.lineWidth=1;
+  for(let i=10;i<100;i+=20){c.beginPath();c.moveTo(i,0);c.lineTo(i,100);c.moveTo(0,i);c.lineTo(100,i);c.stroke();}
+  for(const o of terrainNear(p.x,p.y,range,range,game.terrainSeed)){const [x,y]=point(o);c.fillStyle=o.lava?'#a34b32':'#68514b';const size=Math.max(2,Math.round(o.r*scale));c.fillRect(x-size,y-size,size*2,size*2);}
+  c.strokeStyle='#80523f';c.strokeRect(half-viewWidth*scale/2,half-viewHeight*scale/2,viewWidth*scale,viewHeight*scale);
+  for(const e of game.enemies){if(e.hp<=0)continue;const [x,y]=point(e);if(x<0||x>=100||y<0||y>=100)continue;c.fillStyle=e.boss?'#ffd083':e.elite?'#e59b62':'#b94b50';const size=e.boss?5:e.elite?3:2;c.fillRect(x-Math.floor(size/2),y-Math.floor(size/2),size,size);}
+  if(game.portal){let [x,y]=point(game.portal);const factor=Math.min(1,45/Math.max(1,Math.abs(x-half),Math.abs(y-half)));x=half+(x-half)*factor;y=half+(y-half)*factor;c.fillStyle='#bd91ff';c.fillRect(Math.round(x)-2,Math.round(y)-2,5,5);}
+  c.fillStyle='#f2e1b5';c.fillRect(48,48,5,5);
+}
 function renderGame(timestamp){
   resizeCanvas();
   const w=viewWidth,h=viewHeight;
@@ -909,6 +926,7 @@ function loop(now){
   const dt=clamp((now-lastFrame)/1000,0,.04);lastFrame=now;
   if(mode==='playing')tickGame(dt);
   renderGame(now);
+  renderMiniMap(now);
   requestAnimationFrame(loop);
 }
 
