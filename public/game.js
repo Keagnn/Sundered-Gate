@@ -697,7 +697,7 @@ function addBoundedDrop(drop){const drops=game.drops;if(drops.length<600){drops.
 function dropLoot(enemy) {
   const xp=enemy.boss?15:enemy.elite?4:Math.random()<.25?2:1;
   addBoundedDrop({x:enemy.x,y:enemy.y,r:enemy.boss?10:7,type:'xp',value:xp,bob:random(0,6)});
-  if(enemy.boss||enemy.elite||Math.random()<.07)addBoundedDrop({x:enemy.x+12,y:enemy.y,r:7,type:'gold',value:enemy.boss?15*enemy.bossIndex:enemy.elite?2:1,bob:random(0,6)});
+  if(enemy.boss||enemy.elite||Math.random()<.025)addBoundedDrop({x:enemy.x+12,y:enemy.y,r:7,type:'gold',value:enemy.boss?10*enemy.bossIndex:enemy.elite?2:1,bob:random(0,6)});
 }
 function damageNumber(e,amount,critical=false){
   const g=game;
