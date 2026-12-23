@@ -1,7 +1,7 @@
 // Shared pixel-art rig. Rasterized once per pose/direction, not per render.
 const TAU=Math.PI*2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const counts={idle:8,run:12,attack:12,skill:16,smash:16,hurt:6,death:12};
+const counts={idle:8,run:24,attack:12,skill:16,smash:16,hurt:6,death:12};
 const cache=new Map();
 export function warriorView(angle){
  const d=Math.round(angle/(Math.PI/4));
@@ -24,7 +24,7 @@ function sprite(dir,name,frame){
  const wave=Math.sin(t*TAU),run=name==='run',attack=name==='attack',skill=name==='skill',smash=name==='smash';
  const back=dir===5||dir===6||dir===7,side=dir===0||dir===4,diagonal=dir%2===1;
  const step=run?Math.round(wave*4):0;
- const bob=run?Math.round(Math.abs(wave)):name==='idle'?Math.round(Math.sin(t*TAU)*.6):0;
+ const bob=run?0:name==='idle'?Math.round(Math.sin(t*TAU)*.6):0;
  const strike=attack?Math.round(Math.sin(t*Math.PI)*5):skill?Math.round(Math.sin(t*TAU)*4):0;
  const ink='#17151e',dark='#33303c',steel='#62616e',light='#a19b9a',gold='#bd9160',red='#87303e',shade='#48202d';
  function rect(a,b,w,h,col){x.fillStyle=col;x.fillRect(a,b,w,h);}
@@ -42,9 +42,15 @@ function sprite(dir,name,frame){
  if(!back)cape();
  for(const k of [-1,1]){
  const a=side?20+k*3:diagonal?23+k*4:24+k*5;
- const y=30+k*step+(diagonal?k*2:0);
- rect(a-4,y,8,10,ink);rect(a-3,y+1,6,7,dark);rect(a-2,y+1,3,5,steel);
- rect(a-4+(side?2:0),y+7,9,4,ink);rect(a-3+(side?2:0),y+7,7,2,light);
+ const phase=(t+(k===1?.5:0))%1;
+ const stride=run?(phase<.6?1-2*phase/.6:-Math.cos(Math.PI*(phase-.6)/.4)):0;
+ const lift=run&&phase>=.6?Math.sin(Math.PI*(phase-.6)/.4)*3:0;
+ const fx=Math.round(a+(side?1:diagonal?.7:0)*stride*9);
+ const fy=Math.round(39+(back?-1:side?0:diagonal?.55:1)*stride*6-lift+(diagonal?k:0));
+ const kneeX=Math.round((a+fx)/2+(side?lift:0)),kneeY=Math.round((29+fy)/2);
+ function limb(ax,ay,bx,by){for(let j=0;j<=8;j++){const xx=Math.round(ax+(bx-ax)*j/8),yy=Math.round(ay+(by-ay)*j/8);rect(xx-3,yy-2,7,5,ink);rect(xx-2,yy-1,5,3,dark);rect(xx-2,yy-1,2,2,steel);}}
+ limb(a,29,kneeX,kneeY);limb(kneeX,kneeY,fx,fy-2);
+ rect(fx-4+(side?2:0),fy-2,9,4,ink);rect(fx-3+(side?2:0),fy-2,7,2,light);
  }
  // torso and articulated arms
  rect(side?17:diagonal?16:14,16,side?15:diagonal?18:20,16,ink);
