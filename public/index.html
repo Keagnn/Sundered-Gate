@@ -100,6 +100,11 @@ body #landing .embers i:nth-child(5n){--spark:#ffcf80;--aura:#ef713c77}
 @media(prefers-reduced-motion:reduce){
   body .embers,body .celestial-dust{display:none}
 }
+
+/* Lower the title and menu together within the gate opening. */
+body #homeScreen.front-screen{padding-top:clamp(56px,14vh,140px)}
+@media(max-width:760px){body #homeScreen.front-screen{padding-top:clamp(88px,15vh,130px)}}
+@media(max-height:540px) and (orientation:landscape){body #homeScreen.front-screen{padding-top:32px}}
 </style></head>
 <body>
   <main class="landing" id="landing">
