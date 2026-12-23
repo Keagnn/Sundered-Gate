@@ -102,7 +102,7 @@ const rarities=[
   {name:'Legendary',weight:1,mult:4.5}
 ];
 const upgrades=[
-  {id:'aegis',symbol:'◈',name:'ARCANE AEGIS',ability:true,detail:()=> 'Every 5s, gain a shield for 2s that blocks up to 35 damage.',eligible:g=>!g.aegis,apply:g=>{g.aegis={interval:5,duration:2,capacity:35,remaining:0,hp:0,timer:0,flash:0};}},
+  {id:'aegis',symbol:'◈',name:'ARCANE AEGIS',ability:true,detail:()=> 'Every 7s, gain a shield for 2s that blocks up to 35 damage.',eligible:g=>!g.aegis,apply:g=>{g.aegis={interval:7,duration:2,capacity:35,remaining:0,hp:0,timer:0,flash:0};}},
   {id:'aegis_rate',symbol:'⟳',name:'RAPID WARD',detail:(m,g)=>`Aegis interval: ${Math.max(2.5,g.aegis.interval/(1+.2*m)).toFixed(2)}s.`,eligible:g=>!!g.aegis&&g.aegis.interval>2.5,apply:(g,m)=>g.aegis.interval=Math.max(2.5,g.aegis.interval/(1+.2*m))},
   {id:'aegis_capacity',symbol:'◈',name:'FORTIFIED WARD',detail:m=>`Aegis absorbs +${Math.round(15*m)} damage.`,eligible:g=>!!g.aegis,apply:(g,m)=>g.aegis.capacity+=Math.round(15*m)},
   {id:'aegis_duration',symbol:'✧',name:'ENDURING WARD',detail:(m,g)=>`Aegis duration: ${Math.min(3.5,g.aegis.duration+.35*m).toFixed(2)}s.`,eligible:g=>!!g.aegis&&g.aegis.duration<3.5,apply:(g,m)=>g.aegis.duration=Math.min(3.5,g.aegis.duration+.35*m)},
