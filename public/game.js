@@ -622,9 +622,22 @@ function advanceEncounters(g,dt){
       event.timer-=dt;
       if(event.timer<=0){
         event.timer=random(.85,1.2);
-        for(let i=0;i<3&&g.meteors.length<12;i++){
-          const angle=random(0,Math.PI*2),distance=i===0?0:random(85,Math.max(100,Math.min(280,Math.min(viewWidth,viewHeight)*.43)));
-          g.meteors.push({x:p.x+Math.cos(angle)*distance,y:p.y+Math.sin(angle)*distance,r:random(42,60),t:0,delay:random(1.35,1.7),hit:false});
+        for(let i=0;i<4&&g.meteors.length<12;i++){
+          const delay=random(1.35,1.7),r=random(42,60);
+          const vx=p.moveVX||0,vy=p.moveVY||0,speed=Math.hypot(vx,vy);
+          const heading=speed>5?Math.atan2(vy,vx):random(0,Math.PI*2);
+          let x=p.x,y=p.y;
+          if(i<2){
+            // Predict impact position from actual movement, not attack facing.
+            const lead=delay*(i===0?1:.78);
+            x+=vx*lead;y+=vy*lead;
+            if(i===1){const side=Math.random()<.5?-1:1,offset=random(45,85)*side;x-=Math.sin(heading)*offset;y+=Math.cos(heading)*offset;}
+          }else{
+            const angle=random(0,Math.PI*2),distance=random(65,Math.max(100,Math.min(280,Math.min(viewWidth,viewHeight)*.43)));
+            x+=Math.cos(angle)*distance;y+=Math.sin(angle)*distance;
+          }
+          // Freeze the target at telegraph creation so a dodge always remains possible.
+          g.meteors.push({x,y,r,t:0,delay,hit:false});
         }
       }
     }
@@ -695,6 +708,7 @@ function tickGame(dt) {
     const dx=p.x-o.x,dy=p.y-o.y,d=Math.hypot(dx,dy),limit=o.r+p.r;
     if(d<limit){p.x=o.x+(d>0?dx/d:1)*limit;p.y=o.y+(d>0?dy/d:0)*limit;}
   }
+  p.moveVX=dt>0?(p.x-oldX)/dt:0;p.moveVY=dt>0?(p.y-oldY)/dt:0;
   const travelled=Math.hypot(p.x-oldX,p.y-oldY);p.moving=travelled>.001;p.gaitPhase=(p.gaitPhase+travelled/96)%1;
   const inLava=terrain.some(o=>o.lava&&Math.hypot(p.x-o.x,p.y-o.y)<o.r*.88);
   g.lavaExposure=inLava?g.lavaExposure+dt:0;
