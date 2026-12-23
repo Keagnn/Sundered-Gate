@@ -6,7 +6,7 @@ export const trees={warrior:[
 {id:'haste',name:'Quick Strikes',description:'+2% attack speed per rank'},
 {id:'health',name:'Vitality',description:'+1 maximum health per rank'},
 {id:'armor',name:'Iron Skin',description:'Incoming damage divided by 1 + 0.02 × rank'},
-{id:'pickup',name:'Attraction',description:'+5% pickup range per rank'},
+{id:'pickup',name:'Attraction',description:'+2% pickup range per rank'},
 {id:'xp',name:'Wisdom',description:'+1% experience gained per rank'},
 {id:'heal',name:'Recovery',description:'+0.5 HP healed on level-up per rank'}
 ,{id:'reach',name:'Sword Mastery',description:'+1 pixel sword reach per rank'},
