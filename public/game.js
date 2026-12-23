@@ -148,7 +148,7 @@ function resetGame() {
     enemies:[], bullets:[], hostileShots:[], drops:[], particles:[], floaters:[],
     attackCooldown:.65, damage:55, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,
-    attackState:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftWaves:[],modeIsOver:false,
+    attackState:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],modeIsOver:false,
     fireTimer:.27, spawnTimer:.8, nextBossAt:75, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
@@ -312,7 +312,7 @@ function newParticle(x,y,color,n=5,size=3) {
 // Warrior clip events are authoritative: the damage lands on the animation impact frame.
 function shoot(){
   const g=game,p=g.player;
-  if(g.attackState||g.skillState)return;
+  if(g.attackState||g.skillState||g.riftCast)return;
   let closest=null,shortest=g.meleeRange*g.meleeRange;
   for(const e of g.enemies){const d=d2(p.x,p.y,e.x,e.y);if(d<shortest){shortest=d;closest=e;}}
   if(!closest)return;
@@ -357,7 +357,7 @@ function advanceWhirlwind(dt){
     if(skill.t>=.53)g.skillState=null;
     return;
   }
-  if(!p.moving||g.attackState||w.cooldown>0)return;
+  if(!p.moving||g.attackState||g.riftCast||w.cooldown>0)return;
   if(!g.enemies.some(e=>e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<=w.radius+e.r))return;
     g.skillState={t:0,angle:p.turn,resolved:false};
   w.cooldown=Math.max(.6,(.8+Math.random()*.4)/w.rate);
@@ -422,11 +422,20 @@ function drawAegis(ctx,g){
 function advanceRift(g,dt){
   const p=g.player,r=g.rift;if(!r)return;
   r.timer-=dt;
-  if(r.timer<=0&&p.moving){
-    const angle=p.turn;
-    g.riftWaves.push({x:p.x,y:p.y,angle,length:r.length,width:r.width,damage:g.damage*r.power,t:0,hit:new Set()});
-    r.timer=r.interval;g.screenShake=Math.max(g.screenShake,8);
-    playSwordAttack();
+  if(!g.riftCast&&r.timer<=0&&p.moving&&!g.attackState&&!g.skillState){
+    g.riftCast={t:0,angle:p.turn,hit:false};
+    r.timer=r.interval;
+  }
+  if(g.riftCast){
+    const cast=g.riftCast;cast.t+=dt;
+    if(!cast.hit&&cast.t>=.32){
+      cast.hit=true;
+      g.riftWaves.push({x:p.x,y:p.y,angle:cast.angle,length:r.length,width:r.width,damage:g.damage*r.power,t:0,hit:new Set()});
+      g.screenShake=Math.max(g.screenShake,12);
+      newParticle(p.x+Math.cos(cast.angle)*24,p.y+Math.sin(cast.angle)*24,'#ffb052',18,6);
+      playSwordAttack();
+    }
+    if(cast.t>=.65)g.riftCast=null;
   }
   for(const w of g.riftWaves){
     w.t+=dt;
