@@ -1,15 +1,15 @@
 // Stable weapon IDs; the default entries represent existing combat, not new mechanics.
 export const weapons=Object.freeze([
- {id:'warrior_sword',classId:'warrior',name:'Iron Greatsword',attack:'Basic Slash',description:'Sweeping melee strikes with the Warrior’s existing sword.',starter:true},
- {id:'ranger_bow',classId:'ranger',name:'Hunter’s Bow',attack:'Bow Shot',description:'The Ranger’s existing ranged arrow attack.',starter:true},
- {id:'sorcerer_staff',classId:'sorcerer',name:'Arcane Staff',attack:'Arcane Bolt',description:'The Sorcerer’s existing magic attack.',starter:true}
+ {id:'warrior_sword',classId:'warrior',name:'Iron Greatsword',attack:'Basic Slash',description:'Sweeping melee strikes with the Warrior’s existing sword.',rarity:'common',starter:true},
+ {id:'ranger_bow',classId:'ranger',name:'Hunter’s Bow',attack:'Bow Shot',description:'The Ranger’s existing ranged arrow attack.',rarity:'common',starter:true},
+ {id:'sorcerer_staff',classId:'sorcerer',name:'Arcane Staff',attack:'Arcane Bolt',description:'The Sorcerer’s existing magic attack.',rarity:'common',starter:true}
 ].map(Object.freeze));
 export const weaponsForClass=id=>weapons.filter(w=>w.classId===id);
 export const defaultWeapon=id=>weaponsForClass(id).find(w=>w.starter)||null;
 
 // Only non-starter weapons explicitly enabled for boss loot can be discovered.
 // Empty rarity pools yield no drop; their probability is never redistributed.
-export const bossWeaponRates=Object.freeze({common:.15,uncommon:.08,rare:.04,epic:.02,legendary:.01});
+export const bossWeaponRates=Object.freeze({rare:.04,epic:.02,legendary:.01});
 export function bossWeaponLoot(enemy,ownedIds=[],rng=Math.random){
  if(!enemy?.boss)return null;
  const roll=rng();let threshold=0;
