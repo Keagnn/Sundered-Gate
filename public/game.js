@@ -343,7 +343,7 @@ function spawnEnemy(boss=false,forcedKind=null,origin=null){
  hp,maxHp:hp,spin:random(0,Math.PI*2),flash:0,contact:0});
 }
 function newParticle(x,y,color,n=5,size=3) {
-  for(let i=0;i<n;i++)game.particles.push({x,y,vx:random(-150,150),vy:random(-150,150),life:random(.2,.65),maxLife:.65,size:random(1.2,size),color});
+  for(let i=0;i<n&&game.particles.length<600;i++)game.particles.push({x,y,vx:random(-150,150),vy:random(-150,150),life:random(.2,.65),maxLife:.65,size:random(1.2,size),color});
 }
 // Warrior clip events are authoritative: the damage lands on the animation impact frame.
 function shoot(){
@@ -406,10 +406,11 @@ function advanceWarriorCombat(dt){
   if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;resolveCleave(c.angle);}
   if(c.t>=c.duration)g.attackState=null;
 }
+function addBoundedDrop(drop){const drops=game.drops;if(drops.length<600){drops.push(drop);return;}let nearest=null,best=Infinity;for(const d of drops){if(d.type!==drop.type||d.collected)continue;const distance=d2(d.x,d.y,drop.x,drop.y);if(distance<best){best=distance;nearest=d;}}if(nearest)nearest.value+=drop.value;else{const i=drops.findIndex(d=>d.collected);if(i>=0)drops[i]=drop;else{const old=drops[0];if(old){const other=drops.find((d,i)=>i>0&&d.type===old.type);if(other){other.value+=old.value;drops[0]=drop;}}}}}
 function dropLoot(enemy) {
   const xp=enemy.boss?15:enemy.elite?4:Math.random()<.25?2:1;
-  game.drops.push({x:enemy.x,y:enemy.y,r:enemy.boss?10:7,type:'xp',value:xp,bob:random(0,6)});
-  if(enemy.boss||enemy.elite||Math.random()<.35)game.drops.push({x:enemy.x+12,y:enemy.y,r:7,type:'gold',value:enemy.boss?75*enemy.bossIndex:enemy.elite?8:2,bob:random(0,6)});
+  addBoundedDrop({x:enemy.x,y:enemy.y,r:enemy.boss?10:7,type:'xp',value:xp,bob:random(0,6)});
+  if(enemy.boss||enemy.elite||Math.random()<.35)addBoundedDrop({x:enemy.x+12,y:enemy.y,r:7,type:'gold',value:enemy.boss?75*enemy.bossIndex:enemy.elite?8:2,bob:random(0,6)});
 }
 function damageNumber(e,amount,critical=false){
   const g=game;
@@ -511,6 +512,7 @@ function drawRifts(ctx,g){
 function tickGame(dt) {
   const g=game,p=g.player;
   g.time+=dt;
+  p.speed=Math.min(650,p.speed);g.pickupRange=Math.min(650,g.pickupRange);g.attackCooldown=Math.max(.18,g.attackCooldown);
   advanceAegis(g,dt);
   if(p.invulnerable>0)p.invulnerable-=dt;
   p.hurtTimer=Math.max(0,p.hurtTimer-dt);
