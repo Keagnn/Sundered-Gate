@@ -256,7 +256,7 @@ function inspectClass(id){
   const active=tile.dataset.class===id;
   tile.dataset.selected=String(active);tile.setAttribute('aria-pressed',String(active));
  }
- for(const tab of ['abilities','passives'])document.getElementById('tab-'+tab).disabled=!selected.available||(id==='ranger'&&tab==='abilities');
+ for(const tab of ['abilities','passives'])document.getElementById('tab-'+tab).disabled=!selected.available;
  selectTab('overview');window.dispatchEvent(new Event('sg-class-change'));
  document.getElementById('classPath').textContent=selected.path;
  document.getElementById('className').textContent=selected.name;
@@ -351,7 +351,10 @@ function renderShop(){
  const p=readProgress(),target=document.getElementById('abilityOffers');
  document.getElementById('goldBalance').textContent=p.gold.toLocaleString()+' GOLD';
  target.replaceChildren();
- for(const a of abilities){
+ const isRanger=document.querySelector('[data-class="ranger"]').dataset.selected==='true';
+ const offers=abilities.filter(a=>isRanger?a.classId==='ranger':!a.classId);
+ if(!offers.some(a=>a.id===previewId)){previewId=offers[0].id;document.getElementById('abilityPreview').hidden=true;}
+ for(const a of offers){
   const owned=p.unlocked.includes(a.id),row=document.createElement('div');
   row.style.cssText='border:2px solid #80523f;background:#21151e;padding:8px;display:grid;gap:5px';
   const name=document.createElement('strong');name.textContent=a.name+' · '+a.rarity;name.style.color=a.rarity==='Legendary'?'#ffd34f':'#83bc80';
@@ -365,7 +368,7 @@ function renderShop(){
   const preview=document.createElement('button');preview.type='button';preview.className='tome-action preview-action';preview.style.cssText='padding:6px;font-size:12px;min-height:0';preview.textContent='▶ PREVIEW';preview.setAttribute('aria-pressed',String(previewId===a.id));preview.addEventListener('click',()=>{previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreview').hidden=false;document.getElementById('abilityPreviewName').textContent=a.name.toUpperCase();for(const b of target.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===preview));});row.addEventListener('click',e=>{if(!e.target.closest('button'))preview.click();});const note=document.createElement('small');note.className='purchase-note';note.textContent=owned?'Already unlocked':shortfall?'Need '+shortfall.toLocaleString()+' more gold':a.cost.toLocaleString()+' gold';row.append(name,desc,preview,btn,note);target.append(row);
  }
 }
-renderShop();initProgress().then(()=>{shopReady=true;renderShop();renderMastery();if(progressBlocked())document.getElementById('shopMessage').textContent='Sign in again to restore your account.';});
+window.addEventListener('sg-class-change',renderShop);renderShop();initProgress().then(()=>{shopReady=true;renderShop();renderMastery();if(progressBlocked())document.getElementById('shopMessage').textContent='Sign in again to restore your account.';});
 window.addEventListener('sg-progress',renderShop);window.addEventListener('sg-progress',renderMastery);window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});window.addEventListener('storage',renderShop);
 const figure=document.getElementById('previewFigure');
 const tile=document.getElementById('warriorTile');
@@ -404,7 +407,11 @@ function paintAbility(now){
  ctx.setTransform(.76,0,0,.76,rift?55:160,112);
  if(previewId==='whirlwind'&&t>=.4&&t<.93){g.skillState={t:t-.4,angle:p.turn};g.whirlwind={radius:115};}
  if(rift){if(t>=.4&&t<1.05)g.riftCast={t:t-.4,angle:0};if(t>=.72&&t<2.07)g.riftWaves=[{x:0,y:0,angle:0,length:260,width:36,t:t-.72}];drawRifts(ctx,g);}
- drawWarrior(ctx,p,g,null,now/1000);
+ if(previewId==='arrowrain'){
+   if(t>=.4&&t<.85)g.skillState={t:t-.4,duration:.45,angle:-Math.PI/2};
+   drawRanger(ctx,p,g,null,now/1000);
+   if(t>=.85&&t<2.5){ctx.save();ctx.translate(85,0);ctx.strokeStyle='#bd9160';ctx.beginPath();ctx.arc(0,0,75,0,Math.PI*2);ctx.stroke();for(let i=0;i<18;i++){const a=i*2.39996,r=70*Math.sqrt((i+.5)/18),q=((t-.85)*2+i*.17)%1;const x=Math.cos(a)*r,y=Math.sin(a)*r;ctx.fillStyle='#edc28b';ctx.fillRect(x-12*(1-q),y-100*(1-q),2,14);}ctx.restore();}
+ }else drawWarrior(ctx,p,g,null,now/1000);
  if(previewId==='aegis'&&t>=.4&&t<2.4){g.aegis={remaining:2.4-t,hp:35,capacity:35,flash:0};drawAegis(ctx,g);}
 }
 function animate(now){
