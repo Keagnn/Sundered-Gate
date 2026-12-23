@@ -1,7 +1,7 @@
 import {mastery,earnMastery} from './mastery.js?v=20261223classes';
 import {readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,finishProgressRun,flushProgress,getAccount,attachSaveStatus,equippedCosmetic} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
-import { drawWarrior } from './warrior-animation.js?v=maul1';
+import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawSorcerer} from './sorcerer-animation.js?v=20261223cape';
 const developerMode=new URLSearchParams(location.search).get('dev')==='1';
@@ -135,6 +135,7 @@ function prepareSwordAudio(){
     combatAudio.resume().catch(()=>{});
     prepareDeathAudio(combatAudio);
     prepareHurtAudio(combatAudio);
+    prepareMaulAudio(combatAudio);
     if(!levelUpLoading&&!levelUpBuffer){
       levelUpLoading=fetch('/floraphonic-arcade-ui-1-229498.mp3')
         .then(response=>{if(!response.ok)throw new Error('Level-up audio unavailable');return response.arrayBuffer();})
@@ -205,6 +206,27 @@ function playBowAttack(){
     source.onended=()=>{source.disconnect();gain.disconnect();};
     source.start();
   }catch{}
+}
+let maulBuffers=null;
+function prepareMaulAudio(ctx){
+ if(maulBuffers)return;
+ maulBuffers=Array.from({length:3},(_,variant)=>{
+  const rate=ctx.sampleRate,buffer=ctx.createBuffer(1,Math.ceil(rate*.32),rate),data=buffer.getChannelData(0);
+  let low=0,previous=0;
+  for(let i=0;i<data.length;i++){
+   const t=i/rate,n=Math.random()*2-1;low+=.12*(n-low);
+   const crack=(n-previous)*Math.exp(-t*95)*.17;previous=n;
+   const rubble=low*Math.exp(-t*17)*.65;
+   const thud=Math.sin(2*Math.PI*((85+variant*7)*t-65*t*t))*Math.exp(-t*23)*.55;
+   const stone=Math.sin(2*Math.PI*197*t)*Math.exp(-t*38)*.12;
+   data[i]=Math.tanh((crack+rubble+thud+stone)*1.4)*Math.min(1,t/.0015);
+  }
+  return buffer;
+ });
+}
+function playMaulImpact(){
+ const ctx=combatAudio;if(!ctx||ctx.state!=='running'||!maulBuffers)return;
+ try{const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=maulBuffers[Math.floor(Math.random()*maulBuffers.length)];gain.gain.value=.42;source.connect(gain);gain.connect(ctx.destination);source.onended=()=>{source.disconnect();gain.disconnect();};source.start();}catch{}
 }
 function playSwordAttack(){
   if(!swordBuffer||!combatAudio||combatAudio.state!=='running')return;
@@ -575,11 +597,12 @@ function shoot(){
   const duration=ranger?Math.min(.44,Math.max(.12,g.attackCooldown*.85)):sorcerer?.62:p.weaponId==='warrior_maul'?Math.min(.78,g.attackCooldown*.9):.36;
   const hitAt=ranger?duration*(.28/.44):sorcerer?.38:p.weaponId==='warrior_maul'?duration*.5:.105;
   g.attackState={t:0,hitAt,duration,resolved:false,angle:aim,target:ranged?closest:null};
-  if(!ranged)playSwordAttack();
+  if(!ranged&&p.weaponId!=='warrior_maul')playSwordAttack();
   return true;
 }
 function resolveCleave(angle){
   const g=game,p=g.player,half=g.cleaveAngle/2;
+  if(p.weaponId==='warrior_maul')playMaulImpact();
   for(const e of g.enemies){
     if(e.hp<=0)continue;
     const distance=Math.hypot(e.x-p.x,e.y-p.y);
@@ -619,7 +642,7 @@ function advanceWhirlwind(dt){
   if(!g.enemies.some(e=>e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<=w.radius+e.r))return;
     g.skillState={t:0,angle:p.turn,resolved:false};
   w.cooldown=Math.max(.6,(.8+Math.random()*.4)/w.rate);
-  playSwordAttack();
+  if(game.player.weaponId==='warrior_maul')playMaulImpact();else playSwordAttack();
 }
 function advanceArrowRain(g,dt){
  if(!ranger||!g.arrowrain)return;
@@ -792,7 +815,7 @@ function advanceRift(g,dt){
       g.riftWaves.push({x:p.x,y:p.y,angle:cast.angle,length:r.length,width:r.width,damage:r.damage,t:0,hit:new Set(),nextBurn:1});
       g.screenShake=Math.max(g.screenShake,12);
       newParticle(p.x+Math.cos(cast.angle)*24,p.y+Math.sin(cast.angle)*24,'#ffb052',18,6);
-      playSwordAttack();
+      playMaulImpact();
     }
     if(cast.t>=.65)g.riftCast=null;
   }
