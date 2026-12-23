@@ -3,7 +3,8 @@ import { promisify } from 'node:util';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { jsonResponse } from './core.mjs';
-import {purchasableSkins,legacyCosmeticIds} from '../public/cosmetics.js';
+import {abilities} from '../public/ability-catalog.js';
+import {skins,purchasableSkins,legacyCosmeticIds} from '../public/cosmetics.js';
 
 const deployed=Boolean(process.env.VERCEL);
 const dbReady=Boolean(process.env.SUPABASE_URL&&process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -11,8 +12,7 @@ const cookieName=deployed?'__Host-sg_session':'sg_session';
 const ttl=30*24*60*60;
 const hashPassword=promisify(scrypt);
 const globalSkills=['pickup','health','xp','heal'];const classSkills=['damage','haste','armor','reach','arc'];const rangerSkills=['arrowPower','drawSpeed','arrowReach'];const skills=[...globalSkills,...classSkills,...rangerSkills];
-const prices={void_arrow:1000,arrowrain:250,whirlwind:250,aegis:350,rift:1000,...Object.fromEntries(purchasableSkins.map(s=>[s.id,s.cost]))};
-const skinPurchases=new Set(purchasableSkins.map(s=>s.id));
+const prices=Object.fromEntries([...abilities,...purchasableSkins].map(s=>[s.id,s.cost]));
 const usernamePattern=/^[a-z0-9_-]{3,18}$/;
 const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fields='id,username,gold,unlocked,threshold_cleared,best_score,best_seconds,best_kills,runs_finished,revision,mastery';
@@ -21,6 +21,8 @@ const bucket=label=>createHmac('sha256',process.env.RUN_SIGNING_SECRET||'sg-loca
 const cleanAccount=a=>a?Object.fromEntries(fields.split(',').map(key=>[key,a[key]])):null;
 const fail=(status,message)=>Object.assign(new Error(message),{status});
 const integer=(v,max,min=0)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+const validSkin=(classId,skinId)=>skins.some(s=>s.classId===classId&&s.id===skinId);
+const canEquip=(a,classId,skinId)=>validSkin(classId,skinId)&&(skinId==='default'||a.unlocked.includes(skinId));
 async function passwordDigest(password,salt){
   return Buffer.from(await hashPassword(password,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024}));
 }
@@ -71,12 +73,7 @@ const remote={
   async checkpoint(id,b){await rest('POST','rpc/sg_checkpoint',{p_account:id,p_run:b.runId,p_gold:b.gold,p_cleared:b.cleared,p_finished:b.finished,p_score:b.score,p_seconds:b.seconds,p_kills:b.kills});if(b.masteryXp)await rest('POST','rpc/sg_mastery_checkpoint',{p_account:id,p_run:b.runId,p_xp:b.masteryXp});return this.get(id);},
   async spend(id,skill){const purchased=await rest('POST','rpc/sg_mastery_spend',{p_account:id,p_skill:skill});return {purchased,account:await this.get(id)};},
   async purchase(id,ability){
-    if(!skinPurchases.has(ability)){
-      const purchased=await rest('POST','rpc/sg_purchase',{p_account:id,p_ability:ability});
-      if(purchased||ability!=='void_arrow')return {purchased,account:await this.get(id)};
-    }
-    // Skin purchases use the current server catalog price even if an older RPC is deployed.
-    // Compatibility with existing deployments prior to new unlock RPC migrations.
+    // All purchasable unlocks share the authoritative catalog and atomic account debit.
     // The revision predicate makes debit and unlock one atomic compare-and-swap.
     for(let attempt=0;attempt<3;attempt++){
       const a=await this.get(id),price=prices[ability];
@@ -87,6 +84,17 @@ const remote={
       if(updated?.length)return {purchased:true,account:updated[0]};
     }
     throw fail(409,'Account changed during purchase. Please try again.');
+  },
+  async equipSkin(id,classId,skinId,onlyIfUnset){
+    for(let attempt=0;attempt<3;attempt++){
+      const a=await this.get(id);if(!a||!canEquip(a,classId,skinId))return {equipped:false,account:a};
+      const current=a.mastery?.equippedSkins?.[classId];if(current===skinId||(onlyIfUnset&&current!==undefined))return {equipped:true,account:a};
+      const revision=Number(a.revision);if(!Number.isSafeInteger(revision))throw fail(503,'Account storage unavailable.');
+      const mastery={...a.mastery,equippedSkins:{...a.mastery?.equippedSkins,[classId]:skinId}};
+      const updated=await rest('PATCH','sg_accounts?id=eq.'+encodeURIComponent(id)+'&revision=eq.'+revision+'&select='+fields,{mastery,revision:revision+1});
+      if(updated?.length)return {equipped:true,account:updated[0]};
+    }
+    throw fail(409,'Account changed while equipping skin. Please retry.');
   }
 };
 
@@ -119,13 +127,22 @@ const local={
     db.runs[key]={masteryXp:Math.max(old.masteryXp||0,b.masteryXp||0),gold:Math.max(old.gold,b.gold),finished:old.finished||b.finished};a.revision++;return a;
   }),
   spend:(id,skill)=>localTransaction(db=>{const a=db.accounts[id],m=(a.mastery??={}).warrior??={xp:0,ranks:{}};const rank=m.ranks[skill]||0;const purchased=rank<1000&&(globalSkills.includes(skill)?globalSkills:rangerSkills.includes(skill)?rangerSkills:classSkills).reduce((x,k)=>x+(m.ranks[k]||0),0)<Math.floor(m.xp/250);if(purchased){m.ranks[skill]=rank+1;a.revision++;}return {purchased,account:a};}),
-  purchase:(id,ability)=>localTransaction(db=>{const a=db.accounts[id],price=prices[ability];const purchased=Boolean(price&&a.gold>=price&&!a.unlocked.includes(ability));if(purchased){a.gold-=price;a.unlocked.push(ability);a.revision++;}return {purchased,account:a};})
+  purchase:(id,ability)=>localTransaction(db=>{const a=db.accounts[id],price=prices[ability];const purchased=Boolean(price&&a.gold>=price&&!a.unlocked.includes(ability));if(purchased){a.gold-=price;a.unlocked.push(ability);a.revision++;}return {purchased,account:a};}),
+  equipSkin:(id,classId,skinId,onlyIfUnset)=>localTransaction(db=>{const a=db.accounts[id];if(!canEquip(a,classId,skinId))return {equipped:false,account:a};const current=a.mastery?.equippedSkins?.[classId];if(current!==skinId&&!(onlyIfUnset&&current!==undefined)){(a.mastery??={}).equippedSkins??={};a.mastery.equippedSkins[classId]=skinId;a.revision++;}return {equipped:true,account:a};})
 };
 const db=dbReady?remote:local;
 function isConfigured(){return !deployed||(dbReady&&Boolean(process.env.RUN_SIGNING_SECRET));}
 function initialAccount(username,password_hash,guest){
+  const unlocked=[...Object.keys(prices),...legacyCosmeticIds].filter(id=>Array.isArray(guest?.unlocked)&&guest.unlocked.includes(id));
+  const xp=integer(guest?.mastery?.warrior?.xp,100000000)?guest.mastery.warrior.xp:0,ranks={};
+  for(const group of [globalSkills,classSkills,rangerSkills]){
+    let remaining=Math.floor(xp/250);
+    for(const skill of group){const value=guest?.mastery?.warrior?.ranks?.[skill];if(integer(value,1000)&&value>0){const rank=Math.min(remaining,value);if(rank>0)ranks[skill]=rank;remaining-=rank;}}
+  }
+  const equippedSkins={};
+  for(const classId of new Set(skins.map(s=>s.classId))){const skinId=guest?.mastery?.equippedSkins?.[classId];if(canEquip({unlocked},classId,skinId))equippedSkins[classId]=skinId;}
   return {id:randomUUID(),username,password_hash,gold:integer(guest?.gold,1000000)?guest.gold:0,
-    unlocked:[...Object.keys(prices),...legacyCosmeticIds].filter(id=>Array.isArray(guest?.unlocked)&&guest.unlocked.includes(id)),threshold_cleared:guest?.threshold_cleared===true,
+    unlocked,threshold_cleared:guest?.threshold_cleared===true,mastery:{warrior:{xp,ranks},equippedSkins},
     best_score:0,best_seconds:0,best_kills:0,runs_finished:0,revision:0};
 }
 
@@ -175,6 +192,11 @@ export async function accountHandler(method,body,headers={},ip='unknown'){
       if(!Object.hasOwn(prices,body.ability))throw fail(400,'Unknown ability.');
       const result=await db.purchase(a.id,body.ability);
       return jsonResponse(200,{purchased:result.purchased,account:cleanAccount(result.account)});
+    }
+    if(action==='equipSkin'){
+      if(!validSkin(body.classId,body.skinId))throw fail(400,'Unknown skin.');
+      const result=await db.equipSkin(a.id,body.classId,body.skinId,body.onlyIfUnset===true);
+      return jsonResponse(200,{equipped:result.equipped,account:cleanAccount(result.account)});
     }
     if(action==='masterySpend'){if(!skills.includes(body.skill))throw fail(400,'Unknown passive skill.');const result=await db.spend(a.id,body.skill);return jsonResponse(200,{purchased:result.purchased,account:cleanAccount(result.account)});}
     if(action==='checkpoint'){

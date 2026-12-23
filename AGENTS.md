@@ -7,3 +7,5 @@
 - Do not introduce per-frame layouts, network calls, or synchronous persistence loops. Batch progress updates without losing rewards.
 - Prefer bounded work and memory over visually expensive effects; maintain readable enemies, projectiles, loot, and hazard warnings.
 - Keep procedural/art assets original and changes compatible with the existing Vercel deployment.
+
+- Every permanent unlock must use the shared account-backed unlock catalog and authenticated save layer. Persist equipped skins, mastery, gold and realm progression to the account; local storage is only for guests, retry queues and temporary UI preferences.

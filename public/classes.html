@@ -453,7 +453,7 @@ function renderSkins(){
    buy.addEventListener('click',async()=>{
      if(purchasing)return;const message=document.getElementById('skinMessage');purchasing=true;renderSkins();renderShop();
      try{if(!owned&&!await buyCosmetic(s.id)){message.textContent='Unable to unlock this skin.';return;}
-     if(!equipCosmetic(id,s.id)){message.textContent='Skin unlocked; unable to save selection on this device.';return;}
+     if(!await equipCosmetic(id,s.id)){message.textContent='Skin unlocked; unable to save selection. Please retry.';return;}
      if(selectedClass()===id)skinPreview=null;message.textContent=s.name+' equipped.';
      }catch(e){message.textContent=e.message;}finally{purchasing=false;renderSkins();renderShop();}
    });

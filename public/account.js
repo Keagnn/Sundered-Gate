@@ -1,4 +1,5 @@
-import {abilities,getAccount,guestProgress,initProgress,signIn,signOut,progressStatus,progressBlocked} from './progression.js';
+import {abilities,getAccount,guestImportProgress,initProgress,signIn,signOut,progressStatus,progressBlocked} from './progression.js';
+import {purchasableSkins} from './cosmetics.js';
 const $=id=>document.getElementById(id);
 let action='login',busy=false;
 function message(text=''){$('accountMessage').textContent=text;}
@@ -7,14 +8,14 @@ function mode(next){
  $('loginTab').setAttribute('aria-pressed',String(!creating));$('registerTab').setAttribute('aria-pressed',String(creating));
  $('password').autocomplete=creating?'new-password':'current-password';$('password').value='';$('passwordConfirm').value='';
  $('confirmRow').hidden=!creating;$('passwordConfirm').required=creating;
- const guest=guestProgress();$('importRow').hidden=!creating||!(guest.gold||guest.unlocked.length||guest.threshold_cleared);
+ const guest=guestImportProgress();$('importRow').hidden=!creating||!(guest.gold||guest.unlocked.length||guest.threshold_cleared||guest.mastery.warrior.xp);
  $('registerNote').hidden=!creating;$('authSubmit').textContent=creating?'CREATE ACCOUNT':'ENTER ACCOUNT';message();
 }
 function render(){
  const a=getAccount();$('accountLoading').hidden=true;$('accountAuth').hidden=Boolean(a);$('accountProfile').hidden=!a;
  if(a){
   $('profileName').textContent=a.username;$('profileGold').textContent=Number(a.gold).toLocaleString();
-  $('profilePowers').textContent=a.unlocked.length+' / '+abilities.length;$('profileRuns').textContent=Number(a.runs_finished).toLocaleString();
+  $('profilePowers').textContent=abilities.filter(u=>a.unlocked.includes(u.id)).length+' / '+abilities.length;$('profileSkins').textContent=purchasableSkins.filter(s=>a.unlocked.includes(s.id)).length+' / '+purchasableSkins.length;$('profileRuns').textContent=Number(a.runs_finished).toLocaleString();
   $('profileScore').textContent=Number(a.best_score).toLocaleString();$('profileRealm').textContent=a.threshold_cleared?'✓ BROKEN THRESHOLD CONQUERED':'BROKEN THRESHOLD · NOT YET CONQUERED';
   $('profileStatus').textContent=progressStatus();
  }
