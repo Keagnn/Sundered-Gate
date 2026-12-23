@@ -32,12 +32,61 @@ let leaderboardAvailable = false;
 let combatAudio=null, swordBuffer=null, swordLoading=null;
 let bowBuffer=null,bowLoading=null;
 let levelUpBuffer=null, levelUpLoading=null;
+// Tiny, original death effects synthesized once into reusable mono buffers.
+let deathBuffers=null,lastDeathSound=-Infinity,lastMajorDeath=-Infinity,deathVoices=0,deathPitch=0;
+function prepareDeathAudio(ctx){
+  if(deathBuffers)return;
+  const rate=22050,make=(duration,frequency,brightness,noiseMix)=>{
+    const frames=Math.ceil(rate*duration),buffer=ctx.createBuffer(1,frames,rate),data=buffer.getChannelData(0);
+    let seed=173,filtered=0,previous=0,phase=0;
+    for(let i=0;i<frames;i++){
+      const t=i/rate,u=t/duration;
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const white=seed/2147483648-1;
+      filtered+=brightness*(white-filtered);
+      const grit=filtered*.75+(white-previous)*.125*brightness;previous=white;
+      phase+=2*Math.PI*frequency*(1-.55*u)/rate;
+      const tone=Math.sin(phase)*.78+Math.sin(phase*2.03)*.15;
+      const envelope=Math.min(1,t/.012)*Math.pow(1-u,2.4);
+      data[i]=(tone*(1-noiseMix)+grit*noiseMix)*envelope*.8;
+    }
+    return buffer;
+  };
+  deathBuffers={
+    flesh:make(.16,124,.18,.72),
+    armor:make(.12,228,.52,.84),
+    celestial:make(.20,380,.24,.48),
+    major:make(.30,83,.20,.58)
+  };
+}
+function playEnemyDeath(enemy){
+  const ctx=combatAudio;if(!ctx||ctx.state!=='running'||!deathBuffers||deathVoices>=2)return;
+  const now=ctx.currentTime,major=enemy.boss||enemy.elite;
+  if(major?now-lastMajorDeath<.4:now-lastDeathSound<.14)return;
+  const p=game.player,dx=enemy.x-p.x,dy=enemy.y-p.y,distance2=dx*dx+dy*dy;
+  const reach=Math.max(280,Math.hypot(viewWidth,viewHeight)*.65);
+  if(distance2>reach*reach)return;
+  const attenuation=1-.7*Math.sqrt(distance2)/reach;
+  const kind=major?'major':enemy.kind==='celestial'?'celestial':['armored','shield','brute','charger'].includes(enemy.kind)?'armor':'flesh';
+  try{
+    const source=ctx.createBufferSource(),gain=ctx.createGain();
+    source.buffer=deathBuffers[kind];
+    source.playbackRate.value=1+((deathPitch++%5)-2)*.055;
+    gain.gain.value=(major?.065:.035)*attenuation;
+    source.connect(gain);gain.connect(ctx.destination);
+    source.onended=()=>{deathVoices=Math.max(0,deathVoices-1);source.disconnect();gain.disconnect();};
+    source.start();deathVoices++;
+    if(major)lastMajorDeath=now;
+    lastDeathSound=now;
+  }catch{}
+}
 function prepareSwordAudio(){
   try {
     const AudioEngine=window.AudioContext||window.webkitAudioContext;
     if(!AudioEngine)return;
     if(!combatAudio)combatAudio=new AudioEngine();
     combatAudio.resume().catch(()=>{});
+    prepareDeathAudio(combatAudio);
     if(!levelUpLoading&&!levelUpBuffer){
       levelUpLoading=fetch('/floraphonic-arcade-ui-1-229498.mp3')
         .then(response=>{if(!response.ok)throw new Error('Level-up audio unavailable');return response.arrayBuffer();})
@@ -549,6 +598,7 @@ function damageNumber(e,amount,critical=false){
 }
 function killEnemy(enemy) {
   if(enemy.dead)return;enemy.dead=true;enemy.hp=0;game.kills++;game.masteryPending+=enemy.boss?100:enemy.elite?5:1;
+  playEnemyDeath(enemy);
   if(enemy.boss){game.bossKills++;if(enemy.bossIndex===3&&!game.portal){const p=game.player;game.portal={x:enemy.x,y:enemy.y};if(Math.hypot(enemy.x-p.x,enemy.y-p.y)<100){game.portal.x=p.x+Math.cos(p.turn)*130;game.portal.y=p.y+Math.sin(p.turn)*130;}markThresholdCleared();}}
   if(enemy.elite){game.chests.push({x:enemy.x,y:enemy.y,r:12,type:'chest',bob:0});newParticle(enemy.x,enemy.y,'#ffd34f',18,5);}
   dropLoot(enemy);newParticle(enemy.x,enemy.y,enemy.boss?'#c44c30':'#bc9c74',enemy.boss?25:9,enemy.boss?6:4);
