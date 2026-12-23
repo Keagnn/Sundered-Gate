@@ -1,5 +1,6 @@
 import {classXp} from './mastery-ledger.js';
 import {skins,purchasableSkins,legacyCosmeticIds} from './cosmetics.js';
+import {weapons} from './weapon-catalog.js';
 import {abilities} from './ability-catalog.js';
 export {abilities};
 const guestKey='sg-warrior-progression-v1',hintKey='sg-account-hint-v1',queuePrefix='sg-cloud-checkpoint-v1:';
@@ -9,12 +10,13 @@ function get(key){try{return localStorage.getItem(key);}catch{return null;}}
 function set(key,value){try{localStorage.setItem(key,value);return true;}catch{return false;}}
 function remove(key){try{localStorage.removeItem(key);}catch{}}
 function notify(){window.dispatchEvent(new Event('sg-progress'));}
-function known(ids){return [...abilities.map(a=>a.id),...purchasableSkins.map(s=>s.id),...legacyCosmeticIds].filter(id=>Array.isArray(ids)&&ids.includes(id));}
+function known(ids){return [...abilities.map(a=>a.id),...purchasableSkins.map(s=>s.id),...legacyCosmeticIds,...weapons.filter(w=>!w.starter).map(w=>w.id)].filter(id=>Array.isArray(ids)&&ids.includes(id));}
 export function guestProgress(){
  let p={};try{p=JSON.parse(get(guestKey)||'{}')||{};}catch{}
  return {gold:Number.isSafeInteger(p.gold)&&p.gold>=0?p.gold:0,unlocked:known(p.unlocked),threshold_cleared:get('sg-threshold-cleared')==='1'};
 }
 function writeGuest(p){return set(guestKey,JSON.stringify({gold:p.gold,unlocked:p.unlocked}));}
+export async function collectWeapon(token,bossIndex,weaponId){const id=account?.id;if(!id||blocked)return false;const data=await accountRequest({action:'weaponCollect',accountId:id,token,bossIndex,weaponId});if(account?.id!==id||!data.account)return false;accept(data.account);notify();return readProgress().unlocked.includes(weaponId);}
 export function getAccount(){return account;}
 export function progressBlocked(){return blocked;}
 export function progressStatus(){
