@@ -1606,7 +1606,7 @@ function renderMiniMap(timestamp){
   for(const d of game.drops){if(d.collected)continue;const [x,y]=point(d);if(x<0||x>=size||y<0||y>=size)continue;c.fillStyle=d.type==='gold'?'#d6ac4d':'#769a91';c.fillRect(x,y,d.type==='gold'?2:1,d.type==='gold'?2:1);}
   for(const chest of game.chests){const [x,y]=point(chest);if(x<0||x>=size||y<0||y>=size)continue;c.fillStyle='#ffce51';c.fillRect(x-2,y-2,5,5);c.strokeStyle='#a83d31';c.strokeRect(x-2,y-2,5,5);}
   for(const e of game.enemies){if(e.hp<=0)continue;const [x,y]=point(e);if(x<0||x>=size||y<0||y>=size)continue;c.fillStyle=e.boss?'#ffd083':e.elite?'#e59b62':e.kind==='frost'?'#7edfff':'#b94b50';const n=e.boss?6:e.elite?4:2;c.fillRect(x-Math.floor(n/2),y-Math.floor(n/2),n,n);if(e.boss){c.strokeStyle='#ffd083';c.strokeRect(x-5,y-5,10,10);}}
-  if(game.portal){let [x,y]=point(game.portal);const factor=Math.min(1,(half-8)/Math.max(1,Math.abs(x-half),Math.abs(y-half)));x=half+(x-half)*factor;y=half+(y-half)*factor;c.fillStyle='#bd91ff';c.fillRect(Math.round(x)-3,Math.round(y)-3,7,7);c.fillStyle='#4a2c71';c.fillRect(Math.round(x)-1,Math.round(y)-1,3,3);}
+  if(game.portal){let [x,y]=point(game.portal);const factor=Math.min(1,(half-8)/Math.max(1,Math.abs(x-half),Math.abs(y-half)));x=half+(x-half)*factor;y=half+(y-half)*factor;c.fillStyle='#77cfff';c.fillRect(Math.round(x)-3,Math.round(y)-3,7,7);c.fillStyle='#174d86';c.fillRect(Math.round(x)-1,Math.round(y)-1,3,3);}
   c.save();c.translate(half,half);c.rotate(p.turn);c.fillStyle='#f2e1b5';c.beginPath();c.moveTo(6,0);c.lineTo(-4,-4);c.lineTo(-2,0);c.lineTo(-4,4);c.closePath();c.fill();c.restore();
   c.fillStyle='#edc28b';c.font='bold 9px monospace';c.textAlign='center';c.fillText('N',half,10);
 }
@@ -1782,13 +1782,28 @@ function renderGame(timestamp){
   }ctx.globalAlpha=1;
   if(game.portal&&game.portal.x>=minX&&game.portal.x<=maxX&&game.portal.y>=minY&&game.portal.y<=maxY){
     const q=game.portal;
-    ctx.save();ctx.translate(q.x,q.y);
-    ctx.shadowColor='#a98aff';ctx.shadowBlur=renderQuality===2?8:0;
-    ctx.fillStyle='#241537';ctx.fillRect(-23,-46,46,55);
-    ctx.strokeStyle='#c4a1ff';ctx.lineWidth=4;ctx.strokeRect(-23,-46,46,55);
-    ctx.shadowBlur=0;
-    for(let i=0;i<7;i++){ctx.fillStyle=i%2?'#7955bb':'#b79af0';ctx.globalAlpha=.55;ctx.fillRect(-18+i*5,-40+Math.sin(time*3+i)*5,3,42);}
-    ctx.globalAlpha=1;ctx.fillStyle='#f1d7ff';ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText('EXIT PORTAL',0,-58);ctx.restore();
+    ctx.save();ctx.translate(q.x,q.y-20);
+    // Layered circular glow and rotating highlights; no live gradients or blur.
+    const pulse=.5+.5*Math.sin(time*3.4);
+    ctx.fillStyle='#153e7550';ctx.beginPath();ctx.arc(0,0,36+pulse*3,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#226cc990';ctx.beginPath();ctx.arc(0,0,32,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#091c42';ctx.beginPath();ctx.arc(0,0,27,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#459de9';ctx.lineWidth=5;ctx.stroke();
+    ctx.strokeStyle='#b4f0ff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,28,0,Math.PI*2);ctx.stroke();
+    ctx.lineCap='round';
+    for(let i=0;i<3;i++){
+      const a=time*(i%2?-1.5:1.8)+i*Math.PI*2/3;
+      ctx.globalAlpha=.42+pulse*.4;ctx.strokeStyle=i===1?'#b7f3ff':'#4aa9ff';ctx.lineWidth=3;
+      ctx.beginPath();ctx.arc(0,0,9+i*8,a,a+Math.PI*1.15);ctx.stroke();
+    }
+    ctx.globalAlpha=1;ctx.fillStyle='#bcefff';ctx.fillRect(-2,-2,4,4);
+    const sparks=renderQuality===0?6:12;
+    for(let i=0;i<sparks;i++){
+      const a=i*Math.PI*2/sparks+time*.65,r=29+4*Math.sin(time*4+i*2.3);
+      ctx.globalAlpha=.35+.65*(.5+.5*Math.sin(time*5+i*1.7));
+      ctx.fillStyle=i%3?'#74cfff':'#e7faff';ctx.fillRect(Math.round(Math.cos(a)*r)-1,Math.round(Math.sin(a)*r)-1,2,2);
+    }
+    ctx.globalAlpha=1;ctx.fillStyle='#c7efff';ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText('EXIT PORTAL',0,-42);ctx.restore();
   }
   drawRifts(ctx,game);
   for(const f of game.fireBursts){ctx.save();ctx.globalAlpha=1-f.t/.4;ctx.strokeStyle='#ff9b42';ctx.lineWidth=5;ctx.fillStyle='#ff60252a';ctx.beginPath();ctx.arc(f.x,f.y,f.r*Math.min(1,f.t/.14),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
