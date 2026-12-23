@@ -104,6 +104,32 @@ body .realm-marker.current{outline:2px solid #bd9160;outline-offset:2px}
 body .realm-marker.locked{box-shadow:none!important;cursor:not-allowed}
 body h1{font-family:"Courier New",monospace!important;font-weight:bold!important;text-shadow:3px 3px #17151e!important;letter-spacing:.025em!important}
 body .tome-back{color:#e5d5b9!important}
+</style><style>
+/* Eight-bit iron frames: stepped silhouettes, chunky highlights, no glass. */
+body{background:#17151e;color:#e5d5b9}
+body .selection{gap:16px}
+body .framed{border:0!important;border-radius:0;background:#24212b;box-shadow:none;clip-path:polygon(12px 0,calc(100% - 12px) 0,calc(100% - 12px) 4px,calc(100% - 4px) 4px,calc(100% - 4px) 12px,100% 12px,100% calc(100% - 12px),calc(100% - 4px) calc(100% - 12px),calc(100% - 4px) calc(100% - 4px),calc(100% - 12px) calc(100% - 4px),calc(100% - 12px) 100%,12px 100%,12px calc(100% - 4px),4px calc(100% - 4px),4px calc(100% - 12px),0 calc(100% - 12px),0 12px,4px 12px,4px 4px,12px 4px);background-image:linear-gradient(#625966,#625966),linear-gradient(#625966,#625966),linear-gradient(#33303c,#33303c),linear-gradient(#33303c,#33303c);background-size:100% 4px,4px 100%,100% 4px,4px 100%;background-position:top,left,bottom,right;background-repeat:no-repeat}
+body .framed:before{inset:8px;border:0;box-shadow:inset 3px 3px #33303c,inset -3px -3px #17151e}
+body .panel-head,body .details-header{border-bottom:3px solid #33303c}
+body .panel-head:after{display:none}
+body .heading h1,body .panel-head h2,body .details-header h2{font-family:"Courier New",monospace!important;font-weight:900!important;font-variant:normal;text-transform:uppercase;text-shadow:3px 3px #17151e!important}
+body .heading h1{font-size:clamp(25px,4vw,45px)}
+body .details-header h2{font-size:clamp(23px,3vw,34px)}
+body .preview{background-color:#1c1a22}
+body .preview-art,body .preview-light,body .preview:after{display:none}
+body .stage:before{bottom:38px;height:18px;border-radius:0;filter:none;background:#17151e;clip-path:polygon(10% 0,90% 0,90% 25%,100% 25%,100% 75%,90% 75%,90% 100%,10% 100%,10% 75%,0 75%,0 25%,10% 25%)}
+body .stage:after{display:none}
+body .figure{filter:drop-shadow(4px 4px #17151e)}
+body .roster-tile,body .tome-action,body .slot,body .attack-symbol{clip-path:polygon(6px 0,calc(100% - 6px) 0,calc(100% - 6px) 3px,100% 3px,100% calc(100% - 3px),calc(100% - 6px) calc(100% - 3px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 3px),0 calc(100% - 3px),0 3px,6px 3px)!important;border:3px solid #625966!important;box-shadow:inset 0 3px #a19b9a30,inset 0 -4px #17151e!important;background:#33303c!important;transition:none}
+body .roster-tile:before{display:none}
+body .roster-tile[data-selected="true"],body .tome-action{border-color:#bd9160!important;background:#48202d!important}
+body .roster-tile.locked,body .slot{background:#17151e!important;border-color:#33303c!important}
+body .roster-tile:hover,body .tome-action:hover{transform:none;border-color:#bd9160!important}
+body .tile-name,body .section-name,body .preview-title,body .path,body .tome-eyebrow{font-family:"Courier New",monospace!important;font-weight:bold!important;font-variant:normal;text-transform:uppercase;letter-spacing:.04em}
+body .roster-tile .tile-name{font-size:11px}
+body .attack{background:#17151e;border:0;border-left:4px solid #625966}
+body .lock-mark,body .slot-lock{font-size:0!important;width:12px;height:12px;background:#bd9160;clip-path:polygon(25% 0,75% 0,75% 40%,100% 40%,100% 100%,0 100%,0 40%,25% 40%,25% 15%,40% 15%,40% 40%,60% 40%,60% 15%,25% 15%)}
+body .roster-legend{display:none}
 </style></head>
 <body>
 <div class="page">
