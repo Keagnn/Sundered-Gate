@@ -107,9 +107,8 @@ const upgrades=[
   {id:'multi',symbol:'✧',name:'WIDE CLEAVE',detail:(m,g)=>`Attack arc +${Math.round(Math.min(15*m,Math.max(0,324-g.cleaveAngle*180/Math.PI)))}°.`,apply:(g,m)=>g.cleaveAngle=Math.min(Math.PI*1.8,g.cleaveAngle+Math.PI/12*m),eligible:g=>g.cleaveAngle<Math.PI*1.8-.001},
   {id:'speed',symbol:'➤',name:'SWIFT STEP',detail:m=>`Move ${Math.round(18*m)}% faster.`,apply:(g,m)=>g.player.speed*=1+.18*m},
   {id:'range',symbol:'◎',name:'GRAVITY WELL',detail:m=>`Pickup range +${Math.round(38*m)}.`,apply:(g,m)=>g.pickupRange+=Math.round(38*m)},
-  {id:'armor',symbol:'❖',name:'VITAL CORE',detail:m=>`+${Math.round(25*m)} max health; heal ${Math.round(35*m)}.`,apply:(g,m)=>{g.player.maxHp+=Math.round(25*m);g.player.hp=Math.min(g.player.maxHp,g.player.hp+Math.round(35*m));}},
-  {id:'pierce',symbol:'⇢',name:'EXTENDED BLADE',detail:(m,g)=>`Slash reach +${Math.min(170-g.meleeRange,Math.round(12*m))}.`,apply:(g,m)=>g.meleeRange=Math.min(170,g.meleeRange+Math.round(12*m)),eligible:g=>g.meleeRange<170},
-  {id:'heal',symbol:'✚',name:'SECOND WIND',detail:(m,g)=>`Restore up to ${Math.round(50*m)} health.`,apply:(g,m)=>g.player.hp=Math.min(g.player.maxHp,g.player.hp+Math.round(50*m)),eligible:g=>g.player.hp<g.player.maxHp}
+  {id:'armor',symbol:'❖',name:'VITAL CORE',detail:m=>`+${Math.round(25*m)} max health.`,apply:(g,m)=>{g.player.maxHp+=Math.round(25*m);}},
+  {id:'pierce',symbol:'⇢',name:'EXTENDED BLADE',detail:(m,g)=>`Slash reach +${Math.min(170-g.meleeRange,Math.round(12*m))}.`,apply:(g,m)=>g.meleeRange=Math.min(170,g.meleeRange+Math.round(12*m)),eligible:g=>g.meleeRange<170}
 ];
 function rollRarity(){
   let roll=Math.random()*100;
@@ -331,7 +330,6 @@ function advanceWarriorCombat(dt){
 function dropLoot(enemy) {
   const xp=enemy.boss?15:enemy.elite?4:Math.random()<.25?2:1;
   game.drops.push({x:enemy.x,y:enemy.y,r:enemy.boss?10:7,type:'xp',value:xp,bob:random(0,6)});
-  if((enemy.elite||enemy.boss)&&Math.random()<.7)game.drops.push({x:enemy.x+19,y:enemy.y-16,r:9,type:'heal',value:enemy.boss?35:14,bob:random(0,6)});
 }
 function damageNumber(e,amount,critical=false){
   const g=game;
@@ -456,7 +454,6 @@ function tickGame(dt) {
     if(dist<g.pickupRange&&dist>1){drop.x+=(p.x-drop.x)/dist*Math.min(dist,280*dt);drop.y+=(p.y-drop.y)/dist*Math.min(dist,280*dt);}
     if(dist<p.r+drop.r+5){
       if(drop.type==='xp'){g.xp+=drop.value;playXpPickup();}
-      else p.hp=Math.min(p.maxHp,p.hp+drop.value);
       drop.collected=true;newParticle(drop.x,drop.y,drop.type==='xp'?'#e0bc79':'#b7d4a2',4,3);
     }
   }
@@ -466,7 +463,7 @@ function tickGame(dt) {
   for(const f of g.floaters){f.y-=dt*27;f.life-=dt;}
   g.floaters=g.floaters.filter(f=>f.life>0);
   if(p.hp<=0){updateHud();endRun();return;}
-  if(g.xp>=g.xpRequired){g.xp-=g.xpRequired;g.level++;g.xpRequired=Math.ceil(8+g.level*5.5);playLevelUp();triggerUpgrade();}
+  if(g.xp>=g.xpRequired){g.xp-=g.xpRequired;g.level++;g.xpRequired=Math.ceil(8+g.level*5.5);const restored=Math.min(50,p.maxHp-p.hp);p.hp+=restored;newParticle(p.x,p.y,'#b7d4a2',8,3);const healingLabel=$('upgradeHealing');if(healingLabel)healingLabel.textContent=restored>0?`+${restored} HP restored`:'Health already full';updateHud();playLevelUp();triggerUpgrade();}
   g.lastUiRefresh+=dt;
   if(g.lastUiRefresh>.09){g.lastUiRefresh=0;updateHud();}
 }
