@@ -102,7 +102,7 @@ const rarities=[
   {name:'Legendary',weight:1,mult:4.5}
 ];
 const upgrades=[
-  {id:'whirlwind',symbol:'⟳',name:'WHIRLWIND',ability:true,detail:()=> 'Unlock automatic 360° sword spins while moving.',eligible:g=>!g.whirlwind,apply:g=>{g.whirlwind={rate:.16,radius:115,power:1.5,cooldown:0};}},
+  {id:'whirlwind',symbol:'⟳',name:'WHIRLWIND',ability:true,detail:()=> 'Unlock automatic 360° sword spins while moving.',eligible:g=>!g.whirlwind,apply:g=>{g.whirlwind={rate:1.15,radius:115,power:1.5,cooldown:0};}},
   {id:'whirlwind_rate',symbol:'⟳',name:'RELENTLESS SPIN',detail:m=>`Whirlwind triggers ${Math.round(25*m)}% more frequently.`,eligible:g=>!!g.whirlwind,apply:(g,m)=>g.whirlwind.rate*=1+.25*m},
   {id:'whirlwind_radius',symbol:'◎',name:'EXPANDING STORM',detail:(m,g)=>`Whirlwind radius +${Math.min(260-g.whirlwind.radius,Math.round(18*m))}.`,eligible:g=>!!g.whirlwind&&g.whirlwind.radius<260,apply:(g,m)=>g.whirlwind.radius=Math.min(260,g.whirlwind.radius+Math.round(18*m))},
   {id:'whirlwind_power',symbol:'✸',name:'RAVAGING STORM',detail:m=>`Whirlwind damage +${Math.round(30*m)}%.`,eligible:g=>!!g.whirlwind,apply:(g,m)=>g.whirlwind.power*=1+.30*m},
@@ -352,7 +352,7 @@ function advanceWhirlwind(dt){
   if(!g.enemies.some(e=>e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<=w.radius+e.r))return;
   if(Math.random()>=1-Math.exp(-w.rate*dt))return;
   g.skillState={t:0,angle:p.turn,resolved:false};
-  w.cooldown=1.25;
+  w.cooldown=.85;
   playSwordAttack();
 }
 function advanceWarriorCombat(dt){
