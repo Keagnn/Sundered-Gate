@@ -964,12 +964,36 @@ function tickGame(dt) {
     }
     const pressure=Math.hypot(ax,ay),strength=e.boss?.18:1.35;
     if(pressure>1){ax/=pressure;ay/=pressure;}
-    // Preserve pursuit pressure while steering sideways around crowded allies.
-    const ux=Math.cos(angle),uy=Math.sin(angle);
-    const lateral=ax*(-uy)+ay*ux;
-    const radial=ax*ux+ay*uy;
-    let vx=ux*(forward+radial*strength)-uy*lateral*strength;
-    let vy=uy*(forward+radial*strength)+ux*lateral*strength;
+    // Stable individual roles: direct pressure, flank left/right, or intercept.
+    // Assign once, so agents do not oscillate between routes every frame.
+    if(e.tactic===undefined){e.tactic=Math.random();e.flankSide=Math.random()<.5?-1:1;e.flankOffset=85+Math.random()*100;}
+    let ux=Math.cos(angle),uy=Math.sin(angle),drive=forward;
+    const rangedEnemy=e.kind==='celestial'||e.kind==='summoner'||e.kind==='bombardier';
+    if(!e.boss&&dist>preferred+18){
+      const blend=Math.min(1,Math.max(0,(dist-preferred-18)/120));
+      const motion=Math.hypot(p.moveVX||0,p.moveVY||0);
+      const lead=motion>15?Math.min(.85,dist/Math.max(1,e.speed)*.35):0;
+      let tx=p.x,ty=p.y;
+      if(e.tactic<.38){
+        // A core group maintains direct pursuit.
+      }else if(e.tactic<.82){
+        // Route around the player's sides, using movement heading when available.
+        const hx=motion>15?p.moveVX/motion:ux,hy=motion>15?p.moveVY/motion:uy;
+        const offset=e.flankOffset*blend*(rangedEnemy?1.15:1);
+        tx+=-hy*e.flankSide*offset+(p.moveVX||0)*lead*.55*blend;
+        ty+= hx*e.flankSide*offset+(p.moveVY||0)*lead*.55*blend;
+      }else{
+        // Faster interception without increasing the agent's actual speed.
+        tx+=(p.moveVX||0)*lead*blend;ty+=(p.moveVY||0)*lead*blend;
+      }
+      const dx=tx-e.x,dy=ty-e.y,d=Math.hypot(dx,dy);
+      if(d>1){ux=dx/d;uy=dy/d;}
+      // Keep ranged enemies from advancing inside their normal firing range.
+      if(rangedEnemy&&dist<preferred+40){ux=Math.cos(angle);uy=Math.sin(angle);}
+    }
+    // Reuse the existing spatial separation forces to avoid crowded lanes.
+    let vx=ux*drive+ax*strength;
+    let vy=uy*drive+ay*strength;
     const speedScale=Math.max(1,Math.hypot(vx,vy));
     e.x+=vx/speedScale*e.speed*dt;e.y+=vy/speedScale*e.speed*dt;
     e.facing=angle;
