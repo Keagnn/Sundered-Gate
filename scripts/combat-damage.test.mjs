@@ -82,3 +82,42 @@ test('Ranger mastery and basic arrow cards cannot increase Arrow Rain or Void Ar
   assert.equal(g.voidHoles[0].damage,17.1);
   const hp=e2.hp;c.advanceVoid(g,.4);near(hp-e2.hp,17.1);
 });
+
+
+function frostCombat(){
+  let hits=0;
+  const c=vm.createContext({
+    game:{wave:10,time:0,nextEliteAt:Infinity,enemies:[],hostileShots:[],player:{x:0,y:0,hp:150,invulnerable:0,frostSlow:0}},
+    viewWidth:800,viewHeight:550,random:(a,b)=>(a+b)/2,
+    d2:(x,y,a,b)=>(x-a)**2+(y-b)**2,
+    damagePlayer:(g,n)=>{g.player.hp-=n;},playFreezeHit:()=>{hits++;},freezeSounds:()=>hits,newParticle:()=>{}
+  });
+  vm.runInContext(section('const wavePools=','function newParticle')+'\nMath.random=()=>0;',c);
+  return c;
+}
+test('Frost Wraith is gated to wave 11 and remains in endless waves',()=>{
+  const c=frostCombat(),g=c.game;
+  for(const w of [1,7,10]){g.wave=w;c.spawnEnemy();assert.notEqual(g.enemies.at(-1).kind,'frost');}
+  for(const w of [11,15,40]){g.wave=w;c.spawnEnemy();assert.equal(g.enemies.at(-1).kind,'frost');}
+});
+test('Frost casting telegraphs, fires a dodgeable shard and observes projectile cap',()=>{
+  const c=frostCombat(),g=c.game,e={x:250,y:0,windup:0,rangedCooldown:0};
+  c.advanceFrostCaster(g,e,.01,250);
+  assert.equal(e.windup,.85);assert.equal(g.hostileShots.length,0);
+  g.player.y=200;
+  c.advanceFrostCaster(g,e,.85,320);
+  assert.equal(g.hostileShots.length,1);
+  const shot=g.hostileShots[0];assert.equal(shot.kind,'frost');near(shot.vx,-190);near(shot.vy,0);
+  g.hostileShots=Array.from({length:110},()=>({}));e.windup=.1;
+  c.advanceFrostCaster(g,e,.1,250);assert.equal(g.hostileShots.length,110);assert.equal(e.windup,0);
+});
+test('Ice hit slows movement for two seconds, refreshes without stacking, and respects invulnerability and shields',()=>{
+  const c=frostCombat(),g=c.game,p=g.player;g.wave=11;g.screenShake=0;
+  const shot={kind:'frost',damage:13};
+  c.hitHostileShot(g,shot);assert.ok(p.hp<150);assert.equal(p.frostSlow,2);assert.equal(c.freezeSounds(),1);near(c.playerMoveMultiplier(g),.65);
+  p.frostSlow=1;const hp=p.hp;c.hitHostileShot(g,shot);assert.equal(p.hp,hp);assert.equal(p.frostSlow,1);assert.equal(c.freezeSounds(),1);
+  p.invulnerable=0;c.hitHostileShot(g,shot);assert.equal(p.frostSlow,2);
+  g.encounter={ice:{x:0,y:0,r:50}};near(c.playerMoveMultiplier(g),.55);
+  g.encounter=null;p.frostSlow=0;near(c.playerMoveMultiplier(g),1);
+  p.invulnerable=0;c.damagePlayer=()=>{};c.hitHostileShot(g,shot);assert.equal(p.frostSlow,0);
+});

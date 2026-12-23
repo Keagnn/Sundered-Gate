@@ -1,6 +1,7 @@
 // Rasterize animation frames once; bounded cache keeps long runs from accumulating sprites.
 const cache=new Map(),MAX_FRAMES=512;
 const palettes={
+ frost:['#101926','#20344f','#38617b','#56a3bb','#9ce1ec','#e8fbff'],
  charger:['#160e17','#42202b','#762b35','#bc4144','#f77959','#ffe1ac'],
  bombardier:['#1b101e','#40243c','#71354e','#ac4962','#f17d83','#ffe1ac'],
  runner:['#171019','#40252b','#713139','#c05242','#ee9261','#ffe0a0'],
@@ -72,6 +73,22 @@ function makeFrame(kind,elite,dir,pose,frame){
    }
  }
  if(kind==='charger'){block(-16,-18+y,10,10,3);block(6,-18+y,10,10,3);for(const sign of [-1,1]){for(let i=0;i<7;i++)rect(sign<0?-9-i:6+i,-26+y-i*2,4,3,p[4]);}rect(-5+face,-21+y,10,2,p[5]);}
+ if(kind==='frost'){
+   // Jagged frozen crown, torn black mantle, crystal shoulder spikes and red eyes.
+   for(const sign of [-1,1]){
+     const x=sign<0?-16:10;
+     block(x,-17+y,7,10,3);
+     for(let i=0;i<6;i++){
+       const xx=sign<0?-13-i:9+i;
+       rect(xx,-19+y-i*2,4,3,p[0]);rect(xx+1,-20+y-i*2,2,3,p[4]);
+     }
+     rect(x+1,-11+y,2,6,p[5]);rect(x+2,4+y,3,5,p[3]);
+   }
+   for(let i=0;i<3;i++){const x=-5+i*4+face,h=i===1?9:6;rect(x,-25+y-h,3,h,p[3]);rect(x+1,-25+y-h,1,h,p[5]);}
+   rect(-4,-13+y,8,10,p[0]);rect(-2,-12+y,4,7,p[4]);rect(-1,-11+y,2,4,p[5]);
+   if(!back){rect(-5+face,-21+y,10,4,p[0]);rect(-4+face,-20+y,3,1,'#ff6478');rect(2+face,-20+y,2,1,'#ff6478');}
+   if(charge){const n=4+Math.floor(frame/2);rect(14,-10+y,n+2,n+2,p[2]);rect(15,-9+y,n,n,p[4]);rect(16,-8+y,Math.max(1,n-2),Math.max(1,n-2),p[5]);}
+ }
  if(kind==='shield'){block(7,-15+y,12,21,3);rect(11,-12+y,4,14,p[4]);}
  if(kind==='bombardier'){block(-13,-17+y,8,10,3);block(5,-17+y,8,10,3);block(10,-14+y,10,12,4);rect(13,-11+y,4,6,p[5]);if(charge){const n=4+Math.floor(frame/2);rect(15,-9+y,n,n,p[5]);}}
  if(kind==='summoner'){rect(15,-26+y,3,34,p[3]);block(12,-30+y,9,9,4);}
@@ -120,7 +137,7 @@ export function drawEnemy(c,e,time){
  const dir=((Math.round((e.facing??Math.PI/2)/(Math.PI/4))%8)+8)%8;
  const charge=e.windup>0||e.slamWindup>0||e.chargePhase==='windup';
  const pose=e.flash>0?'hurt':charge?'charge':e.moving===false?'idle':'walk';
- const frame=e.chargePhase==='windup'?Math.min(7,Math.floor(e.chargeProgress*8)):charge?Math.min(7,Math.floor((1-(e.boss?e.slamWindup/1.15:e.windup/(e.kind==='bombardier'?1.1:.6)))*8)):Math.floor((e.animClock??time*8)%8+8)%8;
+ const frame=e.chargePhase==='windup'?Math.min(7,Math.floor(e.chargeProgress*8)):charge?Math.min(7,Math.floor((1-(e.boss?e.slamWindup/1.15:e.windup/(e.kind==='frost'?.85:e.kind==='bombardier'?1.1:.6)))*8)):Math.floor((e.animClock??time*8)%8+8)%8;
  const key=[kind,!!e.elite,dir,pose,frame].join(':');
  const entry=cachedFrame(key,kind,e.elite,dir,pose,frame);
  const scale=e.r/(e.boss?17:11);
@@ -140,3 +157,4 @@ export function drawEnemy(c,e,time){
    c.fillRect(e.x-w/2,y,w*Math.max(0,e.hp/e.maxHp),3);
  }
 }
+

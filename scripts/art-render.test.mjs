@@ -21,7 +21,7 @@ test('Battlefield renders at desktop and phone sizes without mutating player',()
   }
 });
 test('All factions and boss render without mutating combat state',()=>{
-  for(const kind of ['infernal','celestial','boss']){
+  for(const kind of ['infernal','celestial','frost','boss']){
     const ctx=mockCanvas();
     const e={kind,boss:kind==='boss',elite:false,x:40,y:10,r:kind==='boss'?36:15,
       spin:0,flash:0,hp:100,maxHp:100};
@@ -39,4 +39,15 @@ test('Warrior rendering remains cosmetic and works with no loaded image',()=>{
   assert.doesNotThrow(()=>drawWarrior(mockCanvas(),p,g,null,4));
   assert.deepEqual(p,pBefore);
   assert.deepEqual(g,gBefore);
+});
+
+
+test('Frost Wraith has distinct icy pixels in idle and casting poses',()=>{
+  for(const windup of [0,.6]){
+    const colors=new Set();
+    const ctx=mockCanvas();
+    const proxy=new Proxy(ctx,{set(target,key,value){if(key==='fillStyle')colors.add(value);return Reflect.set(target,key,value);}});
+    drawEnemy(proxy,{kind:'frost',x:30,y:20,r:17,hp:100,maxHp:100,facing:Math.PI/2,windup,flash:0},2);
+    assert.ok(colors.has('#9ce1ec'));assert.ok(colors.has('#ff6478'));
+  }
 });
