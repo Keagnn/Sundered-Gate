@@ -1,6 +1,7 @@
 // Pixel-aligned enemy rigs. Cached rectangle commands avoid per-frame canvas allocation.
 const cache=new Map();
 const palettes={
+ bombardier:['#1b101e','#40243c','#71354e','#ac4962','#f17d83','#ffe1ac'],
  runner:['#171019','#40252b','#713139','#c05242','#ee9261','#ffe0a0'],
  armored:['#17151e','#30323c','#515968','#777e8c','#b5bac3','#f3d8a0'],
  exploder:['#241019','#54242b','#993b24','#d85c24','#ff9c38','#fff0a0'],
@@ -70,6 +71,7 @@ function makeFrame(kind,elite,dir,pose,frame){
    }
  }
  if(kind==='shield'){block(7,-15+y,12,21,3);rect(11,-12+y,4,14,p[4]);}
+ if(kind==='bombardier'){block(-13,-17+y,8,10,3);block(5,-17+y,8,10,3);block(10,-14+y,10,12,4);rect(13,-11+y,4,6,p[5]);if(charge){const n=4+Math.floor(frame/2);rect(15,-9+y,n,n,p[5]);}}
  if(kind==='summoner'){rect(15,-26+y,3,34,p[3]);block(12,-30+y,9,9,4);}
  if(kind==='exploder'){block(-6,-12+y,12,12,4);rect(-3,-9+y,6,6,p[5]);}
  if(kind==='armored'||kind==='brute'){block(-13,-16+y,8,8,3);block(5,-16+y,8,8,3);}
@@ -92,7 +94,7 @@ export function drawEnemy(c,e,time){
  const dir=((Math.round((e.facing??Math.PI/2)/(Math.PI/4))%8)+8)%8;
  const charge=e.windup>0||e.slamWindup>0;
  const pose=e.flash>0?'hurt':charge?'charge':e.moving===false?'idle':'walk';
- const frame=charge?Math.min(7,Math.floor((1-(e.boss?e.slamWindup/1.15:e.windup/.6))*8)):Math.floor((e.animClock??time*8)%8+8)%8;
+ const frame=charge?Math.min(7,Math.floor((1-(e.boss?e.slamWindup/1.15:e.windup/(e.kind==='bombardier'?1.1:.6)))*8)):Math.floor((e.animClock??time*8)%8+8)%8;
  const key=[kind,!!e.elite,dir,pose,frame].join(':');
  let commands=cache.get(key);
  if(!commands){commands=makeFrame(kind,e.elite,dir,pose,frame);cache.set(key,commands);}
