@@ -646,6 +646,12 @@ function tickGame(dt) {
   g.lastUiRefresh+=dt;
   if(g.lastUiRefresh>.09){g.lastUiRefresh=0;updateHud();}
 }
+let maxNoticeTimer;
+function showMaxNotice(name){
+ let el=document.getElementById('maxUpgradeNotice');
+ if(!el){el=document.createElement('div');el.id='maxUpgradeNotice';el.setAttribute('role','status');el.style.cssText='position:fixed;right:12px;top:calc(env(safe-area-inset-top, 0px) + 76px);z-index:40;max-width:65vw;padding:7px 10px;background:#21151eee;border:1px solid #80523f;color:#edc28b;font:bold 11px/1.4 monospace;text-align:right;pointer-events:none;box-shadow:2px 2px #17151e';document.body.append(el);}
+ el.textContent='✦ '+name+' · MAXED';el.hidden=false;clearTimeout(maxNoticeTimer);maxNoticeTimer=setTimeout(()=>{el.hidden=true;},3500);
+}
 function triggerUpgrade(){
   mode='upgrade';$('upgradeLevel').textContent=game.level;
   const options=rollUpgrades(game);
@@ -659,7 +665,7 @@ function triggerUpgrade(){
     const detail=document.createElement('small');detail.textContent=upgrade.detail(rarity.mult,game);
     button.append(tier,symbol,title,detail);
     if(rarity.mult>=2){for(let i=0;i<6;i++){const spark=document.createElement('i');spark.className='rarity-spark';spark.setAttribute('aria-hidden','true');spark.style.setProperty('--sx', (8+i*16)+'%');spark.style.setProperty('--delay',(-i*.37)+'s');button.append(spark);}}
-    button.addEventListener('click',()=>{upgrade.apply(game,rarity.mult);mode='playing';showOnlyOverlay(null);updateHud();lastFrame=performance.now();});
+    button.addEventListener('click',()=>{upgrade.apply(game,rarity.mult);if(!upgrade.ability&&upgrade.eligible&&!upgrade.eligible(game))showMaxNotice(upgrade.name);mode='playing';showOnlyOverlay(null);updateHud();lastFrame=performance.now();});
     target.append(button);
   }
   showOnlyOverlay('upgradeOverlay');
