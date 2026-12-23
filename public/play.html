@@ -83,6 +83,23 @@ body.breach-play{--iron:#39232d;--edge:#80523f;--brass:#bd9160;--bone:#edc28b}
 .breach-play .meter-track,.breach-play .boss-bar{border-color:#80523f;background:#21151e}
 .breach-play .overlay-body button:focus-visible,.breach-play .overlay-exit:focus-visible{outline:2px solid #ffe0ad;outline-offset:-5px}
 @media(max-height:550px){.breach-play .overlay-body{max-height:94dvh;overflow-y:auto}.breach-play .overlay-body h2{font-size:28px}}
+</style><style>
+.breach-play .upgrade-card{position:relative;overflow:hidden;--tier:#b7b1a8;--tier-bg:#392b32;border-color:var(--tier);background:var(--tier-bg);box-shadow:inset 3px 3px #ffffff12,inset -3px -3px #0005}
+.breach-play .upgrade-card.rarity-uncommon{--tier:#83bc80;--tier-bg:#26372e}
+.breach-play .upgrade-card.rarity-rare{--tier:#83b9f5;--tier-bg:#25334b}
+.breach-play .upgrade-card.rarity-epic{--tier:#ce9af6;--tier-bg:#42274e}
+.breach-play .upgrade-card.rarity-legendary{--tier:#ffd477;--tier-bg:#50321e}
+.breach-play .upgrade-card .upgrade-rarity{display:block;color:var(--tier);font:bold 12px/1.4 "Courier New",monospace;letter-spacing:2px;text-transform:uppercase;margin-bottom:8px}
+.breach-play .upgrade-card .upgrade-symbol,.breach-play .upgrade-card strong{color:var(--tier)}
+.breach-play .upgrade-card strong{font-weight:900}
+.breach-play .upgrade-card.rarity-epic,.breach-play .upgrade-card.rarity-legendary{box-shadow:inset 0 0 0 3px #ffffff18,inset 0 0 22px #ffffff15}
+.breach-play .upgrade-card.rarity-legendary strong{text-shadow:2px 2px #6a3419,0 0 12px #ffcc7766}
+.breach-play .upgrade-card:hover,.breach-play .upgrade-card:focus-visible{border-color:#fff1c9;background:var(--tier-bg);filter:brightness(1.2)}
+.rarity-spark{pointer-events:none;position:absolute;left:var(--sx);bottom:5%;width:3px;height:3px;background:var(--tier);box-shadow:0 -3px var(--tier),0 3px var(--tier),3px 0 var(--tier),-3px 0 var(--tier);animation:rarity-rise 2.5s steps(12,end) infinite;animation-delay:var(--delay);opacity:0}
+.rarity-rare .rarity-spark:nth-of-type(even){display:none}
+.rarity-legendary .rarity-spark{width:4px;height:4px;background:#fff3c1;animation-duration:1.8s}
+@keyframes rarity-rise{0%{transform:translateY(0);opacity:0}25%{opacity:.8}70%{opacity:.5}100%{transform:translateY(-95px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.rarity-spark{animation:none;opacity:.4}}
 </style></head>
 <body class="breach-play">
   <div class="app-bg" aria-hidden="true"></div>
