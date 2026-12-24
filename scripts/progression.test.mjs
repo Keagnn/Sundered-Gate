@@ -57,7 +57,7 @@ test('browser progression isolates account and guest data and retries cumulative
  }finally{globalThis.setInterval=originalInterval;}
 });
 
-test('Character levels are independent, capped at ten, and do not consume mastery XP',()=>{
+test('Character levels are independent, capped at fifty, and do not consume mastery XP',()=>{
  const ledger={xp:0,ranks:{},classXp:{}};
  assert.equal(characterProgress(ledger,'warrior').level,1);
  addMastery(ledger,249,'warrior');
@@ -76,9 +76,12 @@ test('Character levels are independent, capped at ten, and do not consume master
  ledger.ranks.arcaneAffinity=1;
  assert.equal(characterProgress(ledger,'sorcerer').level,5);
  addMastery(ledger,100000,'sorcerer');
- assert.equal(characterProgress(ledger,'sorcerer').level,10);
+ assert.equal(characterProgress(ledger,'sorcerer').level,50);
  assert.equal(characterProgress(ledger,'sorcerer').maxed,true);
  assert.equal(characterProgress(ledger,'sorcerer').xp,101000);
+ assert.equal(characterProgress({classXp:{sorcerer:12249}},'sorcerer').level,49);
+ assert.equal(characterProgress({classXp:{sorcerer:12250}},'sorcerer').level,50);
+ assert.equal(characterProgress({classXp:{sorcerer:12250}},'sorcerer').maxed,true);
 });
 
 test('Shared Skills UI groups every ability by its unlock class and clearly shows all unlock states',async()=>{
@@ -108,7 +111,7 @@ test('Shared Skills UI groups every ability by its unlock class and clearly show
  assert.equal(nodes.get('warriorLevel').textContent,'LV 1');
  assert.equal(nodes.get('sorcererLevel').textContent,'LV 3');
  context.selected='sorcerer';vm.runInContext('renderShop()',context);
- assert.equal(nodes.get('classLevelLabel').textContent,'CHARACTER LEVEL 3 / 10');
+ assert.equal(nodes.get('classLevelLabel').textContent,'CHARACTER LEVEL 3 / 50');
  assert.equal(nodes.get('abilityOffers').children.length,3);
  assert.doesNotMatch(html,/weaponSkillOffers/);
 });

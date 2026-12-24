@@ -277,7 +277,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
    </div>
   </section>
   <section class="details framed" aria-labelledby="className">
-   <div class="details-header"><span class="path" id="classPath">THE WAY OF STEEL</span><h2 id="className">Warrior</h2><span class="role" id="classRole">Melee · Endurance</span><div class="class-level-progress" id="classLevelProgress"><div class="class-level-top"><strong id="classLevelLabel">CHARACTER LEVEL 1 / 10</strong></div><progress class="class-xp-bar" id="classLevelBar" max="250" value="0" aria-label="Character experience toward next level"></progress><small id="classLevelXp">0 / 250 class XP to next level</small></div></div>
+   <div class="details-header"><span class="path" id="classPath">THE WAY OF STEEL</span><h2 id="className">Warrior</h2><span class="role" id="classRole">Melee · Endurance</span><div class="class-level-progress" id="classLevelProgress"><div class="class-level-top"><strong id="classLevelLabel">CHARACTER LEVEL 1 / 50</strong></div><progress class="class-xp-bar" id="classLevelBar" max="250" value="0" aria-label="Character experience toward next level"></progress><small id="classLevelXp">0 / 250 class XP to next level</small></div></div>
    <div class="character-tabs" role="tablist" aria-label="Character details"><button id="tab-overview" role="tab" aria-controls="overviewPanel" aria-selected="true" type="button">◈ OVERVIEW</button><button id="tab-weapons" role="tab" aria-controls="weaponShop" aria-selected="false" tabindex="-1" type="button">⚔ WEAPONS</button><button id="tab-skills" role="tab" aria-controls="abilityShop" aria-selected="false" tabindex="-1" type="button">✦ SKILLS</button><button id="tab-passives" role="tab" aria-controls="masteryShop" aria-selected="false" tabindex="-1" type="button">▣ PASSIVES</button><button id="tab-skins" role="tab" aria-controls="skinShop" aria-selected="false" tabindex="-1" type="button">♜ SKINS</button></div><div id="overviewPanel" class="character-panel" role="tabpanel" aria-labelledby="tab-overview"><p class="lore" id="classLore">Bound by no oath, the Warrior survives with battered iron, steady feet, and relentless sweeping strikes.</p>
    <div class="detail-section">
     <span class="section-name">Starting Weapon</span>
@@ -441,7 +441,7 @@ function xpProgressText(progress){
 function renderClassLevels(ledger){
  for(const id of ['warrior','ranger','sorcerer']){
   const progress=characterProgress(ledger,id);
-  document.getElementById(id+'Level').textContent=progress.maxed?'LV 10 · MAX':'LV '+progress.level;
+  document.getElementById(id+'Level').textContent=progress.maxed?'LV '+CHARACTER_LEVEL_CAP+' · MAX':'LV '+progress.level;
  }
  const id=selectedClass(),panel=document.getElementById('classLevelProgress');
  panel.hidden=!options[id]?.available;
