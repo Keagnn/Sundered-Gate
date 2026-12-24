@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {prepareGuardianPlaytest,createGuardian,advanceGuardian,enterGuardianArena,constrainGuardianPlayer,guardianAttackHits,guardianShellOpen,guardianStatus,GUARDIAN_HALF_SIZE} from '../public/guardian-arena.js';
+import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,WAR_MACHINE_HP,prepareGuardianPlaytest,createGuardian,advanceGuardian,enterGuardianArena,constrainGuardianPlayer,guardianAttackHits,guardianShellOpen,guardianStatus,GUARDIAN_HALF_SIZE} from '../public/guardian-arena.js';
 
 const advance=(b,p,seconds,hit=()=>{})=>{for(let t=0;t<seconds;t+=.02)advanceGuardian(b,p,.02,hit);};
 test('Warden blocks damage and displacement until its core is fully exposed',()=>{
@@ -55,12 +55,13 @@ test('Gatebreaker opens a portal but never awards the realm clear; a living play
  const kill=src.slice(src.indexOf('function killEnemy('),src.indexOf('function advanceAegis('));
  const game={kills:0,bossKills:0,masteryPending:0,portal:null,player:{x:500,y:500,turn:0},screenShake:0};
  let clear=0,rolls=0;
- const ctx=vm.createContext({game,developerMode:false,rollBossWeapon:()=>{rolls++;},newParticle(){},playEnemyDeath(){},dropLoot(){},markThresholdCleared:()=>{clear++;}});
+ const ctx=vm.createContext({game,beginGuardianPhaseTwo,developerMode:false,rollBossWeapon:()=>{rolls++;},newParticle(){},playEnemyDeath(){},dropLoot(){},markThresholdCleared:()=>{clear++;}});
  vm.runInContext(kill,ctx);
  ctx.killEnemy({boss:true,bossIndex:3,hp:0,x:0,y:0});assert.ok(game.portal);assert.equal(clear,0);assert.equal(rolls,1);
  enterGuardianArena(game);const guardian=game.guardianArena.boss;
  ctx.killEnemy(guardian);assert.equal(game.guardianArena.defeated,false);
- guardian.phase='exposed';guardian.hp=0;ctx.killEnemy(guardian);assert.equal(game.guardianArena.defeated,true);assert.equal(rolls,1);
+ guardian.phase='exposed';guardian.hp=0;ctx.killEnemy(guardian);assert.equal(game.guardianArena.defeated,false);assert.equal(guardian.form,2);assert.equal(guardian.hp,WAR_MACHINE_HP);assert.equal(game.kills,1);
+ guardian.phase='maneuver';guardian.hp=0;ctx.killEnemy(guardian);assert.equal(game.guardianArena.defeated,true);assert.equal(game.kills,2);assert.equal(rolls,1);
  const complete=src.slice(src.indexOf('  if(p.hp<=0){updateHud();endRun();return;}'),src.indexOf('  if(g.xp>=g.xpRequired)'));
  assert.match(complete,/if\(g\.guardianArena\?\.defeated\)[\s\S]*?markThresholdCleared/);
  assert.equal((src.match(/markThresholdCleared\(\)/g)||[]).length,1);
@@ -85,4 +86,26 @@ test('Direct Warden playtest uses a disposable prepared build and real class-app
  assert.match(src,/const ready=wardenTest\|\|await initProgress\(\)/);
  assert.match(src,/if\(!developerMode\)beginProgressRun\(classId\)/);
  assert.match(src,/if\(developerMode\)\{startingRun=false;return;\}/);
+});
+
+test('Phase II transforms once, is immune during transition, and moves to fixed waypoints with synchronized cues',()=>{
+ const b=createGuardian(),p={x:210,y:150,r:15};assert.equal(beginGuardianPhaseTwo(b),false);
+ assert.equal(jumpToGuardianPhaseTwo(b),true);assert.equal(jumpToGuardianPhaseTwo(b),false);
+ assert.deepEqual(drainGuardianCues(b),['transform']);b.hp-=1000;assert.equal(b.hp,WAR_MACHINE_HP);
+ advance(b,p,1.9);assert.equal(b.phase,'maneuver');const target={...b.moveTarget};
+ p.x=-210;p.y=-100;advance(b,p,.8);assert.deepEqual(b.moveTarget,target);assert.ok(Math.hypot(b.x,b.y)>20);assert.ok(drainGuardianCues(b).includes('step'));
+ advance(b,p,2.0);assert.equal(b.phase,'attack');const pos=[b.x,b.y];advance(b,p,.2);
+ assert.deepEqual([b.x,b.y],pos);assert.ok(b.missiles.length);const missile=b.missiles[0];const snapshot=[missile.x,missile.y];
+ p.x=260;p.y=250;advance(b,p,.2);assert.deepEqual([missile.x,missile.y],snapshot);assert.ok(drainGuardianCues(b).includes('launch'));
+ advance(b,p,2);assert.ok(drainGuardianCues(b).includes('impact'));
+ assert.ok(Math.abs(b.x)<=GUARDIAN_HALF_SIZE-b.r);assert.ok(Math.abs(b.y)<=GUARDIAN_HALF_SIZE-b.r);
+});
+test('Long blade and sweep use dodgeable telegraph geometry',()=>{
+ const thrust={type:'thrust',x:-100,y:50,angle:0,length:520,width:42};
+ assert.equal(guardianAttackHits(thrust,{x:380,y:50,r:15}),true);
+ assert.equal(guardianAttackHits(thrust,{x:380,y:130,r:15}),false);
+ const sweep={type:'sweep',x:20,y:20,radius:208,angle:0,halfAngle:Math.PI*.76};
+ assert.equal(guardianAttackHits(sweep,{x:200,y:20,r:15}),true);
+ assert.equal(guardianAttackHits(sweep,{x:-165,y:20,r:15}),false);
+ assert.equal(guardianAttackHits(sweep,{x:270,y:20,r:15}),false);
 });

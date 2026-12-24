@@ -160,7 +160,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
             <button type="button" class="pause-btn" id="pauseBtn" aria-label="Pause game" title="Pause (P)" disabled>Ⅱ</button>
           </div>
           <canvas id="gameCanvas" aria-label="Top-down survival game arena; move with arrow keys, WASD, or touch joystick"></canvas>
-          <div class="boss-track hidden" id="bossTrack"><div class="boss-label"><span>THREAT DETECTED</span><span id="bossPercent">100%</span></div><div class="boss-bar"><div id="bossBar"></div></div><div id="guardianStatus" role="status" hidden></div></div>
+          <div class="boss-track hidden" id="bossTrack"><div class="boss-label"><span>THREAT DETECTED</span><span id="bossPercent">100%</span></div><div class="boss-bar"><div id="bossBar"></div></div><div id="guardianStatus" role="status" hidden></div><button type="button" id="guardianMusicBtn" style="pointer-events:auto;background:#39232d;color:#edc28b;border:1px solid #bd9160;font:10px monospace;padding:4px 8px;margin:4px auto 0" hidden>MUSIC ON</button></div>
           <div class="bottom-hud"><div class="health-row"><span class="meter-icon">✚</span><div class="meter-track hp-track"><div id="healthBar" class="meter-fill hp-fill"></div></div><span id="hpText">150 / 150</span></div><div class="xp-row"><span class="meter-icon xp-icon">✦</span><div class="meter-track xp-track"><div id="xpBar" class="meter-fill xp-fill"></div></div><span id="levelText">LVL 1</span></div></div>
           
           <div class="virtual-joystick" id="joystick" aria-label="Touch joystick to move"><div id="joystickKnob" class="joystick-knob"></div></div>
@@ -180,7 +180,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
     </main>
     <footer class="site-footer"><span>SUNDERED GATE <span class="footer-light">· THE CHRONICLE IS STILL BEING WRITTEN</span></span><span>PLAY IN YOUR BROWSER · NO INSTALLATION</span></footer>
   </div>
-  <script type="module" src="./game.js?v=20261223wardentest"></script>
+  <script type="module" src="./game.js?v=20261223wardenphase2"></script>
 </body>
 </html>
 

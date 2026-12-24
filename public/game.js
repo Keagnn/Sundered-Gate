@@ -1,4 +1,5 @@
-import {prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js';
+import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic} from './guardian-audio.js';
+import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js';
 import {mastery,earnMastery} from './mastery.js?v=20261223sorcerer';
 import {characterProgress,CHARACTER_LEVEL_CAP} from './mastery-ledger.js';
 import {weapons} from './weapon-catalog.js';
@@ -9,6 +10,7 @@ import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 const wardenTest=new URLSearchParams(location.search).get('test')==='warden';
+const wardenTestPhase=wardenTest&&new URLSearchParams(location.search).get('phase')==='2'?2:1;
 const developerMode=wardenTest||new URLSearchParams(location.search).get('dev')==='1';
 let devGod=!wardenTest;
 const requestedClass=new URLSearchParams(location.search).get('class');
@@ -531,8 +533,8 @@ async function startRun() {
   }
   if(!developerMode)beginProgressRun(classId);
   prepareSwordAudio();
-  resetGame();
-  if(wardenTest){prepareGuardianPlaytest(game,classId,upgrades);lastMiniMap=-Infinity;updateHud();}
+  stopGuardianAudio();resetGame();
+  if(wardenTest){prepareGuardianPlaytest(game,classId,upgrades,wardenTestPhase);startGuardianAudio();lastMiniMap=-Infinity;updateHud();}
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   game.spawnIntro=reducedMotion?null:{t:0};
   mode=reducedMotion?'playing':'entering';showOnlyOverlay(null);lastFrame=performance.now();nextRenderAt=0;
@@ -549,18 +551,18 @@ async function startRun() {
 function pauseRun() {
   if (mode!=='playing') return;
   settleRunMastery(game);
-  if(!developerMode)void flushAllProgress();mode='paused';showOnlyOverlay('pauseOverlay');$('pauseBtn').textContent='▶';
+  if(!developerMode)void flushAllProgress();pauseGuardianAudio();mode='paused';showOnlyOverlay('pauseOverlay');$('pauseBtn').textContent='▶';
   mouseMove.active=false; keys.clear(); joystick.x=joystick.y=0; drag.x=drag.y=0; updateJoystickKnob();
 }
 function resumeRun() {
   if (mode!=='paused'||leavingRun) return;
   prepareSwordAudio();
-  mode='playing'; showOnlyOverlay(null);$('pauseBtn').textContent='Ⅱ';lastFrame=performance.now();
+  mode='playing';resumeGuardianAudio(); showOnlyOverlay(null);$('pauseBtn').textContent='Ⅱ';lastFrame=performance.now();
 }
 function endRun() {
   if (mode!=='playing') return;
   settleRunMastery(game);
-  mode='over';game.modeIsOver=true;game.attackState=null;
+  stopGuardianAudio();mode='over';game.modeIsOver=true;game.attackState=null;
   showOnlyOverlay('endOverlay');$('pauseBtn').disabled=true;
   $('endOverlay').querySelector('h2').textContent=game.completed?'THE THRESHOLD IS CONQUERED.':'AN EXILE FALLS.';
   const realmUnlock=$('endRealmUnlock');if(realmUnlock){realmUnlock.hidden=!game.completed||developerMode;realmUnlock.textContent=game.completed?'THE ASHEN WASTES · UNSEALED':'';}
@@ -1067,8 +1069,10 @@ async function pickWeapon(drop,g){
  catch(e){drop.retryAt=performance.now()+2000;console.warn('Weapon save pending',e.message);}finally{drop.saving=false;}
 }
 function killEnemy(enemy) {
-  if(enemy.dead||enemy.guardian&&enemy.hp>0)return;enemy.dead=true;enemy.hp=0;game.kills++;game.masteryPending+=enemy.boss?100:enemy.elite?5:1;
-  if(enemy.guardian){game.bossKills++;game.guardianArena.defeated=true;newParticle(0,0,'#f7bc75',32,6);game.screenShake=12;playEnemyDeath(enemy);return;}
+  if(enemy.dead||enemy.guardian&&enemy.hp>0)return;
+  if(enemy.guardian&&beginGuardianPhaseTwo(enemy)){newParticle(enemy.x,enemy.y,'#ff7640',40,7);game.screenShake=15;return;}
+  enemy.dead=true;enemy.hp=0;game.kills++;game.masteryPending+=enemy.boss?100:enemy.elite?5:1;
+  if(enemy.guardian){game.bossKills++;game.guardianArena.defeated=true;newParticle(enemy.x,enemy.y,'#f7bc75',32,6);game.screenShake=12;playEnemyDeath(enemy);return;}
   playEnemyDeath(enemy);
   if(enemy.boss){void rollBossWeapon(enemy,game);game.bossKills++;if(enemy.bossIndex===3&&!game.portal){const p=game.player;game.portal={x:enemy.x,y:enemy.y};if(Math.hypot(enemy.x-p.x,enemy.y-p.y)<100){game.portal.x=p.x+Math.cos(p.turn)*130;game.portal.y=p.y+Math.sin(p.turn)*130;}}}
   if(enemy.elite){game.chests.push({x:enemy.x,y:enemy.y,r:12,type:'chest',bob:0});newParticle(enemy.x,enemy.y,'#ffd34f',18,5);}
@@ -1433,6 +1437,8 @@ function tickGame(dt) {
       damagePlayer(g,damage);p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=9;
       newParticle(p.x,p.y,'#ff7952',12,4);
     });
+    constrainGuardianPlayer(p,g.guardianArena.boss);
+    for(const cue of drainGuardianCues(g.guardianArena.boss))playGuardianCue(cue);
   }
   // Snapshot nearby agents in a spatial grid: soft separation, not solid collision.
   const cellSize=112,crowd=new Map();
@@ -1689,7 +1695,7 @@ function tickGame(dt) {
     updateHud();endRun();return;
   }
   if(g.portal&&Math.hypot(p.x-g.portal.x,p.y-g.portal.y)<32){
-    enterGuardianArena(g);
+    enterGuardianArena(g);startGuardianAudio();
     g.encounterNotice={title:'THE IRON WARDEN',subtitle:'WAIT FOR THE SHELL TO OPEN',until:g.time+5};
     g.spawnIntro=window.matchMedia('(prefers-reduced-motion: reduce)').matches?null:{t:0};
     if(g.spawnIntro){mode='entering';$('pauseBtn').disabled=true;}
@@ -1944,7 +1950,8 @@ function renderGame(timestamp){
     }
   }
   for(const e of game.enemies){
-    if(e.x<minX-25||e.x>maxX+25||e.y<minY-25||e.y>maxY+25)continue;
+    const margin=e.guardian?650:25;
+    if(e.x<minX-margin||e.x>maxX+margin||e.y<minY-margin||e.y>maxY+margin)continue;
     if(e.elite){
       ctx.save();ctx.translate(e.x,e.y);const r=e.r*1.65,pulse=.5+.5*Math.sin(time*5+e.spin);
       const glow=ctx.createRadialGradient(0,-8,3,0,-8,r+12);glow.addColorStop(0,'rgba(255,200,55,.35)');glow.addColorStop(.65,'rgba(220,42,24,.32)');glow.addColorStop(1,'rgba(220,42,24,0)');ctx.fillStyle=glow;ctx.fillRect(-r-12,-r-20,(r+12)*2,(r+12)*2);
@@ -2136,6 +2143,9 @@ window.addEventListener('keyup',e=>keys.delete(e.code));
 function unlockCombatAudio(){prepareSwordAudio();if(combatAudio?.state==='running'){window.removeEventListener('pointerdown',unlockCombatAudio);window.removeEventListener('keydown',unlockCombatAudio);}}
 window.addEventListener('pointerdown',unlockCombatAudio);
 window.addEventListener('keydown',unlockCombatAudio);
+window.addEventListener('pointerdown',retryGuardianMusic);window.addEventListener('keydown',retryGuardianMusic);
+$('guardianMusicBtn').addEventListener('click',toggleGuardianMusic);
+window.addEventListener('pagehide',stopGuardianAudio);
 window.addEventListener('blur',()=>{mouseMove.active=false;keys.clear();if(mode==='playing')pauseRun();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='playing')pauseRun();});
 $('startBtn').addEventListener('click',()=>{if($('startBtn').textContent==='OPEN ACCOUNT')location.href='/account.html';else startRun();});
@@ -2184,23 +2194,23 @@ function installDeveloperPanel(){
   const god=document.createElement('input');god.type='checkbox';god.checked=devGod;god.onchange=()=>{devGod=god.checked;if(game&&devGod)game.player.hp=game.player.maxHp;};
   const label=document.createElement('label');label.append(god,' Invincible');panel.append(label);
   if(wardenTest){
-    const help=document.createElement('p');help.textContent='Dodge the red warnings. Attack when the shell opens.';help.style.cssText='font:12px/1.4 monospace;margin:8px 0';panel.append(help);
-    for(const [text,fn] of [['Heal to full',()=>{if(game){game.player.hp=game.player.maxHp;updateHud();}}],['Restart boss test',()=>{panel.open=false;void startRun();}]]){
+    const help=document.createElement('p');help.textContent='Dodge the red warnings. Break the shell, then defeat the Demon Engine.';help.style.cssText='font:12px/1.4 monospace;margin:8px 0';panel.append(help);
+    for(const [text,fn] of [['Heal to full',()=>{if(game){game.player.hp=game.player.maxHp;updateHud();}}],['Skip to phase II',()=>{if(game?.guardianArena&&jumpToGuardianPhaseTwo(game.guardianArena.boss)){game.player.hp=game.player.maxHp;updateHud();}}],['Restart boss test',()=>{panel.open=false;void startRun();}]]){
       const button=document.createElement('button');button.type='button';button.textContent=text;button.style.cssText='display:block;width:100%;margin:5px 0;padding:8px;background:#39232d;color:#edc28b;border:1px solid #80523f';button.onclick=fn;panel.append(button);
     }
     const classes=document.createElement('div');classes.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:9px';
-    for(const id of ['warrior','ranger','sorcerer']){const a=document.createElement('a');a.href='/play.html?test=warden&class='+id;a.textContent=id[0].toUpperCase()+id.slice(1);a.style.color=id===classId?'#fff0bc':'#edc28b';if(id===classId)a.setAttribute('aria-current','page');classes.append(a);}
+    for(const id of ['warrior','ranger','sorcerer']){const a=document.createElement('a');a.href='/play.html?test=warden&class='+id+(wardenTestPhase===2?'&phase=2':'');a.textContent=id[0].toUpperCase()+id.slice(1);a.style.color=id===classId?'#fff0bc':'#edc28b';if(id===classId)a.setAttribute('aria-current','page');classes.append(a);}
     panel.append(classes);panel.addEventListener('keydown',e=>e.stopPropagation());document.body.append(panel);return;
   }
   const wave=document.createElement('input');wave.type='number';wave.min='1';wave.max='100';wave.value='15';wave.style.cssText='width:65px;margin:6px;color:#111;background:#fff';panel.append(document.createElement('br'),'Wave ',wave);
   const action=(name,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.style.cssText='display:block;width:100%;margin:5px 0;padding:5px;background:#39232d;color:#edc28b;border:1px solid #80523f';b.onclick=()=>{if(!game||mode!=='playing')return;mouseMove.active=false;keys.clear();fn(game);updateHud();};panel.append(b);};
-  action('Jump to wave',g=>{const n=Math.max(1,Math.min(100,Math.floor(Number(wave.value)||1)));wave.value=n;g.wave=n;g.time=(n-1)*60;g.player.frostSlow=0;g.enemies=[];g.bullets=[];g.hostileShots=[];g.drops=[];g.chests=[];g.encounter=null;g.meteors=[];g.magmaBursts=[];g.portal=null;g.guardianArena=null;g.bossSpawned=[240,540,840].filter(t=>t<g.time).length;g.nextEncounter=g.time+30;g.nextEliteAt=g.time+20;g.spawnTimer=0;});
+  action('Jump to wave',g=>{const n=Math.max(1,Math.min(100,Math.floor(Number(wave.value)||1)));wave.value=n;g.wave=n;g.time=(n-1)*60;g.player.frostSlow=0;g.enemies=[];g.bullets=[];g.hostileShots=[];g.drops=[];g.chests=[];g.encounter=null;g.meteors=[];g.magmaBursts=[];g.portal=null;g.guardianArena=null;stopGuardianAudio();g.bossSpawned=[240,540,840].filter(t=>t<g.time).length;g.nextEncounter=g.time+30;g.nextEliteAt=g.time+20;g.spawnTimer=0;});
   action('Max ranger attack stats',g=>{if(ranger){g.attackCooldown=RUN_LIMITS.attack;g.arrowCount=5;g.meleeRange=750;g.arrowPierce=5;g.fireTimer=0;}});
   action('Heal to full',g=>{g.player.hp=g.player.maxHp;});
   action('Level up',g=>{g.xp=Math.max(g.xp,g.xpRequired);});
   action('Clear enemies',g=>{g.enemies=[];g.hostileShots=[];});
   action('Spawn Frost Wraith',g=>{if(g.wave>=11)spawnEnemy(false,'frost',g.player);});
-  action('Enter Warden chamber',g=>{enterGuardianArena(g);updateHud();});
+  action('Enter Warden chamber',g=>{enterGuardianArena(g);startGuardianAudio();updateHud();});
   action('Spawn next boss',g=>{if(g.enemies.some(e=>e.boss&&e.hp>0))return;g.bossSpawned=Math.min(3,g.bossSpawned+1);spawnEnemy(true);});
   action('Trigger encounter',g=>{if(g.wave>=6&&!g.encounter){g.nextEncounter=g.time;advanceEncounters(g,0);}});
   action('Test magma eruption',g=>{const p=g.player;for(let i=0;i<5;i++){const a=i*Math.PI*2/5;g.magmaBursts.push({sx:p.x+80,sy:p.y,x:p.x+80+Math.cos(a)*65,y:p.y+Math.sin(a)*65,r:25,t:0,hit:false});}});
