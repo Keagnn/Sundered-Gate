@@ -24,9 +24,9 @@ function setup({titlePage=false,local=store(),session=store(),blocked=false}={})
 }
 test('Title music stays on the front screen; detail screens switch to the same lobby track',()=>{
  const s=setup({titlePage:true});
- assert.equal(s.title.paused,false);assert.equal(s.lobby.paused,true);assert.equal(s.credit.hidden,false);
+ assert.equal(s.title.paused,false);assert.equal(s.lobby.paused,true);assert.equal(s.lobby.preload,'none');assert.equal(s.credit.hidden,false);
  s.home.hidden=true;s.win.dispatchEvent(new Event('sg-menu-screen'));
- assert.equal(s.title.paused,true);assert.equal(s.lobby.paused,false);assert.equal(s.credit.hidden,true);
+ assert.equal(s.title.paused,true);assert.equal(s.lobby.paused,false);assert.equal(s.lobby.autoplay,true);assert.equal(s.lobby.preload,'auto');assert.equal(s.credit.hidden,true);
  s.lobby.currentTime=17;s.home.hidden=false;s.win.dispatchEvent(new Event('sg-menu-screen'));
  assert.equal(s.lobby.paused,true);assert.equal(s.title.paused,false);assert.equal(s.session.getItem('sg-lobby-playhead-v1'),'17');
  s.home.hidden=true;s.win.dispatchEvent(new Event('sg-menu-screen'));assert.equal(s.lobby.paused,false);assert.equal(s.lobby.currentTime,17);
@@ -44,16 +44,24 @@ test('Lobby navigation saves the playhead, stops old page audio, restores the po
 test('Mute is persistent; autoplay can recover on a real interaction without duplicate music',async()=>{
  const s=setup({blocked:true});
  await Promise.resolve();assert.equal(s.lobby.paused,true);
- s.unblock();s.doc.dispatchEvent(new Event('pointerup'));assert.equal(s.lobby.paused,false);
+ s.unblock();s.doc.dispatchEvent(new Event('touchend'));assert.equal(s.lobby.paused,false);
  s.toggle.dispatchEvent(new Event('click'));assert.equal(s.lobby.paused,true);assert.equal(s.local.getItem('sg-menu-music-off'),'true');
- const next=setup({local:s.local,session:s.session});assert.equal(next.lobby.paused,true);
+ const next=setup({local:s.local,session:s.session});assert.equal(next.lobby.paused,true);assert.equal(next.lobby.autoplay,false);
  next.toggle.dispatchEvent(new Event('click'));assert.equal(next.lobby.paused,false);assert.equal(next.local.getItem('sg-menu-music-off'),'false');
 });
 test('All lobby documents include the shared player and mute control, but gameplay remains separate',()=>{
  for(const page of ['index.html','classes.html','maps.html','account.html']){
-  const html=read('public/'+page);assert.equal((html.match(/src="\/lobby-music\.js\?v=1"/g)||[]).length,1,page);
+  const html=read('public/'+page);assert.equal((html.match(/src="\/lobby-music\.js\?v=2"/g)||[]).length,1,page);
   assert.equal((html.match(/id="musicToggle"/g)||[]).length,1,page);
  }
  assert.doesNotMatch(read('public/play.html'),/lobby-music\.js/);
  assert.match(read('public/home.js'),/dispatchEvent\(new Event\('sg-menu-screen'\)\)/);
+});
+
+test('Lobby automatically requests playback on arrival and disables autoplay on exit or mute',()=>{
+ const s=setup();assert.equal(s.lobby.autoplay,true);assert.equal(s.lobby.preload,'auto');assert.equal(s.lobby.paused,false);
+ s.toggle.dispatchEvent(new Event('click'));assert.equal(s.lobby.autoplay,false);assert.equal(s.lobby.paused,true);
+ s.toggle.dispatchEvent(new Event('click'));assert.equal(s.lobby.autoplay,true);assert.equal(s.lobby.paused,false);
+ s.win.dispatchEvent(new Event('pagehide'));assert.equal(s.lobby.autoplay,false);assert.equal(s.lobby.paused,true);
+ s.win.dispatchEvent(new Event('pageshow'));assert.equal(s.lobby.autoplay,true);assert.equal(s.lobby.paused,false);
 });
