@@ -276,7 +276,7 @@ html body #abilityOffers .shared-skill-card .tome-action{font-size:10px!importan
 #abilityPreviewRequirement{color:#d7a980}
 #abilityPreview{justify-content:flex-start;overflow-y:auto}
 @media(max-width:420px){html body #abilityOffers .skill-origin-group{grid-template-columns:repeat(2,minmax(0,1fr))}html body #abilityOffers .shared-skill-card{height:198px;grid-template-rows:44px 32px 1fr}html body #abilityOffers .shared-skill-card .shop-actions{grid-template-columns:1fr}}
-</style></head>
+</style><style>.bulk-points{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(60px,1fr);gap:5px;margin-top:10px}.bulk-points button,.bulk-points input{min-width:0;min-height:44px;background:#39232d;border:2px solid #80523f;color:#edc28b;font:bold 12px monospace;text-align:center}.bulk-points button:disabled,.bulk-points input:disabled{opacity:.5}.bulk-points button{cursor:pointer}</style></head>
 <body>
 <div class="page">
  <nav class="tome-top" aria-label="Character navigation">
@@ -371,7 +371,7 @@ document.querySelectorAll('[data-class]').forEach(tile=>tile.addEventListener('c
 document.getElementById('confirmClass').addEventListener('click',saveSelection);
 </script>
 <script type="module">
-import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills,sorcererSkills} from './mastery.js?v=20261224guard';
+import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills,sorcererSkills} from './mastery.js?v=bulk1';
 import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
@@ -424,8 +424,8 @@ function renderMastery(){
  const label=document.createElement('strong');label.textContent=skill.name+' · RANK '+p.ranks[skill.id];
  const desc=document.createElement('div');const rank=p.ranks[skill.id],cap=masteryRankCap(skill.id),points=globalSkills.includes(skill.id)?p.globalPoints:available;const bonus=n=>skill.id==='projectileBlock'?warriorBlockPercent(n)+'% block chance':(skill.id==='arrowReach'||skill.id==='arcaneReach')?'+'+2*n+' px':skill.id==='reach'?'+'+n+' px':skill.id==='arc'?'+'+n+'°':skill.id==='armor'?(100*(1-1/(1+.02*n))).toFixed(2)+'% damage reduction':skill.id==='heal'?'+'+(.5*n)+' HP':skill.id==='health'?'+'+n+' HP':'+'+({damage:3,haste:2,pickup:2,xp:1,arrowPower:3,drawSpeed:2,arcaneAffinity:3,spellweaver:2,spellAmplification:1}[skill.id]*n)+'%';desc.textContent=skill.description+' · Current: '+bonus(rank)+(rank>=cap?' · Maximum rank':' → Next: '+bonus(rank+1));
  const btn=document.createElement('button');btn.className='tome-action';btn.type='button';btn.dataset.state=rank>=cap?'owned':points<1?'unaffordable':'available';btn.textContent=rank>=cap?'MAX RANK':points<1?'NEED 1 SKILL POINT':'UPGRADE · 1 POINT';btn.disabled=spending||!shopReady||progressBlocked()||points<1||rank>=cap;
- btn.addEventListener('click',async()=>{if(spending)return;spending=true;renderMastery();let error='';try{if(!await spendPoint(skill.id))error='Unable to spend point.';}catch(e){error=e.message;}finally{spending=false;renderMastery();if(error)document.getElementById('masteryXP').textContent=error;}});
- detail.append(label,desc,btn);
+ const max=Math.max(0,Math.min(points,cap-rank));let amount=1;const controls=document.createElement('div');controls.className='bulk-points';const input=document.createElement('input');input.type='number';input.min='1';input.max=String(Math.max(1,max));input.value='1';input.setAttribute('aria-label','Points to spend');input.disabled=btn.disabled;const refresh=n=>{amount=Math.max(1,Math.min(max||1,Math.floor(Number(n)||1)));input.value=String(amount);btn.textContent=max?'UPGRADE · '+amount+' POINT'+(amount===1?'':'S'):rank>=cap?'MAX RANK':'NEED SKILL POINTS';desc.textContent=skill.description+' · Current: '+bonus(rank)+(max?' → After upgrade: '+bonus(rank+amount):'');};input.addEventListener('change',()=>refresh(input.value));for(const [label,n] of [['1',1],['5',5],['10',10],['MAX',max]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=btn.disabled;b.addEventListener('click',()=>refresh(n));controls.append(b);}controls.append(input);btn.addEventListener('click',async()=>{if(spending)return;refresh(input.value);spending=true;renderMastery();let error='';try{if(!await spendPoint(skill.id,amount))error='Unable to spend points.';}catch(e){error=e.message;}finally{spending=false;renderMastery();if(error)document.getElementById('masteryXP').textContent=error;}});
+ detail.append(label,desc,controls,btn);
 }
 renderMastery();window.addEventListener('storage',renderMastery);window.addEventListener('sg-class-change',renderMastery);
 function weaponPortrait(w,discovered){
