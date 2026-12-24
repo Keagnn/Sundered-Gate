@@ -275,6 +275,12 @@ const rarities=[
   {name:'Epic',weight:6,mult:3},
   {name:'Legendary',weight:1,mult:4.5}
 ];
+const CLEAVE_ANGLE_CAP=Math.PI*1.8;
+const CLEAVE_CAP_EPSILON=.001;
+function nextCleaveAngle(g,m){
+  const next=Math.min(CLEAVE_ANGLE_CAP,g.cleaveAngle+Math.PI/45*m);
+  return CLEAVE_ANGLE_CAP-next<=CLEAVE_CAP_EPSILON?CLEAVE_ANGLE_CAP:next;
+}
 const RUN_LIMITS=Object.freeze({riftLength:1200,riftWidth:180,riftDamage:550000,whirlwindDamage:550000,shield:1000000,basicAttackDamage:1000000,health:1000000,speed:650,pickup:650,attack:.025,spinRate:2});
 // Ability damage is independent of basic attack cards and permanent attack mastery.
 const upgrades=[
@@ -332,7 +338,7 @@ const upgrades=[
   {id:'whirlwind_power',abilityId:'whirlwind',symbol:'✸',name:'RAVAGING STORM',detail:m=>`Whirlwind damage +${Math.round(6*m)}%.`,eligible:g=>!!g.whirlwind&&g.whirlwind.damage<RUN_LIMITS.whirlwindDamage,apply:(g,m)=>g.whirlwind.damage=Math.min(RUN_LIMITS.whirlwindDamage,g.whirlwind.damage*(1+.06*m))},
   {id:'haste',symbol:'⚡',name:'QUICK STRIKES',detail:m=>`Attack ${Math.round(5*m)}% more frequently.`,eligible:g=>g.attackCooldown>RUN_LIMITS.attack,apply:(g,m)=>g.attackCooldown=Math.max(RUN_LIMITS.attack,g.attackCooldown/(1+.05*m))},
   {id:'damage',warriorOnly:true,symbol:'✸',name:'SHARPENED STEEL',detail:m=>`Basic sword damage +${Math.round(8*m)}%.`,eligible:g=>g.basicAttackDamage<RUN_LIMITS.basicAttackDamage,apply:(g,m)=>g.basicAttackDamage=Math.min(RUN_LIMITS.basicAttackDamage,g.basicAttackDamage*(1+.08*m))},
-  {id:'multi',warriorOnly:true,symbol:'✧',name:'WIDE CLEAVE',detail:(m,g)=>`Attack arc +${Math.round(Math.min(4*m,Math.max(0,324-g.cleaveAngle*180/Math.PI)))}°.`,apply:(g,m)=>g.cleaveAngle=Math.min(Math.PI*1.8,g.cleaveAngle+Math.PI/45*m),eligible:g=>g.cleaveAngle<Math.PI*1.8-.001},
+  {id:'multi',warriorOnly:true,symbol:'✧',name:'WIDE CLEAVE',detail:(m,g)=>`Attack arc +${Number(((nextCleaveAngle(g,m)-g.cleaveAngle)*180/Math.PI).toFixed(1))}°.`,apply:(g,m)=>{if(g.cleaveAngle<CLEAVE_ANGLE_CAP)g.cleaveAngle=nextCleaveAngle(g,m);},eligible:g=>g.cleaveAngle<CLEAVE_ANGLE_CAP-CLEAVE_CAP_EPSILON},
   {id:'speed',symbol:'➤',name:'SWIFT STEP',detail:(m,g)=>`Move ${Number((100*(Math.min(RUN_LIMITS.speed,g.player.speed*(1+.025*m))/g.player.speed-1)).toFixed(1))}% faster.`,eligible:g=>g.player.speed<RUN_LIMITS.speed,apply:(g,m)=>g.player.speed=Math.min(RUN_LIMITS.speed,g.player.speed*(1+.025*m))},
   {id:'range',symbol:'◎',name:'GRAVITY WELL',detail:(m,g)=>`Pickup range +${Math.min(RUN_LIMITS.pickup-g.pickupRange,Math.round(10*m))}.`,eligible:g=>g.pickupRange<RUN_LIMITS.pickup,apply:(g,m)=>g.pickupRange=Math.min(RUN_LIMITS.pickup,g.pickupRange+Math.round(10*m))},
   {id:'armor',symbol:'❖',name:'VITAL CORE',detail:(m,g)=>`+${Math.min(RUN_LIMITS.health-g.player.maxHp,Math.round(7*m))} max health.`,eligible:g=>g.player.maxHp<RUN_LIMITS.health,apply:(g,m)=>{g.player.maxHp=Math.min(RUN_LIMITS.health,g.player.maxHp+Math.round(7*m));}},
@@ -388,7 +394,7 @@ function resetGame() {
   if(ranger){game.player.speed=225;game.player.maxHp=110+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=38*(1+.03*(ranks.arrowPower||0));game.attackCooldown=1.05/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(750,340+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
   if(sorcerer){game.player.speed=205;game.player.maxHp=100+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=44*(1+.03*(ranks.arcaneAffinity||0));game.attackCooldown=1.15/(1+.02*(ranks.spellweaver||0));game.meleeRange=Math.min(750,320+2*(ranks.arcaneReach||0));game.abilityDamageMultiplier=1+.01*(ranks.spellAmplification||0);game.arrowCount=1;game.arrowPierce=1;game.blastRadius=48;game.passives.armor=0;}
   if(game.player.weaponId==='ranger_void_bow'){game.basicAttackDamage*=1.65;game.attackCooldown*=.95;game.meleeRange=Math.min(750,game.meleeRange*1.15);}
-  if(game.player.weaponId==='warrior_maul'){game.basicAttackDamage*=2.1;game.attackCooldown*=1.45;game.meleeRange*=1.2;game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle*1.4);}
+  if(game.player.weaponId==='warrior_maul'){game.basicAttackDamage*=2.1;game.attackCooldown*=1.45;game.meleeRange*=1.2;game.cleaveAngle=Math.min(CLEAVE_ANGLE_CAP,game.cleaveAngle*1.4);}
   game.projectileBlockChance=ranged?0:warriorBlockPercent(ranks.projectileBlock)/100;
   game.unlockedAbilities=availableAbilityIds(readProgress().unlocked,game.player.weaponId);
   game.attackCooldown=Math.max(RUN_LIMITS.attack,game.attackCooldown);
