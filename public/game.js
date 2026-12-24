@@ -2326,4 +2326,41 @@ function drawFamiliar(c,g){const f=g.familiar;if(!f)return;const flap=Math.round
 async function openMegaChest(g,chest){
  try{if(!developerMode&&runToken&&getAccount()&&!readProgress().unlocked.includes('familiar_ashwing')){const found=await claimFamiliar(runToken,'guardian',1);chest.found=found;}if(game!==g)return;const before=g.gold;if(developerMode)g.gold+=chest.gold;else g.gold=addGold(chest.gold).gold;const awarded=Math.max(0,g.gold-before);g.runGold+=awarded;chest.opened=true;playLevelUp();if(game===g){const n=document.createElement('div');n.textContent='MEGA BOSS CHEST · +'+awarded+' GOLD'+(chest.found?' · FAMILIAR DISCOVERED: ASHWING':'');n.style.cssText='position:fixed;top:22%;left:50%;transform:translateX(-50%);z-index:9999;background:#21151e;color:#ffd34f;border:2px solid #b88938;padding:16px;font:bold 16px monospace;pointer-events:none';document.body.append(n);setTimeout(()=>n.remove(),4500);}}catch(e){chest.opening=false;console.warn('Chest claim failed',e.message);}
 }
-function drawMegaChest(c,g){const t=g.megaChest;if(!t||t.opened)return;c.save();c.translate(t.x,t.y);c.fillStyle='#e8b84b22';c.fillRect(-9,-95,18,95);c.fillStyle='#21151e';c.fillRect(-27,-19,54,37);c.fillStyle='#81502e';c.fillRect(-24,-16,48,31);c.fillStyle='#d8a649';c.fillRect(-24,-16,48,5);c.fillRect(-24,10,48,5);c.fillRect(-20,-16,5,31);c.fillRect(15,-16,5,31);c.fillRect(-5,-4,10,12);c.fillStyle='#ffe4a0';c.font='bold 12px monospace';c.textAlign='center';c.fillText(t.opening?'OPENING…':'MEGA BOSS CHEST',0,-27);c.fillText('+'+t.gold+' GOLD',0,32);c.fillText('APPROACH TO OPEN',0,47);c.restore();}
+function drawMegaChest(c,g){
+ const t=g.megaChest;if(!t||t.opened)return;
+ const time=g.time||0,pulse=.8+.2*Math.sin(time*2.8);
+ c.save();c.translate(Math.round(t.x),Math.round(t.y));
+ const aura=c.createRadialGradient(0,0,5,0,0,77);
+ aura.addColorStop(0,'rgba(255,218,125,'+(.48*pulse)+')');aura.addColorStop(.45,'rgba(255,163,46,'+(.22*pulse)+')');aura.addColorStop(1,'rgba(255,130,20,0)');
+ c.fillStyle=aura;c.fillRect(-78,-78,156,156);
+ c.fillStyle='#0007';c.beginPath();c.ellipse(0,22,39,10,0,0,Math.PI*2);c.fill();
+ const beam=c.createLinearGradient(0,-130,0,12);beam.addColorStop(0,'#ffd16b00');beam.addColorStop(1,'#ffd16b55');c.fillStyle=beam;c.fillRect(-7,-130,14,142);
+ const poly=(color,points)=>{c.fillStyle=color;c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();};
+ // Isometric ironbound reliquary: rounded stepped lid, visible right side and recessed front.
+ poly('#160f15',[[-36,-12],[-29,-25],[-19,-32],[23,-32],[39,-19],[39,13],[25,24],[-36,24]]);
+ poly('#39232a',[[24,-10],[37,-19],[37,12],[24,21]]);
+ poly('#986039',[[-34,-10],[24,-10],[24,21],[-34,21]]);
+ poly('#603326',[[-30,-6],[20,-6],[20,16],[-30,16]]);
+ for(let y=-3;y<16;y+=6){c.fillStyle='#75432e';c.fillRect(-29,y,48,2);}
+ poly('#b2783c',[[-34,-12],[-28,-24],[-18,-29],[22,-29],[35,-19],[24,-10]]);
+ poly('#d39a4d',[[-28,-24],[-18,-29],[22,-29],[29,-24]]);
+ poly('#70402c',[[-31,-17],[27,-17],[24,-11],[-34,-11]]);
+ poly('#ac7132',[[24,-10],[35,-19],[35,-13],[24,-4]]);
+ for(const x of [-29,13]){
+  poly('#e7b95c',[[x,-12],[x+7,-12],[x+7,20],[x,20]]);
+  poly('#f6d88b',[[x,-12],[x+2,-12],[x+2,20],[x,20]]);
+  poly('#a86b32',[[x+5,-12],[x+7,-12],[x+7,20],[x+5,20]]);
+  poly('#e8b95e',[[x,-12],[x+4,-24],[x+12,-29],[x+19,-29],[x+11,-24],[x+7,-12]]);
+  c.fillStyle='#704222';c.fillRect(x+3,15,2,2);
+ }
+ c.fillStyle='#f4cc78';c.fillRect(-34,-10,58,3);c.fillRect(-34,18,58,3);
+ c.fillStyle='#b07a3a';c.fillRect(-34,21,58,3);
+ poly('#291d22',[[-12,-10],[2,-10],[6,-5],[6,8],[-5,14],[-16,8],[-16,-5]]);
+ poly('#e5b455',[[-11,-8],[1,-8],[4,-4],[4,7],[-5,11],[-14,7],[-14,-4]]);
+ poly('#fff0a3',[[-5,-6],[0,0],[-5,6],[-10,0]]);
+ c.fillStyle='#553022';c.fillRect(-6,1,2,6);
+ for(let j=0;j<12;j++){const a=j*2.399+time*.24,rad=34+((j*17)%29),y=Math.sin(a)*rad*.64-12-((time*12+j*9)%24),x=Math.cos(a)*rad;const alpha=.35+.55*Math.pow(Math.sin(time*2+j),2);c.globalAlpha=alpha;c.fillStyle=j%3===0?'#fff4bc':'#f6b84e';c.fillRect(Math.round(x),Math.round(y),2,2);if(j%4===0){c.fillRect(Math.round(x)-2,Math.round(y)+1,6,1);c.fillRect(Math.round(x)+1,Math.round(y)-2,1,6);}}
+ c.globalAlpha=1;c.font='bold 12px monospace';c.textAlign='center';c.lineWidth=3;c.strokeStyle='#21151e';c.fillStyle='#ffe4a0';
+ for(const [label,y] of [[t.opening?'OPENING…':'MEGA BOSS CHEST',-43],['+'+t.gold+' GOLD',40],['APPROACH TO OPEN',55]]){c.strokeText(label,0,y);c.fillText(label,0,y);}
+ c.restore();
+}
