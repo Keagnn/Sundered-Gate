@@ -70,6 +70,16 @@ test('browser progression isolates account and guest data and retries cumulative
   assert.equal(await p.finishProgressRun({score:2500,seconds:300,kills:100}),true);
   assert.equal(await p.buyAbility('firebolt'),true);
   assert.equal(p.readProgress().gold,50);
+  // Abandon a new run before death/completion. The early exit must save the
+  // newest cumulative XP even while an earlier checkpoint is uploading.
+  p.beginProgressRun('warrior');p.earnCloudMastery(100,'warrior');
+  let releaseExit;holdNextCheckpoint=new Promise(resolve=>{releaseExit=resolve;});
+  const earlier=p.flushProgress();p.earnCloudMastery(225,'warrior');
+  const exiting=p.flushAllProgress();releaseExit();
+  assert.equal(await earlier,true);assert.equal(await exiting,true);
+  assert.equal(user.mastery.warrior.classXp.warrior,575);
+  assert.ok([...seen.values()].some(r=>r.xp===325&&!r.finished));
+  assert.equal(p.progressStatus(),'exile · CLOUD SAVED');
   await p.signOut();
   // A second browser with no local storage or pending checkpoint must restore the same server data.
   const fresh=new Map();globalThis.localStorage={get length(){return fresh.size;},getItem:k=>fresh.get(k)||null,setItem:(k,v)=>fresh.set(k,v),removeItem:k=>fresh.delete(k),key:i=>[...fresh.keys()][i]??null};
@@ -79,7 +89,7 @@ test('browser progression isolates account and guest data and retries cumulative
   await other.signIn('login','exile','test-only-password');
   assert.deepEqual(other.readProgress().unlocked.sort(),['arrowrain','firebolt']);
   assert.equal(other.readProgress().gold,50);assert.equal(other.readProgress().threshold_cleared,true);
-  assert.equal(characterProgress(other.cloudMastery(),'warrior').level,2);
+  assert.equal(characterProgress(other.cloudMastery(),'warrior').level,3);
   assert.equal(characterProgress(other.cloudMastery(),'ranger').level,2);
   assert.equal(characterProgress(other.cloudMastery(),'sorcerer').level,5);
   assert.equal(other.progressStatus(),'exile · CLOUD SAVED');
@@ -145,4 +155,34 @@ test('Shared Skills UI groups every ability by its unlock class and clearly show
  assert.equal(nodes.get('classLevelLabel').textContent,'CHARACTER LEVEL 3 / 50');
  assert.equal(nodes.get('abilityOffers').children.length,3);
  assert.doesNotMatch(html,/weaponSkillOffers/);
+});
+
+
+test('Every run exit waits for earned XP and a confirmed account checkpoint; failed saves can retry',async()=>{
+ const {readFileSync}=await import('node:fs'),{default:vm}=await import('node:vm');
+ const source=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../public/play.html',import.meta.url),'utf8');
+ for(const overlay of ['startOverlay','pauseOverlay','upgradeOverlay','endOverlay']){
+   const markup=html.slice(html.indexOf('id="'+overlay+'"'));
+   assert.match(markup.split('\n')[0],/data-save-exit href="\/"[^>]*>Save &amp; Return Home/);
+ }
+ const links=['/','/maps.html'].map(href=>({href,textContent:'Save & Return',setAttribute(){},removeAttribute(){},addEventListener(_event,fn){this.click=fn;}}));
+ const buttons=new Map();
+ const navigated=[],awarded=[];
+ const context=vm.createContext({game:{masteryPending:10,masteryRemainder:50,runMasteryXp:0},classId:'sorcerer',developerMode:false,mode:'paused',leavingRun:false,document:{querySelectorAll:()=>links},window:{addEventListener(){}},location:{assign:href=>navigated.push(href)},getAccount:()=>({id:'player'}),earnMastery:(xp,id)=>{awarded.push([xp,id]);return true;},$:id=>{if(!buttons.has(id))buttons.set(id,{disabled:false});return buttons.get(id);},setTimeout:()=>0});
+ const award=source.slice(source.indexOf('function awardRunMastery('),source.indexOf('function tickGame('));
+ const exit=source.slice(source.indexOf('// All explicit run exits'),source.indexOf("$('restartBtn').addEventListener"));
+ vm.runInContext(award+exit,context);
+ let resolve;context.flushAllProgress=()=>new Promise(r=>{resolve=r;});
+ const event={button:0,preventDefault(){}};
+ const pending=links[0].click(event);
+ assert.deepEqual(awarded,[[9,'sorcerer']]);assert.equal(context.game.masteryPending,0);
+ assert.equal(context.game.runMasteryXp,9);assert.deepEqual(navigated,[]);
+ assert.equal(buttons.get('resumeBtn').disabled,true);
+ // Multiple clicks during sync do not navigate early or duplicate XP.
+ await links[1].click(event);assert.deepEqual(navigated,[]);
+ resolve(false);await pending;
+ assert.match(links[0].textContent,/SAVE PENDING/);assert.equal(buttons.get('resumeBtn').disabled,false);
+ context.flushAllProgress=async()=>true;await links[0].click(event);
+ assert.deepEqual(navigated,['/']);assert.deepEqual(awarded,[[9,'sorcerer']]);
 });

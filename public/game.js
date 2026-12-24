@@ -520,6 +520,7 @@ let startingRun=false,leavingRun=false;
 async function startRun() {
   if(startingRun||leavingRun)return;startingRun=true;
   const ready=await initProgress();
+  if(leavingRun){startingRun=false;return;}
   if(!ready){
     mode='ready';showOnlyOverlay('startOverlay');
     $('startOverlay').querySelector('h2').textContent='RESTORE YOUR ACCOUNT';
@@ -544,6 +545,7 @@ async function startRun() {
 }
 function pauseRun() {
   if (mode!=='playing') return;
+  settleRunMastery(game);
   if(!developerMode)void flushAllProgress();mode='paused';showOnlyOverlay('pauseOverlay');$('pauseBtn').textContent='▶';
   mouseMove.active=false; keys.clear(); joystick.x=joystick.y=0; drag.x=drag.y=0; updateJoystickKnob();
 }
@@ -554,6 +556,7 @@ function resumeRun() {
 }
 function endRun() {
   if (mode!=='playing') return;
+  settleRunMastery(game);
   mode='over';game.modeIsOver=true;game.attackState=null;
   showOnlyOverlay('endOverlay');$('pauseBtn').disabled=true;
   $('endOverlay').querySelector('h2').textContent=game.completed?'THE THRESHOLD IS CONQUERED.':'AN EXILE FALLS.';
@@ -1338,10 +1341,18 @@ function drawMagma(ctx,g){
 }
 // Reduce new mastery XP by 15%, carrying fractional credit between batches.
 function awardRunMastery(g,amount){
-  if(developerMode)return;
+  if(developerMode)return true;
   const total=amount*85+g.masteryRemainder;
-  const xp=Math.floor(total/100);g.masteryRemainder=total%100;
-  if(xp>0&&earnMastery(xp,classId))g.runMasteryXp+=xp;
+  const xp=Math.floor(total/100);
+  if(xp>0&&!earnMastery(xp,classId))return false;
+  g.masteryRemainder=total%100;g.runMasteryXp+=xp;
+  return true;
+}
+function settleRunMastery(g){
+  if(!g?.masteryPending)return true;
+  if(!awardRunMastery(g,g.masteryPending))return false;
+  g.masteryPending=0;
+  return true;
 }
 function tickGame(dt) {
   const g=game,p=g.player;
@@ -1650,9 +1661,9 @@ function tickGame(dt) {
   let alive=0;for(const particle of g.particles){particle.x+=particle.vx*dt;particle.y+=particle.vy*dt;particle.life-=dt;particle.vx*=.97;particle.vy*=.97;if(particle.life>0)g.particles[alive++]=particle;}g.particles.length=alive;
   for(const f of g.floaters){f.y-=dt*27;f.life-=dt;}
   g.floaters=g.floaters.filter(f=>f.life>0);
-  if(g.masteryPending){awardRunMastery(g,g.masteryPending);g.masteryPending=0;}
+  settleRunMastery(g);
   if(p.hp<=0){updateHud();endRun();return;}
-  if(g.portal&&Math.hypot(p.x-g.portal.x,p.y-g.portal.y)<32){g.completed=true;awardRunMastery(g,250);updateHud();endRun();return;}
+  if(g.portal&&Math.hypot(p.x-g.portal.x,p.y-g.portal.y)<32){g.completed=true;g.masteryPending+=250;settleRunMastery(g);updateHud();endRun();return;}
   if(g.xp>=g.xpRequired){g.xp-=g.xpRequired;g.level++;g.xpRequired=Math.ceil(8+g.level*5.5);const restored=Math.min(50+.5*g.passives.heal,p.maxHp-p.hp);p.hp+=restored;newParticle(p.x,p.y,'#b7d4a2',8,3);const healingLabel=$('upgradeHealing');if(healingLabel)healingLabel.textContent=restored>0?`+${restored} HP restored`:'Health already full';updateHud();playLevelUp();triggerUpgrade();}
   else if(g.pendingChestUpgrades>0){g.pendingChestUpgrades--;playLevelUp();triggerUpgrade('chest');}
   g.lastUiRefresh+=dt;
@@ -1684,7 +1695,7 @@ function triggerUpgrade(source='level'){
       badge.append(icon,document.createTextNode(' NEW SKILL'));button.append(badge);
     }
     if(rarity.mult>=2){for(let i=0;i<6;i++){const spark=document.createElement('i');spark.className='rarity-spark';spark.setAttribute('aria-hidden','true');spark.style.setProperty('--sx', (8+i*16)+'%');spark.style.setProperty('--delay',(-i*.37)+'s');button.append(spark);}}
-    button.addEventListener('click',()=>{if(upgrade.ability&&(game.runAbilities.size>=RUN_ABILITY_LIMIT||game.runAbilities.has(upgrade.id)))return;upgrade.apply(game,rarity.mult);if(upgrade.ability)game.runAbilities.add(upgrade.id);if(!upgrade.ability&&upgrade.eligible&&!upgrade.eligible(game)){if(upgrade.id!=='haste')showMaxNotice(upgrade.name);}mode='playing';showOnlyOverlay(null);updateHud();lastFrame=performance.now();});
+    button.addEventListener('click',()=>{if(leavingRun)return;if(upgrade.ability&&(game.runAbilities.size>=RUN_ABILITY_LIMIT||game.runAbilities.has(upgrade.id)))return;upgrade.apply(game,rarity.mult);if(upgrade.ability)game.runAbilities.add(upgrade.id);if(!upgrade.ability&&upgrade.eligible&&!upgrade.eligible(game)){if(upgrade.id!=='haste')showMaxNotice(upgrade.name);}mode='playing';showOnlyOverlay(null);updateHud();lastFrame=performance.now();});
     target.append(button);
   }
   showOnlyOverlay('upgradeOverlay');
@@ -2001,7 +2012,7 @@ function loop(now){
   requestAnimationFrame(loop);
   if(document.hidden){lastFrame=now;nextRenderAt=0;return;}
   if(now+1<nextRenderAt)return;
-  const playing=mode==='playing',entering=mode==='entering',interval=playing||entering?1000/60:1000/15;
+  const playing=mode==='playing'&&!leavingRun,entering=mode==='entering'&&!leavingRun,interval=playing||entering?1000/60:1000/15;
   nextRenderAt=nextRenderAt?Math.max(nextRenderAt+interval,now-2):now+interval;
   const elapsed=(now-lastFrame)/1000;lastFrame=now;
   const dt=Number.isFinite(elapsed)?clamp(elapsed,0,.04):0;
@@ -2090,23 +2101,36 @@ window.addEventListener('keydown',unlockCombatAudio);
 window.addEventListener('blur',()=>{mouseMove.active=false;keys.clear();if(mode==='playing')pauseRun();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='playing')pauseRun();});
 $('startBtn').addEventListener('click',()=>{if($('startBtn').textContent==='OPEN ACCOUNT')location.href='/account.html';else startRun();});
-// Returning to the atlas from the game is a safe account-save boundary.
-for(const link of document.querySelectorAll('a[href="/maps.html"]')){
+// All explicit run exits share the same checkpoint boundary. An abandoned
+// run retains permanent XP and gold without counting as a completed run.
+for(const link of document.querySelectorAll('[data-save-exit]')){
   const label=link.textContent;
   link.addEventListener('click',async event=>{
-    if(developerMode||!getAccount()||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+    if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
     event.preventDefault();if(leavingRun)return;leavingRun=true;
     if(mode==='playing')pauseRun();
-    const resume=$('resumeBtn'),restart=$('restartBtn');resume.disabled=true;restart.disabled=true;
+    const buttons=[$('resumeBtn'),$('restartBtn'),$('startBtn'),$('pauseBtn')];
+    const disabled=buttons.map(button=>button.disabled);
+    for(const button of buttons)button.disabled=true;
     link.textContent='SAVING PROGRESS…';link.setAttribute('aria-busy','true');
+    let navigating=false;
     try{
-      if(await flushAllProgress()){location.assign(link.href);return;}
+      // Award any earned but not yet queued kill/wave XP before awaiting cloud sync.
+      const earned=developerMode||settleRunMastery(game);
+      const saved=earned&&(developerMode||!getAccount()||await flushAllProgress());
+      if(saved){location.assign(link.href);navigating=true;return;}
       link.textContent='SAVE PENDING · RETRY EXIT';
     }catch{link.textContent='SAVE PENDING · RETRY EXIT';}
-    finally{leavingRun=false;resume.disabled=false;restart.disabled=false;link.removeAttribute('aria-busy');}
+    finally{
+      if(!navigating){
+        leavingRun=false;buttons.forEach((button,i)=>button.disabled=disabled[i]);
+        link.removeAttribute('aria-busy');
+      }
+    }
     setTimeout(()=>{if(!leavingRun)link.textContent=label;},5000);
   });
 }
+window.addEventListener('pageshow',event=>{if(event.persisted&&leavingRun)location.reload();});
 $('restartBtn').addEventListener('click',startRun);
 $('resumeBtn').addEventListener('click',resumeRun);
 $('pauseBtn').addEventListener('click',()=>mode==='playing'?pauseRun():mode==='paused'?resumeRun():null);

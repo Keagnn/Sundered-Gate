@@ -119,6 +119,15 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   assert.equal(characterProgress(ledger,'sorcerer').level,5);
   assert.ok(availableAbilityIds(persisted.unlocked,'warrior_sword').includes('firebolt'));
   assert.equal(persisted.mastery.equippedSkins.ranger,'ranger_crystal_elf');
+  // Returning home early persists character XP but does not finish the run,
+  // change the best score, or award the checkpoint twice.
+  const abandoned={...checkpoint,runId:randomUUID(),finished:false,cleared:false,gold:0,score:0,seconds:0,kills:0,masteryXp:250,classId:'ranger'};
+  assert.equal((await post(abandoned,device2)).status,200);
+  assert.equal((await post(abandoned,device2)).status,200);
+  const afterExit=(await get(session)).body.account;
+  assert.equal(characterProgress(afterExit.mastery.warrior,'ranger').level,4);
+  assert.equal(afterExit.runs_finished,persisted.runs_finished);
+  assert.equal(afterExit.best_score,persisted.best_score);
 
   assert.equal((await post({action:'logout'},session)).status,200);assert.equal((await get(session)).body.account,null);
   assert.equal((await get(cookie(signIn))).body.account.id,a);
