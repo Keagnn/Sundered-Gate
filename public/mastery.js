@@ -1,4 +1,4 @@
-import {globalSkills,classSkills,rangerSkills,sorcererSkills,skillGroup,classXp,addMastery,availablePoints,masteryRankCap} from './mastery-ledger.js?v=20261224guard';
+import {globalSkills,classSkills,rangerSkills,sorcererSkills,skillGroup,classXp,addMastery,availablePoints,masteryRankCap} from './mastery-ledger.js?v=noarc1';
 export {globalSkills,classSkills,rangerSkills,sorcererSkills,skillGroup};
 import {getAccount,progressBlocked,cloudMastery,earnCloudMastery,spendCloudMastery} from './progression.js';
 export const trees={warrior:[
@@ -10,7 +10,6 @@ export const trees={warrior:[
 {id:'xp',name:'Wisdom',description:'+1% experience gained per rank'},
 {id:'heal',name:'Recovery',description:'+0.5 HP healed on level-up per rank'}
 ,{id:'reach',name:'Sword Mastery',description:'+1 pixel sword reach per rank'},
-{id:'arc',name:'Sweeping Blade',description:'+1 degree attack arc per rank'},
 {id:'projectileBlock',name:'Iron Guard',description:'Always active: 10% chance to block normal mob projectiles. +1 percentage point per rank (up to 30%).'}
 ]};
 
