@@ -393,7 +393,7 @@ function rollRarity(){
   for(const rarity of rarities){roll-=rarity.weight;if(roll<0)return rarity;}
   return rarities[0];
 }
-const RUN_ABILITY_LIMIT=3;
+const RUN_ABILITY_LIMIT=4;
 function eligibleUpgrades(g){
   return upgrades.filter(u=>{
     if(u.ability){
