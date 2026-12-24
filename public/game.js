@@ -5,7 +5,7 @@ import {mastery,earnMastery} from './mastery.js?v=noarc1';
 import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent} from './mastery-ledger.js?v=20261224guard';
 import {weapons} from './weapon-catalog.js';
 import {abilities,availableAbilityIds} from './ability-catalog.js';
-import {accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
+import {claimFamiliar,familiarEquipped,accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js?v=20261224autoaim';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
@@ -423,7 +423,7 @@ function rollUpgrades(g){
 function resetGame() {
   const ledger=mastery(),ranks=ledger.ranks,requestedWeapon=new URLSearchParams(location.search).get('weapon')||(!developerMode?equippedWeapon(classId):null);
   game = {
-    runAbilities:new Set(),unlockedAbilities:[],gold:readProgress().gold,runGold:0,runMasteryXp:0,characterStartLevel:characterProgress(ledger,classId).level,
+    familiar:(familiarEquipped()||developerMode&&new URLSearchParams(location.search).get('familiar')==='ashwing')?{x:0,y:0,timer:2,clock:0}:null,eliteFamiliarIndex:0,runAbilities:new Set(),unlockedAbilities:[],gold:readProgress().gold,runGold:0,runMasteryXp:0,characterStartLevel:characterProgress(ledger,classId).level,
     terrainSeed:Math.floor(Math.random()*100000), lavaExposure:0, magmaBursts:[], time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
     player:{weaponId:sorcerer?'sorcerer_staff':ranger?(requestedWeapon==='ranger_void_bow'&&(developerMode||readProgress().unlocked.includes('ranger_void_bow'))?'ranger_void_bow':'ranger_bow'):!ranged&&requestedWeapon==='warrior_maul'&&(developerMode||readProgress().unlocked.includes('warrior_maul'))?'warrior_maul':'warrior_sword',outfit:equippedCosmetic(classId),x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0,frostSlow:0},
     enemies:[], bullets:[], projectilePool:[], projectilePeak:0, projectileBlocked:0, projectileFired:0, hostileShots:[], drops:[], chests:[], pendingChestUpgrades:0, nextEliteAt:20, particles:[], floaters:[],
@@ -1160,6 +1160,7 @@ async function pickWeapon(drop,g){
 function killEnemy(enemy) {
   if(enemy.dead||enemy.guardian&&enemy.hp>0)return;
   if(enemy.guardian&&beginGuardianPhaseTwo(enemy)){newParticle(enemy.x,enemy.y,'#ff7640',40,7);game.screenShake=15;return;}
+  if(enemy.boss||enemy.elite)void rollFamiliar(enemy,game);
   enemy.dead=true;enemy.hp=0;game.kills++;game.masteryPending+=enemy.boss?100:enemy.elite?5:1;
   if(enemy.guardian){game.bossKills++;game.guardianArena.defeated=true;newParticle(enemy.x,enemy.y,'#f7bc75',32,6);game.screenShake=12;playEnemyDeath(enemy);return;}
   playEnemyDeath(enemy);
@@ -1462,7 +1463,7 @@ function tickGame(dt) {
   g.damageVignette=Math.max(0,(g.damageVignette||0)-dt);
   p.speed=Number.isFinite(p.speed)?Math.min(650,p.speed):(ranger?225:210);
   if(!Number.isFinite(p.x)||!Number.isFinite(p.y)){p.x=Number.isFinite(p.lastValidX)?p.lastValidX:0;p.y=Number.isFinite(p.lastValidY)?p.lastValidY:0;}g.pickupRange=Math.min(650,g.pickupRange);g.attackCooldown=Math.max(RUN_LIMITS.attack,g.attackCooldown);
-  advanceAegis(g,dt);
+  advanceAegis(g,dt);advanceFamiliar(g,dt);
   if(p.invulnerable>0)p.invulnerable-=dt;
   p.hurtTimer=Math.max(0,p.hurtTimer-dt);
   g.screenShake=Math.max(0,g.screenShake-dt*22);
@@ -2104,6 +2105,7 @@ function renderGame(timestamp){
   }
   drawRifts(ctx,game);
   for(const f of game.fireBursts){ctx.save();ctx.globalAlpha=1-f.t/.4;ctx.strokeStyle='#ff9b42';ctx.lineWidth=5;ctx.fillStyle='#ff60252a';ctx.beginPath();ctx.arc(f.x,f.y,f.r*Math.min(1,f.t/.14),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
+  drawFamiliar(ctx,game);
   if(game.spawnIntro)drawSpawnArrival(ctx,game,time,h);else (sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
   drawArcaneBeam(ctx,game);
   drawStormcaller(ctx,game);
@@ -2304,3 +2306,19 @@ function effectOutput(ctx){if(!effectBuses.has(ctx)){const bus=ctx.createGain();
 function applyAudioLevels(){for(const [ctx,bus] of effectBuses)bus.gain.setTargetAtTime(audioLevels.master*audioLevels.effects,ctx.currentTime,.03);setGuardianLevels(audioLevels.master*audioLevels.music,audioLevels.master*audioLevels.effects);setRealmAmbience(realmWanted);try{localStorage.setItem('sg-audio-levels',JSON.stringify(audioLevels));}catch{}}
 for(const k of Object.keys(audioLevels)){const el=document.getElementById('audio-'+k),out=document.getElementById('audio-'+k+'-value');const sync=()=>{el.value=Math.round(audioLevels[k]*100);out.textContent=el.value+'%';};sync();el.addEventListener('input',()=>{audioLevels[k]=Number(el.value)/100;sync();applyAudioLevels();});}
 document.getElementById('audio-reset').addEventListener('click',()=>{for(const k of Object.keys(audioLevels)){audioLevels[k]=audioDefaults[k];document.getElementById('audio-'+k).value=100;document.getElementById('audio-'+k+'-value').textContent='100%';}applyAudioLevels();});applyAudioLevels();
+
+async function rollFamiliar(e,g){
+ const tier=e.guardian?'guardian':e.boss?'boss':'elite',index=tier==='elite'?++g.eliteFamiliarIndex:tier==='guardian'?1:e.bossIndex;
+ if(developerMode||!runToken||readProgress().unlocked.includes('familiar_ashwing')||!getAccount())return;
+ try{if(await claimFamiliar(runToken,tier,index)){const n=document.createElement('div');n.textContent='FAMILIAR DISCOVERED · ASHWING';n.style.cssText='position:fixed;top:22%;left:50%;transform:translateX(-50%);z-index:9999;background:#21151e;color:#ffd34f;border:2px solid #b88938;padding:16px;font:bold 16px monospace;pointer-events:none';document.body.append(n);setTimeout(()=>n.remove(),4500);}}catch(e){console.warn('Familiar reward unavailable',e.message);}
+}
+function advanceFamiliar(g,dt){
+ const f=g.familiar;if(!f)return;const p=g.player;f.clock+=dt;f.timer-=dt;
+ for(const e of g.enemies){if(e.hp<=0||!e.ashwingBleed)continue;const b=e.ashwingBleed;b.remaining-=dt;b.next-=dt;if(b.next<=0){b.next+=1;e.hp-=b.damage;damageNumber(e,b.damage);newParticle(e.x,e.y,'#a83e38',3,2);if(e.hp<=0)killEnemy(e);}if(b.remaining<=0)e.ashwingBleed=null;}
+ if(f.target&&(f.target.hp<=0||!g.enemies.includes(f.target)))f.target=null;
+ if(!f.target&&f.timer<=0){let best=350**2;for(const e of g.enemies){const d=(e.x-p.x)**2+(e.y-p.y)**2;if(e.hp>0&&!e.shellClosed&&d<best){best=d;f.target=e;}}if(f.target)f.timer=6;}
+ const x=f.target?f.target.x:p.x+Math.cos(f.clock*1.3)*42,y=f.target?f.target.y:p.y-32+Math.sin(f.clock*1.3)*15;
+ const dx=x-f.x,dy=y-f.y,d=Math.hypot(dx,dy),step=Math.min(d,(f.target?520:260)*dt);if(d>0){f.x+=dx/d*step;f.y+=dy/d*step;}if(d>600){f.x=p.x;f.y=p.y-32;}
+ if(f.target&&d<18){const e=f.target;f.target=null;const scale=1+.02*(g.level-1),damage=40*scale;e.hp-=damage;damageNumber(e,damage);newParticle(e.x,e.y,'#a83e38',5,3);if(e.hp<=0)killEnemy(e);else e.ashwingBleed={remaining:4,next:1,damage:12*scale};}
+}
+function drawFamiliar(c,g){const f=g.familiar;if(!f)return;const flap=Math.round(Math.sin(f.clock*12)*4);c.save();c.translate(Math.round(f.x),Math.round(f.y));c.fillStyle='#241b1c';c.fillRect(-12,-2-flap,24,5);c.fillStyle='#79523a';c.fillRect(-11,-3-flap,8,4);c.fillRect(3,-3-flap,8,4);c.fillRect(-4,-5,8,11);c.fillStyle='#c8ad83';c.fillRect(-3,-6,6,4);c.fillStyle='#e5b651';c.fillRect(-1,-8,3,3);c.fillStyle='#38261f';c.fillRect(-3,5,6,4);c.restore();}
