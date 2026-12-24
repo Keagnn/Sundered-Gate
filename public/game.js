@@ -1,5 +1,5 @@
 import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic} from './guardian-audio.js';
-import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=20261224overload';
+import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=20261224slamsafe';
 import {mastery,earnMastery} from './mastery.js?v=20261223sorcerer';
 import {characterProgress,CHARACTER_LEVEL_CAP} from './mastery-ledger.js';
 import {weapons} from './weapon-catalog.js';

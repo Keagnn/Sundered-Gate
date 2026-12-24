@@ -155,13 +155,14 @@ test('Magnetic overload gives a warning, three outside-only pulses, and then a s
  advance(b,p,.8,hit);assert.equal(b.tell.active,true);assert.deepEqual(hits,[42]);
  advance(b,p,2.1,hit);assert.deepEqual(hits,[42,42,42]);
  advance(b,p,1.0,hit);assert.equal(b.tell.type,'chargedSlam');assert.deepEqual(hits,[42,42,42]);
- const t=b.tell;assert.equal(t.radius,218);assert.equal(t.damage,118);
- p.x=b.x+100;p.y=b.y;
+ const t=b.tell;assert.equal(t.radius,270);assert.equal(t.damage,118);assert.ok(t.duration<1.2);assert.ok(t.safeSpot);
+ p.x=b.x-100;p.y=b.y;
+ if(!guardianAttackHits(t,p)){p.x=b.x+100;p.y=b.y;}
  advance(b,p,t.remaining-.1,hit);assert.deepEqual(hits,[42,42,42]);
  advance(b,p,.2,hit);assert.deepEqual(hits,[42,42,42,118]);assert.equal(b.phase,'recover');
  advance(b,p,1,hit);assert.deepEqual(hits,[42,42,42,118]);
 });
-test('Both stages are avoidable by moving inside, then leaving the slam radius; enraged still has a safe ring',()=>{
+test('Both stages are avoidable by moving inside, then entering the small fixed refuge; enraged still has a safe ring',()=>{
  for(const enraged of [false,true]){
   const {b,p}=overloadBoss(enraged);const hits=[];
   const warning=b.tell.remaining,r=b.tell.radius;
@@ -172,8 +173,17 @@ test('Both stages are avoidable by moving inside, then leaving the slam radius; 
   p.x=b.x+100;
   advance(b,p,warning+3.02,d=>hits.push(d));assert.equal(b.tell.type,'chargedSlam');
   assert.deepEqual(hits,[]);
-  p.x=b.x+250;p.y=b.y;
-  advance(b,p,b.tell.remaining+.06,d=>hits.push(d));
+  const t=b.tell,spot={...t.safeSpot};
+  assert.ok(t.duration<=1.12);
+  assert.ok(Math.hypot(spot.x-b.x,spot.y-b.y)>b.r+p.r);
+  assert.ok(Math.hypot(spot.x-b.x,spot.y-b.y)+spot.radius<t.radius);
+  assert.ok(spot.radius<r/3);
+  assert.equal(guardianAttackHits(t,{...p,x:spot.x,y:spot.y}),false);
+  assert.equal(guardianAttackHits(t,{...p,x:spot.x+spot.radius,y:spot.y}),true);
+  assert.equal(guardianAttackHits(t,{...p,x:b.x+300,y:b.y}),false);
+  p.x=spot.x;p.y=spot.y;
+  advance(b,p,t.remaining/2,d=>hits.push(d));assert.deepEqual(t.safeSpot,spot);
+  advance(b,p,t.remaining+.06,d=>hits.push(d));
   assert.deepEqual(hits,[]);assert.equal(b.phase,'recover');
  }
 });
@@ -188,4 +198,20 @@ test('Overload and charged slam render through their entire sequence without mut
   assert.doesNotThrow(()=>{drawGuardianTelegraphs(ctx,b);drawGuardian(ctx,b);});assert.equal(JSON.stringify(b),snapshot);
  }
  assert.ok(seen.has('overload'));assert.ok(seen.has('chargedSlam'));
+});
+
+test('Small slam refuge is reachable at base Sorcerer speed from every direction before impact',()=>{
+ for(const enraged of [false,true])for(let i=0;i<32;i++)for(const dist of [81,100,enraged?125:139]){
+  const {b,p}=overloadBoss(enraged),a=i*Math.PI/16;
+  p.x=b.x+Math.cos(a)*dist;p.y=b.y+Math.sin(a)*dist;
+  advance(b,p,b.tell.remaining+3.02);assert.equal(b.tell.type,'chargedSlam');
+  const t=b.tell;let elapsed=0;
+  while(elapsed<t.remaining&&guardianAttackHits(t,p)){
+   const dx=t.safeSpot.x-p.x,dy=t.safeSpot.y-p.y,d=Math.hypot(dx,dy),step=Math.min(d,205*.02);
+   if(d>0){p.x+=dx/d*step;p.y+=dy/d*step;}
+   constrainGuardianPlayer(p,b);elapsed+=.02;
+  }
+  assert.equal(guardianAttackHits(t,p),false);
+  assert.ok(elapsed<t.duration);
+ }
 });

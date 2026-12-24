@@ -9,7 +9,7 @@ const MACHINE_PATTERN=['missiles','sweep','overload','thrust','missiles','thrust
 const ENRAGED_PATTERN=['missiles','overload','sweep','thrust','overload','missiles'];
 // The dangerous field disappears before the melee warning starts. The
 // player never has to escape one hazard while the other is still live.
-const OVERLOAD={warning:2.55,enragedWarning:2.3,duration:3,radius:150,enragedRadius:136,damage:42,slamRadius:218,slamCharge:2.05,enragedCharge:1.8,slamDamage:118};
+const OVERLOAD={warning:2.55,enragedWarning:2.3,duration:3,radius:150,enragedRadius:136,damage:42,slamRadius:270,slamCharge:1.12,enragedCharge:.92,slamDamage:118,safeRadius:36,enragedSafeRadius:32,safeOffset:112};
 const PHASES=['sealed','opening','exposed','closing'];
 const PHASE_LENGTHS={sealed:6.6,opening:.45,exposed:6.8,closing:.45};
 const phaseDuration=b=>b.enraged?(b.phase==='sealed'?5.9:b.phase==='exposed'?5.4:PHASE_LENGTHS[b.phase]):PHASE_LENGTHS[b.phase];
@@ -92,6 +92,10 @@ export function constrainGuardianPlayer(p,boss){
 // Telegraphs resolve a single time and use exactly the shape rendered on screen.
 export function guardianAttackHits(t,p){
  if(t.type==='overload')return Math.hypot(p.x-t.x,p.y-t.y)+p.r*.7>t.radius;
+ if(t.type==='chargedSlam'&&t.safeSpot){
+  const s=t.safeSpot;
+  if(Math.hypot(p.x-s.x,p.y-s.y)+p.r*.7<=s.radius)return false;
+ }
  if(t.type==='cross'){
   const c=Math.cos(t.angle),s=Math.sin(t.angle);
   const x=p.x*c+p.y*s,y=-p.x*s+p.y*c;
@@ -118,6 +122,20 @@ function makeTell(b,p,type){
  return {type:'blast',x:p.x,y:p.y,radius:78,duration,remaining:duration,damage:42,label:'TARGETED BLAST — KEEP MOVING'};
 }
 function shortestTurn(a,b){return Math.atan2(Math.sin(b-a),Math.cos(b-a));}
+// Snapshot a nearby flank at the instant the overload ends. A roughly
+// 55-degree sidestep stays reachable without crossing the boss's collision
+// circle, and the chosen refuge never follows the player.
+function slamSafeSpot(b,p){
+ const radius=b.enraged?OVERLOAD.enragedSafeRadius:OVERLOAD.safeRadius;
+ const bearing=Math.atan2(p.y-b.y,p.x-b.x),side=b.patternIndex%2?1:-1;
+ for(const angle of [bearing+side*.96,bearing-side*.96,Math.atan2(-b.y,-b.x)]){
+  const x=b.x+Math.cos(angle)*OVERLOAD.safeOffset,y=b.y+Math.sin(angle)*OVERLOAD.safeOffset;
+  if(Math.abs(x)+radius<GUARDIAN_HALF_SIZE&&Math.abs(y)+radius<GUARDIAN_HALF_SIZE)return {x,y,radius};
+ }
+ // The inward direction is always valid for a guardian constrained to the arena.
+ const angle=Math.atan2(-b.y,-b.x);
+ return {x:b.x+Math.cos(angle)*OVERLOAD.safeOffset,y:b.y+Math.sin(angle)*OVERLOAD.safeOffset,radius};
+}
 function machineMove(b,p){
  const pattern=b.enraged?ENRAGED_PATTERN:MACHINE_PATTERN;
  b.phase='maneuver';b.elapsed=0;b.attackType=pattern[b.patternIndex%pattern.length];b.patternIndex++;
@@ -204,7 +222,7 @@ function advanceWarMachine(b,p,dt,onHit){
     if(t.remaining<=0){
      const duration=b.enraged?OVERLOAD.enragedCharge:OVERLOAD.slamCharge;
      b.facing=Math.atan2(p.y-b.y,p.x-b.x);
-     b.tell={type:'chargedSlam',x:b.x,y:b.y,angle:b.facing,radius:OVERLOAD.slamRadius,duration,remaining:duration,damage:OVERLOAD.slamDamage,label:'CHARGED SWORD SLAM — GET OUT OF THE RED CIRCLE'};
+     b.tell={type:'chargedSlam',x:b.x,y:b.y,angle:b.facing,radius:OVERLOAD.slamRadius,duration,remaining:duration,damage:OVERLOAD.slamDamage,safeSpot:slamSafeSpot(b,p),label:'CHARGED SWORD SLAM — DODGE INTO THE GREEN SAFE SPOT'};
      cue(b,'thrust');
     }
    }
@@ -368,8 +386,36 @@ function drawOverload(c,t){
  }
  c.restore();
 }
+function drawChargedSlam(c,t,impact){
+ const q=clamp(1-t.remaining/t.duration,0,1),s=t.safeSpot;
+ c.save();
+ c.beginPath();c.arc(t.x,t.y,t.radius,0,Math.PI*2);
+ c.moveTo(s.x+s.radius,s.y);c.arc(s.x,s.y,s.radius,0,Math.PI*2,true);
+ c.fillStyle=impact?'rgba(255,188,80,.55)':'rgba(206,59,42,'+(.19+.24*q)+')';
+ c.fill('evenodd');c.clip('evenodd');
+ const ring=t.radius*q;
+ c.strokeStyle=impact?'#ffb65e':'#ff7658';c.lineWidth=impact?8:3;
+ c.beginPath();c.arc(t.x,t.y,Math.max(2,ring),0,Math.PI*2);c.stroke();
+ if(impact){c.strokeStyle='#fff0bb';c.lineWidth=2;c.stroke();}
+ c.restore();
+ c.save();c.lineWidth=3;c.strokeStyle=impact?'#fff1a4':'#ff785c';
+ c.beginPath();c.arc(t.x,t.y,t.radius,0,Math.PI*2);c.stroke();
+ if(!impact){
+  c.strokeStyle='#ffbe68';c.lineWidth=4;c.beginPath();
+  c.arc(t.x,t.y,t.radius,-Math.PI/2,-Math.PI/2+Math.PI*2*q);c.stroke();
+ }
+ // High contrast teal refuge stays visible through the strike and is not
+ // painted over by the expanding shockwave.
+ c.fillStyle='rgba(45,135,111,.44)';c.strokeStyle='#a5ffe1';c.lineWidth=4;
+ c.beginPath();c.arc(s.x,s.y,s.radius,0,Math.PI*2);c.fill();c.stroke();
+ c.strokeStyle='#e0fff0';c.lineWidth=2;
+ c.beginPath();c.arc(s.x,s.y,s.radius-7,0,Math.PI*2);c.stroke();
+ c.beginPath();c.moveTo(s.x-8,s.y);c.lineTo(s.x-2,s.y+7);c.lineTo(s.x+10,s.y-8);c.stroke();
+ c.restore();
+}
 function drawTell(c,t,impact){
  if(t.type==='overload'){drawOverload(c,t);return;}
+ if(t.type==='chargedSlam'&&t.safeSpot){drawChargedSlam(c,t,impact);return;}
  const q=impact?1:clamp(1-t.remaining/t.duration,0,1);
  c.save();c.strokeStyle=impact?'#fff1a4':'#ff7159';c.fillStyle=impact?'rgba(255,188,80,.55)':'rgba(206,59,42,'+(.13+.2*q)+')';c.lineWidth=3;
  if(t.type==='cross'){
@@ -387,15 +433,6 @@ function drawTell(c,t,impact){
  }else{
   c.beginPath();c.arc(t.x,t.y,t.radius,0,Math.PI*2);c.fill();c.stroke();
   if(!impact){c.beginPath();c.arc(t.x,t.y,t.radius*q,0,Math.PI*2);c.stroke();}
-  if(t.type==='chargedSlam'){
-   if(impact){
-    const r=t.radius*clamp(1-t.remaining/t.duration,0,1);
-    c.strokeStyle='#ffb65e';c.lineWidth=8;c.beginPath();c.arc(t.x,t.y,Math.max(2,r),0,Math.PI*2);c.stroke();
-    c.strokeStyle='#fff0bb';c.lineWidth=2;c.stroke();
-   }else{
-    c.strokeStyle='#ffbe68';c.lineWidth=4;c.beginPath();c.arc(t.x,t.y,t.radius,-Math.PI/2,-Math.PI/2+Math.PI*2*q);c.stroke();
-   }
-  }
   if(t.type==='missile'&&!impact){
    // A falling rocket approaches the ground marker; it is not a homing hitbox.
    const y=t.y-(1-q)*160;
@@ -409,8 +446,9 @@ export function drawGuardianTelegraphs(c,b,p){
  if(b.tell)drawTell(c,b.tell,false);else if(b.impact)drawTell(c,b.impact,true);
  // On narrow phone screens the safe zone may initially be off-screen.
  // Draw a small world-space direction arrow near the player only if needed.
- if(p&&b.tell?.type==='overload'&&guardianAttackHits(b.tell,p)){
-  const angle=Math.atan2(b.tell.y-p.y,b.tell.x-p.x);
+ if(p&&(b.tell?.type==='overload'||b.tell?.type==='chargedSlam')&&guardianAttackHits(b.tell,p)){
+  const goal=b.tell.safeSpot||b.tell;
+  const angle=Math.atan2(goal.y-p.y,goal.x-p.x);
   c.save();c.translate(p.x,p.y);c.rotate(angle);c.translate(32,0);
   c.strokeStyle='#a5ffe1';c.lineWidth=4;c.beginPath();c.moveTo(-7,0);c.lineTo(12,0);c.moveTo(5,-6);c.lineTo(12,0);c.lineTo(5,6);c.stroke();c.restore();
  }
