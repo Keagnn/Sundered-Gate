@@ -113,10 +113,10 @@ body .realm-marker.unsealed .place-status{background:#33462f;border-color:#8aaf7
 html body button,html body .tome-action,html body .tome-back,html body .realm-marker,html body .primary-btn,html body .secondary-btn,html body .overlay-exit,html body .upgrade-card{clip-path:none!important;border-radius:0!important}
 html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action){cursor:not-allowed;filter:none}
 </style><style>.atlas-canvas{background:#15252c}.pixel-atlas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:-1}.atlas-canvas:after{box-shadow:inset 0 0 0 4px #39232d;}</style>  <script src="/ui-sound.js?v=1" defer></script>
-</head>
+<style>.lobby-music-toggle{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:36px;padding:6px 9px;border:1px solid #9e7753;background:#21151e;color:#eac88c;font:bold 10px/1.2 "Courier New",monospace;cursor:pointer;white-space:nowrap}.lobby-music-toggle[aria-pressed=true]{color:#c1dda7;border-color:#77956b}.lobby-music-toggle:focus-visible{outline:2px solid #ffe2a4;outline-offset:2px}@media(max-width:450px){.lobby-music-toggle{min-height:40px;padding:5px 8px;font-size:10px}}</style><script src="/lobby-music.js?v=1" defer></script></head>
 <body class="atlas-page">
 <div class="atlas-layout">
-<nav class="tome-top" aria-label="Realm navigation"><a href="/" class="tome-wordmark">✦ Sundered Gate</a><a href="/account.html" class="tome-back" id="accountSaveLabel">CHECKING SAVE…</a><a href="/classes.html" class="tome-back">← Return to the Exiles</a></nav>
+<nav class="tome-top" aria-label="Realm navigation"><a href="/" class="tome-wordmark">✦ Sundered Gate</a><a href="/account.html" class="tome-back" id="accountSaveLabel">CHECKING SAVE…</a><a href="/classes.html" class="tome-back">← Return to the Exiles</a><button type="button" class="lobby-music-toggle" id="musicToggle" aria-label="Enable music" aria-pressed="false" title="Enable music">♫ <span id="musicToggleText">ENABLE MUSIC</span></button></nav>
 <header class="atlas-intro">
  <span class="tome-eyebrow">THE CARTOGRAPHER'S RECORD · VOLUME I</span>
  <h1>Atlas of the Broken Realms</h1>

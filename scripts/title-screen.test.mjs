@@ -27,5 +27,5 @@ test('All existing title-screen actions and audio controls are preserved', async
   assert.match(html,/data-open="scores"/);
   assert.match(html,/data-open="character"/);
   assert.match(html,/creativecommons\.org\/licenses\/by\/4\.0\//);
-  assert.match(html,/src="\/home\.js"/);
+  assert.match(html,/src="\/home\.js(?:\?[^"]*)?"/);
 });

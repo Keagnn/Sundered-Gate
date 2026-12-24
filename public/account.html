@@ -9,10 +9,10 @@
 html body button,html body .tome-action,html body .tome-back,html body .realm-marker,html body .primary-btn,html body .secondary-btn,html body .overlay-exit,html body .upgrade-card{clip-path:none!important;border-radius:0!important}
 html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action){cursor:not-allowed;filter:none}
 </style>  <script src="/ui-sound.js?v=1" defer></script>
-</head>
+<style>.lobby-music-toggle{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:36px;padding:6px 9px;border:1px solid #9e7753;background:#21151e;color:#eac88c;font:bold 10px/1.2 "Courier New",monospace;cursor:pointer;white-space:nowrap}.lobby-music-toggle[aria-pressed=true]{color:#c1dda7;border-color:#77956b}.lobby-music-toggle:focus-visible{outline:2px solid #ffe2a4;outline-offset:2px}@media(max-width:450px){.lobby-music-toggle{min-height:40px;padding:5px 8px;font-size:10px}}</style><script src="/lobby-music.js?v=1" defer></script></head>
 <body>
 <main class="account-page">
- <a class="account-back" href="/">← RETURN TO THE GATE</a>
+ <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px"><a class="account-back" href="/">← RETURN TO THE GATE</a><button type="button" class="lobby-music-toggle" id="musicToggle" aria-label="Enable music" aria-pressed="false" title="Enable music">♫ <span id="musicToggleText">ENABLE MUSIC</span></button></div>
  <section class="account-panel" aria-labelledby="accountTitle">
   <div class="account-emblem" aria-hidden="true"><i></i></div>
   <h1 id="accountTitle">THE EXILE'S ACCOUNT</h1>
