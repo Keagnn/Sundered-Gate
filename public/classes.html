@@ -291,7 +291,19 @@ body .character-panel .purchase-note{color:#e0c6a6}
 body .lore,body .roster-foot,body .panel-head small,body .stage-caption{font-style:normal;color:#e0c6a6;line-height:1.6}
 body #abilityPreviewDescription{font-size:13px!important;color:#f0dfc7}
 body #abilityPreviewMeta{color:#edc28b}
-</style><style>.ability-icon{display:inline-grid;place-items:center;width:24px;height:24px;margin-right:5px;background:#39232d;border:1px solid #80523f;color:#edc28b;font-size:17px;vertical-align:middle;line-height:1}.shared-skill-title strong{display:flex;align-items:center;gap:3px}.ability-icon{flex:none}</style></head>
+</style><style>.ability-icon{display:inline-grid;place-items:center;width:24px;height:24px;margin-right:5px;background:#39232d;border:1px solid #80523f;color:#edc28b;font-size:17px;vertical-align:middle;line-height:1}.shared-skill-title strong{display:flex;align-items:center;gap:3px}.ability-icon{flex:none}</style><style>
+html body #abilityOffers .skill-origin-group{grid-template-columns:repeat(auto-fill,minmax(min(100%,92px),1fr));gap:7px}
+html body #abilityOffers .ability-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;height:82px;padding:5px;border:2px solid #80523f;background:#211b25;color:#edc28b;cursor:pointer;font: bold 11px/1.2 "Courier New",monospace;text-align:center}
+.ability-tile .ability-icon{width:32px;height:32px;font-size:22px;margin:0}
+.ability-tile-name{overflow-wrap:anywhere}
+html body #abilityOffers .ability-tile[data-owned=false]{color:#aaa2a7;border-color:#594f58;background:#25232a}
+.ability-tile[data-owned=false] .ability-icon{filter:grayscale(1);opacity:.65}
+html body #abilityOffers .ability-tile[aria-pressed=true]{border-color:#edc28b;box-shadow:inset 0 0 0 1px #edc28b}
+.ability-tile:focus-visible{outline:2px solid #edc28b;outline-offset:2px}
+#abilityPreviewPurchase{min-height:44px;width:100%}
+#abilityPreviewMessage{color:#edc28b}
+@media(max-width:420px){html body #abilityOffers .skill-origin-group{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style></head>
 <body>
 <div class="page">
  <nav class="tome-top" aria-label="Character navigation">
@@ -324,7 +336,7 @@ body #abilityPreviewMeta{color:#edc28b}
     <div class="silhouette hidden" id="previewSilhouette" aria-hidden="true">♐</div>
     <div class="stage-caption" id="stageCaption">The Way of Steel · First among the Exiled</div>
    </div>
-   <div id="abilityPreview" hidden style="border:2px solid #80523f;background:#21151e;padding:8px;margin-bottom:8px"><strong id="abilityPreviewName" style="font: bold 12px monospace;color:#edc28b">FIREBALL</strong><canvas id="abilityDemo" width="320" height="200" role="img" aria-label="Animated ability demonstration" style="display:block;width:100%;height:auto;image-rendering:pixelated;margin-top:6px"></canvas><div id="abilityPreviewDetails"><small id="abilityPreviewMeta"></small><p id="abilityPreviewDescription"></p><small id="abilityPreviewRequirement"></small></div><small style="color:#d7a980">Preview only · no gold spent</small><button type="button" id="returnCharacterPreview" class="tome-action">← CHARACTER PREVIEW</button></div>
+   <div id="abilityPreview" hidden style="border:2px solid #80523f;background:#21151e;padding:8px;margin-bottom:8px"><strong id="abilityPreviewName" style="font: bold 12px monospace;color:#edc28b">FIREBALL</strong><canvas id="abilityDemo" width="320" height="200" role="img" aria-label="Animated ability demonstration" style="display:block;width:100%;height:auto;image-rendering:pixelated;margin-top:6px"></canvas><div id="abilityPreviewDetails"><small id="abilityPreviewMeta"></small><p id="abilityPreviewDescription"></p><small id="abilityPreviewRequirement"></small></div><button type="button" id="abilityPreviewPurchase" class="tome-action" disabled>UNLOCK</button><small id="abilityPreviewMessage" role="status"></small><small style="color:#d7a980">Preview only · no gold spent</small><button type="button" id="returnCharacterPreview" class="tome-action">← CHARACTER PREVIEW</button></div>
   </section>
   <section class="details framed" aria-labelledby="className">
    <div class="details-header"><span class="path" id="classPath">THE WAY OF STEEL</span><h2 id="className">Warrior</h2><span class="role" id="classRole">Melee · Endurance</span><div class="class-level-progress" id="classLevelProgress"><div class="class-level-top"><strong id="classLevelLabel">CHARACTER LEVEL 1 / 50</strong></div><progress class="class-xp-bar" id="classLevelBar" max="250" value="0" aria-label="Character experience toward next level"></progress><small id="classLevelXp">0 / 250 class XP to next level</small></div></div>
@@ -528,28 +540,26 @@ function renderShop(){
   for(const a of offers){
    const owned=p.unlocked.includes(a.id),trained=meetsAbilityRequirement(a,ledger),shortfall=Math.max(0,a.cost-p.gold),xpNeeded=Math.max(0,(a.requiredLevel-1)*CHARACTER_LEVEL_XP-progress.xp);
    const state=owned?'owned':!trained?'level-locked':shortfall?'unaffordable':'available';
-   const row=document.createElement('div');row.className='shared-skill-card';row.dataset.state=state;
-   const name=document.createElement('strong');name.textContent=a.name;name.style.color='#edc28b';const icon=document.createElement('span');icon.className='ability-icon';icon.textContent=a.icon||'✦';icon.setAttribute('aria-hidden','true');name.prepend(icon);
-   const cost=document.createElement('span');cost.className='shared-skill-cost';cost.textContent=owned?'✓ OWNED':a.cost.toLocaleString()+' GOLD';
-   const cardTitle=document.createElement('div');cardTitle.className='shared-skill-title';cardTitle.append(name,cost);
-   const requirement=document.createElement('small');requirement.className='shared-skill-req';requirement.dataset.met=String(owned||trained);
-   requirement.textContent=owned?'✦ SHARED WITH ALL CLASSES':(trained?'✓ ':'♜ ')+options[id].name.toUpperCase()+' LV '+a.requiredLevel+(trained?' REACHED':' REQUIRED');
-   
-   const btn=document.createElement('button');btn.type='button';btn.className='tome-action';btn.dataset.state=state;
-   btn.textContent=owned?'✓ UNLOCKED':!trained?'LEVEL LOCKED':shortfall?'CANNOT AFFORD':'UNLOCK · '+a.cost.toLocaleString()+' GOLD';
-   btn.disabled=!shopReady||purchasing||progressBlocked()||owned||!trained||shortfall>0;
-   btn.addEventListener('click',async()=>{
-    if(purchasing)return;purchasing=true;renderShop();const message=document.getElementById('shopMessage');message.textContent='Purchasing…';
-    try{message.textContent=await buyAbility(a.id)?a.name+' unlocked for all classes!':'Unable to purchase. Check your character level and gold.';}catch(e){message.textContent=e.message;}finally{purchasing=false;renderShop();}
-   });
-   const preview=document.createElement('button');preview.type='button';preview.className='tome-action preview-action';preview.textContent='▶ PREVIEW';preview.setAttribute('aria-pressed',String(previewId===a.id));preview.addEventListener('click',()=>{previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreview').hidden=false;document.getElementById('abilityPreviewName').textContent=(a.icon||'✦')+' '+a.name.toUpperCase();document.getElementById('abilityPreviewName').style.color='#edc28b';document.getElementById('abilityPreviewMeta').textContent=cost.textContent;document.getElementById('abilityPreviewDescription').textContent=a.description;document.getElementById('abilityPreviewRequirement').textContent=requirement.textContent+' · '+note.textContent;for(const b of target.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===preview));if(matchMedia('(max-width:800px)').matches)document.querySelector('.preview').scrollIntoView({block:'start',behavior:'smooth'});});
-   const note=document.createElement('small');note.className='purchase-note';
-   note.textContent=owned?'Ready for any character’s level-up cards':!trained?'Earn '+xpNeeded.toLocaleString()+' more '+options[id].name+' XP'+(shortfall?' · '+shortfall.toLocaleString()+' more gold needed':''):shortfall?'Need '+shortfall.toLocaleString()+' more gold':'Ready to unlock for every class';
-   row.append(cardTitle,requirement,shopActions(preview,btn));group.append(row);
+   const tile=document.createElement('button');tile.type='button';tile.className='ability-tile';tile.dataset.owned=String(owned);tile.setAttribute('aria-pressed',String(previewId===a.id));tile.setAttribute('aria-label',a.name+(owned?', unlocked':', locked, preview available'));
+   const icon=document.createElement('span');icon.className='ability-icon';icon.textContent=a.icon||'✦';icon.setAttribute('aria-hidden','true');
+   const name=document.createElement('span');name.className='ability-tile-name';name.textContent=a.name;tile.append(icon,name);
+   tile.addEventListener('click',()=>{previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreviewMessage').textContent='';document.getElementById('abilityPreview').hidden=false;renderShop();if(matchMedia('(max-width:800px)').matches)document.querySelector('.preview').scrollIntoView({block:'start',behavior:'smooth'});});group.append(tile);
   }
   target.append(group);
  }
- if(previewId){const a=sharedAbilities.find(a=>a.id===previewId);if(a){const owned=p.unlocked.includes(a.id),trained=meetsAbilityRequirement(a,ledger);document.getElementById('abilityPreviewMeta').textContent=(owned?'OWNED':a.cost.toLocaleString()+' GOLD');document.getElementById('abilityPreviewRequirement').textContent=owned?'Unlocked for all classes':options[a.unlockClass].name+' LV '+a.requiredLevel+(trained?' reached':' required')+' · '+Math.max(0,a.cost-p.gold).toLocaleString()+' gold still needed';}}
+ const purchase=document.getElementById('abilityPreviewPurchase');purchase.disabled=true;purchase.onclick=null;
+ if(previewId){const a=sharedAbilities.find(a=>a.id===previewId);if(a){
+ const owned=p.unlocked.includes(a.id),trained=meetsAbilityRequirement(a,ledger),shortfall=Math.max(0,a.cost-p.gold);
+ document.getElementById('abilityPreviewName').textContent=(a.icon||'✦')+' '+a.name.toUpperCase();
+ document.getElementById('abilityPreviewMeta').textContent=owned?'OWNED':a.cost.toLocaleString()+' GOLD';
+ document.getElementById('abilityPreviewDescription').textContent=a.description;
+ document.getElementById('abilityPreviewRequirement').textContent=owned?'Unlocked for all classes':options[a.unlockClass].name+' LV '+a.requiredLevel+(trained?' reached':' required')+(shortfall?' · Need '+shortfall.toLocaleString()+' more gold':'');
+ purchase.textContent=owned?'✓ UNLOCKED':!trained?'LEVEL LOCKED':shortfall?'CANNOT AFFORD':'UNLOCK · '+a.cost.toLocaleString()+' GOLD';
+ purchase.dataset.state=owned?'owned':!trained?'level-locked':shortfall?'unaffordable':'available';
+ purchase.disabled=!shopReady||purchasing||progressBlocked()||owned||!trained||shortfall>0;
+ purchase.onclick=async()=>{if(purchasing||purchase.disabled)return;purchasing=true;renderShop();const message=document.getElementById('abilityPreviewMessage');message.textContent='Purchasing…';try{message.textContent=await buyAbility(a.id)?a.name+' unlocked!':'Unable to purchase. Check level and gold.';}catch(e){message.textContent=e.message;}finally{purchasing=false;renderShop();}};
+ }}
+
 }
 
 window.addEventListener('sg-class-change',renderShop);renderShop();initProgress().then(()=>{shopReady=true;renderWeapons();renderShop();renderMastery();renderSkins();if(progressBlocked())document.getElementById('shopMessage').textContent='Sign in again to restore your account.';});
