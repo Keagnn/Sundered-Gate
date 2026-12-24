@@ -4,7 +4,7 @@ import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGu
 import {mastery,earnMastery} from './mastery.js?v=noarc1';
 import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent} from './mastery-ledger.js?v=20261224guard';
 import {weapons} from './weapon-catalog.js';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=2';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=3';
 import {abilities,availableAbilityIds} from './ability-catalog.js';
 import {claimFamiliar,familiarEquipped,accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.

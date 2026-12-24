@@ -81,7 +81,7 @@ export function createStormAudio(ctx,output){
   if(voices.size>=1||now-last[kind]<(kind==='wind'?1.4:1.8))return;
   try{
    const source=ctx.createBufferSource(),gain=ctx.createGain();
-   source.buffer=buffers[kind];gain.gain.value=(kind==='wind'?.60:.80)*Math.min(1,attenuation);
+   source.buffer=buffers[kind];gain.gain.value=(kind==='wind'?.28:.32)*Math.min(1,attenuation);
    source.playbackRate.value=kind==='lightning'?.95+Math.random()*.10:1;
    source.connect(gain);gain.connect(typeof output==='function'?output():output);
    source.onended=()=>{voices.delete(source);source.disconnect();gain.disconnect();};

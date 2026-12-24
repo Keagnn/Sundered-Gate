@@ -4,17 +4,18 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {createStormAudio,previewCues} from '../public/ability-audio.js';
 test('storm assets decode once, cap voices, and stop immediately',async ()=>{
- const oldFetch=globalThis.fetch, fetched=[],sources=[],output={};
+ const oldFetch=globalThis.fetch, fetched=[],sources=[],gains=[],output={};
  globalThis.fetch=async url=>{fetched.push(url);return {ok:true,arrayBuffer:async()=>new ArrayBuffer(1)};};
  const ctx={state:'running',currentTime:0,decodeAudioData:async()=>({duration:1.8}),
   createBufferSource(){const s={playbackRate:{},connect(){},disconnect(){},start(){sources.push(this);},stop(){this.stopped=true;this.onended?.();}};return s;},
-  createGain(){return {gain:{},connect(target){assert.equal(target,output);},disconnect(){}};}};
+  createGain(){const g={gain:{},connect(target){assert.equal(target,output);},disconnect(){}};gains.push(g);return g;}};
  try{
   const audio=createStormAudio(ctx,output);
   await Promise.all([audio.preload(),audio.preload()]);await audio.preload();
   assert.equal(fetched.length,2);
   audio.play('wind');audio.play('wind');audio.play('lightning');audio.play('lightning');
   assert.equal(sources.length,2);
+  assert.deepEqual(gains.map(g=>g.gain.value),[.28,.32]);
   ctx.currentTime=.4;audio.play('lightning');ctx.currentTime=.8;audio.play('lightning');
   assert.equal(sources.length,2,'staggered lightning cannot stack');
   sources[1].onended();ctx.currentTime=1.2;audio.play('lightning');assert.equal(sources.length,2,'cooldown still applies after end');
