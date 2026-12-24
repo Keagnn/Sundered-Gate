@@ -5,7 +5,7 @@ import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import {bossWeaponLoot,weapons} from '../public/weapon-catalog.js';
 import { jsonResponse,readToken } from './core.mjs';
-import {sharedAbilities} from '../public/ability-catalog.js';
+import {sharedAbilities,meetsAbilityRequirement} from '../public/ability-catalog.js';
 import {skins,purchasableSkins,legacyCosmeticIds} from '../public/cosmetics.js';
 
 const deployed=Boolean(process.env.VERCEL);
@@ -15,6 +15,8 @@ const ttl=30*24*60*60;
 const hashPassword=promisify(scrypt);
 const skills=[...globalSkills,...classSkills,...rangerSkills,...sorcererSkills];
 const prices=Object.fromEntries([...sharedAbilities,...purchasableSkins].map(s=>[s.id,s.cost]));
+const abilityRequirements=new Map(sharedAbilities.map(a=>[a.id,a]));
+const canPurchaseAbility=(a,id)=>!abilityRequirements.has(id)||meetsAbilityRequirement(abilityRequirements.get(id),a.mastery?.warrior);
 const usernamePattern=/^[a-z0-9_-]{3,18}$/;
  // Normalize common separator and leetspeak evasions before checking public names.
  const blockedNameFragments=['fuck','fuk','fck','shit','bitch','cunt','whore','slut','nigger','nigga','faggot','retard','kike','chink','spic','dickhead','asshole','motherfucker','pussy','cock','penis','vagina'];
@@ -105,7 +107,7 @@ const remote={
     // The revision predicate makes debit and unlock one atomic compare-and-swap.
     for(let attempt=0;attempt<3;attempt++){
       const a=await this.get(id),price=prices[ability];
-      if(!a||a.unlocked.includes(ability)||a.gold<price)return {purchased:false,account:a};
+      if(!a||a.unlocked.includes(ability)||a.gold<price||!canPurchaseAbility(a,ability))return {purchased:false,account:a};
       const revision=Number(a.revision),gold=Number(a.gold);
       if(!Number.isSafeInteger(revision)||!Number.isSafeInteger(gold))throw fail(503,'Account storage unavailable. Please try again later.');
       const updated=await rest('PATCH','sg_accounts?id=eq.'+encodeURIComponent(id)+'&revision=eq.'+revision+'&gold=gte.'+price+'&select='+fields,{gold:gold-price,unlocked:[...a.unlocked,ability],revision:revision+1});
@@ -170,7 +172,7 @@ const local={
     db.runs[key]={...(b.masteryXp?{masteryClass:b.classId??null}:old.masteryClass!==undefined?{masteryClass:old.masteryClass}:{}),masteryXp:Math.max(old.masteryXp||0,b.masteryXp||0),gold:Math.max(old.gold,b.gold),finished:old.finished||b.finished};a.revision++;return a;
   }),
   spend:(id,skill)=>localTransaction(db=>{const a=db.accounts[id],m=(a.mastery??={}).warrior??={xp:0,ranks:{}};const rank=m.ranks[skill]||0;const purchased=rank<1000&&availablePoints(m,skill)>0;if(purchased){m.ranks[skill]=rank+1;a.revision++;}return {purchased,account:a};}),
-  purchase:(id,ability)=>localTransaction(db=>{const a=db.accounts[id],price=prices[ability];const purchased=Boolean(price&&a.gold>=price&&!a.unlocked.includes(ability));if(purchased){a.gold-=price;a.unlocked.push(ability);a.revision++;}return {purchased,account:a};}),
+  purchase:(id,ability)=>localTransaction(db=>{const a=db.accounts[id],price=prices[ability];const purchased=Boolean(price&&a.gold>=price&&!a.unlocked.includes(ability)&&canPurchaseAbility(a,ability));if(purchased){a.gold-=price;a.unlocked.push(ability);a.revision++;}return {purchased,account:a};}),
   discoverWeapon:(id,weaponId)=>localTransaction(db=>{const a=db.accounts[id];if(!a.unlocked.includes(weaponId)){a.unlocked.push(weaponId);a.revision++;}return a;}),
   equipWeapon:(id,classId,weaponId)=>localTransaction(db=>{const a=db.accounts[id];if(!canEquipWeapon(a,classId,weaponId))return {equipped:false,account:a};if(a.mastery?.equippedWeapons?.[classId]!==weaponId){(a.mastery??={}).equippedWeapons??={};a.mastery.equippedWeapons[classId]=weaponId;a.revision++;}return {equipped:true,account:a};}),
   equipSkin:(id,classId,skinId,onlyIfUnset)=>localTransaction(db=>{const a=db.accounts[id];if(!canEquip(a,classId,skinId))return {equipped:false,account:a};const current=a.mastery?.equippedSkins?.[classId];if(current!==skinId&&!(onlyIfUnset&&current!==undefined)){(a.mastery??={}).equippedSkins??={};a.mastery.equippedSkins[classId]=skinId;a.revision++;}return {equipped:true,account:a};})

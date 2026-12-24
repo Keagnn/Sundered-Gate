@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
+import {characterProgress,addMastery} from '../public/mastery-ledger.js';
+import {sharedAbilities,meetsAbilityRequirement,availableAbilityIds} from '../public/ability-catalog.js';
 
 test('browser progression isolates account and guest data and retries cumulative checkpoints',async()=>{
  const values=new Map();
@@ -8,7 +10,7 @@ test('browser progression isolates account and guest data and retries cumulative
  globalThis.window=new EventTarget();globalThis.document=new EventTarget();
  if(!globalThis.crypto)globalThis.crypto=webcrypto;
  const originalInterval=globalThis.setInterval;globalThis.setInterval=()=>0;
- const user={id:'account-A',username:'exile',gold:500,unlocked:[],threshold_cleared:false,revision:0};
+ const user={id:'account-A',username:'exile',gold:500,unlocked:[],threshold_cleared:false,revision:0,mastery:{warrior:{xp:0,ranks:{},classXp:{}}}};
  const seen=new Map();let signedIn=false,dropResponse=false;
  globalThis.fetch=async(_url,opts)=>{
    const b=opts.body?JSON.parse(opts.body):null;let response;
@@ -17,7 +19,7 @@ test('browser progression isolates account and guest data and retries cumulative
    else if(b.action==='logout'){signedIn=false;response={account:null};}
    else if(b.action==='checkpoint'){
      assert.equal(b.accountId,user.id);
-     const old=seen.get(b.runId)||0;user.gold+=Math.max(0,b.gold-old);seen.set(b.runId,Math.max(b.gold,old));user.threshold_cleared||=b.cleared;user.revision++;
+     const old=seen.get(b.runId)||{gold:0,xp:0};user.gold+=Math.max(0,b.gold-old.gold);addMastery(user.mastery.warrior,Math.max(0,(b.masteryXp||0)-old.xp),b.classId);seen.set(b.runId,{gold:Math.max(b.gold,old.gold),xp:Math.max(b.masteryXp||0,old.xp)});user.threshold_cleared||=b.cleared;user.revision++;
      if(dropResponse){dropResponse=false;throw Error('response lost');}
      response={account:user};
    }else if(b.action==='purchase'){
@@ -28,19 +30,85 @@ test('browser progression isolates account and guest data and retries cumulative
  try{
   const p=await import('../public/progression.js');
   await p.initProgress();assert.equal(p.readProgress().gold,0);
-  p.addGold(100);assert.equal(p.readProgress().gold,100);
+  p.addGold(500);assert.equal(p.readProgress().gold,500);
+  assert.equal(await p.buyAbility('firebolt'),false);
+  values.set('sg-mastery-v1:warrior',JSON.stringify({xp:249,ranks:{},classXp:{sorcerer:249}}));
+  assert.equal(await p.buyAbility('firebolt'),false);
+  values.set('sg-mastery-v1:warrior',JSON.stringify({xp:250,ranks:{},classXp:{sorcerer:250}}));
+  assert.equal(await p.buyAbility('firebolt'),true);
+  assert.equal(p.readProgress().gold,200);
   await p.signIn('login','exile','test-only-password');
   assert.equal(p.readProgress().gold,500);
-  p.beginProgressRun();p.addGold(50);dropResponse=true;
+  assert.equal(await p.buyAbility('firebolt'),false);
+  p.beginProgressRun('ranger');p.addGold(50);p.earnCloudMastery(249,'ranger');dropResponse=true;
   assert.equal(await p.flushProgress(),false);assert.equal(p.readProgress().gold,550);
   assert.equal(await p.flushProgress(),true);assert.equal(p.readProgress().gold,550);
   p.markThresholdCleared();await p.flushProgress();
   assert.equal(p.readProgress().threshold_cleared,true);
+  assert.equal(await p.buyAbility('arrowrain'),false);
+  assert.equal(await p.buyAbility('firebolt'),false);
+  p.earnCloudMastery(1,'ranger');
   assert.equal(await p.buyAbility('arrowrain'),true);assert.equal(p.readProgress().gold,300);
   assert.deepEqual(p.readProgress().unlocked,['arrowrain']);
   assert.equal(await p.buyAbility('whirlwind'),false);
   assert.equal(await p.buyAbility('arrowrain'),false);
-  await p.signOut();assert.equal(p.readProgress().gold,100);assert.equal(p.readProgress().threshold_cleared,false);
+  await p.signOut();assert.equal(p.readProgress().gold,200);assert.deepEqual(p.readProgress().unlocked,['firebolt']);assert.equal(p.readProgress().threshold_cleared,false);
   await p.signIn('login','exile','test-only-password');assert.equal(p.readProgress().gold,300);
  }finally{globalThis.setInterval=originalInterval;}
+});
+
+test('Character levels are independent, capped at ten, and do not consume mastery XP',()=>{
+ const ledger={xp:0,ranks:{},classXp:{}};
+ assert.equal(characterProgress(ledger,'warrior').level,1);
+ addMastery(ledger,249,'warrior');
+ assert.equal(characterProgress(ledger,'warrior').level,1);
+ assert.equal(characterProgress(ledger,'warrior').xpIntoLevel,249);
+ addMastery(ledger,1,'warrior');
+ assert.equal(characterProgress(ledger,'warrior').level,2);
+ const knockback=sharedAbilities.find(a=>a.id==='knockback'),fireball=sharedAbilities.find(a=>a.id==='firebolt');
+ assert.equal(meetsAbilityRequirement(knockback,ledger),true);
+ assert.equal(meetsAbilityRequirement(fireball,ledger),false);
+ addMastery(ledger,1000,'sorcerer');
+ assert.equal(characterProgress(ledger,'sorcerer').level,5);
+ assert.equal(characterProgress(ledger,'ranger').level,1);
+ assert.equal(meetsAbilityRequirement(fireball,ledger),true);
+ assert.ok(availableAbilityIds(['firebolt'],'warrior_sword').includes('firebolt'));
+ ledger.ranks.arcaneAffinity=1;
+ assert.equal(characterProgress(ledger,'sorcerer').level,5);
+ addMastery(ledger,100000,'sorcerer');
+ assert.equal(characterProgress(ledger,'sorcerer').level,10);
+ assert.equal(characterProgress(ledger,'sorcerer').maxed,true);
+ assert.equal(characterProgress(ledger,'sorcerer').xp,101000);
+});
+
+test('Shared Skills UI groups every ability by its unlock class and clearly shows all unlock states',async()=>{
+ const {readFileSync}=await import('node:fs'),{default:vm}=await import('node:vm');
+ const html=readFileSync(new URL('../public/classes.html',import.meta.url),'utf8');
+ const section=html.slice(html.indexOf('function shopActions('),html.indexOf("window.addEventListener('sg-class-change',renderShop)"));
+ const {CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP}=await import('../public/mastery-ledger.js');
+ const makeNode=()=>({textContent:'',children:[],style:{},dataset:{},hidden:false,append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];},setAttribute(){},addEventListener(){}});
+ const nodes=new Map();
+ const document={getElementById:id=>{if(!nodes.has(id))nodes.set(id,makeNode());return nodes.get(id);},createElement:makeNode};
+ const options={warrior:{name:'Warrior',available:true},ranger:{name:'Ranger',available:true},sorcerer:{name:'Sorcerer',available:true}};
+ const ledger={xp:900,ranks:{},classXp:{warrior:100,ranger:300,sorcerer:500}},progress={gold:500,unlocked:['arrowrain']};
+ const context=vm.createContext({document,options,mastery:()=>ledger,readProgress:()=>progress,selectedClass:()=>context.selected,selected:'warrior',characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,sharedAbilities,meetsAbilityRequirement,rarityColors:{},previewId:null,shopReady:true,purchasing:false,progressBlocked:()=>false});
+ vm.runInContext(section+'\nrenderShop();',context);
+ const groups=nodes.get('abilityOffers').children;
+ assert.equal(groups.length,3);
+ const all=groups.flatMap(group=>group.children.slice(3));
+ assert.equal(all.length,6);
+ const card=name=>all.find(row=>row.children[0].children[0].textContent.startsWith(name+' ·'));
+ assert.equal(card('Knockback').dataset.state,'level-locked');
+ assert.match(card('Knockback').children[1].textContent,/WARRIOR LV 2 REQUIRED/);
+ assert.match(card('Knockback').children[4].textContent,/150 more Warrior XP/);
+ assert.equal(card('Arrow Rain').dataset.state,'owned');
+ assert.match(card('Arrow Rain').children[1].textContent,/SHARED WITH ALL CLASSES/);
+ assert.equal(card('Fireball').dataset.state,'available');
+ assert.equal(card('Arcane Orbs').dataset.state,'level-locked');
+ assert.equal(nodes.get('warriorLevel').textContent,'LV 1');
+ assert.equal(nodes.get('sorcererLevel').textContent,'LV 3');
+ context.selected='sorcerer';vm.runInContext('renderShop()',context);
+ assert.equal(nodes.get('classLevelLabel').textContent,'CHARACTER LEVEL 3 / 10');
+ assert.equal(nodes.get('abilityOffers').children.length,3);
+ assert.doesNotMatch(html,/weaponSkillOffers/);
 });

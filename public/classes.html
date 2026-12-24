@@ -214,6 +214,33 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
 .rank-meter i{display:block;aspect-ratio:1;background:#21151e;border:1px solid #80523f;box-shadow:inset 1px 1px #17151e}
 .rank-meter i.rank-filled{background:#d7a75d;border-color:#ffe0ad;box-shadow:inset -2px -2px #946333}
 .skill-node .rank-count{font-size:10px;margin:0;color:#edc28b}
+/* Lifetime class progress and shared skill unlock paths. */
+.tile-level{font:bold 10px/1.2 "Courier New",monospace;color:#e9bf80;white-space:nowrap}
+.class-level-progress{margin:10px auto 0;max-width:240px;display:grid;gap:5px;text-align:left}
+.class-level-top,.skill-origin-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font:bold 11px/1.4 "Courier New",monospace;color:#eac18c}
+.class-xp-bar{width:100%;height:9px;display:block;appearance:none;border:1px solid #80523f;background:#21151e;border-radius:0;accent-color:#d7a75d}
+.class-xp-bar::-webkit-progress-bar{background:#21151e}
+.class-xp-bar::-webkit-progress-value{background:#d7a75d}
+.class-xp-bar::-moz-progress-bar{background:#d7a75d}
+#classLevelXp{font:10px/1.4 "Courier New",monospace;color:#d7a980}
+.skill-origin-group{display:grid;gap:7px;min-width:0;border-top:2px solid #80523f;padding-top:10px;margin-bottom:4px}
+.skill-origin-head strong{font-size:13px;color:#f1d5a9}
+.skill-origin-head span{color:#d7a75d}
+.skill-origin-xp{margin:0;color:#c7ad8c;font:10px/1.3 "Courier New",monospace}
+.shared-skill-card{display:grid;gap:7px;border:2px solid #625966;background:#211b25;padding:10px;min-width:0}
+.shared-skill-card[data-state="owned"]{border-color:#739c75}
+.shared-skill-card[data-state="level-locked"]{border-color:#594553;background:#211b25}
+.shared-skill-card[data-state="available"]{border-color:#ba9057}
+.shared-skill-title{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.shared-skill-title strong{font:bold 13px/1.4 "Courier New",monospace}
+.shared-skill-cost{color:#ffd34f;font:bold 11px/1.3 "Courier New",monospace;white-space:nowrap}
+.shared-skill-req{font:bold 11px/1.3 "Courier New",monospace;color:#e4b883}
+.shared-skill-req[data-met="true"]{color:#a7cba1}
+.shared-skill-card[data-state="level-locked"] .shared-skill-req{color:#f0a9a2}
+.shared-skill-card[data-state="owned"] .purchase-note{color:#a7cba1}
+.shared-skill-intro{border-left:3px solid #83bc80;padding:8px 10px;margin:0 0 10px;background:#242e29;color:#dbe9ce;font:12px/1.45 "Courier New",monospace}
+.shared-skill-intro strong{color:#a9d8aa}
+@media(max-width:480px){.tile-level{font-size:9px}.class-level-progress{max-width:100%}}
 </style>  <script src="/ui-sound.js?v=1" defer></script>
 </head>
 <body>
@@ -228,9 +255,9 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
   <section class="roster framed" aria-labelledby="rosterHeading">
    <div class="panel-head"><h2 id="rosterHeading">The Exiles</h2><small>Choose a portrait to inspect</small></div>
    <div class="roster-grid" role="group" aria-label="Available and future classes">
-    <button type="button" class="roster-tile" data-class="warrior" data-selected="true" aria-pressed="true"><span class="portrait"><canvas id="warriorTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Warrior</span></button>
-    <button type="button" class="roster-tile" data-class="ranger" data-selected="false" aria-pressed="false"><span class="portrait"><canvas id="rangerTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Ranger</span></button>
-    <button type="button" class="roster-tile" data-class="sorcerer" data-selected="false" aria-pressed="false"><span class="portrait"><canvas id="sorcererTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Sorcerer</span></button>
+    <button type="button" class="roster-tile" data-class="warrior" data-selected="true" aria-pressed="true"><span class="portrait"><canvas id="warriorTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Warrior</span><span class="tile-level" id="warriorLevel">LV 1</span></button>
+    <button type="button" class="roster-tile" data-class="ranger" data-selected="false" aria-pressed="false"><span class="portrait"><canvas id="rangerTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Ranger</span><span class="tile-level" id="rangerLevel">LV 1</span></button>
+    <button type="button" class="roster-tile" data-class="sorcerer" data-selected="false" aria-pressed="false"><span class="portrait"><canvas id="sorcererTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Sorcerer</span><span class="tile-level" id="sorcererLevel">LV 1</span></button>
     <button type="button" class="roster-tile locked" data-class="future-1" data-selected="false" aria-pressed="false" aria-label="Unknown exile 4, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
     <button type="button" class="roster-tile locked" data-class="future-2" data-selected="false" aria-pressed="false" aria-label="Unknown exile 5, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
     <button type="button" class="roster-tile locked" data-class="future-3" data-selected="false" aria-pressed="false" aria-label="Unknown exile 6, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
@@ -250,14 +277,14 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
    </div>
   </section>
   <section class="details framed" aria-labelledby="className">
-   <div class="details-header"><span class="path" id="classPath">THE WAY OF STEEL</span><h2 id="className">Warrior</h2><span class="role" id="classRole">Melee · Endurance</span></div>
+   <div class="details-header"><span class="path" id="classPath">THE WAY OF STEEL</span><h2 id="className">Warrior</h2><span class="role" id="classRole">Melee · Endurance</span><div class="class-level-progress" id="classLevelProgress"><div class="class-level-top"><strong id="classLevelLabel">CHARACTER LEVEL 1 / 10</strong></div><progress class="class-xp-bar" id="classLevelBar" max="250" value="0" aria-label="Character experience toward next level"></progress><small id="classLevelXp">0 / 250 class XP to next level</small></div></div>
    <div class="character-tabs" role="tablist" aria-label="Character details"><button id="tab-overview" role="tab" aria-controls="overviewPanel" aria-selected="true" type="button">◈ OVERVIEW</button><button id="tab-weapons" role="tab" aria-controls="weaponShop" aria-selected="false" tabindex="-1" type="button">⚔ WEAPONS</button><button id="tab-skills" role="tab" aria-controls="abilityShop" aria-selected="false" tabindex="-1" type="button">✦ SKILLS</button><button id="tab-passives" role="tab" aria-controls="masteryShop" aria-selected="false" tabindex="-1" type="button">▣ PASSIVES</button><button id="tab-skins" role="tab" aria-controls="skinShop" aria-selected="false" tabindex="-1" type="button">♜ SKINS</button></div><div id="overviewPanel" class="character-panel" role="tabpanel" aria-labelledby="tab-overview"><p class="lore" id="classLore">Bound by no oath, the Warrior survives with battered iron, steady feet, and relentless sweeping strikes.</p>
    <div class="detail-section">
     <span class="section-name">Starting Weapon</span>
     <div class="attack"><span class="attack-symbol" id="attackIcon" aria-hidden="true">⚔</span><div><strong id="attackName">Basic Slash</strong><small id="attackText">Automatically strikes nearby enemies with a sweeping sword attack.</small></div></div>
    </div>
-   </div><div class="detail-section character-panel" id="weaponShop" role="tabpanel" aria-labelledby="tab-weapons" hidden><span class="section-name">Class Arsenal</span><p style="font:12px/1.4 monospace;color:#d7a980">Your weapon determines your basic attack. Additional weapons will be introduced in future updates.</p><div id="weaponOffers" style="display:grid;gap:8px"></div></div><div class="detail-section character-panel" id="abilityShop" role="tabpanel" aria-labelledby="tab-skills" hidden><span class="section-name">Skills · <span id="goldBalance" style="color:#ffd34f">0 GOLD</span></span>
-    <p style="font:12px/1.4 monospace;color:#d7a980">Unlock skills once with gold and use them on any class. Choose up to three skills during each run.</p>
+   </div><div class="detail-section character-panel" id="weaponShop" role="tabpanel" aria-labelledby="tab-weapons" hidden><span class="section-name">Class Arsenal</span><p style="font:12px/1.4 monospace;color:#d7a980">Your weapon determines your basic attack. Additional weapons will be introduced in future updates.</p><div id="weaponOffers" style="display:grid;gap:8px"></div></div><div class="detail-section character-panel" id="abilityShop" role="tabpanel" aria-labelledby="tab-skills" hidden><span class="section-name">Shared Skills · <span id="goldBalance" style="color:#ffd34f">0 GOLD</span></span>
+    <p class="shared-skill-intro"><strong>✦ AVAILABLE TO ALL CLASSES ONCE UNLOCKED</strong><br>Train the listed character to its required level, then spend gold once. Choose up to three skills during each run.</p>
     <div id="abilityPreview" hidden style="border:2px solid #80523f;background:#21151e;padding:8px;margin-bottom:8px"><strong id="abilityPreviewName" style="font: bold 12px monospace;color:#edc28b">FIREBALL</strong><canvas id="abilityDemo" width="320" height="200" role="img" aria-label="Animated ability demonstration" style="display:block;width:100%;height:auto;image-rendering:pixelated;margin-top:6px"></canvas><small style="color:#d7a980">Preview only · no gold spent</small></div><span class="section-name" id="sharedSkillsCount">Shared skills</span><div id="abilityOffers" style="display:grid;gap:8px"></div><small id="shopMessage" role="status"></small>
    </div>
    <div class="detail-section character-panel" id="masteryShop" role="tabpanel" aria-labelledby="tab-passives" hidden><span class="section-name">Passive Mastery · <span id="masteryPoints"></span></span><p id="masteryXP" style="font:12px monospace;color:#edc28b"></p><div id="masteryTree"></div><div id="skillDetail" role="status"></div></div><div class="detail-section character-panel" id="skinShop" role="tabpanel" aria-labelledby="tab-skins" hidden><span class="section-name">Character skins · <span id="skinGold" style="color:#ffd34f">0 GOLD</span></span><p style="font:12px/1.4 monospace;color:#d7a980">Preview and unlock skins using gold. Skins never affect stats or abilities.</p><div id="skinOffers" style="display:grid;gap:8px"></div><small id="skinMessage" role="status"></small></div><div class="details-foot" id="confirmArea"><a href="/maps.html?class=warrior" id="confirmClass" class="tome-action">Confirm Warrior ✦</a></div>
@@ -314,7 +341,8 @@ import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 import {drawEnemy} from './enemy-art.js';
-import {abilities,sharedAbilities} from './ability-catalog.js';
+import {abilities,sharedAbilities,meetsAbilityRequirement} from './ability-catalog.js';
+import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP} from './mastery-ledger.js';
 import { getAccount,readProgress,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic,equippedWeapon,equipWeapon } from './progression.js';
 import {skins,skinTiers} from './cosmetics.js';
 import {weaponsForClass,defaultWeapon} from './weapon-catalog.js';
@@ -407,29 +435,67 @@ document.getElementById('confirmArea').addEventListener('click',e=>{if(weaponSav
 window.addEventListener('sg-class-change',()=>{weaponMessage='';renderWeapons();});window.addEventListener('sg-progress',renderWeapons);renderWeapons();
 const rarityColors={Common:'#c5bcae',Uncommon:'#83bc80',Rare:'#83b8ee',Epic:'#c29bea',Legendary:'#ffd34f'};
 function shopActions(...buttons){const actions=document.createElement('div');actions.className='shop-actions';actions.append(...buttons);return actions;}
+function xpProgressText(progress){
+ return progress.maxed?'MAX CHARACTER LEVEL':progress.xpIntoLevel.toLocaleString()+' / '+progress.xpForNextLevel.toLocaleString()+' XP to next level';
+}
+function renderClassLevels(ledger){
+ for(const id of ['warrior','ranger','sorcerer']){
+  const progress=characterProgress(ledger,id);
+  document.getElementById(id+'Level').textContent=progress.maxed?'LV 10 · MAX':'LV '+progress.level;
+ }
+ const id=selectedClass(),panel=document.getElementById('classLevelProgress');
+ panel.hidden=!options[id]?.available;
+ if(panel.hidden)return;
+ const progress=characterProgress(ledger,id),bar=document.getElementById('classLevelBar');
+ document.getElementById('classLevelLabel').textContent='CHARACTER LEVEL '+progress.level+' / '+CHARACTER_LEVEL_CAP;
+ bar.max=progress.xpForNextLevel;bar.value=progress.xpIntoLevel;
+ document.getElementById('classLevelXp').textContent=xpProgressText(progress);
+}
 function renderShop(){
- const p=readProgress(),target=document.getElementById('abilityOffers');
+ const p=readProgress(),ledger=mastery(),target=document.getElementById('abilityOffers');
+ renderClassLevels(ledger);
  document.getElementById('goldBalance').textContent=p.gold.toLocaleString()+' GOLD';
  target.replaceChildren();
- const offers=[...sharedAbilities].sort((a,b)=>Number(p.unlocked.includes(b.id))-Number(p.unlocked.includes(a.id)));
- document.getElementById('sharedSkillsCount').textContent='Shared skills · '+offers.filter(a=>p.unlocked.includes(a.id)).length+'/'+offers.length+' unlocked';
- if(!offers.length){document.getElementById('abilityPreview').hidden=true;target.textContent='No shared abilities available yet.';return;}
- if(!offers.some(a=>a.id===previewId)){previewId=null;document.getElementById('abilityPreview').hidden=true;}
- for(const a of offers){
-  const owned=p.unlocked.includes(a.id),row=document.createElement('div');
-  row.style.cssText='border:2px solid #80523f;background:#21151e;padding:8px;display:grid;gap:5px';
-  const name=document.createElement('strong');name.textContent=a.name+' · '+a.rarity;name.style.color=rarityColors[a.rarity]||'#edc28b';
-  const desc=document.createElement('small');desc.textContent=a.description;
-  const btn=document.createElement('button');btn.type='button';btn.className='tome-action';btn.style.cssText='padding:6px;font-size:12px;min-height:0';
-  const shortfall=Math.max(0,a.cost-p.gold);btn.dataset.state=owned?'owned':shortfall?'unaffordable':'available';btn.textContent=owned?'✓ AWAKENED':shortfall?'CANNOT AFFORD':'UNLOCK · '+a.cost.toLocaleString()+' GOLD';btn.disabled=!shopReady||purchasing||progressBlocked()||owned||p.gold<a.cost;btn.style.opacity=btn.disabled?'.65':'1';
-  btn.addEventListener('click',async()=>{
-   if(purchasing)return;purchasing=true;renderShop();const message=document.getElementById('shopMessage');message.textContent='Purchasing…';
-   try{message.textContent=await buyAbility(a.id)?a.name+' awakened!':'Unable to purchase. Check your gold balance.';}catch(e){message.textContent=e.message;}finally{purchasing=false;renderShop();}
-  });
-  const preview=document.createElement('button');preview.type='button';preview.className='tome-action preview-action';preview.style.cssText='padding:6px;font-size:12px;min-height:0';preview.textContent='▶ PREVIEW';preview.setAttribute('aria-pressed',String(previewId===a.id));preview.addEventListener('click',()=>{previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreview').hidden=false;document.getElementById('abilityPreviewName').textContent=a.name.toUpperCase();for(const b of target.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===preview));});row.addEventListener('click',e=>{if(!e.target.closest('button'))preview.click();});const note=document.createElement('small');note.className='purchase-note';note.textContent=owned?'Unlocked for all classes':shortfall?'Need '+shortfall.toLocaleString()+' more gold':a.cost.toLocaleString()+' gold';row.append(name,desc,shopActions(preview,btn),note);target.append(row);
+ document.getElementById('sharedSkillsCount').textContent=sharedAbilities.filter(a=>p.unlocked.includes(a.id)).length+'/'+sharedAbilities.length+' shared skills unlocked';
+ if(!sharedAbilities.some(a=>a.id===previewId)){previewId=null;document.getElementById('abilityPreview').hidden=true;}
+ for(const id of ['warrior','ranger','sorcerer']){
+  const offers=sharedAbilities.filter(a=>a.unlockClass===id).sort((a,b)=>a.requiredLevel-b.requiredLevel);
+  if(!offers.length)continue;
+  const progress=characterProgress(ledger,id);
+  const group=document.createElement('section');group.className='skill-origin-group';group.setAttribute('aria-label',options[id].name+' skill unlocks');
+  const heading=document.createElement('div');heading.className='skill-origin-head';
+  const title=document.createElement('strong');title.textContent=options[id].name+' unlock path';
+  const level=document.createElement('span');level.textContent='LV '+progress.level+' / '+CHARACTER_LEVEL_CAP;
+  heading.append(title,level);
+  const bar=document.createElement('progress');bar.className='class-xp-bar';bar.max=progress.xpForNextLevel;bar.value=progress.xpIntoLevel;bar.setAttribute('aria-label',options[id].name+' level progress');
+  const xp=document.createElement('small');xp.className='skill-origin-xp';xp.textContent=xpProgressText(progress);
+  group.append(heading,bar,xp);
+  for(const a of offers){
+   const owned=p.unlocked.includes(a.id),trained=meetsAbilityRequirement(a,ledger),shortfall=Math.max(0,a.cost-p.gold),xpNeeded=Math.max(0,(a.requiredLevel-1)*CHARACTER_LEVEL_XP-progress.xp);
+   const state=owned?'owned':!trained?'level-locked':shortfall?'unaffordable':'available';
+   const row=document.createElement('div');row.className='shared-skill-card';row.dataset.state=state;
+   const name=document.createElement('strong');name.textContent=a.name+' · '+a.rarity;name.style.color=rarityColors[a.rarity]||'#edc28b';
+   const cost=document.createElement('span');cost.className='shared-skill-cost';cost.textContent=owned?'✓ OWNED':a.cost.toLocaleString()+' GOLD';
+   const cardTitle=document.createElement('div');cardTitle.className='shared-skill-title';cardTitle.append(name,cost);
+   const requirement=document.createElement('small');requirement.className='shared-skill-req';requirement.dataset.met=String(owned||trained);
+   requirement.textContent=owned?'✦ SHARED WITH ALL CLASSES':(trained?'✓ ':'♜ ')+options[id].name.toUpperCase()+' LV '+a.requiredLevel+(trained?' REACHED':' REQUIRED');
+   const desc=document.createElement('small');desc.textContent=a.description;
+   const btn=document.createElement('button');btn.type='button';btn.className='tome-action';btn.dataset.state=state;
+   btn.textContent=owned?'✓ UNLOCKED':!trained?'LEVEL LOCKED':shortfall?'CANNOT AFFORD':'UNLOCK · '+a.cost.toLocaleString()+' GOLD';
+   btn.disabled=!shopReady||purchasing||progressBlocked()||owned||!trained||shortfall>0;
+   btn.addEventListener('click',async()=>{
+    if(purchasing)return;purchasing=true;renderShop();const message=document.getElementById('shopMessage');message.textContent='Purchasing…';
+    try{message.textContent=await buyAbility(a.id)?a.name+' unlocked for all classes!':'Unable to purchase. Check your character level and gold.';}catch(e){message.textContent=e.message;}finally{purchasing=false;renderShop();}
+   });
+   const preview=document.createElement('button');preview.type='button';preview.className='tome-action preview-action';preview.textContent='▶ PREVIEW';preview.setAttribute('aria-pressed',String(previewId===a.id));preview.addEventListener('click',()=>{previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreview').hidden=false;document.getElementById('abilityPreviewName').textContent=a.name.toUpperCase();for(const b of target.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===preview));});
+   const note=document.createElement('small');note.className='purchase-note';
+   note.textContent=owned?'Ready for any character’s level-up cards':!trained?'Earn '+xpNeeded.toLocaleString()+' more '+options[id].name+' XP'+(shortfall?' · '+shortfall.toLocaleString()+' more gold needed':''):shortfall?'Need '+shortfall.toLocaleString()+' more gold':'Ready to unlock for every class';
+   row.append(cardTitle,requirement,desc,shopActions(preview,btn),note);group.append(row);
+  }
+  target.append(group);
  }
-
 }
+
 window.addEventListener('sg-class-change',renderShop);renderShop();initProgress().then(()=>{shopReady=true;renderWeapons();renderShop();renderMastery();renderSkins();if(progressBlocked())document.getElementById('shopMessage').textContent='Sign in again to restore your account.';});
 window.addEventListener('sg-progress',renderShop);window.addEventListener('sg-progress',renderMastery);window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});window.addEventListener('storage',renderShop);
 const figure=document.getElementById('previewFigure');

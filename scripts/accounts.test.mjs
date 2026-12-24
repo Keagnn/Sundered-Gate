@@ -27,9 +27,9 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   assert.ok(db.accounts[a].password_hash.startsWith('scrypt-v1:'));assert.ok(!JSON.stringify(db).includes(pw));
   assert.equal((await post({action:'register',username:'WARRIOR1',password:pw})).status,409);
   assert.equal((await post({action:'login',username:'warrior1',password:'wrongpassword123'})).status,401);
-  const b=await post({action:'register',username:'warrior2',password:pw,guest:{mastery:{warrior:{xp:500,ranks:{health:2}},equippedSkins:{ranger:'ranger_crystal_elf'}}}},'','second-ip');
+  const b=await post({action:'register',username:'warrior2',password:pw,guest:{unlocked:['firebolt'],mastery:{warrior:{xp:500,ranks:{health:2}},equippedSkins:{ranger:'ranger_crystal_elf'}}}},'','second-ip');
   assert.deepEqual(b.body.account.mastery.warrior,{xp:500,ranks:{health:2}});
-  assert.deepEqual(b.body.account.mastery.equippedSkins,{});
+  assert.deepEqual(b.body.account.mastery.equippedSkins,{});assert.deepEqual(b.body.account.unlocked,['firebolt']);
   assert.equal(b.body.account.gold,0);assert.notEqual(b.body.account.id,a);
   const runId=randomUUID(),checkpoint={action:'checkpoint',accountId:a,runId,gold:100,cleared:true,finished:true,score:4000,seconds:100,kills:35};
   assert.equal((await post(checkpoint,cookie(b))).status,409);
@@ -41,6 +41,14 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   await post({...checkpoint,gold:120},session);await post({...checkpoint,gold:70},session);
   assert.equal((await get(session)).body.account.gold,620);
   const purchase={action:'purchase',accountId:a,ability:'arrowrain'};
+  // Neither enough gold nor selecting a different class satisfies the source-class gate.
+  assert.equal((await post(purchase,session)).body.purchased,false);
+  assert.equal((await get(session)).body.account.gold,620);
+  await post({...checkpoint,gold:120,masteryXp:249,classId:'ranger'},session);
+  assert.equal((await post(purchase,session)).body.purchased,false);
+  await post({...checkpoint,gold:120,masteryXp:250,classId:'ranger'},session);
+  assert.equal((await post({...purchase,ability:'firebolt'},session)).body.purchased,false);
+  assert.equal((await post({...purchase,ability:'energy_burst'},session)).body.purchased,false);
   const results=await Promise.all([post(purchase,session),post(purchase,session)]);
   assert.equal(results.filter(r=>r.body.purchased).length,1);
   profile=(await get(session)).body.account;assert.equal(profile.gold,370);assert.deepEqual(profile.unlocked,['arrowrain']);

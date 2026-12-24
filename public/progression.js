@@ -1,7 +1,7 @@
 import {classXp} from './mastery-ledger.js';
 import {skins,purchasableSkins,legacyCosmeticIds} from './cosmetics.js';
 import {weapons,defaultWeapon} from './weapon-catalog.js';
-import {abilities,sharedAbilities} from './ability-catalog.js';
+import {abilities,sharedAbilities,meetsAbilityRequirement} from './ability-catalog.js';
 export {abilities};
 const guestKey='sg-warrior-progression-v1',hintKey='sg-account-hint-v1',queuePrefix='sg-cloud-checkpoint-v1:';
 let account=null, initialized=false, blocked=false, initPromise=null, syncing=null, syncFailed=false, activeRun=null, ackGold=0,ackMastery=0;
@@ -15,6 +15,7 @@ export function guestProgress(){
  let p={};try{p=JSON.parse(get(guestKey)||'{}')||{};}catch{}
  return {gold:Number.isSafeInteger(p.gold)&&p.gold>=0?p.gold:0,unlocked:known(p.unlocked),threshold_cleared:get('sg-threshold-cleared')==='1'};
 }
+function guestMastery(){try{return JSON.parse(get('sg-mastery-v1:warrior')||'{}')||{};}catch{return {};}}
 function writeGuest(p){return set(guestKey,JSON.stringify({gold:p.gold,unlocked:p.unlocked}));}
 export async function collectWeapon(token,bossIndex,weaponId){const id=account?.id;if(!id||blocked)return false;const data=await accountRequest({action:'weaponCollect',accountId:id,token,bossIndex,weaponId});if(account?.id!==id||!data.account)return false;accept(data.account);notify();return readProgress().unlocked.includes(weaponId);}
 export function getAccount(){return account;}
@@ -142,6 +143,7 @@ async function flushAllProgress(){
 async function buyUnlock(id,items){
  const p=readProgress(),a=items.find(a=>a.id===id);
  if(!initialized||blocked||!a||p.unlocked.includes(id)||p.gold<a.cost)return false;
+ if(!meetsAbilityRequirement(a,account?cloudMastery():guestMastery()))return false;
  if(account){
    if(!await flushAllProgress())throw new Error('Save pending. Reconnect to purchase.');
    const data=await accountRequest({action:'purchase',accountId:account.id,ability:id});
@@ -185,7 +187,7 @@ async function migrateLocalOutfits(){
  }
 }
 export function guestImportProgress(){
- const progress=guestProgress();let warrior={};try{warrior=JSON.parse(get('sg-mastery-v1:warrior')||'{}')||{};}catch{}
+ const progress=guestProgress(),warrior=guestMastery();
  const equippedSkins={};for(const classId of skinClasses){const id=get(outfitKey(classId,'guest'));if(ownsSkin(classId,id,progress.unlocked))equippedSkins[classId]=id;}
  return {...progress,mastery:{warrior:{xp:warrior.xp||0,ranks:warrior.ranks||{},...(warrior.classXp?{classXp:warrior.classXp}:{})},equippedSkins}};
 }

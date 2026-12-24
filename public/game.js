@@ -1,4 +1,5 @@
 import {mastery,earnMastery} from './mastery.js?v=20261223sorcerer';
+import {characterProgress,CHARACTER_LEVEL_CAP} from './mastery-ledger.js';
 import {weapons} from './weapon-catalog.js';
 import {abilities,availableAbilityIds} from './ability-catalog.js';
 import {accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,finishProgressRun,flushProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
@@ -422,9 +423,9 @@ function rollUpgrades(g){
 }
 
 function resetGame() {
-  const ranks=mastery().ranks,requestedWeapon=new URLSearchParams(location.search).get('weapon')||(!developerMode?equippedWeapon(classId):null);
+  const ledger=mastery(),ranks=ledger.ranks,requestedWeapon=new URLSearchParams(location.search).get('weapon')||(!developerMode?equippedWeapon(classId):null);
   game = {
-    runAbilities:new Set(),unlockedAbilities:[],gold:readProgress().gold,runGold:0,
+    runAbilities:new Set(),unlockedAbilities:[],gold:readProgress().gold,runGold:0,runMasteryXp:0,characterStartLevel:characterProgress(ledger,classId).level,
     terrainSeed:Math.floor(Math.random()*100000), lavaExposure:0, magmaBursts:[], time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
     player:{weaponId:sorcerer?'sorcerer_staff':ranger?(requestedWeapon==='ranger_void_bow'&&(developerMode||readProgress().unlocked.includes('ranger_void_bow'))?'ranger_void_bow':'ranger_bow'):!ranged&&requestedWeapon==='warrior_maul'&&(developerMode||readProgress().unlocked.includes('warrior_maul'))?'warrior_maul':'warrior_sword',outfit:equippedCosmetic(classId),x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0,frostSlow:0},
     enemies:[], bullets:[], projectilePool:[], projectilePeak:0, projectileBlocked:0, projectileFired:0, hostileShots:[], drops:[], chests:[], pendingChestUpgrades:0, nextEliteAt:20, particles:[], floaters:[],
@@ -560,6 +561,12 @@ function endRun() {
   $('endTime').textContent=timeLabel(game.time);
   $('endKills').textContent=game.kills.toLocaleString();
   if($('endGold'))$('endGold').textContent='+'+game.runGold.toLocaleString();
+  const classLevelSummary=$('endCharacterLevel');
+  if(classLevelSummary){
+    const progress=characterProgress(mastery(),classId),label=classId[0].toUpperCase()+classId.slice(1);
+    classLevelSummary.hidden=developerMode;
+    classLevelSummary.textContent=label+' level '+progress.level+'/'+CHARACTER_LEVEL_CAP+' · +'+game.runMasteryXp.toLocaleString()+' class XP'+(progress.level>game.characterStartLevel?' · LEVEL UP!':progress.maxed?' · MAX LEVEL':' · '+progress.xpIntoLevel+'/'+progress.xpForNextLevel+' XP to next level');
+  }
   if(!developerMode)finishProgressRun({score:scoreNow(),seconds:Math.floor(game.time),kills:game.kills});
   $('submitScoreBtn').disabled=false;
   $('scoreForm').classList.remove('hidden');
@@ -1334,7 +1341,7 @@ function awardRunMastery(g,amount){
   if(developerMode)return;
   const total=amount*85+g.masteryRemainder;
   const xp=Math.floor(total/100);g.masteryRemainder=total%100;
-  if(xp>0)earnMastery(xp,classId);
+  if(xp>0&&earnMastery(xp,classId))g.runMasteryXp+=xp;
 }
 function tickGame(dt) {
   const g=game,p=g.player;
