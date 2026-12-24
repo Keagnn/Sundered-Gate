@@ -264,6 +264,17 @@ export async function accountHandler(method,body,headers={},ip='unknown'){
     const a=hash?await db.resolve(hash):null;
     if(!a)throw fail(401,'Sign in again to save your progress.');
     if(body.accountId!==a.id)throw fail(409,'Your active account changed. Sign in to the original account.');
+    if(action==='familiarReward'){
+      const run=readToken(body.token),tier=body.tier,index=body.index;
+      const odds={elite:.0025,boss:.01,guardian:.03};
+      if(!run||run.accountId!==a.id||!Object.hasOwn(odds,tier)||!Number.isSafeInteger(index)||index<1)throw fail(400,'Invalid familiar reward.');
+      const minimum=tier==='elite'?20+(index-1)*20:tier==='guardian'?840:[0,240,540,840][index];
+      if(!Number.isFinite(minimum)||run.secondsSinceStart<minimum-5||tier==='guardian'&&index!==1)throw fail(400,'Invalid familiar reward timing.');
+      if(a.unlocked.includes('familiar_ashwing'))return jsonResponse(200,{familiar:null});
+      const roll=createHmac('sha256',process.env.RUN_SIGNING_SECRET||'sg-local-weapon-roll').update(run.runId+':familiar:'+tier+':'+index).digest().readUInt32BE(0)/4294967296;
+      if(roll>=odds[tier])return jsonResponse(200,{familiar:null});
+      return jsonResponse(200,{familiar:'familiar_ashwing',account:cleanAccount(await db.discoverWeapon(a.id,'familiar_ashwing'))});
+    }
     if(action==='weaponRoll'||action==='weaponCollect'){
       const run=readToken(body.token),index=body.bossIndex;
       if(!run||run.accountId!==a.id||!['warrior','ranger','sorcerer'].includes(run.classId)||!integer(index,3,1)||run.secondsSinceStart<[0,240,540,840][index]-5)throw fail(400,'Invalid boss reward claim.');
