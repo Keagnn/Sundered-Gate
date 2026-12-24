@@ -303,7 +303,7 @@ html body #abilityOffers .ability-tile[aria-pressed=true]{border-color:#edc28b;b
 #abilityPreviewPurchase{min-height:44px;width:100%}
 #abilityPreviewMessage{color:#edc28b}
 @media(max-width:420px){html body #abilityOffers .skill-origin-group{grid-template-columns:repeat(3,minmax(0,1fr))}}
-</style><style>html body #abilityOffers .ability-tile[data-advanced=true]{border-color:#e8c34e}html body #abilityOffers .ability-tile[data-advanced=true][aria-pressed=true]{border-color:#ffe58a;box-shadow:inset 0 0 0 1px #ffe58a}</style></head>
+</style><style>html body #abilityOffers .ability-tile[data-owned=true]{border-color:#83bc80}html body #abilityOffers .ability-tile[data-owned=false]{border-color:#77717a}html body #abilityOffers .ability-tile[data-owned=true][aria-pressed=true]{border-color:#a9d8aa;box-shadow:inset 0 0 0 1px #a9d8aa}html body #abilityOffers .ability-tile[data-owned=false][aria-pressed=true]{border-color:#aaa2a7;box-shadow:inset 0 0 0 1px #aaa2a7}</style></head>
 <body>
 <div class="page">
  <nav class="tome-top" aria-label="Character navigation">
@@ -540,7 +540,7 @@ function renderShop(){
   for(const a of offers){
    const owned=p.unlocked.includes(a.id),trained=meetsAbilityRequirement(a,ledger),shortfall=Math.max(0,a.cost-p.gold),xpNeeded=Math.max(0,(a.requiredLevel-1)*CHARACTER_LEVEL_XP-progress.xp);
    const state=owned?'owned':!trained?'level-locked':shortfall?'unaffordable':'available';
-   const tile=document.createElement('button');tile.type='button';tile.className='ability-tile';tile.dataset.owned=String(owned);tile.dataset.advanced=String(a.requiredLevel>=10);tile.setAttribute('aria-pressed',String(previewId===a.id));tile.setAttribute('aria-label',a.name+(owned?', unlocked':', locked, preview available'));
+   const tile=document.createElement('button');tile.type='button';tile.className='ability-tile';tile.dataset.owned=String(owned);tile.setAttribute('aria-pressed',String(previewId===a.id));tile.setAttribute('aria-label',a.name+(owned?', unlocked':', locked, preview available'));
    const icon=document.createElement('span');icon.className='ability-icon';icon.textContent=a.icon||'✦';icon.setAttribute('aria-hidden','true');
    const name=document.createElement('span');name.className='ability-tile-name';name.textContent=a.name;tile.append(icon,name);
    tile.addEventListener('click',()=>{previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreviewMessage').textContent='';document.getElementById('abilityPreview').hidden=false;renderShop();if(matchMedia('(max-width:800px)').matches)document.querySelector('.preview').scrollIntoView({block:'start',behavior:'smooth'});});group.append(tile);
