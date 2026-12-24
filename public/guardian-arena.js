@@ -209,10 +209,10 @@ function advanceWarMachine(b,p,dt,onHit){
    if(b.missileCount>=count&&!b.missiles.length){b.phase='recover';b.elapsed=0;}
   }else if(b.tell?.type==='overload'){
    const t=b.tell;t.remaining-=dt;
-   if(!t.active&&t.remaining>0&&t.missileCount<(b.enraged?3:2)&&t.duration-t.remaining>=t.nextMissileAt&&t.remaining>=.65){
+   if(!t.active&&t.remaining>0&&t.missileCount<(b.enraged?5:4)&&t.duration-t.remaining>=t.nextMissileAt&&t.remaining>=.65){
     const duration=.65;
     b.missiles.push({type:'missile',x:p.x,y:p.y,radius:b.enraged?48:42,duration,remaining:duration,damage:58});
-    cue(b,'launch');t.missileCount++;t.nextMissileAt+=b.enraged?.45:.65;
+    cue(b,'launch');t.missileCount++;t.nextMissileAt+=b.enraged?.26:.4;
    }
    if(!t.active&&t.remaining<=0){
     t.active=true;t.duration=OVERLOAD.duration;t.remaining=OVERLOAD.duration;t.nextPulse=0;t.pulse=0;
