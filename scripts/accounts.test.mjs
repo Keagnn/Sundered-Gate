@@ -153,11 +153,11 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
 
 test('Cloud Warrior mastery spending counts Iron Guard and retries revision conflicts without a database migration',async()=>{
  const {readFileSync}=await import('node:fs'),{default:vm}=await import('node:vm');
- const {classSkills,sorcererSkills,availablePoints,classXp,skillClass,masteryRankCap}=await import('../public/mastery-ledger.js');
+ const {classSkills,sorcererSkills,availablePoints,classXp,skillClass,masteryRankCap,masteryUsefulRankCap}=await import('../public/mastery-ledger.js');
  const source=readFileSync(new URL('../server/accounts.mjs',import.meta.url),'utf8');
- const from=source.indexOf('  async spend(id,skill){'),to=source.indexOf('  async purchase(id,ability){',from);
+ const from=source.indexOf('  async spend(id,skill,amount=1){'),to=source.indexOf('  async purchase(id,ability){',from);
  let row={id:'test',revision:3,mastery:{warrior:{xp:500,classXp:{warrior:500},ranks:{projectileBlock:1}}}},attempts=0;
- const ctx=vm.createContext({classSkills,sorcererSkills,availablePoints,classXp,skillClass,masteryRankCap,fields:'mastery,revision',fail:(_status,msg)=>Error(msg),
+ const ctx=vm.createContext({classSkills,sorcererSkills,availablePoints,classXp,skillClass,masteryRankCap,masteryUsefulRankCap,fields:'mastery,revision',fail:(_status,msg)=>Error(msg),
   rest:async(method,url,body)=>{
    assert.equal(method,'PATCH');assert.match(url,/sg_accounts\?id=eq\.test&revision=eq\./);
    attempts++;
@@ -169,4 +169,7 @@ test('Cloud Warrior mastery spending counts Iron Guard and retries revision conf
  assert.equal(row.mastery.warrior.ranks.damage,1);assert.equal(row.mastery.warrior.ranks.projectileBlock,1);
  // Both Warrior points have been spent, so even another existing passive is rejected.
  assert.equal((await cloud.spend('test','armor')).purchased,false);assert.equal(attempts,2);
+ row.mastery.warrior.xp=200000;row.mastery.warrior.ranks.pickup=616;
+ assert.equal((await cloud.spend('test','pickup')).purchased,true);assert.equal(row.mastery.warrior.ranks.pickup,617);assert.equal(attempts,3);
+ assert.equal((await cloud.spend('test','pickup')).purchased,false);assert.equal(attempts,3);
 });

@@ -152,7 +152,22 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
 @media(min-width:651px) and (max-width:1000px){.breach-play .hud{grid-template-columns:150px minmax(0,1fr) 150px}.breach-play #miniMap{width:144px;height:144px}}
 @media(max-width:650px){.breach-play .hud{grid-template-columns:76px minmax(0,1fr) 76px;gap:3px}.breach-play #miniMap{width:74px;height:74px;border-width:2px}.breach-play .hud-cluster{padding:2px;gap:0}.breach-play .hud-stat{padding:3px 3px;min-width:0}.breach-play .hud-stat span{font-size:7px;letter-spacing:0}.breach-play .hud-stat strong{font-size:11px;letter-spacing:0;overflow-wrap:anywhere}.breach-play .hud-stat:last-child{min-width:0}}
 </style>  <script src="/ui-sound.js?v=1" defer></script>
-</head>
+<style>
+/* One coherent color per card: skills are crimson, upgrades follow rarity. */
+html body.breach-play #upgradeOptions .upgrade-card{--detail:#e8d8c7;color:var(--detail);border-color:var(--tier);background:var(--tier-bg)}
+html body.breach-play #upgradeOptions .upgrade-card .upgrade-rarity,
+html body.breach-play #upgradeOptions .upgrade-card .upgrade-symbol,
+html body.breach-play #upgradeOptions .upgrade-card strong{color:var(--tier)!important}
+html body.breach-play #upgradeOptions .upgrade-card small{color:var(--detail)!important}
+html body.breach-play #upgradeOptions .upgrade-card.rarity-uncommon{--detail:#d0e9c9}
+html body.breach-play #upgradeOptions .upgrade-card.rarity-rare{--detail:#d4e7ff}
+html body.breach-play #upgradeOptions .upgrade-card.rarity-epic{--detail:#f0d7ff}
+html body.breach-play #upgradeOptions .upgrade-card.rarity-legendary{--detail:#ffe6ab}
+html body.breach-play #upgradeOptions .upgrade-card.skill-unlock{--tier:#ff9c9b;--tier-bg:#4b202b;--detail:#ffd7d7;border-color:#dc737d}
+html body.breach-play #upgradeOptions .upgrade-card.skill-unlock .upgrade-skill-label{color:#ffb8bb!important;display:block;text-align:left;font-size:12px;letter-spacing:1px;border:0;padding:0;margin:0 0 5px}
+html body.breach-play #upgradeOptions .upgrade-card:hover,html body.breach-play #upgradeOptions .upgrade-card:focus-visible{border-color:var(--tier);filter:brightness(1.16)}
+@media(max-width:390px){html body.breach-play #upgradeOptions .upgrade-card.skill-unlock .upgrade-skill-label,html body.breach-play #upgradeOptions .upgrade-card .upgrade-rarity{grid-column:1/-1;grid-row:1;margin-bottom:0}}
+</style></head>
 <body class="breach-play">
   <div class="app-bg" aria-hidden="true"></div>
   <div class="site-wrap">
@@ -200,7 +215,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
     </main>
     <footer class="site-footer"><span>SUNDERED GATE <span class="footer-light">· THE CHRONICLE IS STILL BEING WRITTEN</span></span><span>PLAY IN YOUR BROWSER · NO INSTALLATION</span></footer>
   </div>
-  <script type="module" src="./game.js?v=20261224cleave1"></script>
+  <script type="module" src="./game.js?v=20261224passives1"></script>
 </body>
 </html>
 

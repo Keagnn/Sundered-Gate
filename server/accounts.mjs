@@ -1,5 +1,5 @@
 import {inappropriateUsername,USERNAME_PROFANITY_ERROR} from '../public/username-filter.js';
-import {globalSkills,classSkills,rangerSkills,sorcererSkills,classGroups,classXp,addMastery,availablePoints,skillClass,masteryRankCap} from '../public/mastery-ledger.js';
+import {globalSkills,classSkills,rangerSkills,sorcererSkills,classGroups,classXp,addMastery,availablePoints,skillClass,masteryRankCap,masteryUsefulRankCap} from '../public/mastery-ledger.js';
 import { randomBytes, randomUUID, createHash, createHmac, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
@@ -105,14 +105,14 @@ const remote={
   async logout(hash){await rest('DELETE','sg_sessions?token_hash=eq.'+hash);},
   async checkpoint(id,b){await rest('POST','rpc/sg_checkpoint',{p_account:id,p_run:b.runId,p_gold:b.gold,p_cleared:b.cleared,p_finished:b.finished,p_score:b.score,p_seconds:b.seconds,p_kills:b.kills});if(b.masteryXp)await rest('POST','rpc/sg_class_mastery_checkpoint',{p_account:id,p_run:b.runId,p_xp:b.masteryXp,p_class:b.classId??null});return this.get(id);},
   async spend(id,skill,amount=1){
-    if(amount===1&&!classSkills.includes(skill)&&!sorcererSkills.includes(skill)){const purchased=await rest('POST','rpc/sg_mastery_spend',{p_account:id,p_skill:skill});return {purchased,account:await this.get(id)};}
+    if(amount===1&&masteryUsefulRankCap(skill)===masteryRankCap(skill)&&!classSkills.includes(skill)&&!sorcererSkills.includes(skill)){const purchased=await rest('POST','rpc/sg_mastery_spend',{p_account:id,p_skill:skill});return {purchased,account:await this.get(id)};}
     // All Warrior and Sorcerer ranks use the revision guard. Legacy SQL
     // does not include Iron Guard in Warrior spent points, so routing the
     // entire branch here prevents double spending and requires no DB migration.
     for(let attempt=0;attempt<5;attempt++){
       const a=await this.get(id);if(!a)return {purchased:false,account:a};
       const m=a.mastery?.warrior||{xp:0,ranks:{}},rank=Number(m.ranks?.[skill])||0,revision=Number(a.revision);
-      if(rank+amount>masteryRankCap(skill)||availablePoints(m,skill)<amount)return {purchased:false,account:a};
+      if(rank+amount>masteryUsefulRankCap(skill)||availablePoints(m,skill)<amount)return {purchased:false,account:a};
       if(!Number.isSafeInteger(revision))throw fail(503,'Account storage unavailable.');
       const mastery={...a.mastery,warrior:{...m,classXp:{...m.classXp,...(skillClass(skill)?{[skillClass(skill)]:classXp(m,skillClass(skill))}:{})},ranks:{...m.ranks,[skill]:rank+amount}}};
       const updated=await rest('PATCH','sg_accounts?id=eq.'+encodeURIComponent(id)+'&revision=eq.'+revision+'&select='+fields,{mastery,revision:revision+1});
@@ -189,7 +189,7 @@ const local={
     addMastery(m,Math.max(0,(b.masteryXp||0)-(old.masteryXp||0)),b.classId??null);
     db.runs[key]={...(b.masteryXp?{masteryClass:b.classId??null}:old.masteryClass!==undefined?{masteryClass:old.masteryClass}:{}),masteryXp:Math.max(old.masteryXp||0,b.masteryXp||0),gold:Math.max(old.gold,b.gold),finished:old.finished||b.finished};a.revision++;return a;
   }),
-  spend:(id,skill,amount=1)=>localTransaction(db=>{const a=db.accounts[id],m=(a.mastery??={}).warrior??={xp:0,ranks:{}};const rank=m.ranks[skill]||0;const purchased=rank+amount<=masteryRankCap(skill)&&availablePoints(m,skill)>=amount;if(purchased){m.ranks[skill]=rank+amount;a.revision++;}return {purchased,account:a};}),
+  spend:(id,skill,amount=1)=>localTransaction(db=>{const a=db.accounts[id],m=(a.mastery??={}).warrior??={xp:0,ranks:{}};const rank=m.ranks[skill]||0;const purchased=rank+amount<=masteryUsefulRankCap(skill)&&availablePoints(m,skill)>=amount;if(purchased){m.ranks[skill]=rank+amount;a.revision++;}return {purchased,account:a};}),
   purchase:(id,ability)=>localTransaction(db=>{const a=db.accounts[id],price=prices[ability];const purchased=Boolean(price&&a.gold>=price&&!a.unlocked.includes(ability)&&canPurchaseAbility(a,ability));if(purchased){a.gold-=price;a.unlocked.push(ability);a.revision++;}return {purchased,account:a};}),
   discoverWeapon:(id,weaponId)=>localTransaction(db=>{const a=db.accounts[id];if(!a.unlocked.includes(weaponId)){a.unlocked.push(weaponId);a.revision++;}return a;}),
   equipWeapon:(id,classId,weaponId)=>localTransaction(db=>{const a=db.accounts[id];if(!canEquipWeapon(a,classId,weaponId))return {equipped:false,account:a};if(a.mastery?.equippedWeapons?.[classId]!==weaponId){(a.mastery??={}).equippedWeapons??={};a.mastery.equippedWeapons[classId]=weaponId;a.revision++;}return {equipped:true,account:a};}),
@@ -300,7 +300,7 @@ export async function accountHandler(method,body,headers={},ip='unknown'){
       const result=await db.equipSkin(a.id,body.classId,body.skinId,body.onlyIfUnset===true);
       return jsonResponse(200,{equipped:result.equipped,account:cleanAccount(result.account)});
     }
-    if(action==='masterySpend'){if(!skills.includes(body.skill))throw fail(400,'Unknown passive skill.');const amount=body.amount??1;if(!Number.isSafeInteger(amount)||amount<1||amount>masteryRankCap(body.skill))throw fail(400,'Invalid point amount.');const result=await db.spend(a.id,body.skill,amount);return jsonResponse(200,{purchased:result.purchased,account:cleanAccount(result.account)});}
+    if(action==='masterySpend'){if(!skills.includes(body.skill))throw fail(400,'Unknown passive skill.');const amount=body.amount??1;if(!Number.isSafeInteger(amount)||amount<1||amount>masteryUsefulRankCap(body.skill))throw fail(400,'Invalid point amount.');const result=await db.spend(a.id,body.skill,amount);return jsonResponse(200,{purchased:result.purchased,account:cleanAccount(result.account)});}
     if(action==='checkpoint'){
       if(body.classId!==undefined&&!Object.hasOwn(classGroups,body.classId))throw fail(400,'Invalid run class.');
       if(!integer(body.masteryXp??0,100000000))throw fail(400,'Invalid mastery XP.');

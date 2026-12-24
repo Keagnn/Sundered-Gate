@@ -18,7 +18,7 @@ function combat(ranger=false,rank=0,options={}){
   const noop=()=>{};
   const ctx=vm.createContext({ranger,sorcerer,ranged:ranger||sorcerer,classId,URLSearchParams,location:{search:options.weapon?'?weapon='+options.weapon:''},developerMode:false,equippedWeapon:()=>options.weapon,availableAbilityIds,abilities,characterProgress,warriorBlockPercent,
     game:null,runToken:null,mastery:()=>({ranks}),readProgress:()=>({unlocked:options.unlocked||[],gold:0}),
-    equippedCosmetic:()=> 'default',random:(a,b)=>(a+b)/2,updateHud:noop,
+    equippedCosmetic:()=> 'default',familiarEquipped:()=>false,stormAudio:null,random:(a,b)=>(a+b)/2,updateHud:noop,
     newParticle:noop,damageNumber:noop,killEnemy:noop,playSwordAttack:noop,playBowAttack:noop,playMaulImpact:noop,playSpellSound:noop,combatAudio:null,
     d2:(x,y,a,b)=>(x-a)**2+(y-b)**2});
   vm.runInContext([
@@ -83,7 +83,7 @@ test('Ranger mastery and basic arrow cards cannot increase Arrow Rain or Void Ar
   const special=g.bullets.find(b=>b.voidShot);
   assert.ok(special);
   assert.equal(special.damage,38);
-  assert.ok(g.bullets.filter(b=>!b.voidShot).every(b=>b.damage===basic));
+  assert.deepEqual([...g.bullets.filter(b=>!b.voidShot)].map(b=>b.damage),[basic,basic,basic]);
   c.openVoid(g,special,e2.x,e2.y);
   assert.equal(g.voidHoles[0].damage,17.1);
   const hp=e2.hp;c.advanceVoid(g,.4);near(hp-e2.hp,17.1);
@@ -130,7 +130,7 @@ test('Ice hit slows movement for two seconds, refreshes without stacking, and re
 
 test('Shared gold abilities are available for all classes, weapon abilities remain exclusive',()=>{
  const shared=sharedAbilities.map(a=>a.id);
- assert.equal(shared.length,6);
+ assert.equal(shared.length,7);
  for(const [classId,weapon,exclusive] of [
    ['warrior','warrior_sword','whirlwind'],['warrior','warrior_maul','rift'],
    ['ranger','ranger_bow',null],['ranger','ranger_void_bow','void_arrow'],
@@ -149,7 +149,8 @@ test('Shared gold abilities are available for all classes, weapon abilities rema
    assert.equal(pool().has('arrowrain_rate'),false);
    for(const id of ['firebolt','arrowrain','knockback']){c.upgrade(id);g.runAbilities.add(id);}
    assert.ok(pool().has('firebolt_damage'));assert.ok(pool().has('arrowrain_rate'));assert.ok(pool().has('knockback_force'));
-   assert.equal(pool().has('aegis'),false);
+   assert.equal(pool().has('aegis'),true);
+   c.upgrade('aegis');g.runAbilities.add('aegis');assert.equal(pool().has('stormcaller'),false);
    const fresh=combat(classId==='ranger',0,{classId,weapon,unlocked:[weapon]});
    for(const id of shared)assert.equal(fresh.pool().includes(id),false);
  }
@@ -244,4 +245,27 @@ test('A successful block prevents health damage, frost slow and hurt effects, bu
  c.hitHostileShot(g,{kind:'celestial',damage:9,blockable:true});assert.ok(p.hp<prior2);assert.deepEqual(c.notices,['BLOCKED']);
  assert.match(source,/kind:'celestial',blockable:false/);
  assert.match(source,/kind:'bombardier',damage:e\.elite\?45:30,blockable:!e\.elite&&!e\.boss/);
+});
+
+
+test('Whirlwind, Rift, and shared skills use level scaling and enemy resistance independently of basic damage',()=>{
+ const c=combat(false,100),g=c.state;g.level=21;g.abilityDamageMultiplier=1.1;
+ const factor=1.4*1.1;
+ g.enemies=[{...enemy(),kind:'shield'}];c.upgrade('whirlwind');g.skillState={t:0,resolved:false};c.advanceWhirlwind(.24);
+ near(10000-g.enemies[0].hp,82.5*factor*.55);
+ g.skillState=null;g.enemies=[{...enemy(),kind:'armored'}];c.upgrade('rift');g.riftCast={t:0,angle:0,hit:false};c.advanceRift(g,.32);
+ near(10000-g.enemies[0].hp,165*factor*.75);
+ g.enemies=[enemy()];c.upgrade('knockback');c.advanceKnockback(g,.1);near(10000-g.enemies[0].hp,70*factor);
+ g.enemies=[{...enemy(),kind:'shield'}];c.upgrade('energy_burst');g.energyBurst.timer=0;c.advanceEnergyBurst(g,.1);near(10000-g.enemies[0].hp,65*factor*.55);
+ g.enemies=[enemy()];c.upgrade('arrowrain');g.arrowrain.timer=0;c.advanceArrowRain(g,.55);near(10000-g.enemies[0].hp,24.7*factor);
+ g.enemies=[enemy()];c.upgrade('stormcaller');g.stormcaller.timer=8;g.stormcaller.storms=[{x:30,y:0,angle:0,age:0,tick:0,seek:0,target:null,flash:0,wind:0,lightning:1}];c.advanceStormcaller(g,.01);
+ near(10000-g.enemies[0].hp,25*factor);
+});
+
+
+test('Extreme ranged builds retain full projectile damage and stay inside the active projectile pool cap',()=>{
+ const c=combat(true),g=c.state;g.basicAttackDamage=1e9;g.attackCooldown=.025;g.arrowCount=12;g.arrowPierce=16;g.meleeRange=1500;
+ c.upgrade('firebolt');c.upgrade('void_arrow');
+ for(let i=0;i<1000;i++)c.resolveBasicAttack(g,0);
+ assert.equal(g.bullets.length,510);assert.ok(g.bullets.every(b=>b.damage===1e9&&b.remaining===16));assert.ok(g.projectileBlocked>0);
 });

@@ -16,11 +16,11 @@ test('Wide Cleave displays and applies each rarity accurately',()=>{
 });
 test('Wide Cleave displays fractional final upgrades and disappears at the cap',()=>{
  for(const remaining of [.4,.2,.06]){
-  const g={cleaveAngle:radians(324-remaining)};
+  const g={cleaveAngle:radians(360-remaining)};
   assert.equal(card.eligible(g),true);
   assert.equal(card.detail(1,g),`Attack arc +${Number(remaining.toFixed(1))}°.`);
-  card.apply(g,1);close(g.cleaveAngle,radians(324));assert.equal(card.eligible(g),false);
-  card.apply(g,4.5);close(g.cleaveAngle,radians(324));
+  card.apply(g,1);close(g.cleaveAngle,radians(360));assert.equal(card.eligible(g),false);
+  card.apply(g,4.5);close(g.cleaveAngle,radians(360));
  }
 });
 test('Wide Cleave never rolls a zero-degree upgrade during a long run',()=>{
@@ -30,8 +30,8 @@ test('Wide Cleave never rolls a zero-degree upgrade during a long run',()=>{
    const mult=[1,1.4,2,3,4.5][i++%5],old=g.cleaveAngle;
    assert.notEqual(card.detail(mult,g),'Attack arc +0°.');
    card.apply(g,mult);assert.ok(g.cleaveAngle>old);
-   assert.ok(g.cleaveAngle<=radians(324)+1e-8);assert.ok(i<100);
+   assert.ok(g.cleaveAngle<=radians(360)+1e-8);assert.ok(i<100);
   }
-  close(g.cleaveAngle,radians(324));
+  close(g.cleaveAngle,radians(360));
  }
 });
