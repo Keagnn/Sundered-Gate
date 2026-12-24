@@ -243,7 +243,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
 @media(max-width:480px){.tile-level{font-size:9px}.class-level-progress{max-width:100%}}
 </style>  <script src="/ui-sound.js?v=1" defer></script>
 <style>
-body .selection{grid-template-columns:minmax(150px,.65fr) minmax(0,2.2fr) minmax(250px,1.15fr);grid-template-areas:"roster details preview";align-items:stretch}
+body .selection{grid-template-columns:minmax(260px,1fr) minmax(0,2.2fr) minmax(250px,1.15fr);grid-template-areas:"roster details preview";align-items:stretch}
 .roster{grid-area:roster}.details{grid-area:details}.preview{grid-area:preview}
 .roster-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .character-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -258,7 +258,7 @@ html body #abilityOffers .shared-skill-card{min-width:0;display:grid;gap:6px;pad
 #returnCharacterPreview{min-height:44px;width:100%;font-size:11px}
 .preview:has(#abilityPreview:not([hidden])) .stage{display:none}
 @media(min-width:801px){.details{min-width:0}.character-panel{overflow-y:auto;overflow-x:hidden}.preview{min-width:0}}
-@media(max-width:1050px) and (min-width:801px){body .selection{grid-template-columns:140px minmax(0,1fr) 230px}.character-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1050px) and (min-width:801px){body .selection{grid-template-columns:210px minmax(0,1fr) 230px}.character-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:800px){body .selection{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"roster" "preview" "details";height:auto;gap:10px}.roster-grid{grid-template-columns:repeat(9,minmax(90px,1fr));overflow-x:auto}.roster-foot{display:none}.preview{min-height:230px}.stage{min-height:180px}.figure{height:165px}.character-panel{max-height:none;overflow:visible}.character-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}#abilityPreview{margin:8px!important}#abilityDemo{max-height:240px}.details{padding:0 12px 16px}}
 @media(max-width:420px){.character-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}html body #abilityOffers .skill-origin-group{grid-template-columns:repeat(2,minmax(0,1fr))}html body #abilityOffers .shared-skill-card{padding:7px;overflow-wrap:anywhere}.shared-skill-card .shop-actions{grid-template-columns:1fr}}
 </style><style>
@@ -283,7 +283,7 @@ html body #abilityOffers .skill-origin-group>.skill-path-toggle{grid-column:1/-1
 .skill-path-toggle[aria-expanded=false]:after{content:"▸"}
 .skill-path-toggle:focus-visible{outline:2px solid #edc28b}
 html body #abilityOffers .skill-origin-group.path-collapsed>:not(.skill-path-toggle){display:none!important}
-</style></head>
+</style><style>@media(min-width:1151px){.roster-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.roster-tile{min-height:108px}}@media(min-width:801px){.roster{scrollbar-width:thin;scrollbar-color:#80523f #21151e}}</style></head>
 <body>
 <div class="page">
  <nav class="tome-top" aria-label="Character navigation">
