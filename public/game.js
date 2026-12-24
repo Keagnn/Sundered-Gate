@@ -170,7 +170,7 @@ function prepareSwordAudio(){
     const AudioEngine=window.AudioContext||window.webkitAudioContext;
     if(!AudioEngine)return;
     if(!combatAudio)combatAudio=new AudioEngine();
-    combatAudio.resume().catch(()=>{});
+    if(combatAudio.state!=='running')combatAudio.resume().catch(()=>{});
     prepareDeathAudio(combatAudio);
     prepareHurtAudio(combatAudio);
     prepareFreezeAudio(combatAudio);
@@ -526,6 +526,8 @@ function renderLeaderboard(scores) {
 let startingRun=false,leavingRun=false;
 async function startRun() {
   if(startingRun||leavingRun)return;startingRun=true;
+  // Resume synchronously in the Start/Restart gesture, before account awaits.
+  prepareSwordAudio();
   const ready=wardenTest||await initProgress();
   if(leavingRun){startingRun=false;return;}
   if(!ready){
@@ -2155,9 +2157,11 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
 // Navigation does not carry audio activation into the new document.
-function unlockCombatAudio(){prepareSwordAudio();if(combatAudio?.state==='running'){window.removeEventListener('pointerdown',unlockCombatAudio);window.removeEventListener('keydown',unlockCombatAudio);}}
-window.addEventListener('pointerdown',unlockCombatAudio);
-window.addEventListener('keydown',unlockCombatAudio);
+function unlockCombatAudio(){if(combatAudio?.state!=='running'||!swordBuffer||!bowBuffer||!levelUpBuffer)prepareSwordAudio();}
+// Touch activation is granted on pointerup, not pointerdown, on some browsers.
+for(const event of ['pointerdown','pointerup','click','keydown','touchend'])window.addEventListener(event,unlockCombatAudio,{capture:true,passive:true});
+window.addEventListener('focus',unlockCombatAudio);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)unlockCombatAudio();});
 window.addEventListener('pointerdown',retryGuardianMusic);window.addEventListener('keydown',retryGuardianMusic);
 $('guardianMusicBtn').addEventListener('click',toggleGuardianMusic);
 window.addEventListener('pagehide',stopGuardianAudio);
@@ -2233,7 +2237,16 @@ function installDeveloperPanel(){
   panel.addEventListener('keydown',e=>e.stopPropagation());document.body.append(panel);
 }
 if(developerMode)installDeveloperPanel();
-resizeCanvas();startRun();if(!wardenTest)loadLeaderboard();
+resizeCanvas();
+// Begin fetching/decoding immediately, even while autoplay is blocked.
+prepareSwordAudio();
+if(!developerMode&&combatAudio&&combatAudio.state!=='running'){
+  mode='ready';showOnlyOverlay('startOverlay');
+  $('startOverlay').querySelector('h2').textContent='READY TO DESCEND';
+  $('startOverlay').querySelector('p').textContent='Start your run to enable combat audio.';
+  $('startBtn').textContent='START RUN';
+}else startRun();
+if(!wardenTest)loadLeaderboard();
 requestAnimationFrame(loop);
 if(!wardenTest)setInterval(()=>{if(!document.hidden)loadLeaderboard();},45000);
 
