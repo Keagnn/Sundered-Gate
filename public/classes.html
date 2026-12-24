@@ -291,7 +291,7 @@ body .character-panel .purchase-note{color:#e0c6a6}
 body .lore,body .roster-foot,body .panel-head small,body .stage-caption{font-style:normal;color:#e0c6a6;line-height:1.6}
 body #abilityPreviewDescription{font-size:13px!important;color:#f0dfc7}
 body #abilityPreviewMeta{color:#edc28b}
-</style></head>
+</style><style>.ability-icon{display:inline-grid;place-items:center;width:24px;height:24px;margin-right:5px;background:#39232d;border:1px solid #80523f;color:#edc28b;font-size:17px;vertical-align:middle;line-height:1}.shared-skill-title strong{display:flex;align-items:center;gap:3px}.ability-icon{flex:none}</style></head>
 <body>
 <div class="page">
  <nav class="tome-top" aria-label="Character navigation">
@@ -529,7 +529,7 @@ function renderShop(){
    const owned=p.unlocked.includes(a.id),trained=meetsAbilityRequirement(a,ledger),shortfall=Math.max(0,a.cost-p.gold),xpNeeded=Math.max(0,(a.requiredLevel-1)*CHARACTER_LEVEL_XP-progress.xp);
    const state=owned?'owned':!trained?'level-locked':shortfall?'unaffordable':'available';
    const row=document.createElement('div');row.className='shared-skill-card';row.dataset.state=state;
-   const name=document.createElement('strong');name.textContent=a.name+' · '+a.rarity;name.style.color=rarityColors[a.rarity]||'#edc28b';
+   const name=document.createElement('strong');name.textContent=a.name;name.style.color='#edc28b';const icon=document.createElement('span');icon.className='ability-icon';icon.textContent=a.icon||'✦';icon.setAttribute('aria-hidden','true');name.prepend(icon);
    const cost=document.createElement('span');cost.className='shared-skill-cost';cost.textContent=owned?'✓ OWNED':a.cost.toLocaleString()+' GOLD';
    const cardTitle=document.createElement('div');cardTitle.className='shared-skill-title';cardTitle.append(name,cost);
    const requirement=document.createElement('small');requirement.className='shared-skill-req';requirement.dataset.met=String(owned||trained);
@@ -542,14 +542,14 @@ function renderShop(){
     if(purchasing)return;purchasing=true;renderShop();const message=document.getElementById('shopMessage');message.textContent='Purchasing…';
     try{message.textContent=await buyAbility(a.id)?a.name+' unlocked for all classes!':'Unable to purchase. Check your character level and gold.';}catch(e){message.textContent=e.message;}finally{purchasing=false;renderShop();}
    });
-   const preview=document.createElement('button');preview.type='button';preview.className='tome-action preview-action';preview.textContent='▶ PREVIEW';preview.setAttribute('aria-pressed',String(previewId===a.id));preview.addEventListener('click',()=>{previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreview').hidden=false;document.getElementById('abilityPreviewName').textContent=a.name.toUpperCase();document.getElementById('abilityPreviewName').style.color=rarityColors[a.rarity]||'#edc28b';document.getElementById('abilityPreviewMeta').textContent=a.rarity+' · '+cost.textContent;document.getElementById('abilityPreviewDescription').textContent=a.description;document.getElementById('abilityPreviewRequirement').textContent=requirement.textContent+' · '+note.textContent;for(const b of target.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===preview));if(matchMedia('(max-width:800px)').matches)document.querySelector('.preview').scrollIntoView({block:'start',behavior:'smooth'});});
+   const preview=document.createElement('button');preview.type='button';preview.className='tome-action preview-action';preview.textContent='▶ PREVIEW';preview.setAttribute('aria-pressed',String(previewId===a.id));preview.addEventListener('click',()=>{previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreview').hidden=false;document.getElementById('abilityPreviewName').textContent=(a.icon||'✦')+' '+a.name.toUpperCase();document.getElementById('abilityPreviewName').style.color='#edc28b';document.getElementById('abilityPreviewMeta').textContent=cost.textContent;document.getElementById('abilityPreviewDescription').textContent=a.description;document.getElementById('abilityPreviewRequirement').textContent=requirement.textContent+' · '+note.textContent;for(const b of target.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===preview));if(matchMedia('(max-width:800px)').matches)document.querySelector('.preview').scrollIntoView({block:'start',behavior:'smooth'});});
    const note=document.createElement('small');note.className='purchase-note';
    note.textContent=owned?'Ready for any character’s level-up cards':!trained?'Earn '+xpNeeded.toLocaleString()+' more '+options[id].name+' XP'+(shortfall?' · '+shortfall.toLocaleString()+' more gold needed':''):shortfall?'Need '+shortfall.toLocaleString()+' more gold':'Ready to unlock for every class';
    row.append(cardTitle,requirement,shopActions(preview,btn));group.append(row);
   }
   target.append(group);
  }
- if(previewId){const a=sharedAbilities.find(a=>a.id===previewId);if(a){const owned=p.unlocked.includes(a.id),trained=meetsAbilityRequirement(a,ledger);document.getElementById('abilityPreviewMeta').textContent=a.rarity+' · '+(owned?'OWNED':a.cost.toLocaleString()+' GOLD');document.getElementById('abilityPreviewRequirement').textContent=owned?'Unlocked for all classes':options[a.unlockClass].name+' LV '+a.requiredLevel+(trained?' reached':' required')+' · '+Math.max(0,a.cost-p.gold).toLocaleString()+' gold still needed';}}
+ if(previewId){const a=sharedAbilities.find(a=>a.id===previewId);if(a){const owned=p.unlocked.includes(a.id),trained=meetsAbilityRequirement(a,ledger);document.getElementById('abilityPreviewMeta').textContent=(owned?'OWNED':a.cost.toLocaleString()+' GOLD');document.getElementById('abilityPreviewRequirement').textContent=owned?'Unlocked for all classes':options[a.unlockClass].name+' LV '+a.requiredLevel+(trained?' reached':' required')+' · '+Math.max(0,a.cost-p.gold).toLocaleString()+' gold still needed';}}
 }
 
 window.addEventListener('sg-class-change',renderShop);renderShop();initProgress().then(()=>{shopReady=true;renderWeapons();renderShop();renderMastery();renderSkins();if(progressBlocked())document.getElementById('shopMessage').textContent='Sign in again to restore your account.';});
