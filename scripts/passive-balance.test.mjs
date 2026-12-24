@@ -51,7 +51,13 @@ test('Vital Core heals the gained maximum health, and Extended Blade has meaning
  byId('pierce').apply(g,1);near(g.meleeRange,106);
 });
 test('Fixed count upgrades cannot masquerade as high rarity and new skills have no rarity class',()=>{
- for(const id of ['stormcaller_count','arcane_orbs_count','arcane_pierce','arrow_pierce','arrow_volley'])assert.ok(byId(id).fixedRarity);
+ for(const id of ['stormcaller_count','arcane_orbs_count','arcane_pierce','arrow_pierce'])assert.equal(byId(id).fixedRarity,'Common');
+ assert.equal(byId('arrow_volley').fixedRarity,'Uncommon');
+ const rangerRoll=runInNewContext(section+';rollUpgrades',{ranger:true,sorcerer:false,ranged:true,Math:Object.assign(Object.create(Math),{random:()=>0})});
+ const g={player:{weaponId:'ranger_bow'},runAbilities:new Set(),unlockedAbilities:[],arrowCount:1,arrowPierce:16,level:1};
+ const choice=rangerRoll(g).find(c=>c.upgrade.id==='arrow_volley');
+ assert.ok(choice);assert.equal(choice.rarity.name,'Uncommon');assert.equal(choice.rarity.mult,1);
+ choice.upgrade.apply(g,choice.rarity.mult);assert.equal(g.arrowCount,2);
  assert.match(source,/upgrade\.ability\?'upgrade-card skill-unlock':'upgrade-card rarity-'/);
  assert.match(source,/upgrade\.ability\?'✦ NEW SKILL':rarity\.name/);
 });
