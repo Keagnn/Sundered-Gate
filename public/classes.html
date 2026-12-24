@@ -276,7 +276,14 @@ html body #abilityOffers .shared-skill-card .tome-action{font-size:10px!importan
 #abilityPreviewRequirement{color:#d7a980}
 #abilityPreview{justify-content:flex-start;overflow-y:auto}
 @media(max-width:420px){html body #abilityOffers .skill-origin-group{grid-template-columns:repeat(2,minmax(0,1fr))}html body #abilityOffers .shared-skill-card{height:198px;grid-template-rows:44px 32px 1fr}html body #abilityOffers .shared-skill-card .shop-actions{grid-template-columns:1fr}}
-</style><style>.bulk-points{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(60px,1fr);gap:5px;margin-top:10px}.bulk-points button,.bulk-points input{min-width:0;min-height:44px;background:#39232d;border:2px solid #80523f;color:#edc28b;font:bold 12px monospace;text-align:center}.bulk-points button:disabled,.bulk-points input:disabled{opacity:.5}.bulk-points button{cursor:pointer}</style></head>
+</style><style>.bulk-points{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(60px,1fr);gap:5px;margin-top:10px}.bulk-points button,.bulk-points input{min-width:0;min-height:44px;background:#39232d;border:2px solid #80523f;color:#edc28b;font:bold 12px monospace;text-align:center}.bulk-points button:disabled,.bulk-points input:disabled{opacity:.5}.bulk-points button{cursor:pointer}</style><style>
+html body #abilityOffers .skill-origin-group>.skill-path-toggle{grid-column:1/-1;display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px;background:#39232d;border:2px solid #80523f;color:#edc28b;font:12px "Courier New",monospace;text-align:left;cursor:pointer}
+.skill-path-toggle span{margin-left:auto;white-space:nowrap}
+.skill-path-toggle:after{content:"▾";font-size:16px}
+.skill-path-toggle[aria-expanded=false]:after{content:"▸"}
+.skill-path-toggle:focus-visible{outline:2px solid #edc28b}
+html body #abilityOffers .skill-origin-group.path-collapsed>:not(.skill-path-toggle){display:none!important}
+</style></head>
 <body>
 <div class="page">
  <nav class="tome-top" aria-label="Character navigation">
@@ -490,6 +497,7 @@ function renderClassLevels(ledger){
  bar.max=progress.xpForNextLevel;bar.value=progress.xpIntoLevel;
  document.getElementById('classLevelXp').textContent=xpProgressText(progress);
 }
+const collapsedSkillPaths=new Set();
 function renderShop(){
  const p=readProgress(),ledger=mastery(),target=document.getElementById('abilityOffers');
  renderClassLevels(ledger);
@@ -502,7 +510,7 @@ function renderShop(){
   if(!offers.length)continue;
   const progress=characterProgress(ledger,id);
   const group=document.createElement('section');group.className='skill-origin-group';group.setAttribute('aria-label',options[id].name+' skill unlocks');
-  const heading=document.createElement('div');heading.className='skill-origin-head';
+  const heading=document.createElement('button');heading.type='button';heading.className='skill-origin-head skill-path-toggle';heading.setAttribute('aria-expanded',String(!collapsedSkillPaths.has(id)));group.classList.toggle('path-collapsed',collapsedSkillPaths.has(id));heading.addEventListener('click',()=>{if(collapsedSkillPaths.has(id))collapsedSkillPaths.delete(id);else collapsedSkillPaths.add(id);group.classList.toggle('path-collapsed',collapsedSkillPaths.has(id));heading.setAttribute('aria-expanded',String(!collapsedSkillPaths.has(id)));});
   const title=document.createElement('strong');title.textContent=options[id].name+' unlock path';
   const level=document.createElement('span');level.textContent='LV '+progress.level+' / '+CHARACTER_LEVEL_CAP;
   heading.append(title,level);
