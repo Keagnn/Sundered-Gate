@@ -109,3 +109,34 @@ test('Long blade and sweep use dodgeable telegraph geometry',()=>{
  assert.equal(guardianAttackHits(sweep,{x:-165,y:20,r:15}),false);
  assert.equal(guardianAttackHits(sweep,{x:270,y:20,r:15}),false);
 });
+
+test('Demon Engine rig keeps sword grip attached and attack tip aligned throughout poses',async()=>{
+ const {enginePose}=await import('../public/demon-engine-art.js');
+ const b=createGuardian();jumpToGuardianPhaseTwo(b);const p={x:240,y:120,r:15};
+ const types=new Set();let lastClock=-1;
+ for(let i=0;i<2800;i++){
+  if(i%150===0){p.x=-p.x;p.y=-p.y;}
+  advanceGuardian(b,p,.02,()=>{});
+  const pose=enginePose(b);
+  assert.ok(pose.clock>=lastClock);lastClock=pose.clock;
+  for(const v of [...Object.values(pose).filter(v=>v&&typeof v==='object'&&!Array.isArray(v)),...pose.legs.flatMap(l=>[l.hip,l.knee,l.foot])])assert.ok(Number.isFinite(v.x)&&Number.isFinite(v.y));
+  assert.ok(Math.hypot(pose.grip.x-pose.shoulder.x,pose.grip.y-pose.shoulder.y)<=84.001);
+  assert.ok(Math.hypot(pose.tip.x-pose.grip.x-pose.bladeLength*Math.cos(pose.bladeAngle),pose.tip.y-pose.grip.y-pose.bladeLength*Math.sin(pose.bladeAngle))<.001);
+  if(b.impact?.type==='thrust'&&b.impact.remaining/b.impact.duration>.64){
+   types.add('thrust');assert.ok(Math.abs(Math.hypot(pose.tip.x,pose.tip.y+9)-b.impact.length)<.001);
+  }
+  if(b.impact?.type==='sweep')types.add('sweep');
+  if(b.phase==='maneuver'&&b.gaitBlend>.4)types.add('walk');
+ }
+ assert.deepEqual([...types].sort(),['sweep','thrust','walk']);
+});
+
+test('Guardian renderer routes phase two through the new rig without modifying combat state',async()=>{
+ const {drawGuardian}=await import('../public/guardian-arena.js');
+ const ctx=new Proxy({},{get:(_t,k)=>()=>{},set:()=>true});
+ const b=createGuardian();jumpToGuardianPhaseTwo(b);
+ advance(b,{x:240,y:140,r:15},2.1);
+ const snapshot=JSON.stringify(b);
+ assert.doesNotThrow(()=>drawGuardian(ctx,b));
+ assert.equal(JSON.stringify(b),snapshot);
+});

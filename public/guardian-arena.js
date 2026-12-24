@@ -1,3 +1,4 @@
+import {drawDemonEngine} from './demon-engine-art.js?v=20261223wardenrig';
 // The Iron Warden: a contained, stationary encounter with deterministic tells.
 // All coordinates are world-space. Keep the same combat engine and run rewards.
 export const GUARDIAN_HALF_SIZE=360;
@@ -30,7 +31,7 @@ export function drainGuardianCues(b){return b.audioCues.splice(0);}
 export function beginGuardianPhaseTwo(b){
  if(!b||b.form!==1||b.hp>0)return false;
  Object.assign(b,{form:2,phase:'transforming',bossName:MACHINE_NAME,maxHp:WAR_MACHINE_HP,r:66,speed:155,
-   elapsed:0,enraged:false,tell:null,impact:null,attackStep:0,moveVX:0,moveVY:0,walkClock:0,facing:Math.PI/2,
+   elapsed:0,enraged:false,tell:null,impact:null,attackStep:0,moveVX:0,moveVY:0,walkClock:0,facing:Math.PI/2,visualFacing:Math.PI/2,animClock:0,gaitBlend:0,
    missiles:[],missileImpacts:[],patternIndex:0,routeIndex:0,moveTarget:null,attackType:null,missileCount:0,nextMissileAt:0});
  b.hp=b.maxHp;cue(b,'transform');return true;
 }
@@ -137,6 +138,10 @@ function machineAttack(b,p){
   {type:'sweep',x:b.x,y:b.y,angle:b.facing,radius:208,halfAngle:Math.PI*.76,duration,remaining:duration,damage:76,label:'SPIKED SWORD SWEEP — RETREAT'};
 }
 function advanceWarMachine(b,p,dt,onHit){
+ // Visual interpolation only; movement and hitboxes remain unchanged.
+ b.animClock+=dt;const gait=b.phase==='maneuver'?Math.min(1,Math.hypot(b.moveVX,b.moveVY)/105):0;
+ b.gaitBlend+=(gait-b.gaitBlend)*(1-Math.exp(-dt*10));
+ b.visualFacing+=shortestTurn(b.visualFacing,b.facing)*(1-Math.exp(-dt*9));
  if(b.phase==='transforming'){
   b.elapsed+=dt;
   if(b.elapsed>=TRANSFORM_TIME)machineMove(b,p);
@@ -280,80 +285,6 @@ function shellFrame(openness,enraged){
  }
  shellFrames.set(key,el);return el;
 }
-// Eight cached locomotion frames per facing direction. The demon pilot is
-// separately recognizable inside a recessed open cockpit; legs use opposed
-// piston strides instead of sliding the entire sprite.
-const machineFrames=new Map();
-function machineFrame(b){
- const stepping=b.phase==='maneuver'&&Math.hypot(b.moveVX,b.moveVY)>5;
- const frame=stepping?Math.floor(b.walkClock)%8:0,side=Math.cos(b.facing)<0?-1:1,key=frame+':'+side+':'+Number(b.enraged);
- if(machineFrames.has(key))return machineFrames.get(key);
- const el=surface(112,112),c=el?.getContext('2d');if(!c)return null;
- c.translate(56,60);c.scale(side,1);
- const step=Math.sin(frame*Math.PI/4);
- for(const sign of [-1,1]){
-  const stride=Math.round(step*sign*7),lift=Math.max(0,Math.round(step*sign*4));
-  c.fillStyle='#1a1820';c.fillRect(sign*17-8,6,16,25);
-  polygon(c,[[sign*17-11,10],[sign*17+11,10],[sign*19+11,21+stride],[sign*19+9,32+stride],[sign*19-9,32+stride]],'#444752','#201d26');
-  c.fillStyle='#9896a1';c.fillRect(sign*17-6,11,12,4);
-  c.fillStyle='#a48b65';c.fillRect(sign*19-2,19+stride,4,13);
-  polygon(c,[[sign*20-13,28+stride-lift],[sign*20+13,28+stride-lift],[sign*20+16,37+stride-lift],[sign*20-14,40+stride-lift]],'#555560','#191821');
-  c.fillStyle='#afa9ad';c.fillRect(sign*20-11,30+stride-lift,21,3);
- }
- // Armored torso, shoulders, missile tubes and the exposed pilot.
- polygon(c,[[-33,-34],[-22,-46],[22,-46],[33,-34],[38,-2],[26,17],[-26,17],[-38,-2]],'#373843','#17151b');
- polygon(c,[[-37,-28],[-25,-39],[-13,-31],[-17,-6],[-35,5],[-45,-9]],'#585c67','#17151d');
- polygon(c,[[37,-28],[25,-39],[13,-31],[17,-6],[35,5],[45,-9]],'#626570','#17151d');
- for(const x of [-41,33]){
-  c.fillStyle='#15151d';c.fillRect(x,-29,9,17);c.fillStyle='#9494a0';c.fillRect(x+1,-29,7,4);
-  c.fillStyle='#c3a163';c.fillRect(x+2,-21,5,3);
- }
- polygon(c,[[-22,-38],[22,-38],[29,-25],[22,-5],[-22,-5],[-29,-25]],'#201c24','#a08a66');
- // Red horned demon, clawed hands against the cockpit controls.
- polygon(c,[[-15,-30],[-20,-45],[-9,-37],[0,-32],[10,-37],[20,-45],[15,-30],[13,-15],[0,-9],[-13,-15]],'#932e36','#2d171d');
- polygon(c,[[-12,-30],[0,-36],[12,-30],[10,-19],[0,-13],[-10,-19]],'#d95443');
- c.fillStyle='#ffdf91';c.fillRect(-9,-27,6,3);c.fillRect(3,-27,6,3);
- c.fillStyle='#3e1721';c.fillRect(-5,-19,10,3);
- c.fillStyle='#e46545';c.fillRect(-21,-16,8,6);c.fillRect(13,-16,8,6);
- c.fillStyle='#352b32';c.fillRect(-27,-8,54,8);c.fillStyle='#bf9e67';c.fillRect(-22,-7,44,3);
- polygon(c,[[-24,0],[24,0],[29,12],[17,20],[-17,20],[-29,12]],'#5d5d67','#1c1a22');
- c.fillStyle=b.enraged?'#ff684b':'#dcaa69';c.fillRect(-8,5,16,4);c.fillRect(-3,10,6,3);
- c.fillStyle='#888995';c.fillRect(-22,3,8,3);c.fillRect(14,3,8,3);
- // Rivets, panel seams and forward arm.
- polygon(c,[[29,-4],[39,-12],[48,-5],[48,12],[36,17],[28,8]],'#797981','#201d25');
- c.fillStyle='#b8b0ac';c.fillRect(36,-5,9,3);c.fillStyle='#805a41';c.fillRect(39,9,6,5);
- for(const x of [-27,-12,12,27]){c.fillStyle='#d6b07b';c.fillRect(x,13,3,3);}
- machineFrames.set(key,el);return el;
-}
-function drawMachineSword(c,b){
- const attack=b.tell||b.impact;
- let angle=b.facing,length=148,extension=0;
- if(attack?.type==='sweep'){
-  if(b.tell)angle=attack.angle-attack.halfAngle;
-  else angle=attack.angle-attack.halfAngle+2*attack.halfAngle*(1-attack.remaining/attack.duration);
-  length=attack.radius;
- }else if(attack?.type==='thrust'){
-  angle=attack.angle;
-  if(!b.tell)extension=Math.min(1,attack.remaining/.13);
-  length=148+(attack.length-148)*extension;
- }
- c.save();c.rotate(angle);
- c.fillStyle='#201c25';c.fillRect(24,-8,47,16);
- c.fillStyle='#745a47';c.fillRect(32,-5,33,10);c.fillStyle='#d6ad73';c.fillRect(62,-24,10,48);
- if(extension>0){
-  c.fillStyle='#23222c';c.fillRect(74,-10,Math.max(0,length-135),20);
-  c.fillStyle='#9998a1';c.fillRect(74,-5,Math.max(0,length-135),10);
-  c.fillStyle='#e4c093';for(let i=86;i<length-65;i+=45)c.fillRect(i,-12,5,24);
- }
- const base=extension>0?Math.max(72,length-105):72;
- const pts=[[base,-15]];
- for(let x=base+14;x<length-20;x+=23)pts.push([x,-15],[x+7,-27],[x+14,-15]);
- pts.push([length-18,-15],[length,0],[length-18,15]);
- for(let x=length-24;x>base+10;x-=23)pts.push([x,15],[x-7,27],[x-14,15]);
- pts.push([base,15]);
- polygon(c,pts,'#8e8d99','#201b25');c.fillStyle='#e1d8c8';c.fillRect(base+4,-3,Math.max(0,length-base-13),6);
- c.fillStyle='#9c6d50';c.fillRect(base,-8,7,16);c.restore();
-}
 export function drawGuardian(c,b){
  c.save();c.translate(b.x,b.y);c.imageSmoothingEnabled=false;
  if(b.form===2){
@@ -365,11 +296,7 @@ export function drawGuardian(c,b){
   }else{
    const scale=.65+.35*clamp((q-.35)/.65,0,1);
    c.scale(scale,scale);
-   c.fillStyle='#100e1677';c.beginPath();c.ellipse(0,14,65,29,0,0,Math.PI*2);c.fill();
-   const sprite=machineFrame(b);
-   if(sprite)c.drawImage(sprite,-112,-120,224,224);
-   else{c.fillStyle='#6f6e75';c.fillRect(-52,-75,104,106);}
-   if(q>=.75)drawMachineSword(c,b);
+   drawDemonEngine(c,b);
   }
  }else{
   const sprite=shellFrame(guardianShellOpen(b),b.enraged);
