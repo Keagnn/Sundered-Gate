@@ -4,7 +4,7 @@ import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGu
 import {mastery,earnMastery} from './mastery.js?v=noarc1';
 import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent} from './mastery-ledger.js?v=20261224guard';
 import {weapons} from './weapon-catalog.js';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=1';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=2';
 import {abilities,availableAbilityIds} from './ability-catalog.js';
 import {claimFamiliar,familiarEquipped,accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
@@ -786,13 +786,15 @@ function advanceStormcaller(g,dt){
   const a=g.stormcaller;if(!a)return;
   a.timer-=dt;
   if(a.timer<=0){a.timer=a.interval;for(let i=0;i<a.count;i++){const angle=Math.random()*Math.PI*2; a.storms.push({x:g.player.x+Math.cos(angle)*45,y:g.player.y+Math.sin(angle)*45,angle,age:0,tick:0,seek:0,target:null,flash:0,wind:0,lightning:.4+Math.random()});}}
-  const claimed=new Set();
+  // Only the lead tornado drives audio; upgrades never multiply sound frequency or gain.
+  const audioStorm=a.storms[0],claimed=new Set();
   for(const t of a.storms){
     t.age+=dt;if(t.age>=5)continue;
     t.seek-=dt;t.flash=Math.max(0,t.flash-dt);t.lightning-=dt;
-    const distance=Math.hypot(t.x-g.player.x,t.y-g.player.y),audible=Math.max(0,1-distance/850);
-    t.wind-=dt;if(t.wind<=0){t.wind=1.9;stormAudio?.play('wind',audible);}
-    if(t.lightning<=0){t.flash=.12;t.lightning=.5+Math.random()*1.2;stormAudio?.play('lightning',audible);}
+    const isAudioStorm=t===audioStorm;
+    const audible=isAudioStorm?Math.max(0,1-Math.hypot(t.x-g.player.x,t.y-g.player.y)/850):0;
+    if(isAudioStorm){t.wind-=dt;if(t.wind<=0){t.wind=1.9;stormAudio?.play('wind',audible);}}
+    if(t.lightning<=0){t.flash=.12;t.lightning=.5+Math.random()*1.2;if(isAudioStorm)stormAudio?.play('lightning',audible);}
     if(t.seek<=0||!t.target||t.target.hp<=0){t.seek=.25;let best=650*650;t.target=null;for(const e of g.enemies){if(e.hp<=0)continue;const d=d2(t.x,t.y,e.x,e.y)*(claimed.has(e)?4:1);if(d<best){best=d;t.target=e;}}}
     if(t.target){claimed.add(t.target);const dx=t.target.x-t.x,dy=t.target.y-t.y;if(Math.hypot(dx,dy)>12){const goal=Math.atan2(dy,dx);t.angle+=Math.atan2(Math.sin(goal-t.angle),Math.cos(goal-t.angle))*Math.min(1,dt*5);t.x+=Math.cos(t.angle)*105*dt;t.y+=Math.sin(t.angle)*105*dt;}}
     else{t.x+=Math.cos(t.angle)*65*dt;t.y+=Math.sin(t.angle)*65*dt;}

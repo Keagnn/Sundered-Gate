@@ -77,7 +77,8 @@ export function createStormAudio(ctx,output){
  function play(kind,attenuation=1){
   if(!buffers[kind]||ctx.state!=='running'||attenuation<=0)return;
   const now=ctx.currentTime,voices=active[kind];
-  if(voices.size>=(kind==='wind'?1:2)||now-last[kind]<(kind==='wind'?1.4:.32))return;
+  // One wind layer and one thunder layer globally, never stacked copies.
+  if(voices.size>=1||now-last[kind]<(kind==='wind'?1.4:1.8))return;
   try{
    const source=ctx.createBufferSource(),gain=ctx.createGain();
    source.buffer=buffers[kind];gain.gain.value=(kind==='wind'?.60:.80)*Math.min(1,attenuation);
@@ -92,7 +93,7 @@ export function createStormAudio(ctx,output){
 }
 // Times match the three-second visual demonstrations; only trigger crossed cues.
 export const previewCues={
- stormcaller:[[.35,'wind'],[.35,'lightning'],[1.2,'lightning'],[2.25,'wind'],[2.05,'lightning'],[2.9,'lightning']],
+ stormcaller:[[.35,'wind'],[.35,'lightning'],[2.25,'wind']],
  firebolt:[[.4,'fire'],[1.05,'impact']],arcane_orbs:[[2.2,'impact']],
  arrowrain:[[.85,'bow']],knockback:[[.8,'maul']],energy_burst:[[.8,'energy']],aegis:[[.4,'arcane']]
 };
