@@ -1354,10 +1354,10 @@ function drawMagma(ctx,g){
     }
   }
 }
-// Reduce new mastery XP by 15%, carrying fractional credit between batches.
+// Award 80% of base permanent mastery XP; keep prior XP and carry fractional credit between batches.
 function awardRunMastery(g,amount){
   if(developerMode)return true;
-  const total=amount*85+g.masteryRemainder;
+  const total=amount*80+g.masteryRemainder;
   const xp=Math.floor(total/100);
   if(xp>0&&!earnMastery(xp,classId))return false;
   g.masteryRemainder=total%100;g.runMasteryXp+=xp;

@@ -179,13 +179,30 @@ test('Every run exit waits for earned XP and a confirmed account checkpoint; fai
  let resolve;context.flushAllProgress=()=>new Promise(r=>{resolve=r;});
  const event={button:0,preventDefault(){}};
  const pending=links[0].click(event);
- assert.deepEqual(awarded,[[9,'sorcerer']]);assert.equal(context.game.masteryPending,0);
- assert.equal(context.game.runMasteryXp,9);assert.deepEqual(navigated,[]);
+ assert.deepEqual(awarded,[[8,'sorcerer']]);assert.equal(context.game.masteryPending,0);
+ assert.equal(context.game.runMasteryXp,8);assert.deepEqual(navigated,[]);
  assert.equal(buttons.get('resumeBtn').disabled,true);
  // Multiple clicks during sync do not navigate early or duplicate XP.
  await links[1].click(event);assert.deepEqual(navigated,[]);
  resolve(false);await pending;
  assert.match(links[0].textContent,/SAVE PENDING/);assert.equal(buttons.get('resumeBtn').disabled,false);
  context.flushAllProgress=async()=>true;await links[0].click(event);
- assert.deepEqual(navigated,['/']);assert.deepEqual(awarded,[[9,'sorcerer']]);
+ assert.deepEqual(navigated,['/']);assert.deepEqual(awarded,[[8,'sorcerer']]);
+});
+
+
+test('New permanent mastery awards use 80% of base XP with batching and failed-save retry intact',async()=>{
+ const {readFileSync}=await import('node:fs'),{default:vm}=await import('node:vm');
+ const source=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
+ for(const classId of ['warrior','ranger','sorcerer']){
+  let received=0,allow=true;
+  const ctx=vm.createContext({classId,developerMode:false,earnMastery:(xp,id)=>{assert.equal(id,classId);if(!allow)return false;received+=xp;return true;}});
+  vm.runInContext(source.slice(source.indexOf('function awardRunMastery('),source.indexOf('function tickGame(')),ctx);
+  const g={masteryPending:0,masteryRemainder:0,runMasteryXp:0};
+  for(let i=0;i<100;i++){g.masteryPending++;assert.equal(ctx.settleRunMastery(g),true);}
+  assert.equal(received,80);assert.equal(g.runMasteryXp,80);assert.equal(g.masteryRemainder,0);
+  g.masteryPending=25;allow=false;assert.equal(ctx.settleRunMastery(g),false);assert.equal(g.masteryPending,25);assert.equal(received,80);
+  allow=true;assert.equal(ctx.settleRunMastery(g),true);assert.equal(received,100);assert.equal(g.masteryPending,0);
+  ctx.developerMode=true;g.masteryPending=250;assert.equal(ctx.settleRunMastery(g),true);assert.equal(received,100);
+ }
 });
