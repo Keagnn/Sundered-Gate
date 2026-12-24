@@ -1,4 +1,4 @@
-import {enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js';
+import {prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js';
 import {mastery,earnMastery} from './mastery.js?v=20261223sorcerer';
 import {characterProgress,CHARACTER_LEVEL_CAP} from './mastery-ledger.js';
 import {weapons} from './weapon-catalog.js';
@@ -8,8 +8,9 @@ import {accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProg
 import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
-const developerMode=new URLSearchParams(location.search).get('dev')==='1';
-let devGod=true;
+const wardenTest=new URLSearchParams(location.search).get('test')==='warden';
+const developerMode=wardenTest||new URLSearchParams(location.search).get('dev')==='1';
+let devGod=!wardenTest;
 const requestedClass=new URLSearchParams(location.search).get('class');
 // Sorcerer remains sealed until its full release.
 const classId=['ranger','sorcerer'].includes(requestedClass)?requestedClass:'warrior';
@@ -520,7 +521,7 @@ function renderLeaderboard(scores) {
 let startingRun=false,leavingRun=false;
 async function startRun() {
   if(startingRun||leavingRun)return;startingRun=true;
-  const ready=await initProgress();
+  const ready=wardenTest||await initProgress();
   if(leavingRun){startingRun=false;return;}
   if(!ready){
     mode='ready';showOnlyOverlay('startOverlay');
@@ -531,6 +532,7 @@ async function startRun() {
   if(!developerMode)beginProgressRun(classId);
   prepareSwordAudio();
   resetGame();
+  if(wardenTest){prepareGuardianPlaytest(game,classId,upgrades);lastMiniMap=-Infinity;updateHud();}
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   game.spawnIntro=reducedMotion?null:{t:0};
   mode=reducedMotion?'playing':'entering';showOnlyOverlay(null);lastFrame=performance.now();nextRenderAt=0;
@@ -2042,7 +2044,7 @@ function renderGame(timestamp){
   drawPortalGuide(ctx,game,w,h);
 }
 
-const perfEnabled=developerMode||new URLSearchParams(location.search).get('perf')==='1';
+const perfEnabled=(developerMode&&!wardenTest)||new URLSearchParams(location.search).get('perf')==='1';
 let perfPanel=null,perfNext=0,perfFrames=0,perfTotal=0,perfWorst=0,perfRender=0,perfUpdate=0,perfMini=0;
 function loop(now){
   requestAnimationFrame(loop);
@@ -2173,12 +2175,23 @@ $('pauseBtn').addEventListener('click',()=>mode==='playing'?pauseRun():mode==='p
 $('refreshBoardBtn').addEventListener('click',loadLeaderboard);
 $('scoreForm').addEventListener('submit',saveScore);
 
-attachSaveStatus('pauseSaveLabel');attachSaveStatus('endSaveLabel');
+if(wardenTest){
+ for(const id of ['pauseSaveLabel','endSaveLabel'])$(id).textContent='WARDEN PLAYTEST · NO PROGRESS SAVED';
+}else{attachSaveStatus('pauseSaveLabel');attachSaveStatus('endSaveLabel');}
 function installDeveloperPanel(){
   const panel=document.createElement('details');panel.style.cssText='position:fixed;right:12px;bottom:12px;z-index:10000;background:#21151ef5;color:#edc28b;border:1px solid #80523f;padding:10px;max-width: min(280px,85vw);font:12px monospace;max-height:65vh;overflow:auto';
-  const summary=document.createElement('summary');summary.textContent='DEV SANDBOX · NO SAVES';panel.append(summary);
+  const summary=document.createElement('summary');summary.textContent=wardenTest?'WARDEN PLAYTEST · NO SAVES':'DEV SANDBOX · NO SAVES';panel.append(summary);
   const god=document.createElement('input');god.type='checkbox';god.checked=devGod;god.onchange=()=>{devGod=god.checked;if(game&&devGod)game.player.hp=game.player.maxHp;};
   const label=document.createElement('label');label.append(god,' Invincible');panel.append(label);
+  if(wardenTest){
+    const help=document.createElement('p');help.textContent='Dodge the red warnings. Attack when the shell opens.';help.style.cssText='font:12px/1.4 monospace;margin:8px 0';panel.append(help);
+    for(const [text,fn] of [['Heal to full',()=>{if(game){game.player.hp=game.player.maxHp;updateHud();}}],['Restart boss test',()=>{panel.open=false;void startRun();}]]){
+      const button=document.createElement('button');button.type='button';button.textContent=text;button.style.cssText='display:block;width:100%;margin:5px 0;padding:8px;background:#39232d;color:#edc28b;border:1px solid #80523f';button.onclick=fn;panel.append(button);
+    }
+    const classes=document.createElement('div');classes.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:9px';
+    for(const id of ['warrior','ranger','sorcerer']){const a=document.createElement('a');a.href='/play.html?test=warden&class='+id;a.textContent=id[0].toUpperCase()+id.slice(1);a.style.color=id===classId?'#fff0bc':'#edc28b';if(id===classId)a.setAttribute('aria-current','page');classes.append(a);}
+    panel.append(classes);panel.addEventListener('keydown',e=>e.stopPropagation());document.body.append(panel);return;
+  }
   const wave=document.createElement('input');wave.type='number';wave.min='1';wave.max='100';wave.value='15';wave.style.cssText='width:65px;margin:6px;color:#111;background:#fff';panel.append(document.createElement('br'),'Wave ',wave);
   const action=(name,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.style.cssText='display:block;width:100%;margin:5px 0;padding:5px;background:#39232d;color:#edc28b;border:1px solid #80523f';b.onclick=()=>{if(!game||mode!=='playing')return;mouseMove.active=false;keys.clear();fn(game);updateHud();};panel.append(b);};
   action('Jump to wave',g=>{const n=Math.max(1,Math.min(100,Math.floor(Number(wave.value)||1)));wave.value=n;g.wave=n;g.time=(n-1)*60;g.player.frostSlow=0;g.enemies=[];g.bullets=[];g.hostileShots=[];g.drops=[];g.chests=[];g.encounter=null;g.meteors=[];g.magmaBursts=[];g.portal=null;g.guardianArena=null;g.bossSpawned=[240,540,840].filter(t=>t<g.time).length;g.nextEncounter=g.time+30;g.nextEliteAt=g.time+20;g.spawnTimer=0;});
@@ -2195,7 +2208,7 @@ function installDeveloperPanel(){
   panel.addEventListener('keydown',e=>e.stopPropagation());document.body.append(panel);
 }
 if(developerMode)installDeveloperPanel();
-resizeCanvas();startRun();loadLeaderboard();
+resizeCanvas();startRun();if(!wardenTest)loadLeaderboard();
 requestAnimationFrame(loop);
-setInterval(()=>{if(!document.hidden)loadLeaderboard();},45000);
+if(!wardenTest)setInterval(()=>{if(!document.hidden)loadLeaderboard();},45000);
 

@@ -37,6 +37,23 @@ export function enterGuardianArena(g){
  return true;
 }
 
+// A repeatable, disposable level-35 build for testing without a 15-wave run.
+export function prepareGuardianPlaytest(g,classId,upgradeCatalog){
+ const ranged=classId!=='warrior',weapon=g.player.weaponId;
+ Object.assign(g,{level:35,xp:0,xpRequired:201,wave:15,bossSpawned:3,time:0,gold:0,runGold:0,runMasteryXp:0,basicAttackDamage:360,attackCooldown:ranged?.52:.42,meleeRange:ranged?390:135,abilityDamageMultiplier:1.35,performanceAttackFloor:.025,arrowCount:1,arrowPierce:1,cleaveAngle:Math.PI*2/3,blastRadius:48,pickupRange:90});
+ Object.assign(g.player,{maxHp:280,hp:280,speed:235,outfit:'default'});
+ g.passives=Object.fromEntries(Object.keys(g.passives||{}).map(key=>[key,0]));
+ const weaponSkill={warrior_sword:'whirlwind',warrior_maul:'rift',ranger_void_bow:'void_arrow',sorcerer_staff:'arcane_beam'}[weapon]||'arrowrain';
+ const skills=[weaponSkill,'firebolt','aegis'];
+ g.runAbilities=new Set();g.unlockedAbilities=skills;
+ for(const id of skills){
+  const upgrade=upgradeCatalog.find(u=>u.id===id);
+  if(upgrade&&upgrade.eligible(g)){upgrade.apply(g,1);g.runAbilities.add(id);}
+ }
+ enterGuardianArena(g);
+ return g;
+}
+
 export function constrainGuardianPlayer(p,boss){
  const limit=GUARDIAN_HALF_SIZE-p.r;
  p.x=clamp(p.x,-limit,limit);p.y=clamp(p.y,-limit,limit);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {createGuardian,advanceGuardian,enterGuardianArena,constrainGuardianPlayer,guardianAttackHits,guardianShellOpen,guardianStatus,GUARDIAN_HALF_SIZE} from '../public/guardian-arena.js';
+import {prepareGuardianPlaytest,createGuardian,advanceGuardian,enterGuardianArena,constrainGuardianPlayer,guardianAttackHits,guardianShellOpen,guardianStatus,GUARDIAN_HALF_SIZE} from '../public/guardian-arena.js';
 
 const advance=(b,p,seconds,hit=()=>{})=>{for(let t=0;t<seconds;t+=.02)advanceGuardian(b,p,.02,hit);};
 test('Warden blocks damage and displacement until its core is fully exposed',()=>{
@@ -67,4 +67,22 @@ test('Gatebreaker opens a portal but never awards the realm clear; a living play
  const finish=vm.runInContext('(function(g,p){'+complete+'})',vm.createContext({developerMode:false,markThresholdCleared:()=>{clear++;},settleRunMastery(){},updateHud(){},endRun(){}}));
  finish(game,{hp:0});assert.equal(clear,0);
  finish(game,{hp:20});assert.equal(clear,1);assert.equal(game.completed,true);
+});
+
+
+test('Direct Warden playtest uses a disposable prepared build and real class-appropriate skills',()=>{
+ const src=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
+ const catalog=vm.runInNewContext(src.slice(src.indexOf('const rarities='),src.indexOf('const RUN_ABILITY_LIMIT='))+';upgrades');
+ const cases=[['warrior','warrior_sword','whirlwind'],['warrior','warrior_maul','rift'],['ranger','ranger_bow','arrowrain'],['ranger','ranger_void_bow','void_arrow'],['sorcerer','sorcerer_staff','arcane_beam']];
+ for(const [classId,weaponId,weaponSkill] of cases){
+  const g={player:{weaponId,hp:1,r:15},passives:{damage:99,armor:99,heal:99,xp:99},enemies:[],gold:999,runMasteryXp:500};
+  prepareGuardianPlaytest(g,classId,catalog);
+  assert.equal(g.guardianArena.boss.hp,32000);assert.equal(g.guardianArena.boss.shellClosed,true);
+  assert.equal(g.player.hp,280);assert.equal(g.level,35);assert.equal(g.runGold,0);assert.equal(g.runMasteryXp,0);
+  assert.deepEqual([...g.runAbilities],[weaponSkill,'firebolt','aegis']);assert.equal(g.passives.armor,0);
+ }
+ assert.match(src,/const developerMode=wardenTest\|\|/);
+ assert.match(src,/const ready=wardenTest\|\|await initProgress\(\)/);
+ assert.match(src,/if\(!developerMode\)beginProgressRun\(classId\)/);
+ assert.match(src,/if\(developerMode\)\{startingRun=false;return;\}/);
 });
