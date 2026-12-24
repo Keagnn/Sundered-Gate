@@ -516,8 +516,25 @@ function renderLeaderboard(scores) {
 }
 
 let startingRun=false,leavingRun=false;
+
+ // Quiet original atmospheric soundscape, with slow non-synchronous modulation.
+ let realmAudio=null,realmBus=null,realmVoices=[],realmWanted=false;
+ function prepareRealmAudio(){
+  try{
+   if(!realmAudio){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;realmAudio=new C();realmBus=realmAudio.createGain();realmBus.gain.value=0;realmBus.connect(realmAudio.destination);
+    const voice=(hz,type,volume,rate)=>{const o=realmAudio.createOscillator(),g=realmAudio.createGain(),l=realmAudio.createOscillator(),d=realmAudio.createGain(),f=realmAudio.createBiquadFilter();o.type=type;o.frequency.value=hz;f.type='lowpass';f.frequency.value=240;g.gain.value=volume;l.frequency.value=rate;d.gain.value=volume*.38;l.connect(d);d.connect(g.gain);o.connect(f);f.connect(g);g.connect(realmBus);o.start();l.start();realmVoices.push(o,l);};
+    voice(55,'sine',.16,.037);voice(82.41,'triangle',.065,.023);voice(110.18,'sine',.045,.017);voice(130.81,'triangle',.025,.029);
+    const n=realmAudio.createBuffer(1,realmAudio.sampleRate*8,realmAudio.sampleRate),data=n.getChannelData(0);let v=0;for(let i=0;i<data.length;i++){v=(v+.035*(Math.random()*2-1))/.035/29.5714285714;data[i]=v*3;}for(let i=0;i<256;i++){data[i]*=i/256;data[data.length-1-i]*=i/256;}
+    const wind=realmAudio.createBufferSource(),filter=realmAudio.createBiquadFilter(),gain=realmAudio.createGain();wind.buffer=n;wind.loop=true;filter.type='bandpass';filter.frequency.value=310;filter.Q.value=.55;gain.gain.value=.13;wind.connect(filter);filter.connect(gain);gain.connect(realmBus);wind.start();realmVoices.push(wind);
+   }if(realmAudio.state==='suspended')realmAudio.resume().catch(()=>{});
+  }catch{}
+ }
+ function setRealmAmbience(on){realmWanted=on;if(!realmBus)return;let allowed=true;try{allowed=localStorage.getItem('sg-menu-music-off')!=='true';}catch{}const t=realmAudio.currentTime;realmBus.gain.cancelScheduledValues(t);realmBus.gain.setTargetAtTime(on&&allowed?.16:0,t,on?1.8:.25);}
+ window.addEventListener('pagehide',()=>{setRealmAmbience(false);realmAudio?.close().catch(()=>{});});
+
 async function startRun() {
   if(startingRun||leavingRun)return;startingRun=true;
+  if(!wardenTest)prepareRealmAudio();
   // Resume synchronously in the Start/Restart gesture, before account awaits.
   prepareSwordAudio();
   const ready=wardenTest||await initProgress();
@@ -530,7 +547,7 @@ async function startRun() {
   }
   if(!developerMode)beginProgressRun(classId);
   prepareSwordAudio();
-  stopGuardianAudio();resetGame();
+  stopGuardianAudio();resetGame();setRealmAmbience(!wardenTest);
   if(wardenTest){prepareGuardianPlaytest(game,classId,upgrades,wardenTestPhase,wardenTestAttack);startGuardianAudio();lastMiniMap=-Infinity;updateHud();}
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   game.spawnIntro=reducedMotion?null:{t:0};
@@ -548,18 +565,18 @@ async function startRun() {
 function pauseRun() {
   if (mode!=='playing') return;
   settleRunMastery(game);
-  if(!developerMode)void flushAllProgress();pauseGuardianAudio();mode='paused';showOnlyOverlay('pauseOverlay');$('pauseBtn').textContent='▶';
+  if(!developerMode)void flushAllProgress();pauseGuardianAudio();setRealmAmbience(false);mode='paused';showOnlyOverlay('pauseOverlay');$('pauseBtn').textContent='▶';
   mouseMove.active=false; keys.clear(); joystick.reset();
 }
 function resumeRun() {
   if (mode!=='paused'||leavingRun) return;
   prepareSwordAudio();
-  mode='playing';resumeGuardianAudio(); showOnlyOverlay(null);$('pauseBtn').textContent='Ⅱ';lastFrame=performance.now();
+  mode='playing';resumeGuardianAudio();setRealmAmbience(!game.guardianArena); showOnlyOverlay(null);$('pauseBtn').textContent='Ⅱ';lastFrame=performance.now();
 }
 function endRun() {
   if (mode!=='playing') return;
   settleRunMastery(game);
-  stopGuardianAudio();mode='over';game.modeIsOver=true;game.attackState=null;
+  stopGuardianAudio();setRealmAmbience(false);mode='over';game.modeIsOver=true;game.attackState=null;
   showOnlyOverlay('endOverlay');$('pauseBtn').disabled=true;
   $('endOverlay').querySelector('h2').textContent=game.completed?'THE THRESHOLD IS CONQUERED.':'AN EXILE FALLS.';
   const realmUnlock=$('endRealmUnlock');if(realmUnlock){realmUnlock.hidden=!game.completed||developerMode;realmUnlock.textContent=game.completed?'THE ASHEN WASTES · UNSEALED':'';}
@@ -1768,7 +1785,7 @@ function tickGame(dt) {
     updateHud();endRun();return;
   }
   if(g.portal&&Math.hypot(p.x-g.portal.x,p.y-g.portal.y)<32){
-    enterGuardianArena(g);startGuardianAudio();
+    enterGuardianArena(g);setRealmAmbience(false);startGuardianAudio();
     g.encounterNotice={title:'THE IRON WARDEN',subtitle:'WAIT FOR THE SHELL TO OPEN',until:g.time+5};
     g.spawnIntro=window.matchMedia('(prefers-reduced-motion: reduce)').matches?null:{t:0};
     if(g.spawnIntro){mode='entering';$('pauseBtn').disabled=true;}
@@ -2256,7 +2273,7 @@ function installDeveloperPanel(){
   action('Level up',g=>{g.xp=Math.max(g.xp,g.xpRequired);});
   action('Clear enemies',g=>{g.enemies=[];g.hostileShots=[];});
   action('Spawn Frost Wraith',g=>{if(g.wave>=11)spawnEnemy(false,'frost',g.player);});
-  action('Enter Warden chamber',g=>{enterGuardianArena(g);startGuardianAudio();updateHud();});
+  action('Enter Warden chamber',g=>{enterGuardianArena(g);setRealmAmbience(false);startGuardianAudio();updateHud();});
   action('Spawn next boss',g=>{if(g.enemies.some(e=>e.boss&&e.hp>0))return;g.bossSpawned=Math.min(3,g.bossSpawned+1);spawnEnemy(true);});
   action('Trigger encounter',g=>{if(g.wave>=6&&!g.encounter){g.nextEncounter=g.time;advanceEncounters(g,0);}});
   action('Test magma eruption',g=>{const p=g.player;for(let i=0;i<5;i++){const a=i*Math.PI*2/5;g.magmaBursts.push({sx:p.x+80,sy:p.y,x:p.x+80+Math.cos(a)*65,y:p.y+Math.sin(a)*65,r:25,t:0,hit:false});}});
