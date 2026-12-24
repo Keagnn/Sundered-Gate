@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {abilities,availableAbilityIds,sharedAbilities} from '../public/ability-catalog.js';
 
 // Execute the actual combat and upgrade functions without starting the browser render loop.
 const source=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
@@ -10,22 +11,24 @@ function section(start,end){
   assert.ok(a>=0&&b>a,'Missing combat section: '+start);
   return source.slice(a,b);
 }
-function combat(ranger=false,rank=0){
+function combat(ranger=false,rank=0,options={}){
+  const sorcerer=options.classId==='sorcerer',classId=sorcerer?'sorcerer':ranger?'ranger':'warrior';
   const ranks={reach:0,arc:0,damage:rank,arrowPower:rank,haste:0,drawSpeed:0,health:0,pickup:0,arrowReach:0,armor:0};
   const noop=()=>{};
-  const ctx=vm.createContext({ranger,sorcerer:false,ranged:ranger,classId:ranger?'ranger':'warrior',
-    game:null,runToken:null,mastery:()=>({ranks}),readProgress:()=>({unlocked:[],gold:0}),
+  const ctx=vm.createContext({ranger,sorcerer,ranged:ranger||sorcerer,classId,URLSearchParams,location:{search:options.weapon?'?weapon='+options.weapon:''},developerMode:false,equippedWeapon:()=>options.weapon,availableAbilityIds,abilities,
+    game:null,runToken:null,mastery:()=>({ranks}),readProgress:()=>({unlocked:options.unlocked||[],gold:0}),
     equippedCosmetic:()=> 'default',random:(a,b)=>(a+b)/2,updateHud:noop,
-    newParticle:noop,damageNumber:noop,killEnemy:noop,playSwordAttack:noop,playBowAttack:noop,
+    newParticle:noop,damageNumber:noop,killEnemy:noop,playSwordAttack:noop,playBowAttack:noop,playMaulImpact:noop,playSpellSound:noop,combatAudio:null,
     d2:(x,y,a,b)=>(x-a)**2+(y-b)**2});
   vm.runInContext([
-    section('const RUN_LIMITS=','function rollRarity'),
+    section('const rarities=','function resetGame()'),
     section('function resetGame()','function isVisible'),
     section('const ARROW_SPEED=','function drawArrowRain'),
     section('function openVoid','function addBoundedDrop'),
-    section('function advanceRift','function drawRifts'),
+    section('function riftTarget','function drawRifts'),
+    section('function advanceAegis','function damagePlayer'),
     'resetGame();globalThis.upgrade=(id,m=1)=>upgrades.find(u=>u.id===id).apply(game,m);',
-    'globalThis.state=game;'
+    'globalThis.state=game;globalThis.pool=()=>eligibleUpgrades(game).map(u=>u.id);'
   ].join('\n'),ctx);
   return ctx;
 }
@@ -75,7 +78,9 @@ test('Ranger mastery and basic arrow cards cannot increase Arrow Rain or Void Ar
   g.arrowCount=3;g.attackState={t:0,hitAt:.1,duration:.2,resolved:false,angle:0,target:e2};
   c.advanceWarriorCombat(.1);
   assert.equal(g.bullets.length,3);
+  c.advanceVoid(g,.01);
   const special=g.bullets.find(b=>b.voidShot);
+  assert.ok(special);
   assert.equal(special.damage,38);
   assert.ok(g.bullets.filter(b=>!b.voidShot).every(b=>b.damage===basic));
   c.openVoid(g,special,e2.x,e2.y);
@@ -120,4 +125,51 @@ test('Ice hit slows movement for two seconds, refreshes without stacking, and re
   g.encounter={ice:{x:0,y:0,r:50}};near(c.playerMoveMultiplier(g),.55);
   g.encounter=null;p.frostSlow=0;near(c.playerMoveMultiplier(g),1);
   p.invulnerable=0;c.damagePlayer=()=>{};c.hitHostileShot(g,shot);assert.equal(p.frostSlow,0);
+});
+
+test('Shared gold abilities are available for all classes, weapon abilities remain exclusive',()=>{
+ const shared=sharedAbilities.map(a=>a.id);
+ assert.equal(shared.length,6);
+ for(const [classId,weapon,exclusive] of [
+   ['warrior','warrior_sword','whirlwind'],['warrior','warrior_maul','rift'],
+   ['ranger','ranger_bow',null],['ranger','ranger_void_bow','void_arrow'],
+   ['sorcerer','sorcerer_staff','arcane_beam']]){
+   const unlocked=[...shared,weapon,...abilities.filter(a=>a.weaponId).map(a=>a.id)];
+   const c=combat(classId==='ranger',0,{classId,weapon,unlocked});
+   const g=c.state;
+   assert.deepEqual([...g.unlockedAbilities].sort(),[...shared,...(exclusive?[exclusive]:[])].sort());
+   const pool=()=>new Set(c.pool());
+   for(const id of shared)assert.ok(pool().has(id),classId+' '+id);
+   for(const a of abilities.filter(a=>a.weaponId))assert.equal(pool().has(a.id),a.id===exclusive);
+   assert.equal(pool().has('damage'),classId==='warrior');
+   assert.equal(pool().has('arrow_damage'),classId==='ranger');
+   assert.equal(pool().has('arcane_power'),classId==='sorcerer');
+   assert.equal(pool().has('firebolt_damage'),false);
+   assert.equal(pool().has('arrowrain_rate'),false);
+   for(const id of ['firebolt','arrowrain','knockback']){c.upgrade(id);g.runAbilities.add(id);}
+   assert.ok(pool().has('firebolt_damage'));assert.ok(pool().has('arrowrain_rate'));assert.ok(pool().has('knockback_force'));
+   assert.equal(pool().has('aegis'),false);
+   const fresh=combat(classId==='ranger',0,{classId,weapon,unlocked:[weapon]});
+   for(const id of shared)assert.equal(fresh.pool().includes(id),false);
+ }
+});
+
+test('Shared skills fire on every class independently of basic attacks',()=>{
+ for(const classId of ['warrior','ranger','sorcerer']){
+  const c=combat(classId==='ranger',0,{classId}),g=c.state;
+  for(const id of ['firebolt','arrowrain','knockback','arcane_orbs','aegis','energy_burst'])c.upgrade(id);
+  g.enemies=[{...enemy(),x:245}];
+  g.attackState={t:0,angle:0,hitAt:.1,duration:.4};
+  const originalAttack=g.attackState;
+  c.advanceFireball(g,.1);
+  assert.equal(g.bullets.length,1);assert.equal(g.bullets[0].fireShot,true);
+  near(g.bullets[0].vx,340);near(g.bullets[0].damage,85);
+  g.arrowrain.timer=0;c.advanceArrowRain(g,.55);assert.equal(g.rainZones.length,1);near(10000-g.enemies[0].hp,24.7);
+  g.enemies=[enemy()];c.advanceKnockback(g,.1);near(10000-g.enemies[0].hp,70);assert.ok(g.enemies[0].x>30);
+  g.enemies=[{...enemy(),x:76}];c.advanceArcaneOrbs(g,.001);near(10000-g.enemies[0].hp,25);
+  c.advanceAegis(g,.1);assert.equal(g.aegis.hp,35);
+  g.energyBurst.timer=0;const hp=g.enemies[0].hp;c.advanceEnergyBurst(g,.1);near(hp-g.enemies[0].hp,65);
+  assert.equal(g.attackState,originalAttack);assert.equal(g.skillState,null);assert.equal(g.riftCast,null);
+  assert.equal(g.firebolt.interval,6);assert.equal(g.arrowrain.interval,8);
+ }
 });

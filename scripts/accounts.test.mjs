@@ -40,11 +40,12 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   assert.equal(profile.gold,600);assert.equal(profile.runs_finished,1);assert.equal(profile.threshold_cleared,true);assert.equal(profile.best_score,4000);
   await post({...checkpoint,gold:120},session);await post({...checkpoint,gold:70},session);
   assert.equal((await get(session)).body.account.gold,620);
-  const purchase={action:'purchase',accountId:a,ability:'whirlwind'};
+  const purchase={action:'purchase',accountId:a,ability:'arrowrain'};
   const results=await Promise.all([post(purchase,session),post(purchase,session)]);
   assert.equal(results.filter(r=>r.body.purchased).length,1);
-  profile=(await get(session)).body.account;assert.equal(profile.gold,370);assert.deepEqual(profile.unlocked,['whirlwind']);
-  assert.equal((await post({...purchase,ability:'rift'},session)).body.purchased,false);
+  profile=(await get(session)).body.account;assert.equal(profile.gold,370);assert.deepEqual(profile.unlocked,['arrowrain']);
+  assert.equal((await post({...purchase,ability:'rift'},session)).status,400);
+  assert.equal((await post({...purchase,ability:'whirlwind'},session)).status,400);
   assert.equal((await post({...purchase,ability:'__proto__'},session)).status,400);
   const equip={action:'equipSkin',accountId:a,classId:'ranger',skinId:'ranger_crystal_elf'};
   assert.equal((await post(equip,session)).body.equipped,false);
@@ -58,7 +59,7 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   assert.equal((await post({...checkpoint,gold:4120,masteryXp:750,classId:'warrior'},session)).status,400);
   assert.equal((await post({...equip,skinId:'default',onlyIfUnset:true},session)).body.account.mastery.equippedSkins.ranger,'ranger_crystal_elf');
   const signIn=await post({action:'login',username:'WARRIOR1',password:pw},'','device-2');
-  assert.equal(signIn.body.account.gold,370);assert.deepEqual(signIn.body.account.unlocked,['whirlwind','ranger_crystal_elf']);
+  assert.equal(signIn.body.account.gold,370);assert.deepEqual(signIn.body.account.unlocked,['arrowrain','ranger_crystal_elf']);
   assert.equal(signIn.body.account.mastery.equippedSkins.ranger,'ranger_crystal_elf');
   assert.deepEqual(signIn.body.account.mastery.warrior,{xp:500,ranks:{health:1,arrowPower:1},classXp:{ranger:500}});
   assert.equal(signIn.body.account.best_score,4000);

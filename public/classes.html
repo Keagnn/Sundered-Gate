@@ -97,22 +97,22 @@ a { color:inherit; }
 /* Shared character progression design system. */
 .character-panel .section-name{font:bold 13px/1.4 "Courier New",monospace!important;letter-spacing:.04em;margin-bottom:10px}
 .character-panel p,.character-panel small{font:12px/1.5 "Courier New",monospace!important;color:#d7c4a9}
-#abilityOffers,#globalOffers,#weaponOffers,#skinOffers{display:grid;gap:10px!important}
-:is(#abilityOffers,#globalOffers,#weaponOffers,#skinOffers)>div{display:grid!important;gap:8px!important;padding:12px!important;background:#211b25!important;border:2px solid #80523f!important;min-width:0}
-:is(#abilityOffers,#globalOffers,#weaponOffers,#skinOffers) strong{font:bold 13px/1.4 "Courier New",monospace!important;letter-spacing:.02em}
+#abilityOffers,#weaponOffers,#skinOffers{display:grid;gap:10px!important}
+:is(#abilityOffers,#weaponOffers,#skinOffers)>div{display:grid!important;gap:8px!important;padding:12px!important;background:#211b25!important;border:2px solid #80523f!important;min-width:0}
+:is(#abilityOffers,#weaponOffers,#skinOffers) strong{font:bold 13px/1.4 "Courier New",monospace!important;letter-spacing:.02em}
 .character-panel .tome-action,body #abilityOffers .tome-action{display:flex!important;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;width:100%;min-height:40px!important;padding:8px 6px!important;font:bold 11px/1.3 "Courier New",monospace!important;letter-spacing:.03em;text-decoration:none;white-space:normal;overflow-wrap:anywhere}
 .shop-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:stretch}
 .character-panel .purchase-note{min-height:0!important;text-align:left;font:11px/1.4 "Courier New",monospace!important;color:#bda78d}
-#abilityPreview,#powerPreview{padding:10px!important;border:2px solid #80523f!important;background:#211b25!important}
-#abilityPreviewName,#powerPreviewName{font:bold 13px/1.4 "Courier New",monospace!important;color:#edc28b!important}
-#abilityDemo,#powerDemo{aspect-ratio:8/5;object-fit:contain;background:#262332}
+#abilityPreview{padding:10px!important;border:2px solid #80523f!important;background:#211b25!important}
+#abilityPreviewName{font:bold 13px/1.4 "Courier New",monospace!important;color:#edc28b!important}
+#abilityDemo{aspect-ratio:8/5;object-fit:contain;background:#262332}
 .character-panel [role=status]{font:12px/1.5 "Courier New",monospace;color:#d7c4a9}
 @media(max-width:420px){.shop-actions{grid-template-columns:1fr}}
 /* Progression panels are narrow even on desktop: never split offer cards into columns. */
-html body #abilityOffers,html body #globalOffers,html body #weaponOffers,html body #skinOffers{grid-template-columns:minmax(0,1fr)!important;align-items:start!important}
+html body #abilityOffers,html body #weaponOffers,html body #skinOffers{grid-template-columns:minmax(0,1fr)!important;align-items:start!important}
 html body .shop-actions{grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr));align-items:center}
 html body .character-panel .tome-action,html body #abilityOffers .tome-action{min-height:36px!important;height:auto!important;white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;letter-spacing:0!important}
-html body :is(#abilityOffers,#globalOffers,#weaponOffers,#skinOffers)>div{grid-template-columns:minmax(0,1fr)!important;align-content:start!important}
+html body :is(#abilityOffers,#weaponOffers,#skinOffers)>div{grid-template-columns:minmax(0,1fr)!important;align-content:start!important}
 </style>
 <style>
 body .tome-action,body .roster-tile,body .tome-back,body .realm-marker{border-radius:0!important;box-shadow:inset 0 2px #a19b9a35,3px 3px #17151e!important;font-family:"Courier New",monospace!important}
@@ -251,16 +251,16 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
   </section>
   <section class="details framed" aria-labelledby="className">
    <div class="details-header"><span class="path" id="classPath">THE WAY OF STEEL</span><h2 id="className">Warrior</h2><span class="role" id="classRole">Melee · Endurance</span></div>
-   <div class="character-tabs" role="tablist" aria-label="Character details"><button id="tab-overview" role="tab" aria-controls="overviewPanel" aria-selected="true" type="button">◈ OVERVIEW</button><button id="tab-weapons" role="tab" aria-controls="weaponShop" aria-selected="false" tabindex="-1" type="button">⚔ WEAPONS</button><button id="tab-abilities" role="tab" aria-controls="abilityShop" aria-selected="false" tabindex="-1" type="button">✦ CLASS SKILLS</button><button id="tab-global" role="tab" aria-controls="globalAbilityShop" aria-selected="false" tabindex="-1" type="button">✵ POWERS</button><button id="tab-passives" role="tab" aria-controls="masteryShop" aria-selected="false" tabindex="-1" type="button">▣ PASSIVES</button><button id="tab-skins" role="tab" aria-controls="skinShop" aria-selected="false" tabindex="-1" type="button">♜ SKINS</button></div><div id="overviewPanel" class="character-panel" role="tabpanel" aria-labelledby="tab-overview"><p class="lore" id="classLore">Bound by no oath, the Warrior survives with battered iron, steady feet, and relentless sweeping strikes.</p>
+   <div class="character-tabs" role="tablist" aria-label="Character details"><button id="tab-overview" role="tab" aria-controls="overviewPanel" aria-selected="true" type="button">◈ OVERVIEW</button><button id="tab-weapons" role="tab" aria-controls="weaponShop" aria-selected="false" tabindex="-1" type="button">⚔ WEAPONS</button><button id="tab-skills" role="tab" aria-controls="abilityShop" aria-selected="false" tabindex="-1" type="button">✦ SKILLS</button><button id="tab-passives" role="tab" aria-controls="masteryShop" aria-selected="false" tabindex="-1" type="button">▣ PASSIVES</button><button id="tab-skins" role="tab" aria-controls="skinShop" aria-selected="false" tabindex="-1" type="button">♜ SKINS</button></div><div id="overviewPanel" class="character-panel" role="tabpanel" aria-labelledby="tab-overview"><p class="lore" id="classLore">Bound by no oath, the Warrior survives with battered iron, steady feet, and relentless sweeping strikes.</p>
    <div class="detail-section">
     <span class="section-name">Starting Weapon</span>
     <div class="attack"><span class="attack-symbol" id="attackIcon" aria-hidden="true">⚔</span><div><strong id="attackName">Basic Slash</strong><small id="attackText">Automatically strikes nearby enemies with a sweeping sword attack.</small></div></div>
    </div>
-   </div><div class="detail-section character-panel" id="weaponShop" role="tabpanel" aria-labelledby="tab-weapons" hidden><span class="section-name">Class Arsenal</span><p style="font:12px/1.4 monospace;color:#d7a980">Your weapon determines your basic attack. Additional weapons will be introduced in future updates.</p><div id="weaponOffers" style="display:grid;gap:8px"></div></div><div class="detail-section character-panel" id="abilityShop" role="tabpanel" aria-labelledby="tab-abilities" hidden><span class="section-name">Class Skills · <span id="goldBalance" style="color:#ffd34f">0 GOLD</span></span>
-    <p style="font:12px/1.4 monospace;color:#d7a980">Purchased class skills can appear in future level-ups.</p>
-    <div id="abilityPreview" style="border:2px solid #80523f;background:#21151e;padding:8px;margin-bottom:8px"><strong id="abilityPreviewName" style="font: bold 12px monospace;color:#edc28b">WHIRLWIND</strong><canvas id="abilityDemo" width="320" height="200" role="img" aria-label="Animated ability demonstration" style="display:block;width:100%;height:auto;image-rendering:pixelated;margin-top:6px"></canvas><small style="color:#d7a980">Preview only · no gold spent</small></div><div id="abilityOffers" style="display:grid;gap:8px"></div><small id="shopMessage" role="status"></small>
+   </div><div class="detail-section character-panel" id="weaponShop" role="tabpanel" aria-labelledby="tab-weapons" hidden><span class="section-name">Class Arsenal</span><p style="font:12px/1.4 monospace;color:#d7a980">Your weapon determines your basic attack. Additional weapons will be introduced in future updates.</p><div id="weaponOffers" style="display:grid;gap:8px"></div></div><div class="detail-section character-panel" id="abilityShop" role="tabpanel" aria-labelledby="tab-skills" hidden><span class="section-name">Skills · <span id="goldBalance" style="color:#ffd34f">0 GOLD</span></span>
+    <p style="font:12px/1.4 monospace;color:#d7a980">Unlock shared skills once with gold and use them on any class. Weapon skills require their listed weapon. Choose up to three skills during each run.</p>
+    <div id="abilityPreview" hidden style="border:2px solid #80523f;background:#21151e;padding:8px;margin-bottom:8px"><strong id="abilityPreviewName" style="font: bold 12px monospace;color:#edc28b">FIREBALL</strong><canvas id="abilityDemo" width="320" height="200" role="img" aria-label="Animated ability demonstration" style="display:block;width:100%;height:auto;image-rendering:pixelated;margin-top:6px"></canvas><small style="color:#d7a980">Preview only · no gold spent</small></div><span class="section-name" id="sharedSkillsCount">Shared skills</span><div id="abilityOffers" style="display:grid;gap:8px"></div><small id="shopMessage" role="status"></small><span class="section-name">Weapon-exclusive skills</span><div id="weaponSkillOffers" style="display:grid;gap:8px"></div>
    </div>
-   <div class="detail-section character-panel" id="globalAbilityShop" role="tabpanel" aria-labelledby="tab-global" hidden><span class="section-name">Powers · <span id="globalGold" style="color:#ffd34f">0 GOLD</span></span><p style="font:12px/1.4 monospace;color:#d7a980">Unlock once and use with any character. Powers and class skills share the three-ability limit per run.</p><div id="powerPreview" hidden style="border:2px solid #80523f;background:#21151e;padding:8px;margin-bottom:8px"><strong id="powerPreviewName" style="font:bold 12px monospace;color:#8feaff">ENERGY BURST</strong><canvas id="powerDemo" width="320" height="240" role="img" aria-label="Animated global power demonstration" style="display:block;width:100%;height:auto;image-rendering:pixelated;margin-top:6px"></canvas><small style="color:#d7a980">Preview only · no gold spent · accelerated cooldown</small></div><div id="globalOffers" style="display:grid;gap:8px"></div><small id="globalMessage" role="status"></small></div><div class="detail-section character-panel" id="masteryShop" role="tabpanel" aria-labelledby="tab-passives" hidden><span class="section-name">Passive Mastery · <span id="masteryPoints"></span></span><p id="masteryXP" style="font:12px monospace;color:#edc28b"></p><div id="masteryTree"></div><div id="skillDetail" role="status"></div></div><div class="detail-section character-panel" id="skinShop" role="tabpanel" aria-labelledby="tab-skins" hidden><span class="section-name">Character skins · <span id="skinGold" style="color:#ffd34f">0 GOLD</span></span><p style="font:12px/1.4 monospace;color:#d7a980">Preview and unlock skins using gold. Skins never affect stats or abilities.</p><div id="skinOffers" style="display:grid;gap:8px"></div><small id="skinMessage" role="status"></small></div><div class="details-foot" id="confirmArea"><a href="/maps.html?class=warrior" id="confirmClass" class="tome-action">Confirm Warrior ✦</a></div>
+   <div class="detail-section character-panel" id="masteryShop" role="tabpanel" aria-labelledby="tab-passives" hidden><span class="section-name">Passive Mastery · <span id="masteryPoints"></span></span><p id="masteryXP" style="font:12px monospace;color:#edc28b"></p><div id="masteryTree"></div><div id="skillDetail" role="status"></div></div><div class="detail-section character-panel" id="skinShop" role="tabpanel" aria-labelledby="tab-skins" hidden><span class="section-name">Character skins · <span id="skinGold" style="color:#ffd34f">0 GOLD</span></span><p style="font:12px/1.4 monospace;color:#d7a980">Preview and unlock skins using gold. Skins never affect stats or abilities.</p><div id="skinOffers" style="display:grid;gap:8px"></div><small id="skinMessage" role="status"></small></div><div class="details-foot" id="confirmArea"><a href="/maps.html?class=warrior" id="confirmClass" class="tome-action">Confirm Warrior ✦</a></div>
   </section>
  </main>
  <p class="roster-legend">Choose a class · Confirm your selection · Cross into the atlas of realms</p>
@@ -277,8 +277,8 @@ function inspectClass(id){
   const active=tile.dataset.class===id;
   tile.dataset.selected=String(active);tile.setAttribute('aria-pressed',String(active));
  }
- for(const tab of ['abilities','passives','skins'])document.getElementById('tab-'+tab).disabled=!selected.available;
- selectTab('overview');
+ for(const tab of ['passives','skins'])document.getElementById('tab-'+tab).disabled=!selected.available;
+ if(document.getElementById('tab-skills').getAttribute('aria-selected')!=='true')selectTab('overview');
  document.getElementById('classPath').textContent=selected.path;
  document.getElementById('className').textContent=selected.name;
  document.getElementById('classRole').textContent=selected.role;
@@ -301,7 +301,7 @@ function inspectClass(id){
  }
  window.dispatchEvent(new Event('sg-class-change'));
 }
-const tabPanels={overview:'overviewPanel',weapons:'weaponShop',abilities:'abilityShop',global:'globalAbilityShop',passives:'masteryShop',skins:'skinShop'};
+const tabPanels={overview:'overviewPanel',weapons:'weaponShop',skills:'abilityShop',passives:'masteryShop',skins:'skinShop'};
 function selectTab(name){for(const [key,panel] of Object.entries(tabPanels)){const active=key===name,tab=document.getElementById('tab-'+key);tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;document.getElementById(panel).hidden=!active;}}
 for(const name of Object.keys(tabPanels)){const tab=document.getElementById('tab-'+name);tab.addEventListener('click',()=>selectTab(name));tab.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;e.preventDefault();const names=Object.keys(tabPanels).filter(k=>!document.getElementById('tab-'+k).disabled),i=names.indexOf(name),next=names[e.key==='Home'?0:e.key==='End'?names.length-1:(i+({ArrowRight:1,ArrowLeft:-1,ArrowDown:2,ArrowUp:-2}[e.key]||0)+names.length)%names.length];selectTab(next);document.getElementById('tab-'+next).focus();});}
 function saveSelection(){try{localStorage.setItem('sg-selected-class',document.querySelector('[data-class][data-selected="true"]').dataset.class);}catch{}}
@@ -313,12 +313,12 @@ import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills,sorcererS
 import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
-import {drawVoidArrow,drawBlackHole} from './void-art.js';
 import {drawEnemy} from './enemy-art.js';
-import { getAccount, abilities,readProgress,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic,equippedWeapon,equipWeapon } from './progression.js';
+import {abilities,sharedAbilities} from './ability-catalog.js';
+import { getAccount,readProgress,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic,equippedWeapon,equipWeapon } from './progression.js';
 import {skins,skinTiers} from './cosmetics.js';
-import {weaponsForClass,defaultWeapon} from './weapon-catalog.js';
-let purchasing=false,shopReady=false,previewId='whirlwind',previewStart=performance.now();
+import {weapons,weaponsForClass,defaultWeapon} from './weapon-catalog.js';
+let purchasing=false,shopReady=false,previewId=null,previewStart=performance.now();
 let outfits={warrior:'default',ranger:'default',sorcerer:'default'},skinPreview=null;
 const selectedClass=()=>document.querySelector('[data-class][data-selected="true"]').dataset.class;
 const sandbox=new URLSearchParams(location.search).get('dev')==='1',sandboxWeapons={};
@@ -337,28 +337,6 @@ function drawAegis(ctx,g){
   ctx.strokeStyle='#bceaff88';ctx.lineWidth=1;ctx.beginPath();ctx.arc(0,0,30,Math.PI*1.05,Math.PI*1.65);ctx.stroke();
   ctx.restore();
 }
-function drawRifts(ctx,g){
-  for(const w of g.riftWaves){
-    const reach=w.length*Math.min(1,w.t/.48),fade=Math.min(1,(1.35-w.t)/.55);
-    ctx.save();ctx.translate(w.x,w.y);ctx.rotate(w.angle);ctx.globalAlpha=fade;
-    const step=12;
-    for(let x=0;x<reach;x+=step){
-      const i=Math.floor(x/step),j=Math.sin(i*2.31)*w.width*.23,half=w.width*(.72+.28*Math.sin(i*1.7)**2);
-      const dx=Math.min(step,reach-x);
-      ctx.fillStyle='#e64a181f';ctx.fillRect(x,j-half-12,dx,half*2+24);
-      ctx.fillStyle='#75271988';ctx.fillRect(x,j-half,dx,half*2);
-      ctx.fillStyle='#29171c';ctx.fillRect(x,j-half*.72,dx,half*1.44);
-      ctx.fillStyle='#e94a20';ctx.fillRect(x,j-half*.48,dx,half*.96);
-      ctx.fillStyle='#ff9d32';ctx.fillRect(x,j-half*.22,dx,half*.44);
-      ctx.fillStyle='#fff0a0';ctx.fillRect(x,j-2,dx,4);
-      ctx.fillStyle='#ffb648';ctx.fillRect(x+2,j+(i%2?1:-1)*half*.8,3,3);
-    }
-    ctx.globalAlpha=fade*.7;ctx.shadowColor='#ff6b18';ctx.shadowBlur=18;
-    ctx.fillStyle='#ffcf69';ctx.fillRect(Math.max(0,reach-8),-w.width*.35,8,w.width*.7);
-    ctx.restore();
-  }
-}
-
 attachSaveStatus("accountSaveLabel");
 const tree=document.getElementById('masteryTree');let selectedSkill='pickup',spending=false;
 const symbols={damage:'✸',haste:'⚔',health:'♥',armor:'▣',heal:'✚',pickup:'◎',xp:'✦',reach:'⇢',arc:'✧',arrowPower:'➶',drawSpeed:'⚡',arrowReach:'⇢',arcaneAffinity:'✵',spellweaver:'⚡',arcaneReach:'⇢',spellAmplification:'✦'};
@@ -413,13 +391,13 @@ function renderWeapons(){
   const status=document.createElement('small');status.textContent=active?'✓ EQUIPPED':w.starter?'STARTER WEAPON':discovered?'LEGENDARY · DISCOVERED':'LEGENDARY · SANDBOX';status.style.color=active?'#83bc80':'#ffd34f';
   const heading=document.createElement('div');heading.style.cssText='display:flex;align-items:center;gap:10px;min-width:0';const copy=document.createElement('div');copy.style.cssText='display:grid;gap:4px;min-width:0';copy.append(name,status);heading.append(weaponPortrait(w,true),copy);row.append(heading,attack);
   const skillNames={sorcerer_staff:'Arcane Beam',warrior_sword:'Whirlwind',ranger_void_bow:'Void Arrow',warrior_maul:'Hellfire Rift'};
-  if(skillNames[w.id]){const skill=document.createElement('small');skill.textContent='Exclusive skill: '+skillNames[w.id]+' · Available through level-ups';row.append(skill);}
+  if(skillNames[w.id]){const skill=document.createElement('small');skill.textContent='Weapon-exclusive skill: '+skillNames[w.id]+' · Available through level-ups while equipped';row.append(skill);}
   const equip=document.createElement('button');equip.type='button';equip.className='tome-action';equip.textContent=active?'EQUIPPED':sandbox?'EQUIP · SANDBOX':'EQUIP';equip.disabled=active||weaponSaving||(!sandbox&&(!shopReady||progressBlocked()));
   equip.addEventListener('click',async()=>{
     if(weaponSaving)return;weaponMessage='';
-    if(sandbox){sandboxWeapons[id]=w.id;renderWeapons();return;}
+    if(sandbox){sandboxWeapons[id]=w.id;renderWeapons();renderShop();return;}
     weaponSaving=true;renderWeapons();
-    try{weaponMessage=await equipWeapon(id,w.id)?w.name+' equipped.':'Unable to equip this weapon.';}catch(e){weaponMessage=e.message;}finally{weaponSaving=false;renderWeapons();}
+    try{weaponMessage=await equipWeapon(id,w.id)?w.name+' equipped.':'Unable to equip this weapon.';}catch(e){weaponMessage=e.message;}finally{weaponSaving=false;renderWeapons();renderShop();}
   });
   row.style.borderColor=active?'#e5bf78':row.style.borderColor;row.append(equip);root.append(row);
  }
@@ -429,36 +407,14 @@ document.getElementById('confirmArea').addEventListener('click',e=>{if(weaponSav
 window.addEventListener('sg-class-change',()=>{weaponMessage='';renderWeapons();});window.addEventListener('sg-progress',renderWeapons);renderWeapons();
 const rarityColors={Common:'#c5bcae',Uncommon:'#83bc80',Rare:'#83b8ee',Epic:'#c29bea',Legendary:'#ffd34f'};
 function shopActions(...buttons){const actions=document.createElement('div');actions.className='shop-actions';actions.append(...buttons);return actions;}
-function purchaseNote(owned,shortfall,cost){const note=document.createElement('small');note.className='purchase-note';note.textContent=owned?'Already unlocked':shortfall?'Need '+shortfall.toLocaleString()+' more gold':cost.toLocaleString()+' gold';return note;}
-let powerPreviewId=null,powerPreviewStart=0;
-function renderGlobalShop(p){
- const target=document.getElementById('globalOffers');
- document.getElementById('globalGold').textContent=p.gold.toLocaleString()+' GOLD';
- target.replaceChildren();
- const offers=abilities.filter(a=>a.classId==='global');
- if(!offers.length){target.textContent='Powers are coming soon.';return;}
- for(const a of offers){
-  const row=document.createElement('div');row.style.cssText='border:2px solid #80523f;background:#21151e;padding:8px;display:grid;gap:5px';
-  const name=document.createElement('strong');name.textContent=a.name+' · '+a.rarity;name.style.color='#edc28b';
-  const desc=document.createElement('small');desc.textContent=a.description;
-  const btn=document.createElement('button');btn.type='button';btn.className='tome-action';
-  const owned=p.unlocked.includes(a.id),shortfall=Math.max(0,a.cost-p.gold);btn.dataset.state=owned?'owned':shortfall?'unaffordable':'available';btn.disabled=!shopReady||purchasing||progressBlocked()||owned||p.gold<a.cost;
-  btn.textContent=owned?'✓ AWAKENED':p.gold<a.cost?'CANNOT AFFORD':'UNLOCK · '+a.cost.toLocaleString()+' GOLD';
-  btn.addEventListener('click',async()=>{if(purchasing)return;purchasing=true;renderShop();const msg=document.getElementById('globalMessage');try{msg.textContent=await buyAbility(a.id)?a.name+' awakened!':'Unable to purchase.';}catch(e){msg.textContent=e.message;}finally{purchasing=false;renderShop();}});
-  const preview=document.createElement('button');preview.type='button';preview.className='tome-action preview-action';preview.textContent='▶ PREVIEW';preview.setAttribute('aria-pressed',String(powerPreviewId===a.id));preview.addEventListener('click',()=>{powerPreviewId=a.id;powerPreviewStart=performance.now();document.getElementById('powerPreview').hidden=false;document.getElementById('powerPreviewName').textContent=a.name.toUpperCase();for(const b of target.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===preview));});
-  row.append(name,desc,shopActions(preview,btn),purchaseNote(owned,shortfall,a.cost));target.append(row);
- }
-}
 function renderShop(){
  const p=readProgress(),target=document.getElementById('abilityOffers');
  document.getElementById('goldBalance').textContent=p.gold.toLocaleString()+' GOLD';
  target.replaceChildren();
- const isRanger=document.querySelector('[data-class="ranger"]').dataset.selected==='true';
- const magic=document.querySelector('[data-class="sorcerer"]').dataset.selected==='true';
- renderGlobalShop(p);
- const offers=abilities.filter(a=>!a.weaponId&&a.classId!=='global'&&(magic?a.classId==='sorcerer':isRanger?a.classId==='ranger':!a.classId||a.classId==='warrior'));
- if(!offers.length){document.getElementById('abilityPreview').hidden=true;target.textContent='No class skills available yet.';return;}
- if(!offers.some(a=>a.id===previewId)){previewId=offers[0].id;document.getElementById('abilityPreview').hidden=true;}
+ const offers=[...sharedAbilities].sort((a,b)=>Number(p.unlocked.includes(b.id))-Number(p.unlocked.includes(a.id)));
+ document.getElementById('sharedSkillsCount').textContent='Shared skills · '+offers.filter(a=>p.unlocked.includes(a.id)).length+'/'+offers.length+' unlocked';
+ if(!offers.length){document.getElementById('abilityPreview').hidden=true;target.textContent='No shared abilities available yet.';return;}
+ if(!offers.some(a=>a.id===previewId)){previewId=null;document.getElementById('abilityPreview').hidden=true;}
  for(const a of offers){
   const owned=p.unlocked.includes(a.id),row=document.createElement('div');
   row.style.cssText='border:2px solid #80523f;background:#21151e;padding:8px;display:grid;gap:5px';
@@ -470,7 +426,17 @@ function renderShop(){
    if(purchasing)return;purchasing=true;renderShop();const message=document.getElementById('shopMessage');message.textContent='Purchasing…';
    try{message.textContent=await buyAbility(a.id)?a.name+' awakened!':'Unable to purchase. Check your gold balance.';}catch(e){message.textContent=e.message;}finally{purchasing=false;renderShop();}
   });
-  const preview=document.createElement('button');preview.type='button';preview.className='tome-action preview-action';preview.style.cssText='padding:6px;font-size:12px;min-height:0';preview.textContent='▶ PREVIEW';preview.setAttribute('aria-pressed',String(previewId===a.id));preview.addEventListener('click',()=>{previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreview').hidden=false;document.getElementById('abilityPreviewName').textContent=a.name.toUpperCase();for(const b of target.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===preview));});row.addEventListener('click',e=>{if(!e.target.closest('button'))preview.click();});const note=document.createElement('small');note.className='purchase-note';note.textContent=owned?'Already unlocked':shortfall?'Need '+shortfall.toLocaleString()+' more gold':a.cost.toLocaleString()+' gold';row.append(name,desc,shopActions(preview,btn),note);target.append(row);
+  const preview=document.createElement('button');preview.type='button';preview.className='tome-action preview-action';preview.style.cssText='padding:6px;font-size:12px;min-height:0';preview.textContent='▶ PREVIEW';preview.setAttribute('aria-pressed',String(previewId===a.id));preview.addEventListener('click',()=>{previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreview').hidden=false;document.getElementById('abilityPreviewName').textContent=a.name.toUpperCase();for(const b of target.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',String(b===preview));});row.addEventListener('click',e=>{if(!e.target.closest('button'))preview.click();});const note=document.createElement('small');note.className='purchase-note';note.textContent=owned?'Unlocked for all classes':shortfall?'Need '+shortfall.toLocaleString()+' more gold':a.cost.toLocaleString()+' gold';row.append(name,desc,shopActions(preview,btn),note);target.append(row);
+ }
+ const weaponSkills=document.getElementById('weaponSkillOffers');weaponSkills.replaceChildren();
+ for(const a of abilities.filter(a=>a.weaponId)){
+  const w=weapons.find(w=>w.id===a.weaponId),owned=w.starter||p.unlocked.includes(w.id),equipped=owned&&weaponFor(w.classId)===w.id;
+  const row=document.createElement('div');row.style.cssText='border:2px solid #80523f;background:#21151e;padding:12px;display:grid;gap:6px';
+  const name=document.createElement('strong');name.textContent=a.name+' · '+a.rarity;name.style.color=rarityColors[a.rarity];
+  const desc=document.createElement('small');desc.textContent=a.description;
+  const requirement=document.createElement('small');requirement.textContent='Requires '+w.name+' · '+options[w.classId].name;
+  const note=document.createElement('small');note.className='purchase-note';note.textContent=equipped?'✓ AVAILABLE WHILE EQUIPPED':owned?'✓ WEAPON OWNED · EQUIP TO USE':'LOCKED · DISCOVER WEAPON FROM BOSSES';
+  note.style.color=owned?'#83bc80':'#d7a980';row.append(name,desc,requirement,note);weaponSkills.append(row);
  }
 }
 window.addEventListener('sg-class-change',renderShop);renderShop();initProgress().then(()=>{shopReady=true;renderWeapons();renderShop();renderMastery();renderSkins();if(progressBlocked())document.getElementById('shopMessage').textContent='Sign in again to restore your account.';});
@@ -505,29 +471,21 @@ function paintAbility(now){
  const panel=document.getElementById('abilityPreview');
  if(!previewId||panel.hidden||document.getElementById('abilityShop').hidden||document.hidden)return;
  const c=document.getElementById('abilityDemo'),ctx=c.getContext('2d');
- const t=((now-previewStart)/1000)%(previewId==='void_arrow'?4.2:3);
+ const t=((now-previewStart)/1000)%3;
  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#262332';ctx.fillRect(0,0,c.width,c.height);
  ctx.strokeStyle='#3a3143';for(let x=0;x<c.width;x+=24){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,c.height);ctx.stroke();}for(let y=0;y<c.height;y+=24){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(c.width,y);ctx.stroke();}
- const rift=previewId==='rift',voidArrow=previewId==='void_arrow',p={...player,outfit:appearanceFor(selectedClass()),x:0,y:0,turn:rift||voidArrow?0:Math.PI/2,animationClock:now/500};
- const g={player:p,riftWaves:[]};
- ctx.setTransform(.76,0,0,.76,(rift||voidArrow)?50:160,112);
- if(previewId==='whirlwind'&&t>=.4&&t<.93){g.skillState={t:t-.4,angle:p.turn};g.whirlwind={radius:115};}
- if(rift){if(t>=.4&&t<1.05)g.riftCast={t:t-.4,angle:0};if(t>=.72&&t<2.07)g.riftWaves=[{x:0,y:0,angle:0,length:260,width:36,t:t-.72}];drawRifts(ctx,g);}
- if(voidArrow){
-   if(t>=.2&&t<.64)g.attackState={t:t-.2,duration:.44,hitAt:.28,angle:0};
-   if(t>=.48&&t<.94)drawVoidArrow(ctx,18+(t-.48)/.46*182,-8,0);
-   const active=t>=.94&&t<3.34,age=Math.max(0,t-.94);
-   if(active)drawBlackHole(ctx,200,-8,125,age,2.4,2);
-   if(t<3.34)for(let i=0;i<5;i++){const a=i*Math.PI*2/5+.7,dist=(85+i*6)*(active?Math.max(.06,1-age*.72):1);drawEnemy(ctx,{x:200+Math.cos(a)*dist,y:-8+Math.sin(a)*dist,r:13,kind:'infernal',facing:a+Math.PI,moving:active,animClock:now/100,hp:100,maxHp:100,flash:0},now/1000);}
-   drawRanger(ctx,p,g,null,now/1000);
- }else if(previewId==='knockback'){
+ const id=selectedClass(),p={...player,outfit:appearanceFor(id),weaponId:weaponFor(id),x:0,y:0,turn:Math.PI/2,animationClock:now/500};
+ const g={player:p};
+ const hero=()=> (id==='ranger'?drawRanger:id==='sorcerer'?drawSorcerer:drawWarrior)(ctx,p,g,null,now/1000);
+ ctx.setTransform(.76,0,0,.76,160,112);
+ if(previewId==='knockback'){
    ctx.scale(.72,.72);
    const age=t-.8,q=Math.max(0,Math.min(1,age/.42)),push=Math.max(0,Math.min(1,age/.3))*85;
    for(let i=0;i<4;i++){const a=i*Math.PI/2+.7,dist=65+push;drawEnemy(ctx,{x:Math.cos(a)*dist,y:Math.sin(a)*dist,r:13,kind:'infernal',facing:a+Math.PI,moving:false,animClock:now/100,hp:100,maxHp:100,flash:age>=0&&age<.12?.12:0},now/1000);}
    if(age>=0&&age<.42){ctx.save();ctx.globalAlpha=(1-q)*.25;ctx.fillStyle='#d7a16a';ctx.beginPath();ctx.arc(0,0,115*Math.min(1,q*2.5),0,Math.PI*2);ctx.fill();ctx.globalAlpha=(1-q)*.85;ctx.strokeStyle='#f5d4a6';ctx.lineWidth=5;ctx.stroke();ctx.restore();}
-   drawWarrior(ctx,p,g,null,now/1000);
+   hero();
  }else if(previewId==='arcane_orbs'){
-   drawSorcerer(ctx,p,g,null,now/1000);
+   hero();
    const explosive=t>=1.5;
    for(let i=0;i<2;i++){
      const a=t*2.1+i*Math.PI,x=Math.cos(a)*76,y=Math.sin(a)*76;
@@ -539,16 +497,19 @@ function paintAbility(now){
    if(t>=2.2&&t<2.55){const q=(t-2.2)/.35;ctx.save();ctx.globalAlpha=1-q;ctx.strokeStyle='#c8a6ff';ctx.fillStyle='#8869ed28';ctx.lineWidth=3;ctx.beginPath();ctx.arc(Math.cos(2.2*2.1)*76,Math.sin(2.2*2.1)*76,75*Math.min(1,q*2.5),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
  }else if(previewId==='firebolt'){
    p.turn=0;ctx.translate(-65,0);
-   if(t<.45)g.attackState={t,duration:.62,hitAt:.38,angle:0};
-   drawSorcerer(ctx,p,g,null,now/1000);
+   hero();
    for(let i=0;i<3;i++)drawEnemy(ctx,{x:150+i*22,y:10+(i%2)*22,r:13,kind:'infernal',facing:Math.PI,moving:false,animClock:now/100,hp:100,maxHp:100,flash:t>=1.05&&t<1.25?.12:0},now/1000);
    if(t>=.4&&t<1.05){const x=25+(t-.4)/.65*125;ctx.fillStyle='#da572b';ctx.fillRect(x-7,-7,14,14);ctx.fillStyle='#ffbb53';ctx.fillRect(x-4,-4,8,8);ctx.fillStyle='#fff4c2';ctx.fillRect(x-2,-2,4,4);}
    if(t>=1.05&&t<1.55){const q=(t-1.05)/.5;ctx.save();ctx.globalAlpha=1-q;ctx.strokeStyle='#ff9b42';ctx.fillStyle='#ff602555';ctx.lineWidth=5;ctx.beginPath();ctx.arc(150,10,95*Math.min(1,q*3),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
  }else if(previewId==='arrowrain'){
-   if(t>=.4&&t<.85)g.skillState={t:t-.4,duration:.45,angle:-Math.PI/2};
-   drawRanger(ctx,p,g,null,now/1000);
+   hero();
    if(t>=.85&&t<2.5){ctx.save();ctx.translate(85,0);ctx.strokeStyle='#bd9160';ctx.beginPath();ctx.arc(0,0,75,0,Math.PI*2);ctx.stroke();for(let i=0;i<18;i++){const a=i*2.39996,r=70*Math.sqrt((i+.5)/18),q=((t-.85)*2+i*.17)%1;const x=Math.cos(a)*r,y=Math.sin(a)*r;ctx.fillStyle='#edc28b';ctx.fillRect(x-12*(1-q),y-100*(1-q),2,14);}ctx.restore();}
- }else drawWarrior(ctx,p,g,null,now/1000);
+ }else if(previewId==='energy_burst'){
+   const age=t-.8,q=Math.max(0,Math.min(1,age/.45)),r=120*Math.min(1,q*2.5);
+   if(age>=0&&age<.45){ctx.save();ctx.globalAlpha=(1-q)*.2;ctx.fillStyle='#56c7ee';ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1-q;ctx.strokeStyle='#8feaff';ctx.lineWidth=7*(1-q)+2;ctx.stroke();ctx.strokeStyle='#e5fbff';ctx.lineWidth=2;ctx.stroke();ctx.restore();}
+   for(let i=0;i<5;i++){const a=i*Math.PI*2/5+.3,d=72+i*9;drawEnemy(ctx,{x:Math.cos(a)*d,y:Math.sin(a)*d,r:13,kind:'infernal',facing:a+Math.PI,moving:false,animClock:now/100,hp:age>=0?35:100,maxHp:100,flash:age>=0&&age<.15?.12:0},now/1000);}
+   hero();
+ }else hero();
  if(previewId==='aegis'&&t>=.4&&t<2.4){g.aegis={remaining:2.4-t,hp:35,capacity:35,flash:0};drawAegis(ctx,g);}
 }
 function renderSkins(){
@@ -584,20 +545,7 @@ window.addEventListener('sg-progress',renderSkins);
 window.addEventListener('sg-class-change',()=>{skinPreview=null;document.getElementById('skinMessage').textContent='';renderSkins();});
 window.addEventListener('storage',renderSkins);
 renderSkins();
-function paintPower(now){
- if(powerPreviewId!=='energy_burst'||document.getElementById('powerPreview').hidden||document.getElementById('globalAbilityShop').hidden||document.hidden)return;
- const c=document.getElementById('powerDemo'),ctx=c.getContext('2d'),t=((now-powerPreviewStart)/1000)%2.8;
- ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#262332';ctx.fillRect(0,0,c.width,c.height);
- ctx.strokeStyle='#3a3143';for(let x=0;x<c.width;x+=24){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,c.height);ctx.stroke();}for(let y=0;y<c.height;y+=24){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(c.width,y);ctx.stroke();}
- ctx.setTransform(.78,0,0,.78,160,126);
- const age=t-.8,active=age>=0&&age<.45;
- if(active){const q=age/.45,r=120*Math.min(1,q*2.5);ctx.save();ctx.globalAlpha=(1-q)*.2;ctx.fillStyle='#56c7ee';ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1-q;ctx.strokeStyle='#8feaff';ctx.lineWidth=7*(1-q)+2;ctx.stroke();ctx.strokeStyle='#e5fbff';ctx.lineWidth=2;ctx.stroke();for(let i=0;i<20;i++){const a=i*Math.PI/10+q*.2;ctx.fillStyle=i%2?'#b5f5ff':'#4aa6db';ctx.fillRect(Math.round(Math.cos(a)*r),Math.round(Math.sin(a)*r),3,3);}ctx.restore();}
- for(let i=0;i<5;i++){const a=i*Math.PI*2/5+.3,d=72+i*9;const x=Math.cos(a)*d,y=Math.sin(a)*d;drawEnemy(ctx,{x,y,r:13,kind:'infernal',facing:a+Math.PI,moving:false,animClock:now/100,hp:age>=0?35:100,maxHp:100,flash:age>=0&&age<.15?.12:0},now/1000);if(age>=0&&age<.8){ctx.save();ctx.globalAlpha=1-age/.8;ctx.fillStyle='#e5fbff';ctx.font='bold 14px monospace';ctx.textAlign='center';ctx.fillText('65',x,y-25-age*25);ctx.restore();}}
- const id=selectedClass(),p={...player,x:0,y:0,hp:150,turn:Math.PI/2,animationClock:now/500,outfit:appearanceFor(id),weaponId:weaponFor(id)};
- (id==='ranger'?drawRanger:id==='sorcerer'?drawSorcerer:drawWarrior)(ctx,p,{},null,now/1000);
-}
 function animate(now){
- paintPower(now);
  paintAbility(now);
  if(!figure.classList.contains('hidden')&&!document.hidden){if(document.querySelector('[data-class="sorcerer"]').dataset.selected==='true'){paintRanger(figure,now,true,true);figure.setAttribute('aria-label','Sorcerer directional staff animation preview');}else if(document.querySelector('[data-class="ranger"]').dataset.selected==='true'){paintRanger(figure,now,true);figure.setAttribute('aria-label','Ranger directional longbow animation preview');}else{paint(figure,now);figure.setAttribute('aria-label','Warrior animation preview');}}
  requestAnimationFrame(animate);

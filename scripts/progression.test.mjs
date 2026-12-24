@@ -36,8 +36,10 @@ test('browser progression isolates account and guest data and retries cumulative
   assert.equal(await p.flushProgress(),true);assert.equal(p.readProgress().gold,550);
   p.markThresholdCleared();await p.flushProgress();
   assert.equal(p.readProgress().threshold_cleared,true);
-  assert.equal(await p.buyAbility('whirlwind'),true);assert.equal(p.readProgress().gold,300);
-  assert.deepEqual(p.readProgress().unlocked,['whirlwind']);
+  assert.equal(await p.buyAbility('arrowrain'),true);assert.equal(p.readProgress().gold,300);
+  assert.deepEqual(p.readProgress().unlocked,['arrowrain']);
+  assert.equal(await p.buyAbility('whirlwind'),false);
+  assert.equal(await p.buyAbility('arrowrain'),false);
   await p.signOut();assert.equal(p.readProgress().gold,100);assert.equal(p.readProgress().threshold_cleared,false);
   await p.signIn('login','exile','test-only-password');assert.equal(p.readProgress().gold,300);
  }finally{globalThis.setInterval=originalInterval;}

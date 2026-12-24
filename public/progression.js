@@ -1,7 +1,7 @@
 import {classXp} from './mastery-ledger.js';
 import {skins,purchasableSkins,legacyCosmeticIds} from './cosmetics.js';
 import {weapons,defaultWeapon} from './weapon-catalog.js';
-import {abilities} from './ability-catalog.js';
+import {abilities,sharedAbilities} from './ability-catalog.js';
 export {abilities};
 const guestKey='sg-warrior-progression-v1',hintKey='sg-account-hint-v1',queuePrefix='sg-cloud-checkpoint-v1:';
 let account=null, initialized=false, blocked=false, initPromise=null, syncing=null, syncFailed=false, activeRun=null, ackGold=0,ackMastery=0;
@@ -149,7 +149,7 @@ async function buyUnlock(id,items){
  }
  p.gold-=a.cost;p.unlocked.push(id);const saved=writeGuest(p);if(saved)notify();return saved;
 }
-export const buyAbility=id=>buyUnlock(id,abilities);
+export const buyAbility=id=>buyUnlock(id,sharedAbilities);
 export const buyCosmetic=id=>buyUnlock(id,purchasableSkins);
 const outfitKey=(classId,accountId=account?.id||'guest')=>'sg-outfit-v1:'+accountId+':'+classId;
 const skinClasses=[...new Set(skins.map(s=>s.classId))];

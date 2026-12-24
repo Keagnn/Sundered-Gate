@@ -5,7 +5,7 @@ import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import {bossWeaponLoot,weapons} from '../public/weapon-catalog.js';
 import { jsonResponse,readToken } from './core.mjs';
-import {abilities} from '../public/ability-catalog.js';
+import {sharedAbilities} from '../public/ability-catalog.js';
 import {skins,purchasableSkins,legacyCosmeticIds} from '../public/cosmetics.js';
 
 const deployed=Boolean(process.env.VERCEL);
@@ -14,7 +14,7 @@ const cookieName=deployed?'__Host-sg_session':'sg_session';
 const ttl=30*24*60*60;
 const hashPassword=promisify(scrypt);
 const skills=[...globalSkills,...classSkills,...rangerSkills,...sorcererSkills];
-const prices=Object.fromEntries([...abilities.filter(a=>!a.weaponId),...purchasableSkins].map(s=>[s.id,s.cost]));
+const prices=Object.fromEntries([...sharedAbilities,...purchasableSkins].map(s=>[s.id,s.cost]));
 const usernamePattern=/^[a-z0-9_-]{3,18}$/;
  // Normalize common separator and leetspeak evasions before checking public names.
  const blockedNameFragments=['fuck','fuk','fck','shit','bitch','cunt','whore','slut','nigger','nigga','faggot','retard','kike','chink','spic','dickhead','asshole','motherfucker','pussy','cock','penis','vagina'];
