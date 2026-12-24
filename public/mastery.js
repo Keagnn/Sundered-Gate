@@ -29,4 +29,4 @@ export function mastery(){
 }
 function save(p){try{localStorage.setItem(key,JSON.stringify(p));return true;}catch{return false;}}
 export function earnMastery(amount,id='warrior'){if(progressBlocked()||!['warrior','ranger','sorcerer'].includes(id))return false;if(getAccount())return earnCloudMastery(amount,id);return save(addMastery(mastery(),amount,id));}
-export async function spendPoint(skill){if(progressBlocked()||!trees.warrior.some(s=>s.id===skill))return false;if(getAccount())return await spendCloudMastery(skill);const p=mastery();if(availablePoints(p,skill)<1||p.ranks[skill]>=masteryRankCap(skill))return false;p.ranks[skill]++;return save(p);}
+export async function spendPoint(skill,amount=1){if(!Number.isSafeInteger(amount)||amount<1)return false;if(progressBlocked()||!trees.warrior.some(s=>s.id===skill))return false;if(getAccount())return await spendCloudMastery(skill,amount);const p=mastery();if(availablePoints(p,skill)<amount||p.ranks[skill]+amount>masteryRankCap(skill))return false;p.ranks[skill]+=amount;return save(p);}
