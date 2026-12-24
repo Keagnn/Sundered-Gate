@@ -119,6 +119,16 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   assert.equal(characterProgress(ledger,'sorcerer').level,5);
   assert.ok(availableAbilityIds(persisted.unlocked,'warrior_sword').includes('firebolt'));
   assert.equal(persisted.mastery.equippedSkins.ranger,'ranger_crystal_elf');
+  // Iron Guard consumes Warrior points, caps at 20 ranks, and persists across sessions.
+  const guard={action:'masterySpend',accountId:a,skill:'projectileBlock'};
+  for(let i=0;i<20;i++)assert.equal((await post(guard,device2)).body.purchased,true);
+  assert.equal((await post(guard,device2)).body.purchased,false);
+  const savedGuard=(await get(session)).body.account.mastery.warrior;
+  assert.equal(savedGuard.ranks.projectileBlock,20);
+  assert.equal(characterProgress(savedGuard,'warrior').level,50);
+  // 49 Warrior points were earned; the 20 guard ranks reduce the other branch budget.
+  assert.equal(savedGuard.classXp.warrior,12250);
+
   // Returning home early persists character XP but does not finish the run,
   // change the best score, or award the checkpoint twice.
   const abandoned={...checkpoint,runId:randomUUID(),finished:false,cleared:false,gold:0,score:0,seconds:0,kills:0,masteryXp:250,classId:'ranger'};
@@ -139,4 +149,24 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   for(let i=0;i<40;i++)assert.equal((await challenge('login','botuser','challenge-spam')).status,200);
   assert.equal((await challenge('login','botuser','challenge-spam')).status,429);
  }finally{process.chdir(cwd);for(const k of ['VERCEL','SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY']){if(savedEnv[k]===undefined)delete process.env[k];else process.env[k]=savedEnv[k];}await rm(dir,{recursive:true,force:true});}
+});
+
+test('Cloud Warrior mastery spending counts Iron Guard and retries revision conflicts without a database migration',async()=>{
+ const {readFileSync}=await import('node:fs'),{default:vm}=await import('node:vm');
+ const {classSkills,sorcererSkills,availablePoints,classXp,skillClass,masteryRankCap}=await import('../public/mastery-ledger.js');
+ const source=readFileSync(new URL('../server/accounts.mjs',import.meta.url),'utf8');
+ const from=source.indexOf('  async spend(id,skill){'),to=source.indexOf('  async purchase(id,ability){',from);
+ let row={id:'test',revision:3,mastery:{warrior:{xp:500,classXp:{warrior:500},ranks:{projectileBlock:1}}}},attempts=0;
+ const ctx=vm.createContext({classSkills,sorcererSkills,availablePoints,classXp,skillClass,masteryRankCap,fields:'mastery,revision',fail:(_status,msg)=>Error(msg),
+  rest:async(method,url,body)=>{
+   assert.equal(method,'PATCH');assert.match(url,/sg_accounts\?id=eq\.test&revision=eq\./);
+   attempts++;
+   if(attempts===1){row={...row,revision:4};return [];}
+   assert.equal(body.revision,row.revision+1);row={...row,...body};return [structuredClone(row)];
+  },get:async()=>structuredClone(row)});
+ const cloud=vm.runInContext('({get,'+source.slice(from,to)+'})',ctx);
+ const bought=await cloud.spend('test','damage');assert.equal(bought.purchased,true);assert.equal(attempts,2);
+ assert.equal(row.mastery.warrior.ranks.damage,1);assert.equal(row.mastery.warrior.ranks.projectileBlock,1);
+ // Both Warrior points have been spent, so even another existing passive is rejected.
+ assert.equal((await cloud.spend('test','armor')).purchased,false);assert.equal(attempts,2);
 });

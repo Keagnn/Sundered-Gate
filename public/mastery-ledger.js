@@ -1,8 +1,12 @@
 // Global XP stays in the legacy warrior ledger; class XP is tracked separately.
 export const globalSkills=['pickup','health','xp','heal'];
-export const classSkills=['damage','haste','armor','reach','arc'];
+export const classSkills=['damage','haste','armor','reach','arc','projectileBlock'];
 export const rangerSkills=['arrowPower','drawSpeed','arrowReach'];
 export const sorcererSkills=['arcaneAffinity','spellweaver','arcaneReach','spellAmplification'];
+export const PROJECTILE_BLOCK_BASE=10;
+export const PROJECTILE_BLOCK_MAX_RANK=20;
+export const masteryRankCap=skill=>skill==='projectileBlock'?PROJECTILE_BLOCK_MAX_RANK:1000;
+export function warriorBlockPercent(rank=0){return PROJECTILE_BLOCK_BASE+Math.max(0,Math.min(PROJECTILE_BLOCK_MAX_RANK,Math.floor(Number(rank)||0)));}
 export const classGroups={warrior:classSkills,ranger:rangerSkills,sorcerer:sorcererSkills};
 export const skillGroup=skill=>globalSkills.includes(skill)?globalSkills:rangerSkills.includes(skill)?rangerSkills:sorcererSkills.includes(skill)?sorcererSkills:classSkills;
 export const skillClass=skill=>globalSkills.includes(skill)?null:rangerSkills.includes(skill)?'ranger':sorcererSkills.includes(skill)?'sorcerer':'warrior';

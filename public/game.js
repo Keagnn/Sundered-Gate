@@ -1,8 +1,8 @@
 import {installArenaGestureGuards,installArenaJoystick} from './arena-input.js?v=20261224floatingstick';
 import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic} from './guardian-audio.js';
 import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=20261224autoaim';
-import {mastery,earnMastery} from './mastery.js?v=20261223sorcerer';
-import {characterProgress,CHARACTER_LEVEL_CAP} from './mastery-ledger.js';
+import {mastery,earnMastery} from './mastery.js?v=20261224guard';
+import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent} from './mastery-ledger.js?v=20261224guard';
 import {weapons} from './weapon-catalog.js';
 import {abilities,availableAbilityIds} from './ability-catalog.js';
 import {accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
@@ -447,6 +447,7 @@ function resetGame() {
   if(sorcerer){game.player.speed=205;game.player.maxHp=100+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=44*(1+.03*(ranks.arcaneAffinity||0));game.attackCooldown=1.15/(1+.02*(ranks.spellweaver||0));game.meleeRange=Math.min(750,320+2*(ranks.arcaneReach||0));game.abilityDamageMultiplier=1+.01*(ranks.spellAmplification||0);game.arrowCount=1;game.arrowPierce=1;game.blastRadius=48;game.passives.armor=0;}
   if(game.player.weaponId==='ranger_void_bow'){game.basicAttackDamage*=1.65;game.attackCooldown*=.95;game.meleeRange=Math.min(750,game.meleeRange*1.15);}
   if(game.player.weaponId==='warrior_maul'){game.basicAttackDamage*=2.1;game.attackCooldown*=1.45;game.meleeRange*=1.2;game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle*1.4);}
+  game.projectileBlockChance=ranged?0:warriorBlockPercent(ranks.projectileBlock)/100;
   game.unlockedAbilities=availableAbilityIds(readProgress().unlocked,game.player.weaponId);
   game.attackCooldown=Math.max(RUN_LIMITS.attack,game.attackCooldown);
   runToken = null;
@@ -707,7 +708,7 @@ function advanceFrostCaster(g,e,dt,dist){
     e.windup=Math.max(0,e.windup-dt);e.facing=e.frostAim;
     if(e.windup===0&&g.hostileShots.length<110){
       const a=e.frostAim;
-      g.hostileShots.push({x:e.x,y:e.y,vx:Math.cos(a)*190,vy:Math.sin(a)*190,r:9,life:2.5,kind:'frost',damage:e.elite?19:13,angle:a});
+      g.hostileShots.push({x:e.x,y:e.y,vx:Math.cos(a)*190,vy:Math.sin(a)*190,r:9,life:2.5,kind:'frost',damage:e.elite?19:13,angle:a,blockable:!e.elite&&!e.boss});
     }
   }else if(dist<400&&g.hostileShots.length<110){
     e.rangedCooldown-=dt;
@@ -724,6 +725,13 @@ function playerMoveMultiplier(g){
 function hitHostileShot(g,shot){
   const p=g.player;
   if(p.invulnerable>0)return;
+  // Source metadata, not projectile art/kind, defines eligibility. Bosses
+  // share some projectile sprites with normal mobs but must never be blocked.
+  if(shot.blockable===true&&g.projectileBlockChance>0&&Math.random()<g.projectileBlockChance){
+    if(g.floaters)damageNumber(p,'BLOCKED');
+    newParticle(p.x,p.y,'#d3e9f3',6,3);
+    return;
+  }
   const previousHp=p.hp;
   damagePlayer(g,scaledEnemyDamage(g,shot.damage??9));
   p.invulnerable=.7;p.hurtTimer=.28;
@@ -1582,7 +1590,7 @@ function tickGame(dt) {
     e.animClock=(e.animClock||0)+dt*(e.moving?(e.boss?6:10):3);
     if(e.kind==='frost')advanceFrostCaster(g,e,dt,dist);
     if(e.kind==='bombardier'){
-      if(e.windup>0){e.windup-=dt;if(e.windup<=0&&g.hostileShots.length<110){const a=Math.atan2(p.y-e.y,p.x-e.x);g.hostileShots.push({x:e.x,y:e.y,vx:Math.cos(a)*95,vy:Math.sin(a)*95,r:18,life:5,kind:'bombardier',damage:e.elite?45:30});}}
+      if(e.windup>0){e.windup-=dt;if(e.windup<=0&&g.hostileShots.length<110){const a=Math.atan2(p.y-e.y,p.x-e.x);g.hostileShots.push({x:e.x,y:e.y,vx:Math.cos(a)*95,vy:Math.sin(a)*95,r:18,life:5,kind:'bombardier',damage:e.elite?45:30,blockable:!e.elite&&!e.boss});}}
       else if(dist<440&&g.hostileShots.length<110){e.rangedCooldown-=dt;if(e.rangedCooldown<=0){e.windup=1.1;e.rangedCooldown=random(4.5,6);}}
     }
     if(e.kind==='celestial'&&!e.boss&&dist<460&&g.hostileShots.length<110){
@@ -1590,7 +1598,7 @@ function tickGame(dt) {
         e.windup-=dt;
         if(e.windup<=0){
           const shotAngle=Math.atan2(p.y-e.y,p.x-e.x);
-          g.hostileShots.push({x:e.x,y:e.y,vx:Math.cos(shotAngle)*235,vy:Math.sin(shotAngle)*235,r:6,life:2.3,kind:'celestial'});
+          g.hostileShots.push({x:e.x,y:e.y,vx:Math.cos(shotAngle)*235,vy:Math.sin(shotAngle)*235,r:6,life:2.3,kind:'celestial',blockable:!e.elite&&!e.boss});
         }
       }else{
         e.rangedCooldown-=dt;
@@ -1610,7 +1618,7 @@ function tickGame(dt) {
         }
       }else{
         e.slamCooldown-=dt;
-        if(e.slamCooldown<=0){e.slamWindup=1.15;e.slamCooldown=b.interval;if(e.bossIndex>=2){for(let i=0;i<(e.bossIndex===3?8:5);i++){const a=angle+(i-(e.bossIndex===3?3.5:2))*.32;g.hostileShots.push({x:e.x,y:e.y,vx:Math.cos(a)*210,vy:Math.sin(a)*210,r:7,life:2.6,kind:'celestial'});}}}
+        if(e.slamCooldown<=0){e.slamWindup=1.15;e.slamCooldown=b.interval;if(e.bossIndex>=2){for(let i=0;i<(e.bossIndex===3?8:5);i++){const a=angle+(i-(e.bossIndex===3?3.5:2))*.32;g.hostileShots.push({x:e.x,y:e.y,vx:Math.cos(a)*210,vy:Math.sin(a)*210,r:7,life:2.6,kind:'celestial',blockable:false});}}}
       }
     }
     e.flash=Math.max(0,e.flash-dt);
@@ -2068,7 +2076,7 @@ function renderGame(timestamp){
   for(const f of game.floaters){
     if(f.x<minX||f.x>maxX||f.y<minY||f.y>maxY)continue;
     ctx.save();ctx.globalAlpha=Math.min(1,f.life/.24);
-    ctx.textAlign='center';ctx.font=(f.critical?'bold 21px':'bold 15px')+' system-ui, sans-serif';
+    ctx.textAlign='center';ctx.font=(f.amount==='BLOCKED'?'bold 12px':f.critical?'bold 21px':'bold 15px')+' system-ui, sans-serif';
     ctx.strokeStyle='#1b1010';ctx.lineWidth=3.5;ctx.strokeText(f.amount,f.x,f.y);
     ctx.fillStyle=f.critical?'#ffe0a0':'#f3cb94';ctx.fillText(f.amount,f.x,f.y);ctx.restore();
   }

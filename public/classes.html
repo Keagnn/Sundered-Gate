@@ -281,7 +281,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
    <div class="character-tabs" role="tablist" aria-label="Character details"><button id="tab-overview" role="tab" aria-controls="overviewPanel" aria-selected="true" type="button">◈ OVERVIEW</button><button id="tab-weapons" role="tab" aria-controls="weaponShop" aria-selected="false" tabindex="-1" type="button">⚔ WEAPONS</button><button id="tab-skills" role="tab" aria-controls="abilityShop" aria-selected="false" tabindex="-1" type="button">✦ SKILLS</button><button id="tab-passives" role="tab" aria-controls="masteryShop" aria-selected="false" tabindex="-1" type="button">▣ PASSIVES</button><button id="tab-skins" role="tab" aria-controls="skinShop" aria-selected="false" tabindex="-1" type="button">♜ SKINS</button></div><div id="overviewPanel" class="character-panel" role="tabpanel" aria-labelledby="tab-overview"><p class="lore" id="classLore">Bound by no oath, the Warrior survives with battered iron, steady feet, and relentless sweeping strikes.</p>
    <div class="detail-section">
     <span class="section-name">Starting Weapon</span>
-    <div class="attack"><span class="attack-symbol" id="attackIcon" aria-hidden="true">⚔</span><div><strong id="attackName">Basic Slash</strong><small id="attackText">Automatically strikes nearby enemies with a sweeping sword attack.</small></div></div>
+    <div class="attack"><span class="attack-symbol" id="attackIcon" aria-hidden="true">⚔</span><div><strong id="attackName">Basic Slash</strong><small id="attackText">Automatically aims sweeping strikes at nearby enemies. Iron Guard can deflect normal mob projectiles.</small></div></div>
    </div>
    </div><div class="detail-section character-panel" id="weaponShop" role="tabpanel" aria-labelledby="tab-weapons" hidden><span class="section-name">Class Arsenal</span><p style="font:12px/1.4 monospace;color:#d7a980">Your weapon determines your basic attack. Additional weapons will be introduced in future updates.</p><div id="weaponOffers" style="display:grid;gap:8px"></div></div><div class="detail-section character-panel" id="abilityShop" role="tabpanel" aria-labelledby="tab-skills" hidden><span class="section-name">Shared Skills · <span id="goldBalance" style="color:#ffd34f">0 GOLD</span></span>
     <p class="shared-skill-intro"><strong>✦ AVAILABLE TO ALL CLASSES ONCE UNLOCKED</strong><br>Train the listed character to its required level, then spend gold once. Choose up to three skills during each run.</p>
@@ -294,7 +294,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
 </div>
 <script>
 const options={
- warrior:{name:'Warrior',path:'THE WAY OF STEEL',role:'Melee · Endurance',lore:'Bound by no oath, the Warrior survives with battered iron, steady feet, and relentless sweeping strikes.',attack:'Basic Slash',attackText:'Automatically strikes nearby enemies with a sweeping sword attack.',icon:'⚔',caption:'The Way of Steel · First among the Exiled',available:true},
+ warrior:{name:'Warrior',path:'THE WAY OF STEEL',role:'Melee · Endurance',lore:'Bound by no oath, the Warrior survives with battered iron, steady feet, and relentless sweeping strikes.',attack:'Basic Slash',attackText:'Automatically aims sweeping strikes at nearby enemies. Iron Guard can deflect normal mob projectiles.',icon:'⚔',caption:'The Way of Steel · First among the Exiled',available:true},
  ranger:{name:'Ranger',path:'THE WAY OF THE HUNT',role:'Ranged · Mobility',lore:'A hooded wanderer armed with a longbow, hunting the armies of Heaven and Hell.',attack:'Bow Shot',attackText:'Automatically fires arrows at nearby enemies from a distance.',icon:'➶',caption:'The Way of the Hunt · Awakened',symbol:'♐',available:true},
  sorcerer:{name:'Sorcerer',path:'THE WAY OF THE RIFT',role:'Magic · Area Damage',lore:'A scholar of forbidden power who would seize light and flame without kneeling before either throne.',attack:'Arcane Bolt',attackText:'Automatically casts arcane bolts that burst on impact, damaging nearby enemies.',icon:'✵',caption:'The Way of the Rift · Awakened',symbol:'✵',available:true}
 };
@@ -336,13 +336,13 @@ document.querySelectorAll('[data-class]').forEach(tile=>tile.addEventListener('c
 document.getElementById('confirmClass').addEventListener('click',saveSelection);
 </script>
 <script type="module">
-import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills,sorcererSkills} from './mastery.js';
+import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills,sorcererSkills} from './mastery.js?v=20261224guard';
 import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 import {drawEnemy} from './enemy-art.js';
 import {abilities,sharedAbilities,meetsAbilityRequirement} from './ability-catalog.js';
-import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP} from './mastery-ledger.js';
+import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryRankCap,warriorBlockPercent} from './mastery-ledger.js?v=20261224guard';
 import { getAccount,readProgress,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic,equippedWeapon,equipWeapon } from './progression.js';
 import {skins,skinTiers} from './cosmetics.js';
 import {weaponsForClass,defaultWeapon} from './weapon-catalog.js';
@@ -367,7 +367,7 @@ function drawAegis(ctx,g){
 }
 attachSaveStatus("accountSaveLabel");
 const tree=document.getElementById('masteryTree');let selectedSkill='pickup',spending=false;
-const symbols={damage:'✸',haste:'⚔',health:'♥',armor:'▣',heal:'✚',pickup:'◎',xp:'✦',reach:'⇢',arc:'✧',arrowPower:'➶',drawSpeed:'⚡',arrowReach:'⇢',arcaneAffinity:'✵',spellweaver:'⚡',arcaneReach:'⇢',spellAmplification:'✦'};
+const symbols={damage:'✸',haste:'⚔',health:'♥',armor:'▣',heal:'✚',pickup:'◎',xp:'✦',reach:'⇢',arc:'✧',projectileBlock:'⛨',arrowPower:'➶',drawSpeed:'⚡',arrowReach:'⇢',arcaneAffinity:'✵',spellweaver:'⚡',arcaneReach:'⇢',spellAmplification:'✦'};
 function renderMastery(){
  const id=selectedClass(),isSorcerer=id==='sorcerer',isRanger=id==='ranger',idsForClass=isSorcerer?sorcererSkills:isRanger?rangerSkills:classSkills;
  const p=mastery(),available=isSorcerer?p.sorcererPoints:isRanger?p.rangerPoints:p.classPoints,className=id[0].toUpperCase()+id.slice(1);
@@ -379,12 +379,12 @@ function renderMastery(){
  const branch=document.createElement('section');branch.className='skill-branch';
  const heading=document.createElement('strong');heading.textContent=name;heading.style.color='#edc28b';branch.append(heading);
  const nodes=document.createElement('div');nodes.className='skill-nodes';
- for(const id of ids){const skill=trees.warrior.find(s=>s.id===id),btn=document.createElement('button');btn.type='button';btn.className='skill-node';btn.setAttribute('aria-pressed',String(id===selectedSkill));const symbol=document.createElement('span');symbol.textContent=symbols[id];const rank=p.ranks[id],label=document.createElement('span');label.className='skill-label';label.textContent=skill.name;const meter=document.createElement('span');meter.className='rank-meter';meter.setAttribute('aria-hidden','true');for(let i=0;i<5;i++){const cell=document.createElement('i');cell.className=i<(rank>=1000?5:rank%5)?'rank-filled':'';meter.append(cell);}const count=document.createElement('span');count.className='rank-count';count.textContent=rank>=1000?'RANK '+rank+' · MAX':'RANK '+rank+' · T'+(Math.floor(rank/5)+1);btn.setAttribute('aria-label',skill.name+', rank '+rank+', tier '+(Math.floor(rank/5)+1));btn.append(symbol,label,meter,count);btn.addEventListener('click',()=>{selectedSkill=id;renderMastery();});nodes.append(btn);}
+ for(const id of ids){const skill=trees.warrior.find(s=>s.id===id),btn=document.createElement('button');btn.type='button';btn.className='skill-node';btn.setAttribute('aria-pressed',String(id===selectedSkill));const symbol=document.createElement('span');symbol.textContent=symbols[id];const rank=p.ranks[id],cap=masteryRankCap(id),label=document.createElement('span');label.className='skill-label';label.textContent=skill.name;const meter=document.createElement('span');meter.className='rank-meter';meter.setAttribute('aria-hidden','true');for(let i=0;i<5;i++){const cell=document.createElement('i');cell.className=i<(rank>=cap?5:rank%5)?'rank-filled':'';meter.append(cell);}const count=document.createElement('span');count.className='rank-count';count.textContent=rank>=cap?'RANK '+rank+' · MAX':'RANK '+rank+' · T'+(Math.floor(rank/5)+1);btn.setAttribute('aria-label',skill.name+', rank '+rank+', tier '+(Math.floor(rank/5)+1));btn.append(symbol,label,meter,count);btn.addEventListener('click',()=>{selectedSkill=id;renderMastery();});nodes.append(btn);}
  branch.append(nodes);tree.append(branch);}
  const skill=trees.warrior.find(s=>s.id===selectedSkill),detail=document.getElementById('skillDetail');detail.replaceChildren();
  const label=document.createElement('strong');label.textContent=skill.name+' · RANK '+p.ranks[skill.id];
- const desc=document.createElement('div');const rank=p.ranks[skill.id],points=globalSkills.includes(skill.id)?p.globalPoints:available;const bonus=n=>(skill.id==='arrowReach'||skill.id==='arcaneReach')?'+'+2*n+' px':skill.id==='reach'?'+'+n+' px':skill.id==='arc'?'+'+n+'°':skill.id==='armor'?(100*(1-1/(1+.02*n))).toFixed(2)+'% damage reduction':skill.id==='heal'?'+'+(.5*n)+' HP':skill.id==='health'?'+'+n+' HP':'+'+({damage:3,haste:2,pickup:2,xp:1,arrowPower:3,drawSpeed:2,arcaneAffinity:3,spellweaver:2,spellAmplification:1}[skill.id]*n)+'%';desc.textContent=skill.description+' · Current: '+bonus(rank)+(rank>=1000?' · Maximum rank':' → Next: '+bonus(rank+1));
- const btn=document.createElement('button');btn.className='tome-action';btn.type='button';btn.dataset.state=rank>=1000?'owned':points<1?'unaffordable':'available';btn.textContent=rank>=1000?'MAX RANK':points<1?'NEED 1 SKILL POINT':'UPGRADE · 1 POINT';btn.disabled=spending||!shopReady||progressBlocked()||points<1||rank>=1000;
+ const desc=document.createElement('div');const rank=p.ranks[skill.id],cap=masteryRankCap(skill.id),points=globalSkills.includes(skill.id)?p.globalPoints:available;const bonus=n=>skill.id==='projectileBlock'?warriorBlockPercent(n)+'% block chance':(skill.id==='arrowReach'||skill.id==='arcaneReach')?'+'+2*n+' px':skill.id==='reach'?'+'+n+' px':skill.id==='arc'?'+'+n+'°':skill.id==='armor'?(100*(1-1/(1+.02*n))).toFixed(2)+'% damage reduction':skill.id==='heal'?'+'+(.5*n)+' HP':skill.id==='health'?'+'+n+' HP':'+'+({damage:3,haste:2,pickup:2,xp:1,arrowPower:3,drawSpeed:2,arcaneAffinity:3,spellweaver:2,spellAmplification:1}[skill.id]*n)+'%';desc.textContent=skill.description+' · Current: '+bonus(rank)+(rank>=cap?' · Maximum rank':' → Next: '+bonus(rank+1));
+ const btn=document.createElement('button');btn.className='tome-action';btn.type='button';btn.dataset.state=rank>=cap?'owned':points<1?'unaffordable':'available';btn.textContent=rank>=cap?'MAX RANK':points<1?'NEED 1 SKILL POINT':'UPGRADE · 1 POINT';btn.disabled=spending||!shopReady||progressBlocked()||points<1||rank>=cap;
  btn.addEventListener('click',async()=>{if(spending)return;spending=true;renderMastery();let error='';try{if(!await spendPoint(skill.id))error='Unable to spend point.';}catch(e){error=e.message;}finally{spending=false;renderMastery();if(error)document.getElementById('masteryXP').textContent=error;}});
  detail.append(label,desc,btn);
 }

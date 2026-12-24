@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {characterProgress} from '../public/mastery-ledger.js';
+import {characterProgress,warriorBlockPercent} from '../public/mastery-ledger.js';
 import {abilities,availableAbilityIds,sharedAbilities} from '../public/ability-catalog.js';
 
 // Execute the actual combat and upgrade functions without starting the browser render loop.
@@ -14,9 +14,9 @@ function section(start,end){
 }
 function combat(ranger=false,rank=0,options={}){
   const sorcerer=options.classId==='sorcerer',classId=sorcerer?'sorcerer':ranger?'ranger':'warrior';
-  const ranks={reach:0,arc:0,damage:rank,arrowPower:rank,haste:0,drawSpeed:0,health:0,pickup:0,arrowReach:0,armor:0};
+  const ranks={projectileBlock:options.projectileBlockRank||0,reach:0,arc:0,damage:rank,arrowPower:rank,haste:0,drawSpeed:0,health:0,pickup:0,arrowReach:0,armor:0};
   const noop=()=>{};
-  const ctx=vm.createContext({ranger,sorcerer,ranged:ranger||sorcerer,classId,URLSearchParams,location:{search:options.weapon?'?weapon='+options.weapon:''},developerMode:false,equippedWeapon:()=>options.weapon,availableAbilityIds,abilities,characterProgress,
+  const ctx=vm.createContext({ranger,sorcerer,ranged:ranger||sorcerer,classId,URLSearchParams,location:{search:options.weapon?'?weapon='+options.weapon:''},developerMode:false,equippedWeapon:()=>options.weapon,availableAbilityIds,abilities,characterProgress,warriorBlockPercent,
     game:null,runToken:null,mastery:()=>({ranks}),readProgress:()=>({unlocked:options.unlocked||[],gold:0}),
     equippedCosmetic:()=> 'default',random:(a,b)=>(a+b)/2,updateHud:noop,
     newParticle:noop,damageNumber:noop,killEnemy:noop,playSwordAttack:noop,playBowAttack:noop,playMaulImpact:noop,playSpellSound:noop,combatAudio:null,
@@ -91,12 +91,12 @@ test('Ranger mastery and basic arrow cards cannot increase Arrow Rain or Void Ar
 
 
 function frostCombat(){
-  let hits=0;
+  let hits=0;const notices=[];
   const c=vm.createContext({
-    game:{wave:10,time:0,nextEliteAt:Infinity,enemies:[],hostileShots:[],player:{x:0,y:0,hp:150,invulnerable:0,frostSlow:0}},
+    game:{wave:10,time:0,nextEliteAt:Infinity,enemies:[],hostileShots:[],floaters:[],player:{x:0,y:0,hp:150,invulnerable:0,frostSlow:0}},
     viewWidth:800,viewHeight:550,random:(a,b)=>(a+b)/2,
     d2:(x,y,a,b)=>(x-a)**2+(y-b)**2,
-    damagePlayer:(g,n)=>{g.player.hp-=n;},playFreezeHit:()=>{hits++;},freezeSounds:()=>hits,newParticle:()=>{}
+    damagePlayer:(g,n)=>{g.player.hp-=n;},playFreezeHit:()=>{hits++;},freezeSounds:()=>hits,newParticle:()=>{},damageNumber:(_p,text)=>notices.push(text),notices
   });
   vm.runInContext(section('const wavePools=','function newParticle')+'\nMath.random=()=>0;',c);
   return c;
@@ -113,7 +113,7 @@ test('Frost casting telegraphs, fires a dodgeable shard and observes projectile 
   g.player.y=200;
   c.advanceFrostCaster(g,e,.85,320);
   assert.equal(g.hostileShots.length,1);
-  const shot=g.hostileShots[0];assert.equal(shot.kind,'frost');near(shot.vx,-190);near(shot.vy,0);
+  const shot=g.hostileShots[0];assert.equal(shot.kind,'frost');assert.equal(shot.blockable,true);near(shot.vx,-190);near(shot.vy,0);
   g.hostileShots=Array.from({length:110},()=>({}));e.windup=.1;
   c.advanceFrostCaster(g,e,.1,250);assert.equal(g.hostileShots.length,110);assert.equal(e.windup,0);
 });
@@ -217,4 +217,31 @@ test('Warrior base weapon damage is increased independently of ranged and shared
  assert.equal(warriorPose(p,g).name,'attack');near(Math.abs(warriorPose(p,g).angle),Math.PI);near(p.turn,0);
  g.time+=.13;assert.equal(c.shoot(),true);near(enemy.hp,10000-126);assert.equal(g.attackState,null);
  c.upgrade('firebolt');near(g.firebolt.damage,85);
+});
+
+
+test('Iron Guard starts enabled only on Warrior, scales by rank and never exceeds 30 percent',()=>{
+ for(const weapon of ['warrior_sword','warrior_maul']){
+  const base=combat(false,0,{weapon,unlocked:[weapon]});near(base.state.projectileBlockChance,.10);
+  const upgraded=combat(false,0,{weapon,unlocked:[weapon],projectileBlockRank:7});near(upgraded.state.projectileBlockChance,.17);
+  const capped=combat(false,0,{weapon,unlocked:[weapon],projectileBlockRank:99});near(capped.state.projectileBlockChance,.30);
+ }
+ near(combat(true,0,{projectileBlockRank:20}).state.projectileBlockChance,0);
+ near(combat(false,0,{classId:'sorcerer',projectileBlockRank:20}).state.projectileBlockChance,0);
+});
+test('A successful block prevents health damage, frost slow and hurt effects, but only for eligible projectiles',()=>{
+ const c=frostCombat(),g=c.game,p=g.player;g.projectileBlockChance=.10;
+ c.hitHostileShot(g,{kind:'frost',damage:13,blockable:true});
+ assert.equal(p.hp,150);assert.equal(p.frostSlow,0);assert.equal(p.invulnerable,0);assert.equal(c.freezeSounds(),0);assert.deepEqual(c.notices,['BLOCKED']);
+ // Identical projectile art from an elite or boss cannot be blocked.
+ c.hitHostileShot(g,{kind:'frost',damage:19,blockable:false});
+ assert.ok(p.hp<150);assert.equal(p.frostSlow,2);assert.equal(c.freezeSounds(),1);
+ const health=p.hp;p.invulnerable=0;c.hitHostileShot(g,{kind:'celestial',damage:9,blockable:false});
+ assert.ok(p.hp<health);assert.deepEqual(c.notices,['BLOCKED']);
+ const prior=p.hp;p.invulnerable=0;vm.runInContext('Math.random=()=>.5;',c);
+ c.hitHostileShot(g,{kind:'celestial',damage:9,blockable:true});assert.ok(p.hp<prior);
+ const prior2=p.hp;p.invulnerable=0;g.projectileBlockChance=0;vm.runInContext('Math.random=()=>0;',c);
+ c.hitHostileShot(g,{kind:'celestial',damage:9,blockable:true});assert.ok(p.hp<prior2);assert.deepEqual(c.notices,['BLOCKED']);
+ assert.match(source,/kind:'celestial',blockable:false/);
+ assert.match(source,/kind:'bombardier',damage:e\.elite\?45:30,blockable:!e\.elite&&!e\.boss/);
 });

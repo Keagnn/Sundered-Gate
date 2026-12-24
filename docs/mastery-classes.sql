@@ -22,7 +22,7 @@ begin
    r=coalesce(w->'ranks','{}'::jsonb);
    cx=coalesce(w->'classXp','{}'::jsonb);
    select coalesce(sum(value::bigint),0) into spent from jsonb_each_text(r)
-     where (p_class='warrior' and key in ('damage','haste','armor','reach','arc'))
+     where (p_class='warrior' and key in ('damage','haste','armor','reach','arc','projectileBlock'))
         or (p_class='ranger' and key in ('arrowPower','drawSpeed','arrowReach'))
         or (p_class='sorcerer' and key in ('arcaneAffinity','spellweaver','arcaneReach','spellAmplification'));
    class_total=greatest(spent*250,coalesce((cx->>p_class)::bigint,0))+delta;
@@ -35,7 +35,7 @@ create or replace function public.sg_mastery_spend(p_account uuid,p_skill text)
 returns boolean language plpgsql set search_path='' as $$
 declare m jsonb; w jsonb; r jsonb; spent bigint; rank bigint; points_xp bigint; skill_class text;
 begin
- if p_skill not in ('damage','haste','health','armor','pickup','xp','heal','reach','arc','arrowPower','drawSpeed','arrowReach','arcaneAffinity','spellweaver','arcaneReach','spellAmplification') then return false; end if;
+ if p_skill not in ('damage','haste','health','armor','pickup','xp','heal','reach','arc','projectileBlock','arrowPower','drawSpeed','arrowReach','arcaneAffinity','spellweaver','arcaneReach','spellAmplification') then return false; end if;
  select mastery into m from public.sg_accounts where id=p_account for update;
  w=coalesce(m->'warrior','{"xp":0,"ranks":{}}'::jsonb);
  r=coalesce(w->'ranks','{}'::jsonb);
@@ -43,12 +43,12 @@ begin
  select coalesce(sum(value::bigint),0) into spent from jsonb_each_text(r)
    where (skill_class='global' and key in ('pickup','health','xp','heal'))
       or (skill_class='ranger' and key in ('arrowPower','drawSpeed','arrowReach'))
-      or (skill_class='warrior' and key in ('damage','haste','armor','reach','arc'))
+      or (skill_class='warrior' and key in ('damage','haste','armor','reach','arc','projectileBlock'))
       or (skill_class='sorcerer' and key in ('arcaneAffinity','spellweaver','arcaneReach','spellAmplification'));
  points_xp=case when skill_class='global' then coalesce((w->>'xp')::bigint,0)
    else greatest(spent*250,coalesce((w->'classXp'->>skill_class)::bigint,0)) end;
  rank=coalesce((r->>p_skill)::bigint,0);
- if rank>=1000 or spent>=points_xp/250 then return false; end if;
+ if rank>=(case when p_skill='projectileBlock' then 20 else 1000 end) or spent>=points_xp/250 then return false; end if;
  w=jsonb_set(w,'{ranks}',jsonb_set(r,array[p_skill],to_jsonb(rank+1)));
  update public.sg_accounts set mastery=jsonb_set(m,'{warrior}',w),revision=revision+1 where id=p_account;
  return true;
