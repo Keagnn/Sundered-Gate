@@ -3,20 +3,20 @@ import {drawDemonEngine} from './demon-engine-art.js?v=20261224overload';
 // All coordinates are world-space. Keep the same combat engine and run rewards.
 export const GUARDIAN_HALF_SIZE=360;
 export const GUARDIAN_NAME='THE IRON WARDEN';
-export const WAR_MACHINE_HP=48000;
+export const WAR_MACHINE_HP=65000;
 const MACHINE_NAME='THE IRON WARDEN · DEMON ENGINE',TRANSFORM_TIME=1.8;
 const MACHINE_PATTERN=['missiles','sweep','overload','thrust','missiles','thrust','sweep'];
 const ENRAGED_PATTERN=['missiles','overload','sweep','thrust','overload','missiles'];
 // The dangerous field disappears before the melee warning starts. The
 // player never has to escape one hazard while the other is still live.
-const OVERLOAD={warning:2.55,enragedWarning:2.3,duration:3,radius:150,enragedRadius:136,damage:42,slamRadius:270,slamCharge:1.12,enragedCharge:.92,slamDamage:118,safeRadius:36,enragedSafeRadius:32,safeOffset:112};
+const OVERLOAD={warning:2.1,enragedWarning:1.9,duration:1.8,radius:150,enragedRadius:136,damage:42,slamRadius:270,slamCharge:1.12,enragedCharge:.92,slamDamage:118,safeRadius:36,enragedSafeRadius:32,safeOffset:112};
 const PHASES=['sealed','opening','exposed','closing'];
 const PHASE_LENGTHS={sealed:6.6,opening:.45,exposed:6.8,closing:.45};
 const phaseDuration=b=>b.enraged?(b.phase==='sealed'?5.9:b.phase==='exposed'?5.4:PHASE_LENGTHS[b.phase]):PHASE_LENGTHS[b.phase];
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 
 export function createGuardian(){
- const boss={kind:'guardian',guardian:true,boss:true,bossIndex:4,bossName:GUARDIAN_NAME,form:1,r:54,speed:0,maxHp:32000,phase:'sealed',elapsed:0,attackStep:0,enraged:false,flash:0,spin:0,moveVX:0,moveVY:0,tell:null,impact:null,audioCues:[]};
+ const boss={kind:'guardian',guardian:true,boss:true,bossIndex:4,bossName:GUARDIAN_NAME,form:1,r:54,speed:0,maxHp:42000,phase:'sealed',elapsed:0,attackStep:0,enraged:false,flash:0,spin:0,moveVX:0,moveVY:0,tell:null,impact:null,audioCues:[]};
  let hp=boss.maxHp,x=0,y=0;
  // All damage goes through this gate. Neither form is displaced by player
  // knockback/pulls; the second form moves only under its own locomotion.
@@ -217,7 +217,7 @@ function advanceWarMachine(b,p,dt,onHit){
     // Three discrete, visible pulses; no damage or slow during the warning.
     const elapsed=t.duration-t.remaining;
     if(t.pulse<3&&elapsed>=t.nextPulse){
-     t.pulse++;t.nextPulse+=1;cue(b,'impact');if(guardianAttackHits(t,p))onHit(t.damage);
+     t.pulse++;t.nextPulse+=OVERLOAD.duration/3;cue(b,'impact');if(guardianAttackHits(t,p))onHit(t.damage);
     }
     if(t.remaining<=0){
      const duration=b.enraged?OVERLOAD.enragedCharge:OVERLOAD.slamCharge;
