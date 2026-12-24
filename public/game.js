@@ -312,7 +312,7 @@ function scalarPassive(path,{label,cap,step,mode='add',unit='',kind='flat',after
 }
 function fixedCount(path,label,cap,extra='',after){
   const keys=path.split('.'),key=keys.pop(),target=g=>keys.reduce((o,k)=>o?.[k],g);
-  return {fixedRarity:true,eligible:g=>Number.isFinite(target(g)?.[key])&&target(g)[key]<cap,
+  return {fixedRarity:'Common',eligible:g=>Number.isFinite(target(g)?.[key])&&target(g)[key]<cap,
     detail:(m,g)=>{const old=target(g)[key];return label+': '+old+' → '+Math.min(cap,old+1)+(old+1>=cap?' · MAX':'')+'.'+(typeof extra==='function'?' '+extra(g):extra?' '+extra:'');},
     apply:g=>{const t=target(g);if(t&&t[key]<cap){t[key]++;if(after)after(g);}}};
 }
@@ -363,7 +363,7 @@ const upgrades=[
   {id:'arrow_damage',rangerOnly:true,symbol:'➶',name:'KEEN ARROWS',...scalarPassive('basicAttackDamage',{label:'Basic arrow damage',cap:RUN_LIMITS.basicAttackDamage,step:0.08,mode:'multiply',kind:'percent',unit:''})},
   {id:'arrow_range',rangerOnly:true,symbol:'⇢',name:'FARSHOT',...scalarPassive('meleeRange',{label:'Arrow range',cap:RUN_LIMITS.projectileRange,step:12,mode:'rounded',kind:'flat',unit:' px'})},
   {id:'arrow_pierce',rangerOnly:true,symbol:'✧',name:'PIERCING SHOT',...fixedCount('arrowPierce','Enemies hit per arrow',RUN_LIMITS.pierce)},
-  {id:'arrow_volley',rangerOnly:true,symbol:'➶',name:'SPLIT SHOT',...fixedCount('arrowCount','Arrows per volley',RUN_LIMITS.arrowCount)},
+  {id:'arrow_volley',rangerOnly:true,symbol:'➶',name:'SPLIT SHOT',...fixedCount('arrowCount','Arrows per volley',RUN_LIMITS.arrowCount),fixedRarity:'Uncommon'},
   {id:'rift',symbol:'ϟ',name:'HELLFIRE RIFT',ability:true,detail:()=> 'Every 9s, slam toward the highest-health enemy for 165 base impact damage and leave burning lava.',eligible:g=>g.player.weaponId==='warrior_maul'&&!g.rift,apply:g=>{g.rift={interval:9,timer:0,length:260,width:36,damage:165};}},
   {id:'rift_length',abilityId:'rift',symbol:'⇢',name:'SUNDERED EARTH',...scalarPassive('rift.length',{label:'Rift length',cap:RUN_LIMITS.riftLength,step:15,mode:'rounded',kind:'flat',unit:' px'})},
   {id:'rift_width',abilityId:'rift',symbol:'◎',name:'MOLTEN ABYSS',...scalarPassive('rift.width',{label:'Rift half-width',cap:RUN_LIMITS.riftWidth,step:3,mode:'rounded',kind:'flat',unit:' px'})},
@@ -417,7 +417,7 @@ function rollUpgrades(g){
   }
   while(pool.length&&choices.length<3){
     const upgrade=pool.splice(Math.floor(Math.random()*pool.length),1)[0];
-    choices.push({upgrade,rarity:upgrade.ability?{name:'Skill',mult:1}:upgrade.fixedRarity?{name:'Common',mult:1}:rollRarity()});
+    choices.push({upgrade,rarity:upgrade.ability?{name:'Skill',mult:1}:upgrade.fixedRarity?{name:upgrade.fixedRarity,mult:1}:rollRarity()});
   }
   return choices;
 }
