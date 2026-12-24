@@ -208,3 +208,49 @@ test('New permanent mastery awards use 80% of base XP with batching and failed-s
   ctx.developerMode=true;g.masteryPending=250;assert.equal(ctx.settleRunMastery(g),true);assert.equal(received,100);
  }
 });
+
+test('Death screen reports permanent XP, character level gains, progress and max level',async()=>{
+ const {readFileSync}=await import('node:fs'),{default:vm}=await import('node:vm');
+ const {CHARACTER_LEVEL_CAP}=await import('../public/mastery-ledger.js');
+ const source=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../public/play.html',import.meta.url),'utf8');
+ const ids=['endCharacterProgress','endCharacterXp','endCharacterLevel','endCharacterLevelUp','endCharacterXpBar','endCharacterXpNext','endCharacterXpPending'];
+ const nodes=Object.fromEntries(ids.map(id=>[id,{hidden:true,textContent:'',value:0,max:250}]));
+ for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);
+ let ledger={classXp:{ranger:620}},g={runMasteryXp:90,characterStartLevel:3,masteryPending:0};
+ const context=vm.createContext({$:id=>nodes[id],classId:'ranger',developerMode:false,mastery:()=>ledger,characterProgress,CHARACTER_LEVEL_CAP});
+ vm.runInContext(source.slice(source.indexOf('function renderEndCharacterProgress('),source.indexOf('function endRun()')),context);
+ const render=()=>context.renderEndCharacterProgress(g);
+ render();assert.equal(nodes.endCharacterXp.textContent,'+90');assert.equal(nodes.endCharacterLevel.textContent,'Ranger · Level 3');
+ assert.equal(nodes.endCharacterLevelUp.hidden,true);assert.equal(nodes.endCharacterXpBar.value,120);
+ assert.match(nodes.endCharacterXpNext.textContent,/130 to Level 4/);
+ ledger.classXp.ranger=750;g.runMasteryXp=220;render();assert.equal(nodes.endCharacterLevel.textContent,'Ranger · Level 3 → 4');
+ assert.equal(nodes.endCharacterLevelUp.hidden,false);assert.equal(nodes.endCharacterLevelUp.textContent,'LEVEL UP!');
+ ledger.classXp.ranger=1300;g.runMasteryXp=770;render();assert.equal(nodes.endCharacterLevelUp.textContent,'LEVEL UP! +3 LEVELS');
+ ledger.classXp.ranger=12250;g.characterStartLevel=49;g.runMasteryXp=250;render();
+ assert.equal(nodes.endCharacterLevel.textContent,'Ranger · Level 49 → 50');
+ assert.equal(nodes.endCharacterXpBar.value,250);assert.match(nodes.endCharacterXpNext.textContent,/MAX LEVEL REACHED/);
+ g.characterStartLevel=50;g.runMasteryXp=0;g.masteryPending=10;render();
+ assert.equal(nodes.endCharacterLevelUp.hidden,true);assert.equal(nodes.endCharacterXp.textContent,'+0');assert.equal(nodes.endCharacterXpPending.hidden,false);
+ g.masteryPending=0;render();assert.equal(nodes.endCharacterXpPending.hidden,true);
+ context.developerMode=true;render();assert.equal(nodes.endCharacterProgress.hidden,true);
+ assert.match(source,/settleRunMastery\(game\);[\s\S]*?renderEndCharacterProgress\(game\);[\s\S]*?finishProgressRun/);
+});
+
+test('Death music uses one loop, honors music volume and ignores late loading after restart',async()=>{
+ const {createDeathMusic}=await import('../public/death-music.js');
+ let volume=1,visible=true,resolve,fetches=0,sources=[],gains=[];
+ const ctx={state:'running',currentTime:1,destination:{},decodeAudioData:async bytes=>bytes,
+  createBufferSource(){const s={loop:false,started:0,stopped:0,connect(){},disconnect(){},start(){this.started++},stop(){this.stopped++}};sources.push(s);return s;},
+  createGain(){const g={gain:{value:0,setTargetAtTime(v){this.value=v;}},connect(){},disconnect(){}};gains.push(g);return g;}};
+ const music=createDeathMusic({getContext:()=>ctx,getVolume:()=>volume,isVisible:()=>visible,load:()=>{fetches++;return new Promise(r=>resolve=r);}});
+ const request=music.preload();music.start();music.stop();await Promise.resolve();resolve({decoded:true});await request;
+ assert.equal(fetches,1);assert.equal(sources.length,0,'late audio must not play in a new run');
+ music.start();music.start();assert.equal(sources.length,1);assert.equal(sources[0].loop,true);assert.equal(gains[0].gain.value,.5);
+ volume=.3;music.sync();assert.equal(gains[0].gain.value,.15);
+ visible=false;music.sync();assert.equal(sources[0].stopped,1);
+ visible=true;music.sync();assert.equal(sources.length,2);
+ volume=0;music.sync();assert.equal(sources[1].stopped,1);
+ volume=1;music.sync();assert.equal(sources.length,3);
+ music.stop();music.sync();assert.equal(sources[2].stopped,1);assert.equal(sources.length,3);
+});

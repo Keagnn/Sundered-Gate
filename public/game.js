@@ -1,3 +1,4 @@
+import {createDeathMusic} from './death-music.js?v=1';
 import {installArenaGestureGuards,installArenaJoystick} from './arena-input.js?v=20261224floatingstick';
 import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic,setGuardianLevels} from './guardian-audio.js?v=levels1';
 import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=20261224entryscale';
@@ -43,6 +44,7 @@ let leaderboardAvailable = false;
 // Decode once, then reuse the buffer for responsive automatic melee attacks.
 let combatAudio=null, swordBuffer=null, swordLoading=null,stormAudio=null;
 let bowBuffer=null,bowLoading=null;
+const deathMusic=createDeathMusic({getContext:()=>combatAudio,getVolume:()=>{try{if(localStorage.getItem('sg-menu-music-off')==='true')return 0;}catch{}return audioLevels.master*audioLevels.music;},isVisible:()=>!document.hidden});
 let levelUpBuffer=null, levelUpLoading=null;
 // Tiny, original death effects synthesized once into reusable mono buffers.
 let deathBuffers=null,lastDeathSound=-Infinity,lastMajorDeath=-Infinity,deathVoices=0,deathPitch=0;
@@ -171,7 +173,8 @@ function prepareSwordAudio(){
     const AudioEngine=window.AudioContext||window.webkitAudioContext;
     if(!AudioEngine)return;
     if(!combatAudio)combatAudio=new AudioEngine();
-    if(combatAudio.state!=='running')combatAudio.resume().catch(()=>{});
+    if(combatAudio.state!=='running')combatAudio.resume().then(()=>deathMusic.sync()).catch(()=>{});
+    void deathMusic.preload();
     prepareDeathAudio(combatAudio);
     prepareHurtAudio(combatAudio);
     prepareFreezeAudio(combatAudio);
@@ -535,7 +538,9 @@ let startingRun=false,leavingRun=false;
  window.addEventListener('pagehide',()=>{setRealmAmbience(false);realmAudio?.close().catch(()=>{});});
 
 async function startRun() {
-  if(startingRun||leavingRun)return;startingRun=true;
+  if(startingRun||leavingRun)return;
+  if(mode==='over'&&game&&!settleRunMastery(game)){renderEndCharacterProgress(game);return;}
+  startingRun=true;deathMusic.stop();
   if(!wardenTest)prepareRealmAudio();
   // Resume synchronously in the Start/Restart gesture, before account awaits.
   prepareSwordAudio();
@@ -575,23 +580,39 @@ function resumeRun() {
   prepareSwordAudio();
   mode='playing';resumeGuardianAudio();setRealmAmbience(!game.guardianArena); showOnlyOverlay(null);$('pauseBtn').textContent='Ⅱ';lastFrame=performance.now();
 }
+function renderEndCharacterProgress(g){
+  const panel=$('endCharacterProgress');if(!panel)return;
+  panel.hidden=developerMode;
+  if(developerMode)return;
+  const progress=characterProgress(mastery(),classId);
+  const label=classId[0].toUpperCase()+classId.slice(1);
+  const gained=Math.max(0,progress.level-g.characterStartLevel);
+  $('endCharacterXp').textContent='+'+g.runMasteryXp.toLocaleString();
+  $('endCharacterLevel').textContent=label+' · Level '+(gained?g.characterStartLevel+' → ':'')+progress.level;
+  const levelUp=$('endCharacterLevelUp');
+  levelUp.hidden=!gained;
+  levelUp.textContent=gained===1?'LEVEL UP!':gained>1?'LEVEL UP! +'+gained+' LEVELS':'';
+  const bar=$('endCharacterXpBar');
+  bar.max=progress.xpForNextLevel;bar.value=progress.xpIntoLevel;
+  $('endCharacterXpNext').textContent=progress.maxed?'MAX LEVEL REACHED ('+CHARACTER_LEVEL_CAP+')':
+    progress.xpIntoLevel.toLocaleString()+' / '+progress.xpForNextLevel.toLocaleString()+' XP · '+(progress.xpForNextLevel-progress.xpIntoLevel).toLocaleString()+' to Level '+(progress.level+1);
+  const pending=$('endCharacterXpPending');
+  pending.hidden=!g.masteryPending;
+  pending.textContent=g.masteryPending?'Some XP could not be saved. Retry using Save & Return Home.':'';
+}
 function endRun() {
   if (mode!=='playing') return;
   settleRunMastery(game);
   stormAudio?.stop();stopGuardianAudio();setRealmAmbience(false);mode='over';game.modeIsOver=true;game.attackState=null;
   showOnlyOverlay('endOverlay');$('pauseBtn').disabled=true;
+  if(!game.completed)deathMusic.start();
   $('endOverlay').querySelector('h2').textContent=game.completed?'THE THRESHOLD IS CONQUERED.':'AN EXILE FALLS.';
   const realmUnlock=$('endRealmUnlock');if(realmUnlock){realmUnlock.hidden=!game.completed||developerMode;realmUnlock.textContent=game.completed?'THE ASHEN WASTES · UNSEALED':'';}
   $('endScore').textContent=scoreNow().toLocaleString();
   $('endTime').textContent=timeLabel(game.time);
   $('endKills').textContent=game.kills.toLocaleString();
   if($('endGold'))$('endGold').textContent='+'+game.runGold.toLocaleString();
-  const classLevelSummary=$('endCharacterLevel');
-  if(classLevelSummary){
-    const progress=characterProgress(mastery(),classId),label=classId[0].toUpperCase()+classId.slice(1);
-    classLevelSummary.hidden=developerMode;
-    classLevelSummary.textContent=label+' level '+progress.level+'/'+CHARACTER_LEVEL_CAP+' · +'+game.runMasteryXp.toLocaleString()+' class XP'+(progress.level>game.characterStartLevel?' · LEVEL UP!':progress.maxed?' · MAX LEVEL':' · '+progress.xpIntoLevel+'/'+progress.xpForNextLevel+' XP to next level');
-  }
+  renderEndCharacterProgress(game);
   if(!developerMode)finishProgressRun({score:scoreNow(),seconds:Math.floor(game.time),kills:game.kills});
   $('submitScoreBtn').disabled=false;
   $('scoreForm').classList.remove('hidden');
@@ -2213,7 +2234,8 @@ window.addEventListener('focus',unlockCombatAudio);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)unlockCombatAudio();});
 window.addEventListener('pointerdown',retryGuardianMusic);window.addEventListener('keydown',retryGuardianMusic);
 $('guardianMusicBtn').addEventListener('click',toggleGuardianMusic);
-window.addEventListener('pagehide',()=>{stopGuardianAudio();stormAudio?.stop();});
+window.addEventListener('pagehide',()=>{stopGuardianAudio();stormAudio?.stop();deathMusic.stop();});
+document.addEventListener('visibilitychange',()=>deathMusic.sync());
 window.addEventListener('blur',()=>{mouseMove.active=false;keys.clear();if(mode==='playing')pauseRun();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='playing')pauseRun();});
 $('startBtn').addEventListener('click',()=>{if($('startBtn').textContent==='OPEN ACCOUNT')location.href='/account.html';else startRun();});
@@ -2303,7 +2325,7 @@ if(!wardenTest)setInterval(()=>{if(!document.hidden)loadLeaderboard();},45000);
 const audioDefaults={master:1,music:1,effects:1},audioLevels={...audioDefaults},effectBuses=new Map();
 try{const saved=JSON.parse(localStorage.getItem('sg-audio-levels')||'{}');for(const k of Object.keys(audioLevels))if(Number.isFinite(saved[k]))audioLevels[k]=Math.max(0,Math.min(1,saved[k]));}catch{}
 function effectOutput(ctx){if(!effectBuses.has(ctx)){const bus=ctx.createGain();bus.gain.value=audioLevels.master*audioLevels.effects;bus.connect(ctx.destination);effectBuses.set(ctx,bus);}return effectBuses.get(ctx);}
-function applyAudioLevels(){for(const [ctx,bus] of effectBuses)bus.gain.setTargetAtTime(audioLevels.master*audioLevels.effects,ctx.currentTime,.03);setGuardianLevels(audioLevels.master*audioLevels.music,audioLevels.master*audioLevels.effects);setRealmAmbience(realmWanted);try{localStorage.setItem('sg-audio-levels',JSON.stringify(audioLevels));}catch{}}
+function applyAudioLevels(){for(const [ctx,bus] of effectBuses)bus.gain.setTargetAtTime(audioLevels.master*audioLevels.effects,ctx.currentTime,.03);setGuardianLevels(audioLevels.master*audioLevels.music,audioLevels.master*audioLevels.effects);setRealmAmbience(realmWanted);deathMusic.sync();try{localStorage.setItem('sg-audio-levels',JSON.stringify(audioLevels));}catch{}}
 for(const k of Object.keys(audioLevels)){const el=document.getElementById('audio-'+k),out=document.getElementById('audio-'+k+'-value');const sync=()=>{el.value=Math.round(audioLevels[k]*100);out.textContent=el.value+'%';};sync();el.addEventListener('input',()=>{audioLevels[k]=Number(el.value)/100;sync();applyAudioLevels();});}
 document.getElementById('audio-reset').addEventListener('click',()=>{for(const k of Object.keys(audioLevels)){audioLevels[k]=audioDefaults[k];document.getElementById('audio-'+k).value=100;document.getElementById('audio-'+k+'-value').textContent='100%';}applyAudioLevels();});applyAudioLevels();
 
