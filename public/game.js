@@ -336,6 +336,10 @@ const upgrades=[
   {id:'firebolt_damage',abilityId:'firebolt',symbol:'✹',name:'INTENSE FLAME',detail:m=> 'Fireball damage +'+Math.round(8*m)+'%.',eligible:g=>!!g.firebolt&&g.firebolt.damage<550000,apply:(g,m)=>g.firebolt.damage=Math.min(550000,g.firebolt.damage*(1+.08*m))},
   {id:'firebolt_radius',abilityId:'firebolt',symbol:'◎',name:'FIRESTORM',detail:m=> 'Fireball radius +'+Math.round(6*m)+'.',eligible:g=>!!g.firebolt&&g.firebolt.radius<300,apply:(g,m)=>g.firebolt.radius=Math.min(300,g.firebolt.radius+6*m)},
   {id:'firebolt_rate',abilityId:'firebolt',symbol:'⌛',name:'QUICK IGNITION',detail:m=> 'Fireball cooldown reduced.',eligible:g=>!!g.firebolt&&g.firebolt.interval>1.5,apply:(g,m)=>g.firebolt.interval=Math.max(1.5,g.firebolt.interval/(1+.06*m))},
+  {id:'stormcaller',ability:true,abilityTier:'Rare',symbol:'ϟ',name:'STORMCALLER',detail:()=> 'Summon a seeking tornado every 8s. Deals damage and pushes enemies.',eligible:g=>sorcerer&&!g.stormcaller,apply:g=>{g.stormcaller={count:1,damage:25,interval:8,timer:0,storms:[]};}},
+  {id:'stormcaller_count',abilityId:'stormcaller',symbol:'ϟ',name:'GATHERING STORM',detail:(m,g)=>`Tornadoes: ${g.stormcaller.count} → ${g.stormcaller.count+1} (max 3).`,eligible:g=>g.stormcaller.count<3,apply:g=>g.stormcaller.count++},
+  {id:'stormcaller_damage',abilityId:'stormcaller',symbol:'ϟ',name:'TEMPEST FORCE',detail:m=>`Tornado damage +${Math.round(8*m)}%.`,eligible:g=>g.stormcaller.damage<550000,apply:(g,m)=>g.stormcaller.damage=Math.min(550000,g.stormcaller.damage*(1+.08*m))},
+  {id:'stormcaller_rate',abilityId:'stormcaller',symbol:'ϟ',name:'STORM FREQUENCY',detail:()=> 'Summon tornadoes more frequently.',eligible:g=>g.stormcaller.interval>5,apply:(g,m)=>g.stormcaller.interval=Math.max(5,g.stormcaller.interval/(1+.06*m))},
   {id:'arcane_orbs',ability:true,abilityTier:'Rare',symbol:'◉',name:'ARCANE ORBS',detail:()=> 'Two magical orbs orbit you, dealing 25 base damage on contact. Become explosive after 5 Orb upgrades.',eligible:g=>!g.arcaneOrbs,apply:g=>{g.arcaneOrbs={count:2,radius:76,damage:25,speed:1.8,angle:0,scan:0,ranks:0,recharge:[0,0,0,0,0],blasts:[]};}},
   {id:'arcane_orbs_damage',abilityId:'arcane_orbs',symbol:'◉',name:'ORB POTENCY',detail:(m,g)=>`Orb damage +${Math.round(8*m)}%. ${orbUpgradeText(g)}`,eligible:g=>!!g.arcaneOrbs&&g.arcaneOrbs.damage<550000,apply:(g,m)=>{g.arcaneOrbs.damage=Math.min(550000,g.arcaneOrbs.damage*(1+.08*m));g.arcaneOrbs.ranks++;}},
   {id:'arcane_orbs_count',abilityId:'arcane_orbs',symbol:'✺',name:'ADDITIONAL ORB',detail:(m,g)=>`Orbiting orbs: ${g.arcaneOrbs.count} → ${g.arcaneOrbs.count+1} (max 5). ${orbUpgradeText(g)}`,eligible:g=>!!g.arcaneOrbs&&g.arcaneOrbs.count<5,apply:g=>{g.arcaneOrbs.count++;g.arcaneOrbs.ranks++;}},
@@ -438,7 +442,7 @@ function resetGame() {
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
     attackCooldown:.65, performanceAttackFloor:RUN_LIMITS.attack, nextBasicAttackSound:0, nextBasicAttackShake:0, basicAttackDamage:63, abilityDamageMultiplier:1, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,
-    rainZones:[],firebolt:null,fireBursts:[],arcaneBeam:null,arcaneOrbs:null,knockback:null,energyBurst:null,energyPulses:[],attackState:null,rapidAttackPose:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
+    rainZones:[],firebolt:null,fireBursts:[],arcaneBeam:null,arcaneOrbs:null,stormcaller:null,knockback:null,energyBurst:null,energyPulses:[],attackState:null,rapidAttackPose:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
     fireTimer:.27, spawnTimer:.8, wave:1,bossSpawned:0,completed:false,portal:null,guardianArena:null, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
@@ -822,6 +826,39 @@ function resolveCleave(angle){
 function orbUpgradeText(g){
   const ranks=g.arcaneOrbs.ranks;
   return ranks>=5?'Explosive orbs active.':ranks===4?'Unlocks explosive orbs!':`Explosive orbs: ${ranks+1}/5 upgrades.`;
+}
+function advanceStormcaller(g,dt){
+  const a=g.stormcaller;if(!a)return;
+  a.timer-=dt;
+  if(a.timer<=0){a.timer=a.interval;for(let i=0;i<a.count;i++){const angle=Math.random()*Math.PI*2; a.storms.push({x:g.player.x+Math.cos(angle)*45,y:g.player.y+Math.sin(angle)*45,angle,age:0,tick:0,seek:0,target:null,flash:0,lightning:.4+Math.random()});}}
+  const claimed=new Set();
+  for(const t of a.storms){
+    t.age+=dt;if(t.age>=5)continue;
+    t.seek-=dt;t.flash=Math.max(0,t.flash-dt);t.lightning-=dt;
+    if(t.lightning<=0){t.flash=.12;t.lightning=.5+Math.random()*1.2;}
+    if(t.seek<=0||!t.target||t.target.hp<=0){t.seek=.25;let best=650*650;t.target=null;for(const e of g.enemies){if(e.hp<=0)continue;const d=d2(t.x,t.y,e.x,e.y)*(claimed.has(e)?4:1);if(d<best){best=d;t.target=e;}}}
+    if(t.target){claimed.add(t.target);const dx=t.target.x-t.x,dy=t.target.y-t.y;if(Math.hypot(dx,dy)>12){const goal=Math.atan2(dy,dx);t.angle+=Math.atan2(Math.sin(goal-t.angle),Math.cos(goal-t.angle))*Math.min(1,dt*5);t.x+=Math.cos(t.angle)*105*dt;t.y+=Math.sin(t.angle)*105*dt;}}
+    else{t.x+=Math.cos(t.angle)*65*dt;t.y+=Math.sin(t.angle)*65*dt;}
+    t.tick-=dt;if(t.tick>0)continue;t.tick+=.5;
+    for(const e of g.enemies){if(e.hp<=0||d2(t.x,t.y,e.x,e.y)>(48+e.r)**2)continue;
+      const hit=a.damage*g.abilityDamageMultiplier*(1+.02*(g.level-1))*(e.kind==='shield'?.55:e.kind==='armored'?.75:1);
+      e.hp-=hit;e.flash=.12;damageNumber(e,hit);
+      if(e.hp<=0){killEnemy(e);continue;}
+      const angle=Math.atan2(e.y-t.y,e.x-t.x),push=e.boss||e.guardian?2:9;e.x+=Math.cos(angle)*push;e.y+=Math.sin(angle)*push;
+    }
+  }
+  a.storms=a.storms.filter(t=>t.age<5);
+}
+function drawStormcaller(ctx,g){
+  if(!g.stormcaller)return;
+  for(const t of g.stormcaller.storms){
+    ctx.save();ctx.translate(t.x,t.y);ctx.globalAlpha=Math.min(1,t.age*5,(5-t.age)*4);
+    ctx.fillStyle='#53677b55';ctx.beginPath();ctx.ellipse(0,0,48,19,0,0,Math.PI*2);ctx.fill();
+    for(let i=0;i<10;i++){const f=i/9,r=9+f*38,y=-f*76;ctx.strokeStyle=i%2?'#9db5c8':'#53677b';ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(0,y,r,5+f*5,0,t.age*9+i*.7,t.age*9+i*.7+4.6);ctx.stroke();}
+    for(let i=0;i<12;i++){const f=(i*.37+t.age*.7)%1,angle=t.age*8+i*2.4;ctx.fillStyle='#c0d3df';ctx.fillRect(Math.cos(angle)*(10+f*36),-f*76+Math.sin(angle)*7,3,3);}
+    if(t.flash>0){ctx.strokeStyle='#a9e7ff';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-18,-68);ctx.lineTo(7,-49);ctx.lineTo(-8,-38);ctx.lineTo(14,-23);ctx.lineTo(0,-5);ctx.stroke();ctx.strokeStyle='#ffffff';ctx.lineWidth=1.5;ctx.stroke();}
+    ctx.restore();
+  }
 }
 function advanceArcaneOrbs(g,dt){
   const o=g.arcaneOrbs;if(!o)return;
@@ -1662,6 +1699,7 @@ function tickGame(dt) {
 
   advanceEnergyBurst(g,dt);
   advanceKnockback(g,dt);
+  advanceStormcaller(g,dt);
   advanceArcaneOrbs(g,dt);
   advanceWhirlwind(dt);
   advanceRift(g,dt);
@@ -2062,6 +2100,7 @@ function renderGame(timestamp){
   for(const f of game.fireBursts){ctx.save();ctx.globalAlpha=1-f.t/.4;ctx.strokeStyle='#ff9b42';ctx.lineWidth=5;ctx.fillStyle='#ff60252a';ctx.beginPath();ctx.arc(f.x,f.y,f.r*Math.min(1,f.t/.14),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
   if(game.spawnIntro)drawSpawnArrival(ctx,game,time,h);else (sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
   drawArcaneBeam(ctx,game);
+  drawStormcaller(ctx,game);
   drawArcaneOrbs(ctx,game);
   drawEnergyBurst(ctx,game);
   drawKnockback(ctx,game);
