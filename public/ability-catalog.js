@@ -1,5 +1,6 @@
 import {characterProgress} from './mastery-ledger.js';
 export const abilities=[
+ {id:'stormcaller',classId:'sorcerer',name:'Stormcaller',rarity:'Rare',cost:400,description:'Summon a lightning-filled tornado that seeks enemies, damages and pushes them. Upgrade to summon up to three tornadoes.'},
  {id:'firebolt',unlockClass:'sorcerer',requiredLevel:2,name:'Fireball',rarity:'Uncommon',cost:300,description:'Every 6 seconds, launch a fireball that explodes on impact, damaging nearby enemies.'},
  {id:'arcane_orbs',unlockClass:'sorcerer',requiredLevel:5,name:'Arcane Orbs',rarity:'Rare',cost:400,description:'Orbiting magical spheres damage enemies on contact. After 5 Orb upgrades, they explode and regenerate.'},
  {id:'arcane_beam',classId:'sorcerer',weaponId:'sorcerer_staff',name:'Arcane Beam',rarity:'Uncommon',cost:0,description:'Channel a damaging beam at the highest-health enemy in range for 1.5 seconds every 8 seconds.'},
