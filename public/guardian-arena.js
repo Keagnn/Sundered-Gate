@@ -34,7 +34,7 @@ export function drainGuardianCues(b){return b.audioCues.splice(0);}
 
 export function beginGuardianPhaseTwo(b){
  if(!b||b.form!==1||b.hp>0)return false;
- Object.assign(b,{form:2,phase:'transforming',bossName:MACHINE_NAME,maxHp:WAR_MACHINE_HP,r:66,speed:155,
+ Object.assign(b,{form:2,phase:'transforming',bossName:MACHINE_NAME,maxHp:Math.round(WAR_MACHINE_HP*(b.entryHealthScale||1)),r:66,speed:155,
    elapsed:0,enraged:false,tell:null,impact:null,attackStep:0,moveVX:0,moveVY:0,walkClock:0,facing:Math.PI/2,visualFacing:Math.PI/2,animClock:0,gaitBlend:0,
    missiles:[],missileImpacts:[],patternIndex:0,routeIndex:0,moveTarget:null,attackType:null,missileCount:0,nextMissileAt:0});
  b.hp=b.maxHp;cue(b,'transform');return true;
@@ -43,6 +43,10 @@ export function beginGuardianPhaseTwo(b){
 export function enterGuardianArena(g){
  if(g.guardianArena)return false;
  const boss=createGuardian();
+ // Freeze scaling on entry; only time spent outside after portal creation counts.
+ const minutes=Math.max(0,(g.time-(g.portal?.openedAt??g.time))/60);
+ boss.entryHealthScale=1+.12*minutes+.008*minutes*minutes;
+ boss.maxHp=Math.round(boss.maxHp*boss.entryHealthScale);boss.hp=boss.maxHp;
  g.guardianArena={boss,defeated:false};
  g.portal=null;g.enemies=[boss];
  // Leave old combat objects and uncollected loot in the previous realm.
