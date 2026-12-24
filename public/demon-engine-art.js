@@ -17,7 +17,21 @@ export function enginePose(b){
  const idleAngle=Math.atan2(.82,Math.cos(facing)*1.25+.52)+Math.sin(phase)*stride*.13;
  let angle=idleAngle,reach=156,extension=0,lean=0,gripRadius=43;
  const tell=b.tell,impact=b.impact;
- if(tell?.type==='sweep'){
+ if(tell?.type==='overload'){
+  // Drive the blade point down into the floor and hold it like a lightning rod.
+  const q=tell.active?1:smooth((1-tell.remaining/tell.duration)*4);
+  angle=blendAngle(idleAngle,Math.PI/2,q);reach=mix(156,71,q);gripRadius=mix(43,29,q);lean=3*q;
+ }else if(tell?.type==='chargedSlam'){
+  // The sword rises from its planted pose to a slow, unmistakable overhead windup.
+  const progress=clamp(1-tell.remaining/tell.duration,0,1);
+  const q=smooth(progress/.85),hit=smooth((progress-.85)/.15);
+  angle=blendAngle(blendAngle(Math.PI/2,-Math.PI/2,q),tell.angle,hit);
+  reach=mix(mix(71,172,q),176,hit);gripRadius=mix(mix(29,39,q),57,hit);lean=mix(-11*q,15,hit);
+ }else if(impact?.type==='chargedSlam'){
+  const q=clamp(1-impact.remaining/impact.duration,0,1),recover=smooth((q-.40)/.60);
+  angle=blendAngle(impact.angle,idleAngle,recover);
+  reach=mix(176,156,recover);gripRadius=mix(57,43,recover);lean=mix(15,0,recover);
+ }else if(tell?.type==='sweep'){
   const q=smooth((1-tell.remaining/tell.duration)*1.6);
   angle=blendAngle(idleAngle,tell.angle-tell.halfAngle,q);
   reach=mix(156,tell.radius,q);gripRadius=mix(43,49,q);lean=-5*q;

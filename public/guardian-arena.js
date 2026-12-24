@@ -1,11 +1,15 @@
-import {drawDemonEngine} from './demon-engine-art.js?v=20261223wardenrig';
+import {drawDemonEngine} from './demon-engine-art.js?v=20261224overload';
 // The Iron Warden: a contained, stationary encounter with deterministic tells.
 // All coordinates are world-space. Keep the same combat engine and run rewards.
 export const GUARDIAN_HALF_SIZE=360;
 export const GUARDIAN_NAME='THE IRON WARDEN';
 export const WAR_MACHINE_HP=48000;
 const MACHINE_NAME='THE IRON WARDEN · DEMON ENGINE',TRANSFORM_TIME=1.8;
-const MACHINE_PATTERN=['missiles','sweep','thrust','missiles','thrust','sweep'];
+const MACHINE_PATTERN=['missiles','sweep','overload','thrust','missiles','thrust','sweep'];
+const ENRAGED_PATTERN=['missiles','overload','sweep','thrust','overload','missiles'];
+// The dangerous field disappears before the melee warning starts. The
+// player never has to escape one hazard while the other is still live.
+const OVERLOAD={warning:2.55,enragedWarning:2.3,duration:3,radius:150,enragedRadius:136,damage:42,slamRadius:218,slamCharge:2.05,enragedCharge:1.8,slamDamage:118};
 const PHASES=['sealed','opening','exposed','closing'];
 const PHASE_LENGTHS={sealed:6.6,opening:.45,exposed:6.8,closing:.45};
 const phaseDuration=b=>b.enraged?(b.phase==='sealed'?5.9:b.phase==='exposed'?5.4:PHASE_LENGTHS[b.phase]):PHASE_LENGTHS[b.phase];
@@ -54,7 +58,7 @@ export function enterGuardianArena(g){
 }
 
 // A repeatable, disposable level-35 build for testing without a 15-wave run.
-export function prepareGuardianPlaytest(g,classId,upgradeCatalog,phase=1){
+export function prepareGuardianPlaytest(g,classId,upgradeCatalog,phase=1,attack=''){
  const ranged=classId!=='warrior',weapon=g.player.weaponId;
  Object.assign(g,{level:35,xp:0,xpRequired:201,wave:15,bossSpawned:3,time:0,gold:0,runGold:0,runMasteryXp:0,basicAttackDamage:360,attackCooldown:ranged?.52:.42,meleeRange:ranged?390:135,abilityDamageMultiplier:1.35,performanceAttackFloor:.025,arrowCount:1,arrowPierce:1,cleaveAngle:Math.PI*2/3,blastRadius:48,pickupRange:90});
  Object.assign(g.player,{maxHp:280,hp:280,speed:235,outfit:'default'});
@@ -67,7 +71,7 @@ export function prepareGuardianPlaytest(g,classId,upgradeCatalog,phase=1){
   if(upgrade&&upgrade.eligible(g)){upgrade.apply(g,1);g.runAbilities.add(id);}
  }
  enterGuardianArena(g);
- if(phase===2)jumpToGuardianPhaseTwo(g.guardianArena.boss);
+ if(phase===2){jumpToGuardianPhaseTwo(g.guardianArena.boss);if(attack==='overload')g.guardianArena.boss.patternIndex=MACHINE_PATTERN.indexOf('overload');}
  return g;
 }
 
@@ -87,6 +91,7 @@ export function constrainGuardianPlayer(p,boss){
 
 // Telegraphs resolve a single time and use exactly the shape rendered on screen.
 export function guardianAttackHits(t,p){
+ if(t.type==='overload')return Math.hypot(p.x-t.x,p.y-t.y)+p.r*.7>t.radius;
  if(t.type==='cross'){
   const c=Math.cos(t.angle),s=Math.sin(t.angle);
   const x=p.x*c+p.y*s,y=-p.x*s+p.y*c;
@@ -114,11 +119,13 @@ function makeTell(b,p,type){
 }
 function shortestTurn(a,b){return Math.atan2(Math.sin(b-a),Math.cos(b-a));}
 function machineMove(b,p){
- b.phase='maneuver';b.elapsed=0;b.attackType=MACHINE_PATTERN[b.patternIndex%MACHINE_PATTERN.length];b.patternIndex++;
+ const pattern=b.enraged?ENRAGED_PATTERN:MACHINE_PATTERN;
+ b.phase='maneuver';b.elapsed=0;b.attackType=pattern[b.patternIndex%pattern.length];b.patternIndex++;
  const a=Math.atan2(p.y-b.y,p.x-b.x),side=b.patternIndex%2?1:-1;
  // Snapshot a flank or a waypoint, never continuously home toward the player.
  const edge=GUARDIAN_HALF_SIZE-b.r-35;
- if(b.attackType==='missiles'){
+ if(b.attackType==='overload'){b.moveTarget={x:0,y:0};}
+ else if(b.attackType==='missiles'){
   const route=[[-185,175],[180,165],[180,-175],[-180,-170],[0,180]];
   const [x,y]=route[b.routeIndex++%route.length];b.moveTarget={x,y};
  }else{
@@ -130,6 +137,11 @@ function machineAttack(b,p){
  b.phase='attack';b.elapsed=0;b.moveVX=b.moveVY=0;b.moveTarget=null;
  b.facing=Math.atan2(p.y-b.y,p.x-b.x);
  if(b.attackType==='missiles'){b.missileCount=0;b.nextMissileAt=.18;return;}
+ if(b.attackType==='overload'){
+  const duration=b.enraged?OVERLOAD.enragedWarning:OVERLOAD.warning;
+  b.tell={type:'overload',x:b.x,y:b.y,radius:b.enraged?OVERLOAD.enragedRadius:OVERLOAD.radius,duration,remaining:duration,damage:OVERLOAD.damage,active:false,label:'MAGNETIC OVERLOAD — MOVE INSIDE THE SAFE RING'};
+  cue(b,'transform');return;
+ }
  const length=b.attackType==='thrust'?(b.enraged?580:520):0;
  const duration=b.attackType==='thrust'?(b.enraged?.72:1.08):(b.enraged?.80:1.12);
  cue(b,b.attackType==='thrust'?'thrust':'sweep');
@@ -165,7 +177,7 @@ function advanceWarMachine(b,p,dt,onHit){
   b.moveVX=(b.x-oldX)/Math.max(.001,dt);b.moveVY=(b.y-oldY)/Math.max(.001,dt);
   const traveled=Math.hypot(b.x-oldX,b.y-oldY);const oldStep=Math.floor(b.walkClock/5);b.walkClock+=traveled*.075;if(Math.floor(b.walkClock/5)>oldStep)cue(b,'step');
   if(traveled>.03)b.facing+=shortestTurn(b.facing,Math.atan2(b.moveVY,b.moveVX))*Math.min(1,dt*7);
-  if(d<12||b.elapsed>2.65)machineAttack(b,p);
+  if(d<12||b.elapsed>(b.attackType==='overload'?3.3:2.65))machineAttack(b,p);
   return;
  }
  if(b.phase==='attack'){
@@ -177,13 +189,32 @@ function advanceWarMachine(b,p,dt,onHit){
     cue(b,'launch');b.missileCount++;b.nextMissileAt+=spacing;
    }
    if(b.missileCount>=count&&!b.missiles.length){b.phase='recover';b.elapsed=0;}
+  }else if(b.tell?.type==='overload'){
+   const t=b.tell;t.remaining-=dt;
+   if(!t.active&&t.remaining<=0){
+    t.active=true;t.duration=OVERLOAD.duration;t.remaining=OVERLOAD.duration;t.nextPulse=0;t.pulse=0;
+    t.label='OVERLOAD ACTIVE — STAY INSIDE THE SAFE RING';
+   }
+   if(t.active){
+    // Three discrete, visible pulses; no damage or slow during the warning.
+    const elapsed=t.duration-t.remaining;
+    if(t.pulse<3&&elapsed>=t.nextPulse){
+     t.pulse++;t.nextPulse+=1;cue(b,'impact');if(guardianAttackHits(t,p))onHit(t.damage);
+    }
+    if(t.remaining<=0){
+     const duration=b.enraged?OVERLOAD.enragedCharge:OVERLOAD.slamCharge;
+     b.facing=Math.atan2(p.y-b.y,p.x-b.x);
+     b.tell={type:'chargedSlam',x:b.x,y:b.y,angle:b.facing,radius:OVERLOAD.slamRadius,duration,remaining:duration,damage:OVERLOAD.slamDamage,label:'CHARGED SWORD SLAM — GET OUT OF THE RED CIRCLE'};
+     cue(b,'thrust');
+    }
+   }
   }else if(b.tell){
    b.tell.remaining-=dt;
-   if(b.tell.remaining<=0){const t=b.tell;b.tell=null;b.impact={...t,remaining:.38,duration:.38};if(guardianAttackHits(t,p))onHit(t.damage);b.phase='recover';b.elapsed=0;}
+   if(b.tell.remaining<=0){const t=b.tell;b.tell=null;const duration=t.type==='chargedSlam'?.65:.38;b.impact={...t,remaining:duration,duration};if(t.type==='chargedSlam')cue(b,'impact');if(guardianAttackHits(t,p))onHit(t.damage);b.phase='recover';b.elapsed=0;}
   }
   return;
  }
- if(b.phase==='recover'&&b.elapsed>=(b.enraged?.55:.9))machineMove(b,p);
+ if(b.phase==='recover'&&b.elapsed>=(b.attackType==='overload'?(b.enraged?1.05:1.35):(b.enraged?.55:.9)))machineMove(b,p);
 }
 export function advanceGuardian(b,p,dt,onHit){
  if(b.hp<=0)return;
@@ -305,7 +336,40 @@ export function drawGuardian(c,b){
  }
  c.restore();
 }
+function drawOverload(c,t){
+ const S=GUARDIAN_HALF_SIZE,q=clamp(1-t.remaining/t.duration,0,1);
+ const flash=t.active?Math.max(0,1-((q*t.duration)%1)*4):0;
+ c.save();
+ // An even-odd arena mask leaves the safe circle completely clear of danger.
+ c.beginPath();c.rect(-S,-S,2*S,2*S);c.moveTo(t.x+t.radius,t.y);c.arc(t.x,t.y,t.radius,0,Math.PI*2,true);
+ c.fillStyle=t.active?'rgba(142,38,95,'+(.28+flash*.16)+')':'rgba(155,41,49,'+(.16+.14*q)+')';
+ c.fill('evenodd');c.clip('evenodd');
+ if(t.active){
+  c.strokeStyle='rgba(245,144,255,'+(.35+flash*.4)+')';c.lineWidth=2;
+  for(let i=0;i<12;i++){
+   const a=i*Math.PI/6+q*.7,r=t.radius+3;
+   c.beginPath();c.moveTo(t.x+Math.cos(a)*r,t.y+Math.sin(a)*r);
+   for(let j=1;j<=5;j++){
+    const d=r+j*76,angle=a+Math.sin(i*7+j*9+Math.floor(q*24))*.12;
+    c.lineTo(t.x+Math.cos(angle)*d,t.y+Math.sin(angle)*d);
+   }
+   c.stroke();
+  }
+ }
+ c.restore();
+ c.save();
+ c.beginPath();c.arc(t.x,t.y,t.radius,0,Math.PI*2);c.fillStyle='rgba(67,160,139,.12)';c.fill();c.strokeStyle='#a5ffe1';c.lineWidth=4;c.stroke();
+ // Graduated charge inside the border, plus inward chevrons readable on mobile.
+ c.strokeStyle=t.active?'#eebcff':'#fbc99b';c.lineWidth=3;c.beginPath();
+ c.arc(t.x,t.y,t.radius+6,-Math.PI/2,-Math.PI/2+(t.active?Math.PI*2:Math.PI*2*q));c.stroke();
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4;c.save();c.translate(t.x+Math.cos(a)*(t.radius-12),t.y+Math.sin(a)*(t.radius-12));c.rotate(a+Math.PI);
+  c.beginPath();c.moveTo(-7,-8);c.lineTo(1,0);c.lineTo(-7,8);c.strokeStyle='#a5ffe1';c.stroke();c.restore();
+ }
+ c.restore();
+}
 function drawTell(c,t,impact){
+ if(t.type==='overload'){drawOverload(c,t);return;}
  const q=impact?1:clamp(1-t.remaining/t.duration,0,1);
  c.save();c.strokeStyle=impact?'#fff1a4':'#ff7159';c.fillStyle=impact?'rgba(255,188,80,.55)':'rgba(206,59,42,'+(.13+.2*q)+')';c.lineWidth=3;
  if(t.type==='cross'){
@@ -323,6 +387,15 @@ function drawTell(c,t,impact){
  }else{
   c.beginPath();c.arc(t.x,t.y,t.radius,0,Math.PI*2);c.fill();c.stroke();
   if(!impact){c.beginPath();c.arc(t.x,t.y,t.radius*q,0,Math.PI*2);c.stroke();}
+  if(t.type==='chargedSlam'){
+   if(impact){
+    const r=t.radius*clamp(1-t.remaining/t.duration,0,1);
+    c.strokeStyle='#ffb65e';c.lineWidth=8;c.beginPath();c.arc(t.x,t.y,Math.max(2,r),0,Math.PI*2);c.stroke();
+    c.strokeStyle='#fff0bb';c.lineWidth=2;c.stroke();
+   }else{
+    c.strokeStyle='#ffbe68';c.lineWidth=4;c.beginPath();c.arc(t.x,t.y,t.radius,-Math.PI/2,-Math.PI/2+Math.PI*2*q);c.stroke();
+   }
+  }
   if(t.type==='missile'&&!impact){
    // A falling rocket approaches the ground marker; it is not a homing hitbox.
    const y=t.y-(1-q)*160;
@@ -332,8 +405,15 @@ function drawTell(c,t,impact){
  }
  c.restore();
 }
-export function drawGuardianTelegraphs(c,b){
+export function drawGuardianTelegraphs(c,b,p){
  if(b.tell)drawTell(c,b.tell,false);else if(b.impact)drawTell(c,b.impact,true);
+ // On narrow phone screens the safe zone may initially be off-screen.
+ // Draw a small world-space direction arrow near the player only if needed.
+ if(p&&b.tell?.type==='overload'&&guardianAttackHits(b.tell,p)){
+  const angle=Math.atan2(b.tell.y-p.y,b.tell.x-p.x);
+  c.save();c.translate(p.x,p.y);c.rotate(angle);c.translate(32,0);
+  c.strokeStyle='#a5ffe1';c.lineWidth=4;c.beginPath();c.moveTo(-7,0);c.lineTo(12,0);c.moveTo(5,-6);c.lineTo(12,0);c.lineTo(5,6);c.stroke();c.restore();
+ }
  for(const t of b.missiles||[])drawTell(c,t,false);
  for(const t of b.missileImpacts||[])drawTell(c,t,true);
 }

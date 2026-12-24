@@ -1,5 +1,5 @@
 import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic} from './guardian-audio.js';
-import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=20261223wardenrig';
+import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=20261224overload';
 import {mastery,earnMastery} from './mastery.js?v=20261223sorcerer';
 import {characterProgress,CHARACTER_LEVEL_CAP} from './mastery-ledger.js';
 import {weapons} from './weapon-catalog.js';
@@ -11,6 +11,7 @@ import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 const wardenTest=new URLSearchParams(location.search).get('test')==='warden';
 const wardenTestPhase=wardenTest&&new URLSearchParams(location.search).get('phase')==='2'?2:1;
+const wardenTestAttack=wardenTest&&new URLSearchParams(location.search).get('attack')==='overload'?'overload':'';
 const developerMode=wardenTest||new URLSearchParams(location.search).get('dev')==='1';
 let devGod=!wardenTest;
 const requestedClass=new URLSearchParams(location.search).get('class');
@@ -534,7 +535,7 @@ async function startRun() {
   if(!developerMode)beginProgressRun(classId);
   prepareSwordAudio();
   stopGuardianAudio();resetGame();
-  if(wardenTest){prepareGuardianPlaytest(game,classId,upgrades,wardenTestPhase);startGuardianAudio();lastMiniMap=-Infinity;updateHud();}
+  if(wardenTest){prepareGuardianPlaytest(game,classId,upgrades,wardenTestPhase,wardenTestAttack);startGuardianAudio();lastMiniMap=-Infinity;updateHud();}
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   game.spawnIntro=reducedMotion?null:{t:0};
   mode=reducedMotion?'playing':'entering';showOnlyOverlay(null);lastFrame=performance.now();nextRenderAt=0;
@@ -1887,7 +1888,7 @@ function renderGame(timestamp){
   }
   if(game.guardianArena){
     ctx.save();const S=GUARDIAN_HALF_SIZE;ctx.beginPath();ctx.rect(-S,-S,S*2,S*2);ctx.clip();
-    drawGuardianTelegraphs(ctx,game.guardianArena.boss);ctx.restore();
+    drawGuardianTelegraphs(ctx,game.guardianArena.boss,player);ctx.restore();
   }else{drawMagma(ctx,game);drawMeteorGround(ctx,game);}
   for(const hole of game.voidHoles){if(hole.x+hole.r<minX||hole.x-hole.r>maxX||hole.y+hole.r<minY||hole.y-hole.r>maxY)continue;drawBlackHole(ctx,hole.x,hole.y,hole.r,hole.t,hole.duration,renderQuality);}
   for(const e of game.enemies){
@@ -2199,8 +2200,8 @@ function installDeveloperPanel(){
       const button=document.createElement('button');button.type='button';button.textContent=text;button.style.cssText='display:block;width:100%;margin:5px 0;padding:8px;background:#39232d;color:#edc28b;border:1px solid #80523f';button.onclick=fn;panel.append(button);
     }
     const classes=document.createElement('div');classes.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:9px';
-    for(const id of ['warrior','ranger','sorcerer']){const a=document.createElement('a');a.href='/play.html?test=warden&class='+id+(wardenTestPhase===2?'&phase=2':'');a.textContent=id[0].toUpperCase()+id.slice(1);a.style.color=id===classId?'#fff0bc':'#edc28b';if(id===classId)a.setAttribute('aria-current','page');classes.append(a);}
-    panel.append(classes);panel.addEventListener('keydown',e=>e.stopPropagation());document.body.append(panel);return;
+    for(const id of ['warrior','ranger','sorcerer']){const a=document.createElement('a');a.href='/play.html?test=warden&class='+id+(wardenTestPhase===2?'&phase=2':'')+(wardenTestAttack?'&attack='+wardenTestAttack:'');a.textContent=id[0].toUpperCase()+id.slice(1);a.style.color=id===classId?'#fff0bc':'#edc28b';if(id===classId)a.setAttribute('aria-current','page');classes.append(a);}
+    const combo=document.createElement('a');combo.href='/play.html?test=warden&class='+classId+'&phase=2&attack=overload';combo.textContent='Test overload combo';combo.style.cssText='display:block;color:#edc28b;margin-top:10px';panel.append(combo);panel.append(classes);panel.addEventListener('keydown',e=>e.stopPropagation());document.body.append(panel);return;
   }
   const wave=document.createElement('input');wave.type='number';wave.min='1';wave.max='100';wave.value='15';wave.style.cssText='width:65px;margin:6px;color:#111;background:#fff';panel.append(document.createElement('br'),'Wave ',wave);
   const action=(name,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.style.cssText='display:block;width:100%;margin:5px 0;padding:5px;background:#39232d;color:#edc28b;border:1px solid #80523f';b.onclick=()=>{if(!game||mode!=='playing')return;mouseMove.active=false;keys.clear();fn(game);updateHud();};panel.append(b);};

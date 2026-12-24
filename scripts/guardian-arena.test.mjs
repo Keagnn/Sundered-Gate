@@ -140,3 +140,52 @@ test('Guardian renderer routes phase two through the new rig without modifying c
  assert.doesNotThrow(()=>drawGuardian(ctx,b));
  assert.equal(JSON.stringify(b),snapshot);
 });
+
+function overloadBoss(enraged=false){
+ const b=createGuardian();jumpToGuardianPhaseTwo(b);
+ if(enraged){advance(b,{x:330,y:330,r:15},1.9);b.hp=b.maxHp/2;b.enraged=true;b.patternIndex=1;b.phase='recover';b.elapsed=2;}
+ else b.patternIndex=2;
+ const p={x:330,y:330,r:15};advance(b,p,enraged?1:2.1);
+ assert.equal(b.tell.type,'overload');return {b,p};
+}
+test('Magnetic overload gives a warning, three outside-only pulses, and then a separate charged slam',()=>{
+ const {b,p}=overloadBoss();const hits=[];
+ const hit=d=>hits.push(d);
+ advance(b,p,1.8,hit);assert.deepEqual(hits,[]);assert.equal(b.tell.active,false);
+ advance(b,p,.8,hit);assert.equal(b.tell.active,true);assert.deepEqual(hits,[42]);
+ advance(b,p,2.1,hit);assert.deepEqual(hits,[42,42,42]);
+ advance(b,p,1.0,hit);assert.equal(b.tell.type,'chargedSlam');assert.deepEqual(hits,[42,42,42]);
+ const t=b.tell;assert.equal(t.radius,218);assert.equal(t.damage,118);
+ p.x=b.x+100;p.y=b.y;
+ advance(b,p,t.remaining-.1,hit);assert.deepEqual(hits,[42,42,42]);
+ advance(b,p,.2,hit);assert.deepEqual(hits,[42,42,42,118]);assert.equal(b.phase,'recover');
+ advance(b,p,1,hit);assert.deepEqual(hits,[42,42,42,118]);
+});
+test('Both stages are avoidable by moving inside, then leaving the slam radius; enraged still has a safe ring',()=>{
+ for(const enraged of [false,true]){
+  const {b,p}=overloadBoss(enraged);const hits=[];
+  const warning=b.tell.remaining,r=b.tell.radius;
+  assert.ok(r>b.r+p.r+10);
+  p.x=b.x+100;p.y=b.y;
+  assert.equal(guardianAttackHits(b.tell,p),false);
+  p.x=b.x+r+10;assert.equal(guardianAttackHits(b.tell,p),true);
+  p.x=b.x+100;
+  advance(b,p,warning+3.02,d=>hits.push(d));assert.equal(b.tell.type,'chargedSlam');
+  assert.deepEqual(hits,[]);
+  p.x=b.x+250;p.y=b.y;
+  advance(b,p,b.tell.remaining+.06,d=>hits.push(d));
+  assert.deepEqual(hits,[]);assert.equal(b.phase,'recover');
+ }
+});
+test('Overload and charged slam render through their entire sequence without mutating simulation',async()=>{
+ const {drawGuardian,drawGuardianTelegraphs}=await import('../public/guardian-arena.js');
+ const ctx=new Proxy({},{get:()=>()=>{},set:()=>true});
+ const {b,p}=overloadBoss();const seen=new Set();
+ for(let i=0;i<500;i++){
+  advanceGuardian(b,p,.02,()=>{});
+  const t=b.tell||b.impact;if(t)seen.add(t.type);
+  const snapshot=JSON.stringify(b);
+  assert.doesNotThrow(()=>{drawGuardianTelegraphs(ctx,b);drawGuardian(ctx,b);});assert.equal(JSON.stringify(b),snapshot);
+ }
+ assert.ok(seen.has('overload'));assert.ok(seen.has('chargedSlam'));
+});
