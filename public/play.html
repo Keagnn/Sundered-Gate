@@ -18,6 +18,19 @@
     .breach-play .arena-column { width:100%; margin:0; padding:0; min-width:0; }
     .breach-play .game-shell { width:100%; height:100vh; height:100dvh; min-height:0; max-height:none; border:0; border-radius:0; box-shadow:none; }
     .breach-play .game-shell::before { display:none; }
+    /* Prevent mobile double-tap/long-press text selection and iOS callouts
+       on the canvas, HUD and run controls; keep actual text fields editable. */
+    #gameShell, #gameShell * {
+      -webkit-user-select:none;
+      user-select:none;
+      -webkit-touch-callout:none;
+    }
+    #gameShell :is(input,textarea,select,[contenteditable]:not([contenteditable="false"])),
+    #gameShell [contenteditable]:not([contenteditable="false"]) * {
+      -webkit-user-select:text;
+      user-select:text;
+      -webkit-touch-callout:default;
+    }
     .breach-play .hud { padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)); }
     .breach-play .hud-cluster { padding:2px 4px 5px; border-radius:0 0 8px 8px; }
     .breach-play .hud-stat { min-width:0; padding:3px 10px; gap:2px; }
@@ -180,7 +193,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
     </main>
     <footer class="site-footer"><span>SUNDERED GATE <span class="footer-light">· THE CHRONICLE IS STILL BEING WRITTEN</span></span><span>PLAY IN YOUR BROWSER · NO INSTALLATION</span></footer>
   </div>
-  <script type="module" src="./game.js?v=20261224slamsafe"></script>
+  <script type="module" src="./game.js?v=20261224mobileinput"></script>
 </body>
 </html>
 

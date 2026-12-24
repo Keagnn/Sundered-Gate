@@ -1,3 +1,4 @@
+import {installArenaGestureGuards} from './arena-input.js';
 import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic} from './guardian-audio.js';
 import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=20261224slamsafe';
 import {mastery,earnMastery} from './mastery.js?v=20261223sorcerer';
@@ -26,6 +27,7 @@ const $ = id => document.getElementById(id);
 const canvas = $('gameCanvas');
 const ctx = canvas.getContext('2d', { alpha: false });
 const shell = $('gameShell');
+installArenaGestureGuards(shell);
 const layers = ['startOverlay', 'upgradeOverlay', 'pauseOverlay', 'endOverlay'];
 const keys = new Set();
 const joystick = { x: 0, y: 0, pointerId: null };
