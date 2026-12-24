@@ -266,7 +266,7 @@ export async function accountHandler(method,body,headers={},ip='unknown'){
     if(body.accountId!==a.id)throw fail(409,'Your active account changed. Sign in to the original account.');
     if(action==='familiarReward'){
       const run=readToken(body.token),tier=body.tier,index=body.index;
-      const odds={elite:.0025,boss:.01,guardian:.03};
+      const odds={guardian:.03};
       if(!run||run.accountId!==a.id||!Object.hasOwn(odds,tier)||!Number.isSafeInteger(index)||index<1)throw fail(400,'Invalid familiar reward.');
       const minimum=tier==='elite'?20+(index-1)*20:tier==='guardian'?840:[0,240,540,840][index];
       if(!Number.isFinite(minimum)||run.secondsSinceStart<minimum-5||tier==='guardian'&&index!==1)throw fail(400,'Invalid familiar reward timing.');
