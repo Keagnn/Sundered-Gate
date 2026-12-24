@@ -430,13 +430,16 @@ function renderShop(){
  }
  const weaponSkills=document.getElementById('weaponSkillOffers');weaponSkills.replaceChildren();
  for(const a of abilities.filter(a=>a.weaponId)){
-  const w=weapons.find(w=>w.id===a.weaponId),owned=w.starter||p.unlocked.includes(w.id),equipped=owned&&weaponFor(w.classId)===w.id;
+  const w=weapons.find(w=>w.id===a.weaponId);
+  // Undiscovered weapon skills are a secret until the matching weapon is owned.
+  if(!w||(!w.starter&&!p.unlocked.includes(w.id)))continue;
+  const equipped=weaponFor(w.classId)===w.id;
   const row=document.createElement('div');row.style.cssText='border:2px solid #80523f;background:#21151e;padding:12px;display:grid;gap:6px';
   const name=document.createElement('strong');name.textContent=a.name+' · '+a.rarity;name.style.color=rarityColors[a.rarity];
   const desc=document.createElement('small');desc.textContent=a.description;
   const requirement=document.createElement('small');requirement.textContent='Requires '+w.name+' · '+options[w.classId].name;
-  const note=document.createElement('small');note.className='purchase-note';note.textContent=equipped?'✓ AVAILABLE WHILE EQUIPPED':owned?'✓ WEAPON OWNED · EQUIP TO USE':'LOCKED · DISCOVER WEAPON FROM BOSSES';
-  note.style.color=owned?'#83bc80':'#d7a980';row.append(name,desc,requirement,note);weaponSkills.append(row);
+  const note=document.createElement('small');note.className='purchase-note';note.textContent=equipped?'✓ AVAILABLE WHILE EQUIPPED':'✓ WEAPON OWNED · EQUIP TO USE';
+  note.style.color='#83bc80';row.append(name,desc,requirement,note);weaponSkills.append(row);
  }
 }
 window.addEventListener('sg-class-change',renderShop);renderShop();initProgress().then(()=>{shopReady=true;renderWeapons();renderShop();renderMastery();renderSkins();if(progressBlocked())document.getElementById('shopMessage').textContent='Sign in again to restore your account.';});
