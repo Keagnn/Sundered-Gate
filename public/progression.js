@@ -1,3 +1,4 @@
+import {solveAuthChallenge} from './auth-challenge.js';
 import {classXp} from './mastery-ledger.js';
 import {skins,purchasableSkins,legacyCosmeticIds} from './cosmetics.js';
 import {weapons,defaultWeapon} from './weapon-catalog.js';
@@ -57,16 +58,20 @@ export async function initProgress(){
      else blocked=Boolean(get(hintKey));
    }catch{blocked=Boolean(get(hintKey));}
    initialized=true;
-   if(account){await flushProgress();await migrateLocalOutfits();}
+   if(account){await flushAllProgress();await migrateLocalOutfits();}
    notify();
    return !blocked;
  })();
  return initPromise;
 }
-export async function signIn(action,username,password,importGuest=false){
- const data=await accountRequest({action,username,password,...(action==='register'&&importGuest?{guest:guestImportProgress()}: {})});
+export async function signIn(action,username,password,importGuest=false,onStatus=()=>{}){
+ onStatus('Verifying connection…');
+ const challenge=await accountRequest({action:'authChallenge',intent:action,username});
+ const proof=await solveAuthChallenge(challenge);
+ onStatus('Opening your account…');
+ const data=await accountRequest({action,username,password,proof,...(action==='register'&&importGuest?{guest:guestImportProgress()}: {})});
  accept(data.account);blocked=false;initialized=true;
- await flushProgress();await migrateLocalOutfits();notify();return account;
+ await flushAllProgress();await migrateLocalOutfits();notify();return account;
 }
 export async function signOut(){
  if(account&&!(await flushAllProgress()))throw new Error('Progress has not synced yet. Retry before signing out.');
@@ -99,12 +104,12 @@ export function addGold(amount){
 }
 export function markThresholdCleared(){
  if(blocked)return;
- if(account){if(!activeRun)beginProgressRun();activeRun.cleared=true;queueRun();void flushProgress();}
+ if(account){if(!activeRun)beginProgressRun();activeRun.cleared=true;queueRun();void flushAllProgress();}
  else set('sg-threshold-cleared','1');
 }
 export function finishProgressRun({score,seconds,kills}){
  if(!account||!activeRun)return;
- Object.assign(activeRun,{finished:true,score,seconds,kills});queueRun();void flushProgress();
+ Object.assign(activeRun,{finished:true,score,seconds,kills});queueRun();return flushAllProgress();
 }
 function getQueued(){
  const prefix=queuePrefix+account.id+':',items=new Map();
@@ -134,7 +139,7 @@ export function flushProgress(){
  })();
  notify();return syncing;
 }
-async function flushAllProgress(){
+export async function flushAllProgress(){
  if(!account)return !blocked;
  const id=account.id;
  for(let attempt=0;attempt<4;attempt++){if(!await flushProgress()||account?.id!==id)return false;if(!getQueued().size)return true;}
@@ -196,9 +201,9 @@ export function attachSaveStatus(id){
  const render=()=>{el.textContent=progressStatus();};
  window.addEventListener('sg-progress',render);render();
 }
-window.addEventListener('online',()=>{void flushProgress();void migrateLocalOutfits();});
-window.addEventListener('pagehide',()=>{void flushProgress();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)void flushProgress();});
+window.addEventListener('online',()=>{void flushAllProgress();void migrateLocalOutfits();});
+window.addEventListener('pagehide',()=>{void flushAllProgress();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)void flushAllProgress();});
 setInterval(()=>{if(account)void flushProgress();},10000);
 
 export function cloudMastery(){const m=account?.mastery?.warrior||{xp:0,ranks:{}};const pendingXp=Math.max(0,(activeRun?.masteryXp||0)-ackMastery);return {xp:Number(m.xp||0)+pendingXp,ranks:m.ranks||{},classXp:Object.fromEntries(['warrior','ranger','sorcerer'].map(id=>[id,classXp(m,id)+(activeRun?.classId===id?pendingXp:0)]))};}

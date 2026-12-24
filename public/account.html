@@ -16,7 +16,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
  <section class="account-panel" aria-labelledby="accountTitle">
   <div class="account-emblem" aria-hidden="true"><i></i></div>
   <h1 id="accountTitle">THE EXILE'S ACCOUNT</h1>
-  <p class="account-copy" id="accountIntro">Keep your gold, powers and realm progress wherever you play.</p>
+  <p class="account-copy" id="accountIntro">Keep your character levels, skills, equipment, gold and realm progress wherever you play.</p>
   <div id="accountLoading" role="status">OPENING YOUR CHRONICLE…</div>
   <div id="accountAuth" hidden>
    <div class="account-tabs" role="group" aria-label="Account action"><button id="loginTab" type="button" aria-pressed="true">SIGN IN</button><button id="registerTab" type="button" aria-pressed="false">CREATE ACCOUNT</button></div>
@@ -28,17 +28,25 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
     <p class="account-note" id="registerNote" hidden>No email required. Keep your password safe; password recovery isn't available yet.</p>
     <button class="account-primary" id="authSubmit" type="submit">ENTER ACCOUNT</button>
    </form>
+   <p class="account-note">Automatic sign-in verification and attempt limits help protect your account.</p>
    <button class="account-guest" id="guestBtn" type="button">CONTINUE AS GUEST</button>
   </div>
   <div id="accountProfile" hidden>
    <h2 id="profileName"></h2>
    <div class="account-stats">
     <div><span>GOLD</span><strong id="profileGold"></strong></div>
-    <div><span>POWERS AWAKENED</span><strong id="profilePowers"></strong></div>
+    <div><span>SHARED SKILLS UNLOCKED</span><strong id="profilePowers"></strong></div>
     <div><span>SKINS UNLOCKED</span><strong id="profileSkins"></strong></div>
+    <div><span>WEAPONS DISCOVERED</span><strong id="profileWeapons"></strong></div>
     <div><span>RUNS FINISHED</span><strong id="profileRuns"></strong></div>
     <div><span>BEST SCORE</span><strong id="profileScore"></strong></div>
    </div>
+   <section class="account-character-levels" aria-label="Saved character progression">
+    <h3>CHARACTER PROGRESSION</h3>
+    <div><span>Warrior</span><strong id="profileLevel-warrior"></strong><small id="profileXp-warrior"></small></div>
+    <div><span>Ranger</span><strong id="profileLevel-ranger"></strong><small id="profileXp-ranger"></small></div>
+    <div><span>Sorcerer</span><strong id="profileLevel-sorcerer"></strong><small id="profileXp-sorcerer"></small></div>
+   </section>
    <p class="account-realm" id="profileRealm"></p>
    <p class="account-note" id="profileStatus" role="status"></p>
    <a class="account-primary" href="/classes.html">BEGIN JOURNEY</a>
@@ -47,6 +55,6 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
   <p id="accountMessage" role="status" aria-live="polite"></p>
  </section>
 </main>
-<script type="module" src="/account.js?v=20261223account"></script>
+<script type="module" src="/account.js?v=20261223accountlevels"></script>
 </body>
 </html>

@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
+import {characterProgress} from '../public/mastery-ledger.js';
+import {availableAbilityIds} from '../public/ability-catalog.js';
 
 test('account lifecycle, isolation, durable checkpoints and atomic ability purchases',async()=>{
  const cwd=process.cwd(),dir=await mkdtemp(join(tmpdir(),'sg-accounts-'));
@@ -12,13 +14,36 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
  process.chdir(dir);
  try{
   const {accountHandler}=await import('../server/accounts.mjs');
-  const post=(body,cookie='',ip='test-ip')=>accountHandler('POST',body,{'x-sg-request':'1',cookie},ip);
+  const raw=(body,cookie='',ip='test-ip')=>accountHandler('POST',body,{'x-sg-request':'1',cookie},ip);
+  const solve=token=>{for(let counter=0;;counter++){const h=createHash('sha256').update(token+':'+counter).digest();if(h[0]===0&&(h[1]>>>3)===0)return {token,counter};}};
+  const challenge=async(action,username,ip='test-ip')=>raw({action:'authChallenge',intent:action,username},'',ip);
+  const post=async(body,cookie='',ip='test-ip')=>{
+    if(['register','login'].includes(body.action)&&!body.proof){
+      const r=await challenge(body.action,body.username,ip);if(r.status!==200)return r;
+      body={...body,proof:solve(r.body.token)};
+    }
+    return raw(body,cookie,ip);
+  };
   const get=cookie=>accountHandler('GET',null,{cookie});
   const cookie=r=>r.headers['Set-Cookie'].split(';')[0];
   const pw='Test-only!password123';
   assert.equal((await get('')).body.account,null);
   assert.equal((await post({action:'register',username:'invalid!',password:pw})).status,400);
   assert.equal((await accountHandler('POST',{action:'register',username:'attacker',password:pw},{})).status,403);
+  const login={action:'login',username:'warrior1',password:pw};
+  assert.equal((await raw(login)).status,400);
+  const issued=await challenge('login','warrior1','proof-ip');
+  assert.equal(issued.status,200);assert.equal(issued.body.difficulty,13);
+  const proof=solve(issued.body.token);
+  assert.equal((await raw({...login,proof},'','wrong-ip')).status,400);
+  assert.equal((await raw({...login,username:'warrior2',proof},'','proof-ip')).status,400);
+  assert.equal((await raw({...login,action:'register',proof},'','proof-ip')).status,400);
+  assert.equal((await raw({...login,proof:{...proof,token:proof.token+'a'}},'','proof-ip')).status,400);
+  let wrongCounter=proof.counter+1;
+  while(createHash('sha256').update(proof.token+':'+wrongCounter).digest().readUInt16BE(0)<8)wrongCounter++;
+  assert.equal((await raw({...login,proof:{...proof,counter:wrongCounter}},'','proof-ip')).status,400);
+  const replay=await Promise.all([raw({...login,proof},'','proof-ip'),raw({...login,proof},'','proof-ip')]);
+  assert.deepEqual(replay.map(r=>r.status).sort(),[400,401]);
   const registration=await post({action:'register',username:'Warrior1',password:pw,guest:{gold:500,unlocked:[],threshold_cleared:false}});
   assert.equal(registration.status,200);assert.equal(registration.body.account.username,'warrior1');assert.equal(registration.body.account.gold,500);
   assert.ok(registration.headers['Set-Cookie'].includes('HttpOnly'));assert.ok(!('password_hash' in registration.body.account));
@@ -71,11 +96,28 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   assert.equal(signIn.body.account.mastery.equippedSkins.ranger,'ranger_crystal_elf');
   assert.deepEqual(signIn.body.account.mastery.warrior,{xp:500,ranks:{health:1,arrowPower:1},classXp:{ranger:500}});
   assert.equal(signIn.body.account.best_score,4000);
+  const device2=cookie(signIn);
+  await post({...checkpoint,runId:randomUUID(),gold:0,masteryXp:12250,classId:'warrior'},device2);
+  await post({...checkpoint,runId:randomUUID(),gold:0,masteryXp:1000,classId:'sorcerer'},device2);
+  assert.equal((await post({...purchase,ability:'firebolt'},device2)).body.purchased,true);
+  const persisted=(await get(session)).body.account;
+  assert.equal(persisted.gold,70);
+  assert.deepEqual(persisted.unlocked,['arrowrain','ranger_crystal_elf','firebolt']);
+  const ledger=persisted.mastery.warrior;
+  assert.equal(characterProgress(ledger,'warrior').level,50);
+  assert.equal(characterProgress(ledger,'ranger').level,3);
+  assert.equal(characterProgress(ledger,'sorcerer').level,5);
+  assert.ok(availableAbilityIds(persisted.unlocked,'warrior_sword').includes('firebolt'));
+  assert.equal(persisted.mastery.equippedSkins.ranger,'ranger_crystal_elf');
+
   assert.equal((await post({action:'logout'},session)).status,200);assert.equal((await get(session)).body.account,null);
   assert.equal((await get(cookie(signIn))).body.account.id,a);
   assert.equal((await get(cookie(b))).body.account.gold,0);
   let limit;
   for(let i=0;i<14;i++)limit=await post({action:'login',username:'ratelimit',password:pw},'','limit-ip');
   assert.equal(limit.status,429);
+  // A bot requesting challenges without submitting them also hits a persistent limit.
+  for(let i=0;i<40;i++)assert.equal((await challenge('login','botuser','challenge-spam')).status,200);
+  assert.equal((await challenge('login','botuser','challenge-spam')).status,429);
  }finally{process.chdir(cwd);for(const k of ['VERCEL','SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY']){if(savedEnv[k]===undefined)delete process.env[k];else process.env[k]=savedEnv[k];}await rm(dir,{recursive:true,force:true});}
 });

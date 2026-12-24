@@ -11,19 +11,21 @@ test('browser progression isolates account and guest data and retries cumulative
  if(!globalThis.crypto)globalThis.crypto=webcrypto;
  const originalInterval=globalThis.setInterval;globalThis.setInterval=()=>0;
  const user={id:'account-A',username:'exile',gold:500,unlocked:[],threshold_cleared:false,revision:0,mastery:{warrior:{xp:0,ranks:{},classXp:{}}}};
- const seen=new Map();let signedIn=false,dropResponse=false;
+ const seen=new Map();let signedIn=false,dropResponse=false,holdNextCheckpoint=null;
  globalThis.fetch=async(_url,opts)=>{
    const b=opts.body?JSON.parse(opts.body):null;let response;
    if(!b)response={account:signedIn?user:null};
-   else if(b.action==='login'){signedIn=true;response={account:user};}
+   else if(b.action==='authChallenge'){response={token:'mock-token',difficulty:4,expiresInMs:180000};}
+   else if(b.action==='login'){assert.equal(b.proof.token,'mock-token');assert.ok(Number.isInteger(b.proof.counter));signedIn=true;response={account:user};}
    else if(b.action==='logout'){signedIn=false;response={account:null};}
    else if(b.action==='checkpoint'){
      assert.equal(b.accountId,user.id);
-     const old=seen.get(b.runId)||{gold:0,xp:0};user.gold+=Math.max(0,b.gold-old.gold);addMastery(user.mastery.warrior,Math.max(0,(b.masteryXp||0)-old.xp),b.classId);seen.set(b.runId,{gold:Math.max(b.gold,old.gold),xp:Math.max(b.masteryXp||0,old.xp)});user.threshold_cleared||=b.cleared;user.revision++;
+     if(holdNextCheckpoint){const gate=holdNextCheckpoint;holdNextCheckpoint=null;await gate;}
+     const old=seen.get(b.runId)||{gold:0,xp:0};user.gold+=Math.max(0,b.gold-old.gold);addMastery(user.mastery.warrior,Math.max(0,(b.masteryXp||0)-old.xp),b.classId);seen.set(b.runId,{gold:Math.max(b.gold,old.gold),xp:Math.max(b.masteryXp||0,old.xp),finished:old.finished||b.finished});user.threshold_cleared||=b.cleared;user.revision++;
      if(dropResponse){dropResponse=false;throw Error('response lost');}
      response={account:user};
    }else if(b.action==='purchase'){
-     user.gold-=250;user.unlocked.push(b.ability);user.revision++;response={account:user,purchased:true};
+     user.gold-=sharedAbilities.find(a=>a.id===b.ability).cost;user.unlocked.push(b.ability);user.revision++;response={account:user,purchased:true};
    }
    return new Response(JSON.stringify(response),{status:200,headers:{'Content-Type':'application/json'}});
  };
@@ -54,6 +56,35 @@ test('browser progression isolates account and guest data and retries cumulative
   assert.equal(await p.buyAbility('arrowrain'),false);
   await p.signOut();assert.equal(p.readProgress().gold,200);assert.deepEqual(p.readProgress().unlocked,['firebolt']);assert.equal(p.readProgress().threshold_cleared,false);
   await p.signIn('login','exile','test-only-password');assert.equal(p.readProgress().gold,300);
+  // A final checkpoint arriving during another upload must still reach the account.
+  p.beginProgressRun('warrior');p.addGold(20);p.earnCloudMastery(100,'warrior');
+  let release;holdNextCheckpoint=new Promise(resolve=>{release=resolve;});
+  const inFlight=p.flushProgress();
+  p.earnCloudMastery(150,'warrior');p.addGold(30);
+  const completion=p.finishProgressRun({score:900,seconds:60,kills:30});
+  release();assert.equal(await inFlight,true);assert.equal(await completion,true);
+  assert.equal(user.mastery.warrior.classXp.warrior,250);
+  assert.equal(user.gold,350);
+  assert.ok([...seen.values()].some(r=>r.finished&&r.xp===250&&r.gold===50));
+  p.beginProgressRun('sorcerer');p.earnCloudMastery(1000,'sorcerer');
+  assert.equal(await p.finishProgressRun({score:2500,seconds:300,kills:100}),true);
+  assert.equal(await p.buyAbility('firebolt'),true);
+  assert.equal(p.readProgress().gold,50);
+  await p.signOut();
+  // A second browser with no local storage or pending checkpoint must restore the same server data.
+  const fresh=new Map();globalThis.localStorage={get length(){return fresh.size;},getItem:k=>fresh.get(k)||null,setItem:(k,v)=>fresh.set(k,v),removeItem:k=>fresh.delete(k),key:i=>[...fresh.keys()][i]??null};
+  globalThis.window=new EventTarget();globalThis.document=new EventTarget();
+  const other=await import('../public/progression.js?second-device');
+  await other.initProgress();assert.equal(other.readProgress().gold,0);
+  await other.signIn('login','exile','test-only-password');
+  assert.deepEqual(other.readProgress().unlocked.sort(),['arrowrain','firebolt']);
+  assert.equal(other.readProgress().gold,50);assert.equal(other.readProgress().threshold_cleared,true);
+  assert.equal(characterProgress(other.cloudMastery(),'warrior').level,2);
+  assert.equal(characterProgress(other.cloudMastery(),'ranger').level,2);
+  assert.equal(characterProgress(other.cloudMastery(),'sorcerer').level,5);
+  assert.equal(other.progressStatus(),'exile · CLOUD SAVED');
+  await other.signOut();
+
  }finally{globalThis.setInterval=originalInterval;}
 });
 

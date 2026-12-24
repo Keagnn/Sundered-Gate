@@ -33,6 +33,30 @@ const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 const fields='id,username,gold,unlocked,threshold_cleared,best_score,best_seconds,best_kills,runs_finished,revision,mastery';
 const digest=token=>createHash('sha256').update(token).digest('hex');
 const bucket=label=>createHmac('sha256',process.env.RUN_SIGNING_SECRET||'sg-local-rate-limits').update(label).digest('hex');
+// A short-lived, signed and single-use proof of work raises the cost of automated
+// submissions without collecting personal data or requiring a CAPTCHA service.
+const authDifficulty=13,authChallengeTtl=180000;
+const authSecret=process.env.RUN_SIGNING_SECRET||randomBytes(32);
+const authMac=value=>createHmac('sha256',authSecret).update('sg-auth-v1:'+value).digest('base64url');
+const authBinding=(action,username,ip)=>authMac(JSON.stringify([action,username,ip]));
+function issueAuthChallenge(action,username,ip){
+  const payload=Buffer.from(JSON.stringify({n:randomBytes(16).toString('hex'),e:Date.now()+authChallengeTtl,b:authBinding(action,username,ip)})).toString('base64url');
+  return {token:payload+'.'+authMac(payload),difficulty:authDifficulty,expiresInMs:authChallengeTtl};
+}
+async function consumeAuthChallenge(proof,action,username,ip){
+  const invalid=()=>fail(400,'Security verification expired or invalid. Please retry.');
+  if(!proof||typeof proof.token!=='string'||proof.token.length>512||!integer(proof.counter,0xffffffff))throw invalid();
+  const parts=proof.token.split('.');
+  if(parts.length!==2||!/^[A-Za-z0-9_-]+$/.test(parts[0])||!/^[A-Za-z0-9_-]{43}$/.test(parts[1]))throw invalid();
+  const expected=Buffer.from(authMac(parts[0])),actual=Buffer.from(parts[1]);
+  if(!timingSafeEqual(expected,actual))throw invalid();
+  let data;try{data=JSON.parse(Buffer.from(parts[0],'base64url').toString());}catch{throw invalid();}
+  if(!data||!/^[a-f0-9]{32}$/.test(data.n)||!Number.isSafeInteger(data.e)||data.e<=Date.now()||data.e>Date.now()+authChallengeTtl||data.b!==authBinding(action,username,ip))throw invalid();
+  const hash=createHash('sha256').update(proof.token+':'+proof.counter).digest();
+  if(hash[0]!==0||(hash[1]>>>3)!==0)throw invalid();
+  if(!await db.rate(bucket('auth-proof-used:'+data.n),1))throw invalid();
+}
+
 const cleanAccount=a=>a?Object.fromEntries(fields.split(',').map(key=>[key,a[key]])):null;
 const fail=(status,message)=>Object.assign(new Error(message),{status});
 const integer=(v,max,min=0)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -210,12 +234,19 @@ export async function accountHandler(method,body,headers={},ip='unknown'){
     if(!body||typeof body!=='object'||Array.isArray(body))throw fail(400,'Invalid request.');
     if(!isConfigured())throw fail(503,'Account storage is not configured.');
     const action=body.action;
+    if(action==='authChallenge'){
+      const username=typeof body.username==='string'?body.username.trim().toLowerCase():'',intent=body.intent;
+      if(!usernamePattern.test(username)||!['register','login'].includes(intent))throw fail(400,'Use a 3–18 character username.');
+      if(!await db.rate(bucket('auth-challenge:ip:'+ip),40))throw fail(429,'Too many verification requests. Try again in 15 minutes.');
+      return jsonResponse(200,issueAuthChallenge(intent,username,ip));
+    }
     if(action==='register'||action==='login'){
       const username=typeof body.username==='string'?body.username.trim().toLowerCase():'';
       const password=body.password;
       if(!usernamePattern.test(username)||typeof password!=='string'||password.length<10||Buffer.byteLength(password)>256)
         throw fail(400,'Use a 3–18 character username and a password of at least 10 characters (max 256 bytes).');
-      if(!await db.rate(bucket(action+':ip:'+ip),action==='register'?6:35)||
+      await consumeAuthChallenge(body.proof,action,username,ip);
+      if(!await db.rate(bucket(action+':ip:'+ip),action==='register'?6:20)||
          !await db.rate(bucket(action+':name:'+username),action==='register'?5:12))throw fail(429,'Too many attempts. Try again in 15 minutes.');
       let a;
       if(action==='register'){

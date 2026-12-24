@@ -31,3 +31,9 @@ button:disabled{cursor:wait;opacity:.6}
 .account-stats span{font-size:11px;color:#d2aa8a}.account-stats strong{font-size:21px;color:#f6cf80}
 .account-realm{font-size:13px;color:#9bc999;line-height:1.4}
 #accountMessage{margin:14px 0 0;color:#ffc39d;font-size:13px;line-height:1.4;min-height:1em}
+
+.account-character-levels{display:grid;gap:6px;margin-top:18px;text-align:left}
+.account-character-levels h3{font-size:13px;color:#edc28b;margin:0 0 4px}
+.account-character-levels>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;background:#2b202e;border:2px solid #80523f;padding:10px}
+.account-character-levels span,.account-character-levels strong{font-size:13px;color:#f6cf80}
+.account-character-levels small{grid-column:1/-1;font-weight:normal;font-size:11px;color:#d2aa8a}

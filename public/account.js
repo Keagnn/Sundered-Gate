@@ -1,5 +1,8 @@
-import {abilities,getAccount,guestImportProgress,initProgress,signIn,signOut,progressStatus,progressBlocked} from './progression.js';
+import {getAccount,guestImportProgress,initProgress,signIn,signOut,progressStatus,progressBlocked} from './progression.js';
 import {purchasableSkins} from './cosmetics.js';
+import {sharedAbilities} from './ability-catalog.js';
+import {weapons} from './weapon-catalog.js';
+import {characterProgress,CHARACTER_LEVEL_CAP} from './mastery-ledger.js';
 const $=id=>document.getElementById(id);
 let action='login',busy=false;
 function message(text=''){$('accountMessage').textContent=text;}
@@ -15,7 +18,16 @@ function render(){
  const a=getAccount();$('accountLoading').hidden=true;$('accountAuth').hidden=Boolean(a);$('accountProfile').hidden=!a;
  if(a){
   $('profileName').textContent=a.username;$('profileGold').textContent=Number(a.gold).toLocaleString();
-  $('profilePowers').textContent=abilities.filter(u=>a.unlocked.includes(u.id)).length+' / '+abilities.length;$('profileSkins').textContent=purchasableSkins.filter(s=>a.unlocked.includes(s.id)).length+' / '+purchasableSkins.length;$('profileRuns').textContent=Number(a.runs_finished).toLocaleString();
+  $('profilePowers').textContent=sharedAbilities.filter(u=>a.unlocked.includes(u.id)).length+' / '+sharedAbilities.length;$('profileSkins').textContent=purchasableSkins.filter(s=>a.unlocked.includes(s.id)).length+' / '+purchasableSkins.length;
+  const discovered=weapons.filter(w=>!w.starter);
+  $('profileWeapons').textContent=discovered.filter(w=>a.unlocked.includes(w.id)).length+' / '+discovered.length;
+  const ledger=a.mastery?.warrior;
+  for(const id of ['warrior','ranger','sorcerer']){
+   const progress=characterProgress(ledger,id);
+   $('profileLevel-'+id).textContent='LV '+progress.level+' / '+CHARACTER_LEVEL_CAP;
+   $('profileXp-'+id).textContent=progress.xp.toLocaleString()+' lifetime XP'+(progress.maxed?' · MAX LEVEL':'');
+  }
+  $('profileRuns').textContent=Number(a.runs_finished).toLocaleString();
   $('profileScore').textContent=Number(a.best_score).toLocaleString();$('profileRealm').textContent=a.threshold_cleared?'✓ BROKEN THRESHOLD CONQUERED':'BROKEN THRESHOLD · NOT YET CONQUERED';
   $('profileStatus').textContent=progressStatus();
  }
@@ -27,8 +39,8 @@ $('loginTab').addEventListener('click',()=>mode('login'));$('registerTab').addEv
 $('accountForm').addEventListener('submit',async e=>{
  e.preventDefault();if(busy)return;
  if(action==='register'&&$('password').value!==$('passwordConfirm').value){message('Passwords do not match.');return;}
- setBusy(true);message('Opening your account…');
- try{await signIn(action,$('username').value,$('password').value,!$('importRow').hidden&&$('importGuest').checked);$('accountForm').reset();message();render();}
+ setBusy(true);
+ try{await signIn(action,$('username').value,$('password').value,!$('importRow').hidden&&$('importGuest').checked,message);$('accountForm').reset();message();render();}
  catch(err){message(err.message);}finally{setBusy(false);}
 });
 async function leave(guest){

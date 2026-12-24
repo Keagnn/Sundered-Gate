@@ -2,7 +2,7 @@ import {mastery,earnMastery} from './mastery.js?v=20261223sorcerer';
 import {characterProgress,CHARACTER_LEVEL_CAP} from './mastery-ledger.js';
 import {weapons} from './weapon-catalog.js';
 import {abilities,availableAbilityIds} from './ability-catalog.js';
-import {accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,finishProgressRun,flushProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
+import {accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
@@ -516,9 +516,9 @@ function renderLeaderboard(scores) {
   });
 }
 
-let startingRun=false;
+let startingRun=false,leavingRun=false;
 async function startRun() {
-  if(startingRun)return;startingRun=true;
+  if(startingRun||leavingRun)return;startingRun=true;
   const ready=await initProgress();
   if(!ready){
     mode='ready';showOnlyOverlay('startOverlay');
@@ -544,11 +544,11 @@ async function startRun() {
 }
 function pauseRun() {
   if (mode!=='playing') return;
-  if(!developerMode)void flushProgress();mode='paused';showOnlyOverlay('pauseOverlay');$('pauseBtn').textContent='▶';
+  if(!developerMode)void flushAllProgress();mode='paused';showOnlyOverlay('pauseOverlay');$('pauseBtn').textContent='▶';
   mouseMove.active=false; keys.clear(); joystick.x=joystick.y=0; drag.x=drag.y=0; updateJoystickKnob();
 }
 function resumeRun() {
-  if (mode!=='paused') return;
+  if (mode!=='paused'||leavingRun) return;
   prepareSwordAudio();
   mode='playing'; showOnlyOverlay(null);$('pauseBtn').textContent='Ⅱ';lastFrame=performance.now();
 }
@@ -2090,6 +2090,23 @@ window.addEventListener('keydown',unlockCombatAudio);
 window.addEventListener('blur',()=>{mouseMove.active=false;keys.clear();if(mode==='playing')pauseRun();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='playing')pauseRun();});
 $('startBtn').addEventListener('click',()=>{if($('startBtn').textContent==='OPEN ACCOUNT')location.href='/account.html';else startRun();});
+// Returning to the atlas from the game is a safe account-save boundary.
+for(const link of document.querySelectorAll('a[href="/maps.html"]')){
+  const label=link.textContent;
+  link.addEventListener('click',async event=>{
+    if(developerMode||!getAccount()||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+    event.preventDefault();if(leavingRun)return;leavingRun=true;
+    if(mode==='playing')pauseRun();
+    const resume=$('resumeBtn'),restart=$('restartBtn');resume.disabled=true;restart.disabled=true;
+    link.textContent='SAVING PROGRESS…';link.setAttribute('aria-busy','true');
+    try{
+      if(await flushAllProgress()){location.assign(link.href);return;}
+      link.textContent='SAVE PENDING · RETRY EXIT';
+    }catch{link.textContent='SAVE PENDING · RETRY EXIT';}
+    finally{leavingRun=false;resume.disabled=false;restart.disabled=false;link.removeAttribute('aria-busy');}
+    setTimeout(()=>{if(!leavingRun)link.textContent=label;},5000);
+  });
+}
 $('restartBtn').addEventListener('click',startRun);
 $('resumeBtn').addEventListener('click',resumeRun);
 $('pauseBtn').addEventListener('click',()=>mode==='playing'?pauseRun():mode==='paused'?resumeRun():null);
