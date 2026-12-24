@@ -4,6 +4,7 @@ import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGu
 import {mastery,earnMastery} from './mastery.js?v=noarc1';
 import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent} from './mastery-ledger.js?v=20261224guard';
 import {weapons} from './weapon-catalog.js';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=1';
 import {abilities,availableAbilityIds} from './ability-catalog.js';
 import {claimFamiliar,familiarEquipped,accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
@@ -40,7 +41,7 @@ window.addEventListener('resize',()=>{markCanvasDirty();joystick.reset();});
 let game = null, mode = 'ready', runToken = null;
 let leaderboardAvailable = false;
 // Decode once, then reuse the buffer for responsive automatic melee attacks.
-let combatAudio=null, swordBuffer=null, swordLoading=null;
+let combatAudio=null, swordBuffer=null, swordLoading=null,stormAudio=null;
 let bowBuffer=null,bowLoading=null;
 let levelUpBuffer=null, levelUpLoading=null;
 // Tiny, original death effects synthesized once into reusable mono buffers.
@@ -176,6 +177,8 @@ function prepareSwordAudio(){
     prepareFreezeAudio(combatAudio);
     prepareMaulAudio(combatAudio);
     prepareSpellAudio(combatAudio);
+    if(!stormAudio)stormAudio=createStormAudio(combatAudio,()=>effectOutput(combatAudio));
+    void stormAudio.preload();
     if(!levelUpLoading&&!levelUpBuffer){
       levelUpLoading=fetch('/floraphonic-arcade-ui-1-229498.mp3')
         .then(response=>{if(!response.ok)throw new Error('Level-up audio unavailable');return response.arrayBuffer();})
@@ -201,18 +204,7 @@ function prepareSwordAudio(){
 }
 // Original, lightweight reward sounds. Share the gesture-unlocked combat context.
 let lastXpSound=-Infinity;
-function rewardTone(frequency,start,duration,volume){
-  const ctx=combatAudio;
-  const oscillator=ctx.createOscillator(),gain=ctx.createGain();
-  oscillator.type='sine';
-  oscillator.frequency.value=frequency;
-  gain.gain.setValueAtTime(.00001,start);
-  gain.gain.exponentialRampToValueAtTime(volume,start+.008);
-  gain.gain.exponentialRampToValueAtTime(.00001,start+duration);
-  oscillator.connect(gain);gain.connect(effectOutput(ctx));
-  oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
-  oscillator.start(start);oscillator.stop(start+duration+.01);
-}
+function rewardTone(frequency,start,duration,volume){return sharedRewardTone(combatAudio,effectOutput(combatAudio),frequency,start,duration,volume);}
 function playXpPickup(){
   if(!combatAudio||combatAudio.state!=='running')return;
   const now=combatAudio.currentTime;
@@ -248,55 +240,13 @@ function playBowAttack(){
   }catch{}
 }
 let spellBuffers=null,spellVoices=0;
-function prepareSpellAudio(ctx){
- if(spellBuffers)return;
- spellBuffers={};
- for(const [kind,duration] of [['arcane',.18],['fire',.32],['impact',.46]]){
-  spellBuffers[kind]=Array.from({length:3},(_,variant)=>{
-   const rate=ctx.sampleRate,b=ctx.createBuffer(1,Math.ceil(rate*duration),rate),data=b.getChannelData(0);
-   let phase=0,phase2=0,low=0,mid=0;
-   for(let i=0;i<data.length;i++){
-    const t=i/rate,u=t/duration,n=Math.random()*2-1;
-    low+=.035*(n-low);mid+=.22*(n-mid);
-    const attack=Math.min(1,t/.008),tail=Math.min(1,(duration-t)/.025);
-    let v=0;
-    if(kind==='arcane'){
-     const hz=(920+variant*65)*Math.exp(-t*9)+210;phase+=2*Math.PI*hz/rate;phase2+=2*Math.PI*hz*1.51/rate;
-     v=(Math.sin(phase)*.55+Math.sin(phase2)*.19+(n-mid)*.10)*Math.exp(-t*20);
-    }else if(kind==='fire'){
-     const hz=390*Math.exp(-t*7)+75;phase+=2*Math.PI*hz/rate;
-     v=(mid*.75+(n-mid)*.15+Math.sin(phase)*.13)*Math.sin(Math.PI*Math.min(.99,u)) * Math.exp(-t*3);
-    }else{
-     const hz=105*Math.exp(-t*12)+36;phase+=2*Math.PI*hz/rate;
-     v=Math.sin(phase)*.43*Math.exp(-t*13)+mid*.85*Math.exp(-t*9)+(n-mid)*.24*Math.exp(-t*65)+low*.5*Math.exp(-t*6);
-    }
-    data[i]=Math.tanh(v*1.4)*attack*tail;
-   }
-   return b;
-  });
- }
-}
+function prepareSpellAudio(ctx){if(!spellBuffers)spellBuffers=makeSpellBuffers(ctx);}
 function playSpellSound(kind){
  const ctx=combatAudio;if(!ctx||ctx.state!=='running'||!spellBuffers?.[kind]||spellVoices>=5)return;
- try{const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=spellBuffers[kind][Math.floor(Math.random()*3)];gain.gain.value=kind==='arcane'?.15:kind==='fire'?.25:.36;source.connect(gain);gain.connect(effectOutput(ctx));source.onended=()=>{spellVoices=Math.max(0,spellVoices-1);source.disconnect();gain.disconnect();};source.start();spellVoices++;}catch{}
+ try{const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=spellBuffers[kind][Math.floor(Math.random()*3)];gain.gain.value=spellGain(kind);source.connect(gain);gain.connect(effectOutput(ctx));source.onended=()=>{spellVoices=Math.max(0,spellVoices-1);source.disconnect();gain.disconnect();};source.start();spellVoices++;}catch{}
 }
 let maulBuffers=null;
-function prepareMaulAudio(ctx){
- if(maulBuffers)return;
- maulBuffers=Array.from({length:3},(_,variant)=>{
-  const rate=ctx.sampleRate,buffer=ctx.createBuffer(1,Math.ceil(rate*.32),rate),data=buffer.getChannelData(0);
-  let low=0,previous=0;
-  for(let i=0;i<data.length;i++){
-   const t=i/rate,n=Math.random()*2-1;low+=.12*(n-low);
-   const crack=(n-previous)*Math.exp(-t*95)*.17;previous=n;
-   const rubble=low*Math.exp(-t*17)*.65;
-   const thud=Math.sin(2*Math.PI*((85+variant*7)*t-65*t*t))*Math.exp(-t*23)*.55;
-   const stone=Math.sin(2*Math.PI*197*t)*Math.exp(-t*38)*.12;
-   data[i]=Math.tanh((crack+rubble+thud+stone)*1.4)*Math.min(1,t/.0015);
-  }
-  return buffer;
- });
-}
+function prepareMaulAudio(ctx){if(!maulBuffers)maulBuffers=makeMaulBuffers(ctx);}
 function playMaulImpact(){
  const ctx=combatAudio;if(!ctx||ctx.state!=='running'||!maulBuffers)return;
  try{const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=maulBuffers[Math.floor(Math.random()*maulBuffers.length)];gain.gain.value=.42;source.connect(gain);gain.connect(effectOutput(ctx));source.onended=()=>{source.disconnect();gain.disconnect();};source.start();}catch{}
@@ -547,7 +497,7 @@ async function startRun() {
   }
   if(!developerMode)beginProgressRun(classId);
   prepareSwordAudio();
-  stopGuardianAudio();resetGame();setRealmAmbience(!wardenTest);
+  stormAudio?.stop();stopGuardianAudio();resetGame();setRealmAmbience(!wardenTest);
   if(wardenTest){prepareGuardianPlaytest(game,classId,upgrades,wardenTestPhase,wardenTestAttack);startGuardianAudio();lastMiniMap=-Infinity;updateHud();}
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   game.spawnIntro=reducedMotion?null:{t:0};
@@ -565,7 +515,7 @@ async function startRun() {
 function pauseRun() {
   if (mode!=='playing') return;
   settleRunMastery(game);
-  if(!developerMode)void flushAllProgress();pauseGuardianAudio();setRealmAmbience(false);mode='paused';showOnlyOverlay('pauseOverlay');$('pauseBtn').textContent='▶';
+  if(!developerMode)void flushAllProgress();pauseGuardianAudio();stormAudio?.stop();setRealmAmbience(false);mode='paused';showOnlyOverlay('pauseOverlay');$('pauseBtn').textContent='▶';
   mouseMove.active=false; keys.clear(); joystick.reset();
 }
 function resumeRun() {
@@ -576,7 +526,7 @@ function resumeRun() {
 function endRun() {
   if (mode!=='playing') return;
   settleRunMastery(game);
-  stopGuardianAudio();setRealmAmbience(false);mode='over';game.modeIsOver=true;game.attackState=null;
+  stormAudio?.stop();stopGuardianAudio();setRealmAmbience(false);mode='over';game.modeIsOver=true;game.attackState=null;
   showOnlyOverlay('endOverlay');$('pauseBtn').disabled=true;
   $('endOverlay').querySelector('h2').textContent=game.completed?'THE THRESHOLD IS CONQUERED.':'AN EXILE FALLS.';
   const realmUnlock=$('endRealmUnlock');if(realmUnlock){realmUnlock.hidden=!game.completed||developerMode;realmUnlock.textContent=game.completed?'THE ASHEN WASTES · UNSEALED':'';}
@@ -835,12 +785,14 @@ function orbUpgradeText(g){
 function advanceStormcaller(g,dt){
   const a=g.stormcaller;if(!a)return;
   a.timer-=dt;
-  if(a.timer<=0){a.timer=a.interval;for(let i=0;i<a.count;i++){const angle=Math.random()*Math.PI*2; a.storms.push({x:g.player.x+Math.cos(angle)*45,y:g.player.y+Math.sin(angle)*45,angle,age:0,tick:0,seek:0,target:null,flash:0,lightning:.4+Math.random()});}}
+  if(a.timer<=0){a.timer=a.interval;for(let i=0;i<a.count;i++){const angle=Math.random()*Math.PI*2; a.storms.push({x:g.player.x+Math.cos(angle)*45,y:g.player.y+Math.sin(angle)*45,angle,age:0,tick:0,seek:0,target:null,flash:0,wind:0,lightning:.4+Math.random()});}}
   const claimed=new Set();
   for(const t of a.storms){
     t.age+=dt;if(t.age>=5)continue;
     t.seek-=dt;t.flash=Math.max(0,t.flash-dt);t.lightning-=dt;
-    if(t.lightning<=0){t.flash=.12;t.lightning=.5+Math.random()*1.2;}
+    const distance=Math.hypot(t.x-g.player.x,t.y-g.player.y),audible=Math.max(0,1-distance/850);
+    t.wind-=dt;if(t.wind<=0){t.wind=1.9;stormAudio?.play('wind',audible);}
+    if(t.lightning<=0){t.flash=.12;t.lightning=.5+Math.random()*1.2;stormAudio?.play('lightning',audible);}
     if(t.seek<=0||!t.target||t.target.hp<=0){t.seek=.25;let best=650*650;t.target=null;for(const e of g.enemies){if(e.hp<=0)continue;const d=d2(t.x,t.y,e.x,e.y)*(claimed.has(e)?4:1);if(d<best){best=d;t.target=e;}}}
     if(t.target){claimed.add(t.target);const dx=t.target.x-t.x,dy=t.target.y-t.y;if(Math.hypot(dx,dy)>12){const goal=Math.atan2(dy,dx);t.angle+=Math.atan2(Math.sin(goal-t.angle),Math.cos(goal-t.angle))*Math.min(1,dt*5);t.x+=Math.cos(t.angle)*105*dt;t.y+=Math.sin(t.angle)*105*dt;}}
     else{t.x+=Math.cos(t.angle)*65*dt;t.y+=Math.sin(t.angle)*65*dt;}
@@ -1176,7 +1128,7 @@ function advanceAegis(g,dt){
   a.timer-=dt;
   if(a.timer<=0){
     a.timer=Math.max(a.interval,a.duration+.5);
-    a.remaining=a.duration;a.hp=a.capacity;
+    a.remaining=a.duration;a.hp=a.capacity;playSpellSound('arcane');
   }
 }
 function damagePlayer(g,amount){
@@ -1806,7 +1758,7 @@ function showMaxNotice(name){
  el.textContent='✦ '+name+' · MAXED';el.hidden=false;clearTimeout(maxNoticeTimer);maxNoticeTimer=setTimeout(()=>{el.hidden=true;},3500);
 }
 function triggerUpgrade(source='level'){
-  mode='upgrade';$('upgradeLevel').textContent=source==='chest'?'ELITE CHEST':`LEVEL ${game.level} REACHED`;
+  stormAudio?.stop();mode='upgrade';$('upgradeLevel').textContent=source==='chest'?'ELITE CHEST':`LEVEL ${game.level} REACHED`;
   if(source==='chest')$('upgradeHealing').textContent='Bonus power-up · no level required';
   const options=rollUpgrades(game);
   if(!options.length){mode='playing';showOnlyOverlay(null);lastFrame=performance.now();return;}
@@ -2213,7 +2165,7 @@ window.addEventListener('focus',unlockCombatAudio);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)unlockCombatAudio();});
 window.addEventListener('pointerdown',retryGuardianMusic);window.addEventListener('keydown',retryGuardianMusic);
 $('guardianMusicBtn').addEventListener('click',toggleGuardianMusic);
-window.addEventListener('pagehide',stopGuardianAudio);
+window.addEventListener('pagehide',()=>{stopGuardianAudio();stormAudio?.stop();});
 window.addEventListener('blur',()=>{mouseMove.active=false;keys.clear();if(mode==='playing')pauseRun();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='playing')pauseRun();});
 $('startBtn').addEventListener('click',()=>{if($('startBtn').textContent==='OPEN ACCOUNT')location.href='/account.html';else startRun();});

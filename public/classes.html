@@ -403,13 +403,47 @@ import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 import {drawEnemy} from './enemy-art.js';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=1';
 import {abilities,sharedAbilities,meetsAbilityRequirement} from './ability-catalog.js';
 import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryRankCap,warriorBlockPercent} from './mastery-ledger.js?v=noarc1';
 import { familiarEquipped,equipFamiliar,getAccount,readProgress,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic,equippedWeapon,equipWeapon } from './progression.js';
 import {skins,skinTiers} from './cosmetics.js';
 import {weaponsForClass,defaultWeapon} from './weapon-catalog.js';
 let purchasing=false,shopReady=false,previewId=null,previewStart=performance.now();
-function closeSkillPreview(){previewId=null;document.getElementById('abilityPreview').hidden=true;for(const b of document.querySelectorAll('#abilityOffers [aria-pressed]'))b.setAttribute('aria-pressed','false');}
+let previewCtx=null,previewBus=null,previewStorm=null,previewSpell=null,previewMaul=null,previewBow=null,previewBowLoading=null,previewLast=-1;
+const previewSources=new Set();
+function stopPreviewAudio(){previewStorm?.stop();for(const source of previewSources){try{source.stop();}catch{}}previewSources.clear();previewLast=-1;}
+function preparePreviewAudio(){
+ try{
+  const Engine=window.AudioContext||window.webkitAudioContext;if(!Engine)return;
+  if(!previewCtx){previewCtx=new Engine();previewBus=previewCtx.createGain();previewBus.connect(previewCtx.destination);previewSpell=makeSpellBuffers(previewCtx);previewMaul=makeMaulBuffers(previewCtx);previewStorm=createStormAudio(previewCtx,previewBus);}
+  if(previewCtx.state!=='running')previewCtx.resume().catch(()=>{});
+  let master=1,effects=1;try{const a=JSON.parse(localStorage.getItem('sg-audio-levels')||'{}');if(Number.isFinite(a.master))master=Math.max(0,Math.min(1,a.master));if(Number.isFinite(a.effects))effects=Math.max(0,Math.min(1,a.effects));}catch{}
+  previewBus.gain.value=master*effects;
+  void previewStorm.preload();
+  if(!previewBow&&!previewBowLoading)previewBowLoading=fetch('/ElevenLabs_bow_string_release%2C_arrow_whoosh_away.mp3').then(r=>{if(!r.ok)throw Error('Bow audio unavailable');return r.arrayBuffer();}).then(b=>previewCtx.decodeAudioData(b)).then(b=>{previewBow=b;}).catch(()=>{}).finally(()=>{previewBowLoading=null;});
+ }catch{}
+}
+function playPreviewCue(kind){
+ const ctx=previewCtx;if(!ctx||ctx.state!=='running')return;
+ if(kind==='wind'||kind==='lightning'){previewStorm?.play(kind);return;}
+ if(previewSources.size>=5)return;
+ try{
+  if(kind==='energy'){for(const [hz,duration,volume] of [[130,.18,.07],[260,.12,.025]]){const s=rewardTone(ctx,previewBus,hz,ctx.currentTime,duration,volume);previewSources.add(s);s.addEventListener('ended',()=>previewSources.delete(s),{once:true});}return;}
+  const buffer=kind==='bow'?previewBow:kind==='maul'?previewMaul[Math.floor(Math.random()*3)]:previewSpell[kind]?.[Math.floor(Math.random()*3)];if(!buffer)return;
+  const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=buffer;gain.gain.value=kind==='bow'?.12:kind==='maul'?.42:spellGain(kind);
+  source.connect(gain);gain.connect(previewBus);source.onended=()=>{previewSources.delete(source);source.disconnect();gain.disconnect();};source.start();previewSources.add(source);
+ }catch{}
+}
+function advancePreviewAudio(elapsed){
+ const cues=previewCues[previewId]||[],previous=previewLast;previewLast=elapsed;
+ if(elapsed-previous>.5&&previous>=0)return;
+ const cycle=Math.floor(elapsed/3);
+ for(const n of [cycle-1,cycle])if(n>=0)for(const [time,kind] of cues){const at=n*3+time;if(at>previous&&at<=elapsed&&elapsed-at<.3)playPreviewCue(kind);}
+}
+document.addEventListener('visibilitychange',()=>{stopPreviewAudio();if(!document.hidden)previewStart=performance.now();});
+window.addEventListener('pagehide',stopPreviewAudio);
+function closeSkillPreview(){stopPreviewAudio();previewId=null;document.getElementById('abilityPreview').hidden=true;for(const b of document.querySelectorAll('#abilityOffers [aria-pressed]'))b.setAttribute('aria-pressed','false');}
 document.getElementById('returnCharacterPreview').addEventListener('click',closeSkillPreview);
 window.addEventListener('sg-class-change',closeSkillPreview);
 for(const b of document.querySelectorAll('.character-tabs button'))b.addEventListener('click',()=>{if(b.id!=='tab-skills')closeSkillPreview();});
@@ -526,7 +560,7 @@ function renderShop(){
  document.getElementById('goldBalance').textContent=p.gold.toLocaleString()+' GOLD';
  target.replaceChildren();
  document.getElementById('sharedSkillsCount').textContent=sharedAbilities.filter(a=>p.unlocked.includes(a.id)).length+'/'+sharedAbilities.length+' shared skills unlocked';
- if(!sharedAbilities.some(a=>a.id===previewId)){previewId=null;document.getElementById('abilityPreview').hidden=true;}
+ if(!sharedAbilities.some(a=>a.id===previewId)){stopPreviewAudio();previewId=null;document.getElementById('abilityPreview').hidden=true;}
  for(const id of ['warrior','ranger','sorcerer']){
   const offers=sharedAbilities.filter(a=>a.unlockClass===id).sort((a,b)=>a.requiredLevel-b.requiredLevel);
   if(!offers.length)continue;
@@ -545,7 +579,7 @@ function renderShop(){
    const tile=document.createElement('button');tile.type='button';tile.className='ability-tile';tile.dataset.owned=String(owned);tile.setAttribute('aria-pressed',String(previewId===a.id));tile.setAttribute('aria-label',a.name+(owned?', unlocked':', locked, preview available'));
    const icon=document.createElement('span');icon.className='ability-icon';icon.textContent=a.icon||'✦';icon.setAttribute('aria-hidden','true');
    const name=document.createElement('span');name.className='ability-tile-name';name.textContent=a.name;tile.append(icon,name);
-   tile.addEventListener('click',()=>{previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreviewMessage').textContent='';document.getElementById('abilityPreview').hidden=false;renderShop();if(matchMedia('(max-width:800px)').matches)document.querySelector('.preview').scrollIntoView({block:'start',behavior:'smooth'});});group.append(tile);
+   tile.addEventListener('click',()=>{stopPreviewAudio();preparePreviewAudio();previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreviewMessage').textContent='';document.getElementById('abilityPreview').hidden=false;renderShop();if(matchMedia('(max-width:800px)').matches)document.querySelector('.preview').scrollIntoView({block:'start',behavior:'smooth'});});group.append(tile);
   }
   target.append(group);
  }
@@ -596,7 +630,7 @@ function paintAbility(now){
  const panel=document.getElementById('abilityPreview');
  if(!previewId||panel.hidden||document.getElementById('abilityShop').hidden||document.hidden)return;
  const c=document.getElementById('abilityDemo'),ctx=c.getContext('2d');
- const t=((now-previewStart)/1000)%3;
+ const elapsed=Math.max(0,(now-previewStart)/1000);advancePreviewAudio(elapsed);const t=elapsed%3;
  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#262332';ctx.fillRect(0,0,c.width,c.height);
  ctx.strokeStyle='#3a3143';for(let x=0;x<c.width;x+=24){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,c.height);ctx.stroke();}for(let y=0;y<c.height;y+=24){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(c.width,y);ctx.stroke();}
  const id=selectedClass(),p={...player,outfit:appearanceFor(id),weaponId:weaponFor(id),x:0,y:0,turn:Math.PI/2,animationClock:now/500};
