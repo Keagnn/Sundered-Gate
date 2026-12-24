@@ -1,4 +1,4 @@
-import {installArenaGestureGuards} from './arena-input.js';
+import {installArenaGestureGuards,installArenaJoystick} from './arena-input.js?v=20261224floatingstick';
 import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic} from './guardian-audio.js';
 import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=20261224slamsafe';
 import {mastery,earnMastery} from './mastery.js?v=20261223sorcerer';
@@ -30,14 +30,13 @@ const shell = $('gameShell');
 installArenaGestureGuards(shell);
 const layers = ['startOverlay', 'upgradeOverlay', 'pauseOverlay', 'endOverlay'];
 const keys = new Set();
-const joystick = { x: 0, y: 0, pointerId: null };
 const mouseMove={active:false,x:0,y:0};
-const drag = { x: 0, y: 0, pointerId: null, startX: 0, startY: 0 };
+const joystick=installArenaJoystick({shell,canvas,base:$('joystick'),knob:$('joystickKnob'),topHud:shell.querySelector('.hud'),bottomHud:shell.querySelector('.bottom-hud'),isPlaying:()=>mode==='playing'&&!leavingRun,onStart:()=>{mouseMove.active=false;}});
 let viewWidth = 800, viewHeight = 550, lastFrame = performance.now();
 let renderQuality=2,frameAverage=16.7,qualityCheckAt=0,nextRenderAt=0,canvasDirty=true,backingScale=1;
 const markCanvasDirty=()=>{canvasDirty=true;};
 if(typeof ResizeObserver==='function')new ResizeObserver(markCanvasDirty).observe(canvas);
-window.addEventListener('resize',markCanvasDirty);
+window.addEventListener('resize',()=>{markCanvasDirty();joystick.reset();});
 let game = null, mode = 'ready', runToken = null;
 let leaderboardAvailable = false;
 // Decode once, then reuse the buffer for responsive automatic melee attacks.
@@ -455,7 +454,7 @@ function resetGame() {
 }
 
 function isVisible(id, visible) { $(id).classList.toggle('hidden', !visible); }
-function showOnlyOverlay(id) { layers.forEach(name => isVisible(name, id === name)); }
+function showOnlyOverlay(id) { if(id)joystick.reset();layers.forEach(name => isVisible(name, id === name)); }
 function timeLabel(seconds) { const t=Math.max(0,Math.floor(seconds));return `${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`; }
 function scoreNow(g=game) { return g.kills*100 + g.bossKills*500 + Math.floor(g.time)*3; }
 function clamp(x,min,max) { return Math.max(min,Math.min(max,x)); }
@@ -544,7 +543,7 @@ async function startRun() {
   $('pauseBtn').textContent='Ⅱ';
   $('pauseBtn').disabled = !reducedMotion;
   $('formMessage').textContent='';
-  mouseMove.active=false; keys.clear(); joystick.x=0;joystick.y=0;drag.x=0;drag.y=0;
+  mouseMove.active=false; keys.clear(); joystick.reset();
   if (window.matchMedia('(max-width: 650px)').matches) shell.scrollIntoView({behavior:'smooth',block:'center'});
   if(developerMode){startingRun=false;return;}
   try {const response=await requestJson('/api/run/start',{method:'POST',body:JSON.stringify({classId})});runToken=response.token;}
@@ -555,7 +554,7 @@ function pauseRun() {
   if (mode!=='playing') return;
   settleRunMastery(game);
   if(!developerMode)void flushAllProgress();pauseGuardianAudio();mode='paused';showOnlyOverlay('pauseOverlay');$('pauseBtn').textContent='▶';
-  mouseMove.active=false; keys.clear(); joystick.x=joystick.y=0; drag.x=drag.y=0; updateJoystickKnob();
+  mouseMove.active=false; keys.clear(); joystick.reset();
 }
 function resumeRun() {
   if (mode!=='paused'||leavingRun) return;
@@ -1387,7 +1386,7 @@ function tickGame(dt) {
   if(keys.has('KeyS')||keys.has('ArrowDown'))dy++;
   if(keys.has('KeyA')||keys.has('ArrowLeft'))dx--;
   if(keys.has('KeyD')||keys.has('ArrowRight'))dx++;
-  dx+=joystick.x+drag.x;dy+=joystick.y+drag.y;
+  dx+=joystick.x;dy+=joystick.y;
   if(mouseMove.active&&dx===0&&dy===0){
     const rect=canvas.getBoundingClientRect();
     const mx=(mouseMove.x-rect.left)*viewWidth/Math.max(1,rect.width)-viewWidth/2;
@@ -1702,7 +1701,7 @@ function tickGame(dt) {
     g.encounterNotice={title:'THE IRON WARDEN',subtitle:'WAIT FOR THE SHELL TO OPEN',until:g.time+5};
     g.spawnIntro=window.matchMedia('(prefers-reduced-motion: reduce)').matches?null:{t:0};
     if(g.spawnIntro){mode='entering';$('pauseBtn').disabled=true;}
-    mouseMove.active=false;keys.clear();joystick.x=joystick.y=drag.x=drag.y=0;updateJoystickKnob();
+    mouseMove.active=false;keys.clear();joystick.reset();
     lastMiniMap=-Infinity;updateHud();return;
   }
   if(g.xp>=g.xpRequired){g.xp-=g.xpRequired;g.level++;g.xpRequired=Math.ceil(8+g.level*5.5);const restored=Math.min(50+.5*g.passives.heal,p.maxHp-p.hp);p.hp+=restored;newParticle(p.x,p.y,'#b7d4a2',8,3);const healingLabel=$('upgradeHealing');if(healingLabel)healingLabel.textContent=restored>0?`+${restored} HP restored`:'Health already full';updateHud();playLevelUp();triggerUpgrade();}
@@ -2098,42 +2097,12 @@ function loop(now){
   }
 }
 
-function updateJoystickKnob(){
-  $('joystickKnob').style.left=`calc(50% + ${joystick.x*32}px)`;
-  $('joystickKnob').style.top=`calc(50% + ${joystick.y*32}px)`;
-}
-function setJoystickPointer(event){
-  const rect=$('joystick').getBoundingClientRect();
-  const mx=rect.left+rect.width/2,my=rect.top+rect.height/2;
-  const dx=event.clientX-mx,dy=event.clientY-my,dist=Math.hypot(dx,dy);
-  const power=clamp(dist/(rect.width*.34),0,1);
-  joystick.x=dist?dx/dist*power:0;joystick.y=dist?dy/dist*power:0;
-  updateJoystickKnob();
-}
-$('joystick').addEventListener('pointerdown',e=>{
-  if(mode!=='playing'||joystick.pointerId!==null)return;
-  e.preventDefault();joystick.pointerId=e.pointerId;$('joystick').setPointerCapture(e.pointerId);setJoystickPointer(e);
-});
-$('joystick').addEventListener('pointermove',e=>{if(joystick.pointerId===e.pointerId)setJoystickPointer(e);});
-function stopJoystick(e){if(joystick.pointerId!==e.pointerId)return;joystick.pointerId=null;joystick.x=joystick.y=0;updateJoystickKnob();}
-$('joystick').addEventListener('pointerup',stopJoystick);$('joystick').addEventListener('pointercancel',stopJoystick);
-
-// Desktop cursor-follow movement; keyboard overrides it. Touch retains drag controls.
+// Desktop cursor-follow movement remains independent of the touch stick.
 canvas.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&mode==='playing'){mouseMove.active=true;mouseMove.x=e.clientX;mouseMove.y=e.clientY;}});
 canvas.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')mouseMove.active=false;});
-canvas.addEventListener('pointerdown',e=>{
-  if(mode!=='playing'||drag.pointerId!==null||e.pointerType==='mouse')return;
-  drag.pointerId=e.pointerId;drag.startX=e.clientX;drag.startY=e.clientY;
-  canvas.setPointerCapture(e.pointerId);e.preventDefault();
-});
 canvas.addEventListener('pointermove',e=>{
-  if(e.pointerType==='mouse'){mouseMove.active=mode==='playing';mouseMove.x=e.clientX;mouseMove.y=e.clientY;return;}
-  if(drag.pointerId!==e.pointerId)return;
-  const dx=e.clientX-drag.startX,dy=e.clientY-drag.startY,dist=Math.hypot(dx,dy);
-  const amount=clamp(dist/58,0,1);drag.x=dist?dx/dist*amount:0;drag.y=dist?dy/dist*amount:0;
+ if(e.pointerType==='mouse'){mouseMove.active=mode==='playing';mouseMove.x=e.clientX;mouseMove.y=e.clientY;}
 });
-function stopDrag(e){if(drag.pointerId!==e.pointerId)return;drag.pointerId=null;drag.x=drag.y=0;}
-canvas.addEventListener('pointerup',stopDrag);canvas.addEventListener('pointercancel',stopDrag);
 window.addEventListener('keydown',e=>{
   if(document.activeElement?.tagName==='INPUT')return;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();

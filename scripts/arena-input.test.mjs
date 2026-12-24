@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {installArenaGestureGuards} from '../public/arena-input.js';
+import {installArenaGestureGuards,installArenaJoystick,joystickVector,floatingJoystickPosition} from '../public/arena-input.js';
 
 test('Arena suppresses native selection and callout menus but leaves game input alone',()=>{
  const listeners=new Map();
@@ -28,5 +28,64 @@ test('Mobile selection protections are scoped to the play surface and preserve e
  assert.doesNotMatch(html,/user-scalable=no|maximum-scale=1/);
  const game=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
  assert.match(game,/installArenaGestureGuards\(shell\)/);
- assert.match(game,/canvas\.addEventListener\('pointerdown'/);
+ assert.match(game,/installArenaJoystick\(\{shell,canvas/);
+});
+
+test('Floating joystick snaps to the initiating touch and clamps clear of the lower HUD',()=>{
+ const arena={left:0,top:0,width:390,height:844};
+ const top={bottom:84,height:80},bottom={top:765,height:65};
+ assert.deepEqual(floatingJoystickPosition({x:310,y:490},arena,{width:112,height:112},top,bottom),{left:254,top:434});
+ const edge=floatingJoystickPosition({x:388,y:842},arena,{width:112,height:112},top,bottom);
+ assert.ok(edge.left+112<=390-8);assert.ok(edge.top+112<=765-8);
+ const short=floatingJoystickPosition({x:300,y:250},{left:0,top:0,width:780,height:360},{width:96,height:96},{height:144,bottom:144},{height:60,top:300});
+ assert.ok(short.top+96<=300-8);
+ assert.deepEqual(joystickVector(0,0,58),{x:0,y:0});
+ assert.deepEqual(joystickVector(100,0,58),{x:1,y:0});
+ assert.deepEqual(joystickVector(0,-29,58),{x:0,y:-.5});
+});
+function mockStickElement(rect){
+ const handlers=new Map(),classes=new Set(),captured=new Set(),style={removeProperty(k){delete this[k];}};
+ let reads=0;
+ return {handlers,classes,captured,style,get reads(){return reads;},
+  classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)},
+  getBoundingClientRect(){reads++;return rect;},
+  addEventListener:(k,fn)=>handlers.set(k,fn),
+  setPointerCapture:id=>captured.add(id),hasPointerCapture:id=>captured.has(id),releasePointerCapture:id=>captured.delete(id),
+  fire(k,{pointerId=1,clientX=0,clientY=0,pointerType='touch'}={}){let prevented=false;handlers.get(k)?.({pointerId,clientX,clientY,pointerType,cancelable:true,preventDefault(){prevented=true;}});return prevented;}
+ };
+}
+test('Touches anywhere control the same stick, move the knob, and release safely',()=>{
+ const shell=mockStickElement({left:0,top:0,width:390,height:844});
+ const canvas=mockStickElement({left:0,top:0,width:390,height:844});
+ const base=mockStickElement({left:20,top:624,width:112,height:112});
+ const knob=mockStickElement({width:52,height:52});
+ const topHud=mockStickElement({height:75,bottom:80}),bottomHud=mockStickElement({height:67,top:777});
+ let playing=true,starts=0;
+ const stick=installArenaJoystick({shell,canvas,base,knob,topHud,bottomHud,isPlaying:()=>playing,onStart:()=>starts++});
+ // Right-side touch moves visual base and begins neutral.
+ assert.equal(canvas.fire('pointerdown',{clientX:310,clientY:490}),true);
+ assert.equal(stick.pointerId,1);assert.equal(stick.x,0);assert.equal(stick.y,0);
+ assert.equal(base.style.left,'254px');assert.equal(base.style.top,'434px');
+ assert.ok(base.classes.has('joystick-floating'));assert.ok(canvas.captured.has(1));
+ const reads=base.reads+shell.reads+knob.reads+topHud.reads+bottomHud.reads;
+ canvas.fire('pointermove',{clientX:310,clientY:432});
+ assert.equal(stick.y,-1);assert.notEqual(knob.style.top,'calc(50% + 0px)');
+ assert.equal(base.reads+shell.reads+knob.reads+topHud.reads+bottomHud.reads,reads);
+ // A second touch cannot steal the joystick or add another movement vector.
+ base.fire('pointerdown',{pointerId:2,clientX:76,clientY:680});
+ base.fire('pointermove',{pointerId:2,clientX:110,clientY:680});
+ assert.equal(stick.pointerId,1);assert.equal(stick.y,-1);
+ canvas.fire('pointerup',{pointerId:1});
+ assert.equal(stick.pointerId,null);assert.equal(stick.x,0);assert.equal(stick.y,0);
+ assert.equal(base.style.left,undefined);assert.equal(knob.style.top,'calc(50% + 0px)');
+ assert.equal(base.classes.has('joystick-floating'),false);assert.equal(canvas.captured.has(1),false);
+ // Fixed stick also responds directly, and pointer cancellation resets it.
+ base.fire('pointerdown',{clientX:120,clientY:680});assert.ok(stick.x>.9);
+ base.fire('pointercancel');assert.equal(stick.x,0);
+ canvas.fire('pointerdown',{clientX:200,clientY:300});canvas.fire('lostpointercapture');
+ assert.equal(stick.pointerId,null);
+ playing=false;canvas.fire('pointerdown',{clientX:200,clientY:300});
+ assert.equal(stick.pointerId,null);
+ playing=true;canvas.fire('pointerdown',{pointerType:'mouse',clientX:200,clientY:300});
+ assert.equal(stick.pointerId,null);assert.equal(starts,3);
 });

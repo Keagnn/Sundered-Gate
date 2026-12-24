@@ -38,7 +38,14 @@
     .breach-play .hud-stat span { font-size:9px; letter-spacing:.05em; }
     .breach-play .bottom-hud { max-width:min(300px,85%); padding:6px 9px; gap:5px; bottom:max(8px,env(safe-area-inset-bottom)); border-radius:8px; }
     .breach-play .overlay-exit { display:block; margin-top:16px; color:#d4b78e; font-size:13px; }
-    @media (pointer:coarse) { .breach-play .virtual-joystick { bottom:calc(78px + env(safe-area-inset-bottom)); } }
+    @media (pointer:coarse), (max-width:650px) {
+      .breach-play .virtual-joystick { bottom:calc(108px + env(safe-area-inset-bottom)); left:max(20px,env(safe-area-inset-left)); }
+    }
+    .breach-play .virtual-joystick.joystick-floating { display:block; pointer-events:none; }
+    @media (max-height:480px) and (pointer:coarse) {
+      .breach-play .virtual-joystick { width:96px; height:96px; bottom:calc(96px + env(safe-area-inset-bottom)); }
+      .breach-play .joystick-knob { width:42px; height:42px; }
+    }
 
     #guardianStatus{color:#ffe2a4;font:bold 11px/1.5 monospace;text-align:center;padding:4px;background:#21151ee8}
     #bossTrack.guardian-sealed #bossBar{background:#8c8c9b!important}
@@ -193,7 +200,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
     </main>
     <footer class="site-footer"><span>SUNDERED GATE <span class="footer-light">· THE CHRONICLE IS STILL BEING WRITTEN</span></span><span>PLAY IN YOUR BROWSER · NO INSTALLATION</span></footer>
   </div>
-  <script type="module" src="./game.js?v=20261224mobileinput"></script>
+  <script type="module" src="./game.js?v=20261224floatingstick"></script>
 </body>
 </html>
 
