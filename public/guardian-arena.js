@@ -157,7 +157,7 @@ function machineAttack(b,p){
  if(b.attackType==='missiles'){b.missileCount=0;b.nextMissileAt=.18;return;}
  if(b.attackType==='overload'){
   const duration=b.enraged?OVERLOAD.enragedWarning:OVERLOAD.warning;
-  b.tell={type:'overload',x:b.x,y:b.y,radius:b.enraged?OVERLOAD.enragedRadius:OVERLOAD.radius,duration,remaining:duration,damage:OVERLOAD.damage,active:false,label:'MAGNETIC OVERLOAD — MOVE INSIDE THE SAFE RING'};
+  b.tell={type:'overload',x:b.x,y:b.y,radius:b.enraged?OVERLOAD.enragedRadius:OVERLOAD.radius,duration,remaining:duration,damage:OVERLOAD.damage,active:false,missileCount:0,nextMissileAt:.12,label:'MAGNETIC OVERLOAD — DODGE MISSILES AND MOVE INSIDE'};
   cue(b,'transform');return;
  }
  const length=b.attackType==='thrust'?(b.enraged?580:520):0;
@@ -209,6 +209,11 @@ function advanceWarMachine(b,p,dt,onHit){
    if(b.missileCount>=count&&!b.missiles.length){b.phase='recover';b.elapsed=0;}
   }else if(b.tell?.type==='overload'){
    const t=b.tell;t.remaining-=dt;
+   if(!t.active&&t.remaining>0&&t.missileCount<(b.enraged?3:2)&&t.duration-t.remaining>=t.nextMissileAt&&t.remaining>=.65){
+    const duration=.65;
+    b.missiles.push({type:'missile',x:p.x,y:p.y,radius:b.enraged?48:42,duration,remaining:duration,damage:58});
+    cue(b,'launch');t.missileCount++;t.nextMissileAt+=b.enraged?.45:.65;
+   }
    if(!t.active&&t.remaining<=0){
     t.active=true;t.duration=OVERLOAD.duration;t.remaining=OVERLOAD.duration;t.nextPulse=0;t.pulse=0;
     t.label='OVERLOAD ACTIVE — STAY INSIDE THE SAFE RING';
