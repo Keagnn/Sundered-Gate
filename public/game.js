@@ -1134,7 +1134,7 @@ function advanceWarriorCombat(dt){
 function addBoundedDrop(drop){const drops=game.drops;if(drops.length<600){drops.push(drop);return;}let nearest=null,best=Infinity;for(const d of drops){if(d.type!==drop.type||d.collected)continue;const distance=d2(d.x,d.y,drop.x,drop.y);if(distance<best){best=distance;nearest=d;}}if(nearest)nearest.value+=drop.value;else{const i=drops.findIndex(d=>d.collected);if(i>=0)drops[i]=drop;else{const old=drops[0];if(old){const other=drops.find((d,i)=>i>0&&d.type===old.type);if(other){other.value+=old.value;drops[0]=drop;}}}}}
 function dropLoot(enemy) {
   const xp=enemy.boss?15:enemy.elite?4:Math.random()<.25?2:1;
-  addBoundedDrop({x:enemy.x,y:enemy.y,r:enemy.boss?10:7,type:'xp',value:xp,bob:random(0,6)});
+  addBoundedDrop({x:enemy.x,y:enemy.y,r:enemy.boss?10:7,type:'xp',value:xp,originX:enemy.x,originY:enemy.y-enemy.r-8,bob:random(0,6)});
   if(enemy.boss||enemy.elite||Math.random()<.025)addBoundedDrop({x:enemy.x+12,y:enemy.y,r:7,type:'gold',value:enemy.boss?10*enemy.bossIndex:enemy.elite?2:1,bob:random(0,6)});
 }
 function damageNumber(e,amount,critical=false){
@@ -1753,14 +1753,14 @@ function tickGame(dt) {
   }
   g.hostileShots=g.hostileShots.filter(shot=>shot.life>0);
   g.enemies=g.enemies.filter(e=>e.hp>0);
-  let xpPickedUp=0,goldPickedUp=0;
+  let goldPickedUp=0;
   for(const drop of g.drops){
     drop.bob+=dt*5;
     const dist=Math.hypot(drop.x-p.x,drop.y-p.y);
     if(drop.type==='weapon'){if(dist<p.r+drop.r+5&&performance.now()>=(drop.retryAt||0))void pickWeapon(drop,g);continue;}
     if(dist<g.pickupRange&&dist>1){drop.x+=(p.x-drop.x)/dist*Math.min(dist,280*dt);drop.y+=(p.y-drop.y)/dist*Math.min(dist,280*dt);}
     if(dist<p.r+drop.r+5){
-      if(drop.type==='xp'){const gained=drop.value*(1+.01*g.passives.xp);g.xp+=gained;xpPickedUp+=gained;playXpPickup();}
+      if(drop.type==='xp'){const gained=drop.value*(1+.01*g.passives.xp);g.xp+=gained;if(g.floaters.length>=[20,40,65][renderQuality])g.floaters.shift();g.floaters.push({kind:'xp',x:drop.originX??drop.x,y:drop.originY??drop.y-12,amount:'+'+(Math.round(gained*10)/10)+' XP',life:.85,maxLife:.85});playXpPickup();}
       else if(drop.type==='gold'){goldPickedUp+=drop.value;}
       drop.collected=true;newParticle(drop.x,drop.y,drop.type==='xp'?'#e0bc79':'#ffd34f',4,3);
     }
@@ -1774,7 +1774,6 @@ function tickGame(dt) {
     if(Math.hypot(chest.x-p.x,chest.y-p.y)<p.r+chest.r+5){chest.collected=true;g.pendingChestUpgrades++;newParticle(chest.x,chest.y,'#ffd34f',15,5);}
   }
   g.chests=g.chests.filter(c=>!c.collected);
-  if(xpPickedUp>0){const amount=Math.round(xpPickedUp*10)/10;g.floaters.push({kind:'xp',x:p.x+random(-9,9),y:p.y-24,amount:'+'+amount+' XP',life:.85,maxLife:.85});}
   let alive=0;for(const particle of g.particles){particle.x+=particle.vx*dt;particle.y+=particle.vy*dt;particle.life-=dt;particle.vx*=.97;particle.vy*=.97;if(particle.life>0)g.particles[alive++]=particle;}g.particles.length=alive;
   if(g.levelNotice)g.levelNotice.life=Math.max(0,g.levelNotice.life-dt);
   for(const f of g.floaters){f.y-=dt*27;f.life-=dt;}
@@ -2124,7 +2123,7 @@ function renderGame(timestamp){
   for(const f of game.floaters){
     if(f.x<minX||f.x>maxX||f.y<minY||f.y>maxY)continue;
     ctx.save();ctx.globalAlpha=Math.min(1,f.life/.24);
-    if(f.kind==='xp'){ctx.globalAlpha*=.72;ctx.font='10px monospace';ctx.textAlign='center';ctx.strokeStyle='#201b25';ctx.lineWidth=2;ctx.strokeText(f.amount,f.x,f.y);ctx.fillStyle='#b7d9bb';ctx.fillText(f.amount,f.x,f.y);ctx.restore();continue;}
+    if(f.kind==='xp'){ctx.globalAlpha*=.72;ctx.font='12px monospace';ctx.textAlign='center';ctx.strokeStyle='#201b25';ctx.lineWidth=2;ctx.strokeText(f.amount,f.x,f.y);ctx.fillStyle='#b7d9bb';ctx.fillText(f.amount,f.x,f.y);ctx.restore();continue;}
     ctx.textAlign='center';ctx.font=(f.amount==='BLOCKED'?'bold 12px':f.critical?'bold 21px':'bold 15px')+' system-ui, sans-serif';
     ctx.strokeStyle='#1b1010';ctx.lineWidth=3.5;ctx.strokeText(f.amount,f.x,f.y);
     ctx.fillStyle=f.critical?'#ffe0a0':'#f3cb94';ctx.fillText(f.amount,f.x,f.y);ctx.restore();
