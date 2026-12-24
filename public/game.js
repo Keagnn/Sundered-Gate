@@ -1753,14 +1753,14 @@ function tickGame(dt) {
   }
   g.hostileShots=g.hostileShots.filter(shot=>shot.life>0);
   g.enemies=g.enemies.filter(e=>e.hp>0);
-  let goldPickedUp=0;
+  let xpPickedUp=0,goldPickedUp=0;
   for(const drop of g.drops){
     drop.bob+=dt*5;
     const dist=Math.hypot(drop.x-p.x,drop.y-p.y);
     if(drop.type==='weapon'){if(dist<p.r+drop.r+5&&performance.now()>=(drop.retryAt||0))void pickWeapon(drop,g);continue;}
     if(dist<g.pickupRange&&dist>1){drop.x+=(p.x-drop.x)/dist*Math.min(dist,280*dt);drop.y+=(p.y-drop.y)/dist*Math.min(dist,280*dt);}
     if(dist<p.r+drop.r+5){
-      if(drop.type==='xp'){g.xp+=drop.value*(1+.01*g.passives.xp);playXpPickup();}
+      if(drop.type==='xp'){const gained=drop.value*(1+.01*g.passives.xp);g.xp+=gained;xpPickedUp+=gained;playXpPickup();}
       else if(drop.type==='gold'){goldPickedUp+=drop.value;}
       drop.collected=true;newParticle(drop.x,drop.y,drop.type==='xp'?'#e0bc79':'#ffd34f',4,3);
     }
@@ -1774,7 +1774,9 @@ function tickGame(dt) {
     if(Math.hypot(chest.x-p.x,chest.y-p.y)<p.r+chest.r+5){chest.collected=true;g.pendingChestUpgrades++;newParticle(chest.x,chest.y,'#ffd34f',15,5);}
   }
   g.chests=g.chests.filter(c=>!c.collected);
+  if(xpPickedUp>0){const amount=Math.round(xpPickedUp*10)/10;g.floaters.push({kind:'xp',x:p.x+random(-9,9),y:p.y-24,amount:'+'+amount+' XP',life:.85,maxLife:.85});}
   let alive=0;for(const particle of g.particles){particle.x+=particle.vx*dt;particle.y+=particle.vy*dt;particle.life-=dt;particle.vx*=.97;particle.vy*=.97;if(particle.life>0)g.particles[alive++]=particle;}g.particles.length=alive;
+  if(g.levelNotice)g.levelNotice.life=Math.max(0,g.levelNotice.life-dt);
   for(const f of g.floaters){f.y-=dt*27;f.life-=dt;}
   g.floaters=g.floaters.filter(f=>f.life>0);
   settleRunMastery(g);
@@ -1792,7 +1794,7 @@ function tickGame(dt) {
     mouseMove.active=false;keys.clear();joystick.reset();
     lastMiniMap=-Infinity;updateHud();return;
   }
-  if(g.xp>=g.xpRequired){g.xp-=g.xpRequired;g.level++;g.xpRequired=Math.ceil(8+g.level*5.5);const restored=Math.min(50+.5*g.passives.heal,p.maxHp-p.hp);p.hp+=restored;newParticle(p.x,p.y,'#b7d4a2',8,3);const healingLabel=$('upgradeHealing');if(healingLabel)healingLabel.textContent=restored>0?`+${restored} HP restored`:'Health already full';updateHud();playLevelUp();triggerUpgrade();}
+  if(g.xp>=g.xpRequired){g.xp-=g.xpRequired;g.level++;g.levelNotice={life:1.5};g.xpRequired=Math.ceil(8+g.level*5.5);const restored=Math.min(50+.5*g.passives.heal,p.maxHp-p.hp);p.hp+=restored;newParticle(p.x,p.y,'#b7d4a2',8,3);const healingLabel=$('upgradeHealing');if(healingLabel)healingLabel.textContent=restored>0?`+${restored} HP restored`:'Health already full';updateHud();playLevelUp();triggerUpgrade();}
   else if(g.pendingChestUpgrades>0){g.pendingChestUpgrades--;playLevelUp();triggerUpgrade('chest');}
   g.lastUiRefresh+=dt;
   if(g.lastUiRefresh>.09){g.lastUiRefresh=0;updateHud();}
@@ -2122,10 +2124,12 @@ function renderGame(timestamp){
   for(const f of game.floaters){
     if(f.x<minX||f.x>maxX||f.y<minY||f.y>maxY)continue;
     ctx.save();ctx.globalAlpha=Math.min(1,f.life/.24);
+    if(f.kind==='xp'){ctx.globalAlpha*=.72;ctx.font='10px monospace';ctx.textAlign='center';ctx.strokeStyle='#201b25';ctx.lineWidth=2;ctx.strokeText(f.amount,f.x,f.y);ctx.fillStyle='#b7d9bb';ctx.fillText(f.amount,f.x,f.y);ctx.restore();continue;}
     ctx.textAlign='center';ctx.font=(f.amount==='BLOCKED'?'bold 12px':f.critical?'bold 21px':'bold 15px')+' system-ui, sans-serif';
     ctx.strokeStyle='#1b1010';ctx.lineWidth=3.5;ctx.strokeText(f.amount,f.x,f.y);
     ctx.fillStyle=f.critical?'#ffe0a0':'#f3cb94';ctx.fillText(f.amount,f.x,f.y);ctx.restore();
   }
+  if(game.levelNotice?.life>0){const life=game.levelNotice.life,age=1.5-life,p=game.player,y=p.y-42-age*20;ctx.save();ctx.globalAlpha=Math.min(1,life/.4);ctx.textAlign='center';ctx.font='bold 15px monospace';ctx.strokeStyle='#39251b';ctx.lineWidth=3;ctx.strokeText('LEVEL UP!',p.x,y);ctx.fillStyle='#ffe39a';ctx.fillText('LEVEL UP!',p.x,y);ctx.restore();}
   ctx.restore();
   if(!game.guardianArena)drawArenaForeground(ctx,w,h,time);
   const notice=game.encounterNotice;if(notice&&game.time<notice.until){ctx.save();ctx.globalAlpha=Math.min(1,(notice.until-game.time)*2);ctx.textAlign='center';ctx.font='bold 14px monospace';ctx.fillStyle='#21151edb';ctx.fillRect(w/2-110,48,220,43);ctx.strokeStyle='#80523f';ctx.strokeRect(w/2-110,48,220,43);ctx.fillStyle='#edc28b';ctx.fillText(notice.title,w/2,65);ctx.font='11px monospace';ctx.fillText(notice.subtitle,w/2,81);ctx.restore();}
