@@ -1160,9 +1160,8 @@ async function pickWeapon(drop,g){
 function killEnemy(enemy) {
   if(enemy.dead||enemy.guardian&&enemy.hp>0)return;
   if(enemy.guardian&&beginGuardianPhaseTwo(enemy)){newParticle(enemy.x,enemy.y,'#ff7640',40,7);game.screenShake=15;return;}
-  if(enemy.boss||enemy.elite)void rollFamiliar(enemy,game);
   enemy.dead=true;enemy.hp=0;game.kills++;game.masteryPending+=enemy.boss?100:enemy.elite?5:1;
-  if(enemy.guardian){game.bossKills++;game.guardianArena.defeated=true;newParticle(enemy.x,enemy.y,'#f7bc75',32,6);game.screenShake=12;playEnemyDeath(enemy);return;}
+  if(enemy.guardian){game.bossKills++;game.guardianArena.defeated=true;game.megaChest={x:enemy.x,y:enemy.y,r:26};newParticle(enemy.x,enemy.y,'#f7bc75',32,6);game.screenShake=12;playEnemyDeath(enemy);return;}
   playEnemyDeath(enemy);
   if(enemy.boss){void rollBossWeapon(enemy,game);game.bossKills++;if(enemy.bossIndex===3&&!game.portal){const p=game.player;game.portal={x:enemy.x,y:enemy.y,openedAt:game.time};if(Math.hypot(enemy.x-p.x,enemy.y-p.y)<100){game.portal.x=p.x+Math.cos(p.turn)*130;game.portal.y=p.y+Math.sin(p.turn)*130;}}}
   if(enemy.elite){game.chests.push({x:enemy.x,y:enemy.y,r:12,type:'chest',bob:0});newParticle(enemy.x,enemy.y,'#ffd34f',18,5);}
@@ -1782,6 +1781,7 @@ function tickGame(dt) {
   settleRunMastery(g);
   if(p.hp<=0){updateHud();endRun();return;}
   if(g.guardianArena?.defeated){
+    const chest=g.megaChest;if(chest&&!chest.opened){if(!chest.opening&&Math.hypot(p.x-chest.x,p.y-chest.y)<p.r+chest.r+8){chest.opening=true;void openMegaChest(g,chest);}return;}
     g.completed=true;g.masteryPending+=250;settleRunMastery(g);
     if(!developerMode)markThresholdCleared();
     updateHud();endRun();return;
@@ -2105,7 +2105,7 @@ function renderGame(timestamp){
   }
   drawRifts(ctx,game);
   for(const f of game.fireBursts){ctx.save();ctx.globalAlpha=1-f.t/.4;ctx.strokeStyle='#ff9b42';ctx.lineWidth=5;ctx.fillStyle='#ff60252a';ctx.beginPath();ctx.arc(f.x,f.y,f.r*Math.min(1,f.t/.14),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
-  drawFamiliar(ctx,game);
+  drawMegaChest(ctx,game);drawFamiliar(ctx,game);
   if(game.spawnIntro)drawSpawnArrival(ctx,game,time,h);else (sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
   drawArcaneBeam(ctx,game);
   drawStormcaller(ctx,game);
@@ -2322,3 +2322,8 @@ function advanceFamiliar(g,dt){
  if(f.target&&d<18){const e=f.target;f.target=null;const scale=1+.02*(g.level-1),damage=40*scale;e.hp-=damage;damageNumber(e,damage);newParticle(e.x,e.y,'#a83e38',5,3);if(e.hp<=0)killEnemy(e);else e.ashwingBleed={remaining:4,next:1,damage:12*scale};}
 }
 function drawFamiliar(c,g){const f=g.familiar;if(!f)return;const flap=Math.round(Math.sin(f.clock*12)*4);c.save();c.translate(Math.round(f.x),Math.round(f.y));c.fillStyle='#241b1c';c.fillRect(-12,-2-flap,24,5);c.fillStyle='#79523a';c.fillRect(-11,-3-flap,8,4);c.fillRect(3,-3-flap,8,4);c.fillRect(-4,-5,8,11);c.fillStyle='#c8ad83';c.fillRect(-3,-6,6,4);c.fillStyle='#e5b651';c.fillRect(-1,-8,3,3);c.fillStyle='#38261f';c.fillRect(-3,5,6,4);c.restore();}
+
+async function openMegaChest(g,chest){
+ try{if(!developerMode&&runToken&&getAccount()&&!readProgress().unlocked.includes('familiar_ashwing')){const found=await claimFamiliar(runToken,'guardian',1);chest.found=found;}chest.opened=true;playLevelUp();if(game===g){const n=document.createElement('div');n.textContent=chest.found?'FAMILIAR DISCOVERED · ASHWING':'MEGA BOSS CHEST OPENED';n.style.cssText='position:fixed;top:22%;left:50%;transform:translateX(-50%);z-index:9999;background:#21151e;color:#ffd34f;border:2px solid #b88938;padding:16px;font:bold 16px monospace;pointer-events:none';document.body.append(n);setTimeout(()=>n.remove(),4500);}}catch(e){chest.opening=false;console.warn('Chest claim failed',e.message);}
+}
+function drawMegaChest(c,g){const t=g.megaChest;if(!t||t.opened)return;c.save();c.translate(t.x,t.y);c.fillStyle='#e8b84b22';c.fillRect(-9,-95,18,95);c.fillStyle='#21151e';c.fillRect(-27,-19,54,37);c.fillStyle='#81502e';c.fillRect(-24,-16,48,31);c.fillStyle='#d8a649';c.fillRect(-24,-16,48,5);c.fillRect(-24,10,48,5);c.fillRect(-20,-16,5,31);c.fillRect(15,-16,5,31);c.fillRect(-5,-4,10,12);c.fillStyle='#ffe4a0';c.font='bold 12px monospace';c.textAlign='center';c.fillText(t.opening?'OPENING…':'MEGA BOSS CHEST',0,-27);c.fillText('APPROACH TO OPEN',0,32);c.restore();}
