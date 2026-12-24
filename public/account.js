@@ -1,3 +1,4 @@
+import {inappropriateUsername,USERNAME_PROFANITY_ERROR} from './username-filter.js';
 import {getAccount,guestImportProgress,initProgress,signIn,signOut,progressStatus,progressBlocked} from './progression.js';
 import {purchasableSkins} from './cosmetics.js';
 import {sharedAbilities} from './ability-catalog.js';
@@ -6,13 +7,23 @@ import {characterProgress,CHARACTER_LEVEL_CAP} from './mastery-ledger.js';
 const $=id=>document.getElementById(id);
 let action='login',busy=false;
 function message(text=''){$('accountMessage').textContent=text;}
+function usernameError(text=''){
+ const field=$('username'),error=$('usernameError');
+ if(error.textContent!==text)error.textContent=text;
+ if(text)field.setAttribute('aria-invalid','true');else field.removeAttribute('aria-invalid');
+}
+function validateUsername(){
+ const blocked=action==='register'&&inappropriateUsername($('username').value);
+ usernameError(blocked?USERNAME_PROFANITY_ERROR:'');
+ return !blocked;
+}
 function mode(next){
  action=next;const creating=next==='register';
  $('loginTab').setAttribute('aria-pressed',String(!creating));$('registerTab').setAttribute('aria-pressed',String(creating));
  $('password').autocomplete=creating?'new-password':'current-password';$('password').value='';$('passwordConfirm').value='';
  $('confirmRow').hidden=!creating;$('passwordConfirm').required=creating;
  const guest=guestImportProgress();$('importRow').hidden=!creating||!(guest.gold||guest.unlocked.length||guest.threshold_cleared||guest.mastery.warrior.xp);
- $('registerNote').hidden=!creating;$('authSubmit').textContent=creating?'CREATE ACCOUNT':'ENTER ACCOUNT';message();
+ $('registerNote').hidden=!creating;$('authSubmit').textContent=creating?'CREATE ACCOUNT':'ENTER ACCOUNT';message();validateUsername();
 }
 function render(){
  const a=getAccount();$('accountLoading').hidden=true;$('accountAuth').hidden=Boolean(a);$('accountProfile').hidden=!a;
@@ -36,12 +47,15 @@ function setBusy(value){
  busy=value;for(const id of ['loginTab','registerTab','authSubmit','guestBtn','logoutBtn'])$(id).disabled=value;
 }
 $('loginTab').addEventListener('click',()=>mode('login'));$('registerTab').addEventListener('click',()=>mode('register'));
+$('username').addEventListener('input',validateUsername);
+$('username').addEventListener('change',validateUsername);
 $('accountForm').addEventListener('submit',async e=>{
  e.preventDefault();if(busy)return;
+ if(!validateUsername()){message();$('username').focus();return;}
  if(action==='register'&&$('password').value!==$('passwordConfirm').value){message('Passwords do not match.');return;}
  setBusy(true);
  try{await signIn(action,$('username').value,$('password').value,!$('importRow').hidden&&$('importGuest').checked,message);$('accountForm').reset();message();render();}
- catch(err){message(err.message);}finally{setBusy(false);}
+ catch(err){if(action==='register'&&err.message===USERNAME_PROFANITY_ERROR){usernameError(err.message);message();$('username').focus();}else message(err.message);}finally{setBusy(false);}
 });
 async function leave(guest){
  if(busy)return;setBusy(true);message();

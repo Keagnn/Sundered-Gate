@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#21151e"><title>The Exile's Account — Sundered Gate</title>
-<link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/account.css">
+<link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/account.css?v=20261223usernameerror">
 <style>
 /* Full rectangular action borders; preserve decorative artwork and lock glyphs. */
 html body button,html body .tome-action,html body .tome-back,html body .realm-marker,html body .primary-btn,html body .secondary-btn,html body .overlay-exit,html body .upgrade-card{clip-path:none!important;border-radius:0!important}
@@ -21,7 +21,8 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
   <div id="accountAuth" hidden>
    <div class="account-tabs" role="group" aria-label="Account action"><button id="loginTab" type="button" aria-pressed="true">SIGN IN</button><button id="registerTab" type="button" aria-pressed="false">CREATE ACCOUNT</button></div>
    <form id="accountForm">
-    <label for="username">USERNAME</label><input id="username" name="username" autocomplete="username" required minlength="3" maxlength="18" pattern="[A-Za-z0-9_\-]{3,18}" spellcheck="false" autocapitalize="none" placeholder="Your username">
+    <label for="username">USERNAME</label><input id="username" name="username" autocomplete="username" required minlength="3" maxlength="18" pattern="[A-Za-z0-9_\-]{3,18}" spellcheck="false" autocapitalize="none" placeholder="Your username" aria-describedby="usernameError">
+    <p id="usernameError" class="account-field-error" role="alert"></p>
     <label for="password">PASSWORD</label><input id="password" type="password" name="password" required minlength="10" maxlength="128" autocomplete="current-password" placeholder="At least 10 characters">
     <div id="confirmRow" hidden><label for="passwordConfirm">CONFIRM PASSWORD</label><input id="passwordConfirm" type="password" autocomplete="new-password" maxlength="128"></div>
     <label class="account-import" id="importRow" hidden><input id="importGuest" type="checkbox" checked> Bring my current guest progress into this new account.</label>
@@ -55,6 +56,6 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
   <p id="accountMessage" role="status" aria-live="polite"></p>
  </section>
 </main>
-<script type="module" src="/account.js?v=20261223accountlevels"></script>
+<script type="module" src="/account.js?v=20261223usernameerror"></script>
 </body>
 </html>

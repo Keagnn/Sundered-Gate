@@ -37,3 +37,7 @@ button:disabled{cursor:wait;opacity:.6}
 .account-character-levels>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;background:#2b202e;border:2px solid #80523f;padding:10px}
 .account-character-levels span,.account-character-levels strong{font-size:13px;color:#f6cf80}
 .account-character-levels small{grid-column:1/-1;font-weight:normal;font-size:11px;color:#d2aa8a}
+
+#accountForm .account-field-error{color:#ffb1b4;background:#421d2a;border-left:3px solid #f38085;padding:9px 10px;margin:0;font-size:13px;line-height:1.4}
+#accountForm .account-field-error:empty{display:none}
+#accountForm input[aria-invalid=true]{border-color:#f38085}

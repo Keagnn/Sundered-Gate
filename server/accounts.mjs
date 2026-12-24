@@ -1,3 +1,4 @@
+import {inappropriateUsername,USERNAME_PROFANITY_ERROR} from '../public/username-filter.js';
 import {globalSkills,classSkills,rangerSkills,sorcererSkills,classGroups,classXp,addMastery,availablePoints} from '../public/mastery-ledger.js';
 import { randomBytes, randomUUID, createHash, createHmac, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -18,16 +19,7 @@ const prices=Object.fromEntries([...sharedAbilities,...purchasableSkins].map(s=>
 const abilityRequirements=new Map(sharedAbilities.map(a=>[a.id,a]));
 const canPurchaseAbility=(a,id)=>!abilityRequirements.has(id)||meetsAbilityRequirement(abilityRequirements.get(id),a.mastery?.warrior);
 const usernamePattern=/^[a-z0-9_-]{3,18}$/;
- // Normalize common separator and leetspeak evasions before checking public names.
- const blockedNameFragments=['fuck','fuk','fck','shit','bitch','cunt','whore','slut','nigger','nigga','faggot','retard','kike','chink','spic','dickhead','asshole','motherfucker','pussy','cock','penis','vagina'];
- const blockedNameTokens=new Set(['ass','dick','twat','bastard','fag','damn']);
- function inappropriateUsername(name){
-   const normalize=value=>value.replace(/[01345789]/g,c=>({'0':'o','1':'i','3':'e','4':'a','5':'s','7':'t','8':'b','9':'g'})[c]);
-   const tokens=name.split(/[_-]+/).map(normalize);
-   const compact=normalize(name.replace(/[_-]/g,''));
-   const forms=[compact,compact.replace(/(.)\1{2,}/g,'$1$1'),compact.replace(/(.)\1+/g,'$1')];
-   return tokens.some(t=>blockedNameTokens.has(t))||forms.some(t=>blockedNameTokens.has(t)||blockedNameFragments.some(word=>t.includes(word)||t.includes(word.replace(/(.)\1+/g,'$1'))));
- }
+
 
 const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fields='id,username,gold,unlocked,threshold_cleared,best_score,best_seconds,best_kills,runs_finished,revision,mastery';
@@ -238,6 +230,7 @@ export async function accountHandler(method,body,headers={},ip='unknown'){
       const username=typeof body.username==='string'?body.username.trim().toLowerCase():'',intent=body.intent;
       if(!usernamePattern.test(username)||!['register','login'].includes(intent))throw fail(400,'Use a 3–18 character username.');
       if(!await db.rate(bucket('auth-challenge:ip:'+ip),40))throw fail(429,'Too many verification requests. Try again in 15 minutes.');
+      if(intent==='register'&&inappropriateUsername(username))throw fail(400,USERNAME_PROFANITY_ERROR);
       return jsonResponse(200,issueAuthChallenge(intent,username,ip));
     }
     if(action==='register'||action==='login'){
@@ -245,12 +238,12 @@ export async function accountHandler(method,body,headers={},ip='unknown'){
       const password=body.password;
       if(!usernamePattern.test(username)||typeof password!=='string'||password.length<10||Buffer.byteLength(password)>256)
         throw fail(400,'Use a 3–18 character username and a password of at least 10 characters (max 256 bytes).');
+      if(action==='register'&&inappropriateUsername(username))throw fail(400,USERNAME_PROFANITY_ERROR);
       await consumeAuthChallenge(body.proof,action,username,ip);
       if(!await db.rate(bucket(action+':ip:'+ip),action==='register'?6:20)||
          !await db.rate(bucket(action+':name:'+username),action==='register'?5:12))throw fail(429,'Too many attempts. Try again in 15 minutes.');
       let a;
       if(action==='register'){
-        if(inappropriateUsername(username))throw fail(400,'That username contains inappropriate language. Please choose another.');
         a=initialAccount(username,await makeHash(password),body.guest);
         await db.create(a);
       }else{

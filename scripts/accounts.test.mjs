@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {randomUUID,createHash} from 'node:crypto';
 import {characterProgress} from '../public/mastery-ledger.js';
 import {availableAbilityIds} from '../public/ability-catalog.js';
+import {USERNAME_PROFANITY_ERROR,inappropriateUsername} from '../public/username-filter.js';
 
 test('account lifecycle, isolation, durable checkpoints and atomic ability purchases',async()=>{
  const cwd=process.cwd(),dir=await mkdtemp(join(tmpdir(),'sg-accounts-'));
@@ -30,6 +31,15 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   assert.equal((await get('')).body.account,null);
   assert.equal((await post({action:'register',username:'invalid!',password:pw})).status,400);
   assert.equal((await accountHandler('POST',{action:'register',username:'attacker',password:pw},{})).status,403);
+  for(const username of ['ShIt','a55','f-u-c-k']){
+    assert.equal(inappropriateUsername(username),true);
+    for(const response of [await challenge('register',username,'filter-test'),await raw({action:'register',username,password:pw},'','filter-test')]){
+      assert.equal(response.status,400);
+      assert.equal(response.body.error,USERNAME_PROFANITY_ERROR);
+    }
+  }
+  assert.equal(inappropriateUsername('classical'),false);
+  assert.equal((await challenge('login','ShIt','filter-test')).status,200);
   const login={action:'login',username:'warrior1',password:pw};
   assert.equal((await raw(login)).status,400);
   const issued=await challenge('login','warrior1','proof-ip');
