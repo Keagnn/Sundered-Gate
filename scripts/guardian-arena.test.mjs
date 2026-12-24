@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import {createGuardian,advanceGuardian,enterGuardianArena,constrainGuardianPlayer,guardianAttackHits,guardianShellOpen,guardianStatus,GUARDIAN_HALF_SIZE} from '../public/guardian-arena.js';
+
+const advance=(b,p,seconds,hit=()=>{})=>{for(let t=0;t<seconds;t+=.02)advanceGuardian(b,p,.02,hit);};
+test('Warden blocks damage and displacement until its core is fully exposed',()=>{
+ const b=createGuardian(),p={x:200,y:120,r:15};
+ b.hp-=10000;b.x=500;b.y=-250;
+ assert.equal(b.hp,b.maxHp);assert.equal(b.x,0);assert.equal(b.y,0);
+ advance(b,p,6.8);assert.equal(b.phase,'opening');assert.equal(b.shellClosed,true);
+ assert.ok(guardianShellOpen(b)>0);b.hp-=10000;assert.equal(b.hp,b.maxHp);
+ advance(b,p,.6);assert.equal(b.phase,'exposed');assert.equal(b.shellClosed,false);
+ b.hp-=1000;assert.equal(b.hp,b.maxHp-1000);
+ advance(b,p,6.3);assert.equal(b.phase,'exposed');
+ advance(b,p,.4);assert.equal(b.shellClosed,true);
+ const remaining=b.hp;b.hp-=99999;assert.equal(b.hp,remaining);
+});
+
+test('Telegraphed slam, cross, and targeted blast can each be dodged; hit only once',()=>{
+ const b=createGuardian(),p={x:100,y:0,r:15};let hits=[];
+ advance(b,p,.8,d=>hits.push(d));assert.equal(b.tell.type,'slam');assert.equal(hits.length,0);
+ p.x=220;advance(b,p,1.4,d=>hits.push(d));assert.equal(hits.length,0);
+ p.x=240;p.y=0;advance(b,p,1.25,d=>hits.push(d));assert.equal(b.tell.type,'cross');
+ assert.equal(guardianAttackHits(b.tell,p),true);p.y=120;assert.equal(guardianAttackHits(b.tell,p),false);
+ advance(b,p,1.4,d=>hits.push(d));assert.equal(hits.length,0);
+ advance(b,p,4.3,d=>hits.push(d));assert.equal(b.phase,'exposed');assert.equal(b.tell.type,'blast');
+ p.x=-240;advance(b,p,1.4,d=>hits.push(d));assert.equal(hits.length,0);
+ const hitBoss=createGuardian();p.x=100;p.y=0;
+ advance(hitBoss,p,3,d=>hits.push(d));assert.deepEqual(hits,[52]);
+ advance(hitBoss,p,2,d=>hits.push(d));assert.deepEqual(hits,[52,46]);
+});
+test('Entering the chamber keeps class build, earned gold, current HP, and run level but clears the old arena',()=>{
+ const g={player:{hp:73,maxHp:150,r:15,x:500,y:800,weaponId:'warrior_maul'},portal:{x:500,y:800},enemies:[{hp:100}],bullets:[{}],drops:[{}],level:40,runGold:120,runMasteryXp:750,runAbilities:new Set(['whirlwind']),basicAttackDamage:140,aegis:{hp:20},arcaneBeam:{target:{hp:2},remaining:1,timer:5}};
+ assert.equal(enterGuardianArena(g),true);
+ assert.equal(g.enemies.length,1);assert.equal(g.enemies[0].guardian,true);
+ assert.equal(g.player.hp,73);assert.equal(g.player.weaponId,'warrior_maul');assert.equal(g.level,40);
+ assert.equal(g.runGold,120);assert.equal(g.runMasteryXp,750);assert.equal(g.runAbilities.has('whirlwind'),true);assert.equal(g.aegis.hp,20);
+ assert.equal(g.portal,null);assert.equal(g.drops.length,0);assert.equal(g.bullets.length,0);assert.equal(g.arcaneBeam.target,null);
+ assert.equal(enterGuardianArena(g),false);
+ g.player.x=999;g.player.y=-900;constrainGuardianPlayer(g.player,g.enemies[0]);
+ assert.equal(g.player.x,GUARDIAN_HALF_SIZE-g.player.r);assert.equal(g.player.y,-GUARDIAN_HALF_SIZE+g.player.r);
+ g.player.x=g.player.y=0;constrainGuardianPlayer(g.player,g.enemies[0]);assert.ok(Math.hypot(g.player.x,g.player.y)>=g.enemies[0].r+g.player.r-.001);
+});
+test('Half-health enrages the Warden and shortens later damage windows',()=>{
+ const b=createGuardian(),p={x:220,y:130,r:15};
+ advance(b,p,7.2);assert.equal(b.phase,'exposed');
+ b.hp=b.maxHp/2;advance(b,p,.02);assert.equal(b.enraged,true);
+ assert.match(guardianStatus(b),/CORE EXPOSED/);
+ advance(b,p,5.6);assert.notEqual(b.phase,'exposed');
+});
+test('Gatebreaker opens a portal but never awards the realm clear; a living player must defeat the chamber boss',()=>{
+ const src=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
+ const kill=src.slice(src.indexOf('function killEnemy('),src.indexOf('function advanceAegis('));
+ const game={kills:0,bossKills:0,masteryPending:0,portal:null,player:{x:500,y:500,turn:0},screenShake:0};
+ let clear=0,rolls=0;
+ const ctx=vm.createContext({game,developerMode:false,rollBossWeapon:()=>{rolls++;},newParticle(){},playEnemyDeath(){},dropLoot(){},markThresholdCleared:()=>{clear++;}});
+ vm.runInContext(kill,ctx);
+ ctx.killEnemy({boss:true,bossIndex:3,hp:0,x:0,y:0});assert.ok(game.portal);assert.equal(clear,0);assert.equal(rolls,1);
+ enterGuardianArena(game);const guardian=game.guardianArena.boss;
+ ctx.killEnemy(guardian);assert.equal(game.guardianArena.defeated,false);
+ guardian.phase='exposed';guardian.hp=0;ctx.killEnemy(guardian);assert.equal(game.guardianArena.defeated,true);assert.equal(rolls,1);
+ const complete=src.slice(src.indexOf('  if(p.hp<=0){updateHud();endRun();return;}'),src.indexOf('  if(g.xp>=g.xpRequired)'));
+ assert.match(complete,/if\(g\.guardianArena\?\.defeated\)[\s\S]*?markThresholdCleared/);
+ assert.equal((src.match(/markThresholdCleared\(\)/g)||[]).length,1);
+ const finish=vm.runInContext('(function(g,p){'+complete+'})',vm.createContext({developerMode:false,markThresholdCleared:()=>{clear++;},settleRunMastery(){},updateHud(){},endRun(){}}));
+ finish(game,{hp:0});assert.equal(clear,0);
+ finish(game,{hp:20});assert.equal(clear,1);assert.equal(game.completed,true);
+});

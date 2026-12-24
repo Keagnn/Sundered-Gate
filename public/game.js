@@ -1,3 +1,4 @@
+import {enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js';
 import {mastery,earnMastery} from './mastery.js?v=20261223sorcerer';
 import {characterProgress,CHARACTER_LEVEL_CAP} from './mastery-ledger.js';
 import {weapons} from './weapon-catalog.js';
@@ -433,7 +434,7 @@ function resetGame() {
     attackCooldown:.65, performanceAttackFloor:RUN_LIMITS.attack, nextBasicAttackSound:0, nextBasicAttackShake:0, basicAttackDamage:55, abilityDamageMultiplier:1, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,
     rainZones:[],firebolt:null,fireBursts:[],arcaneBeam:null,arcaneOrbs:null,knockback:null,energyBurst:null,energyPulses:[],attackState:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
-    fireTimer:.27, spawnTimer:.8, wave:1,bossSpawned:0,completed:false,portal:null, pendingUpgrade:false, upgradeChoices:[],
+    fireTimer:.27, spawnTimer:.8, wave:1,bossSpawned:0,completed:false,portal:null,guardianArena:null, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
   game.meleeRange=Math.min(170,game.meleeRange+ranks.reach);game.cleaveAngle=Math.min(Math.PI*1.8,game.cleaveAngle+ranks.arc*Math.PI/180);game.passives=ranks;game.masteryPending=0;game.masteryRemainder=0;game.basicAttackDamage*=1+.03*ranks.damage;game.attackCooldown/=1+.02*ranks.haste;game.player.maxHp+=ranks.health;game.player.hp=game.player.maxHp;game.pickupRange*=1+.02*ranks.pickup;
@@ -560,6 +561,7 @@ function endRun() {
   mode='over';game.modeIsOver=true;game.attackState=null;
   showOnlyOverlay('endOverlay');$('pauseBtn').disabled=true;
   $('endOverlay').querySelector('h2').textContent=game.completed?'THE THRESHOLD IS CONQUERED.':'AN EXILE FALLS.';
+  const realmUnlock=$('endRealmUnlock');if(realmUnlock){realmUnlock.hidden=!game.completed||developerMode;realmUnlock.textContent=game.completed?'THE ASHEN WASTES · UNSEALED':'';}
   $('endScore').textContent=scoreNow().toLocaleString();
   $('endTime').textContent=timeLabel(game.time);
   $('endKills').textContent=game.kills.toLocaleString();
@@ -956,7 +958,7 @@ function advanceVoid(g,dt){
      if(e.hp<=0)continue;
      const dx=hole.x-e.x,dy=hole.y-e.y,squared=dx*dx+dy*dy;
      if(squared>reach)continue;
-     if(squared>4&&e.chargePhase!=='dash'){
+     if(squared>4&&!e.guardian&&e.chargePhase!=='dash'){
        const distance=Math.sqrt(squared),strength=e.boss?.25:1;
        const travel=Math.min(distance-2,(300+280*(1-distance/hole.r))*dt*strength);
        const mx=dx/distance*travel,my=dy/distance*travel;e.x+=mx;e.y+=my;
@@ -1044,13 +1046,17 @@ function dropLoot(enemy) {
 }
 function damageNumber(e,amount,critical=false){
   const g=game;
+  if(e.guardian&&e.shellClosed){
+    if((e.nextBlockNotice||0)>g.time)return;
+    e.nextBlockNotice=g.time+.45;amount='BLOCKED';critical=false;
+  }
   if(g.floaters.length>=[20,40,65][renderQuality])g.floaters.shift();
-  g.floaters.push({x:e.x+random(-8,8),y:e.y-e.r-8,amount:Math.round(amount),life:.7,maxLife:.7,critical});
+  g.floaters.push({x:e.x+random(-8,8),y:e.y-e.r-8,amount:typeof amount==='string'?amount:Math.round(amount),life:.7,maxLife:.7,critical});
 }
 async function rollBossWeapon(enemy,g){
  if(developerMode||!runToken||!getAccount())return;
  const token=runToken,bossIndex=enemy.bossIndex,accountId=getAccount().id;
- try{const data=await accountRequest({action:'weaponRoll',accountId,token,bossIndex});if(game!==g||!data.weapon||getAccount()?.id!==accountId)return;g.drops.push({type:'weapon',weaponId:data.weapon,token,bossIndex,x:enemy.x,y:enemy.y,r:16,bob:0});}catch(e){console.warn('Weapon roll unavailable',e.message);}
+ try{const data=await accountRequest({action:'weaponRoll',accountId,token,bossIndex});if(game!==g||g.guardianArena||!data.weapon||getAccount()?.id!==accountId)return;g.drops.push({type:'weapon',weaponId:data.weapon,token,bossIndex,x:enemy.x,y:enemy.y,r:16,bob:0});}catch(e){console.warn('Weapon roll unavailable',e.message);}
 }
 async function pickWeapon(drop,g){
  if(drop.saving||drop.collected||developerMode)return;
@@ -1059,9 +1065,10 @@ async function pickWeapon(drop,g){
  catch(e){drop.retryAt=performance.now()+2000;console.warn('Weapon save pending',e.message);}finally{drop.saving=false;}
 }
 function killEnemy(enemy) {
-  if(enemy.dead)return;enemy.dead=true;enemy.hp=0;game.kills++;game.masteryPending+=enemy.boss?100:enemy.elite?5:1;
+  if(enemy.dead||enemy.guardian&&enemy.hp>0)return;enemy.dead=true;enemy.hp=0;game.kills++;game.masteryPending+=enemy.boss?100:enemy.elite?5:1;
+  if(enemy.guardian){game.bossKills++;game.guardianArena.defeated=true;newParticle(0,0,'#f7bc75',32,6);game.screenShake=12;playEnemyDeath(enemy);return;}
   playEnemyDeath(enemy);
-  if(enemy.boss){void rollBossWeapon(enemy,game);game.bossKills++;if(enemy.bossIndex===3&&!game.portal){const p=game.player;game.portal={x:enemy.x,y:enemy.y};if(Math.hypot(enemy.x-p.x,enemy.y-p.y)<100){game.portal.x=p.x+Math.cos(p.turn)*130;game.portal.y=p.y+Math.sin(p.turn)*130;}if(!developerMode)markThresholdCleared();}}
+  if(enemy.boss){void rollBossWeapon(enemy,game);game.bossKills++;if(enemy.bossIndex===3&&!game.portal){const p=game.player;game.portal={x:enemy.x,y:enemy.y};if(Math.hypot(enemy.x-p.x,enemy.y-p.y)<100){game.portal.x=p.x+Math.cos(p.turn)*130;game.portal.y=p.y+Math.sin(p.turn)*130;}}}
   if(enemy.elite){game.chests.push({x:enemy.x,y:enemy.y,r:12,type:'chest',bob:0});newParticle(enemy.x,enemy.y,'#ffd34f',18,5);}
   dropLoot(enemy);newParticle(enemy.x,enemy.y,enemy.boss?'#c44c30':'#bc9c74',enemy.boss?25:9,enemy.boss?6:4);
   game.screenShake=Math.max(game.screenShake,enemy.boss?10:2);
@@ -1382,7 +1389,8 @@ function tickGame(dt) {
   if(!Number.isFinite(dx)||!Number.isFinite(dy)){dx=0;dy=0;}
   const oldX=p.x,oldY=p.y;p.lastValidX=oldX;p.lastValidY=oldY;const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*2;if(p.moving){p.x+=dx/Math.max(1,mag)*moveSpeed*dt;p.y+=dy/Math.max(1,mag)*moveSpeed*dt;if(ranged||!g.attackState)p.turn=Math.atan2(dy,dx);}
   // Sparse rubble blocks movement with sliding; lava only burns after a short grace period.
-  const terrain=terrainNear(p.x,p.y,100,100,g.terrainSeed);
+  const terrain=g.guardianArena?[]:terrainNear(p.x,p.y,100,100,g.terrainSeed);
+  if(g.guardianArena)constrainGuardianPlayer(p,g.guardianArena.boss);
   for(const o of terrain){
     if(o.lava)continue;
     const dx=p.x-o.x,dy=p.y-o.y,d=Math.hypot(dx,dy),limit=o.r+p.r;
@@ -1399,6 +1407,7 @@ function tickGame(dt) {
     damagePlayer(g,3);p.hurtTimer=.18;
     newParticle(p.x,p.y,'#ff8a35',5,3);
   }
+  if(!g.guardianArena){
   advanceMagma(g,dt);
   const nextWave=Math.floor(g.time/60)+1;if(nextWave>g.wave)g.masteryPending+=25*(nextWave-g.wave);g.wave=nextWave;
   for(const e of g.enemies){if(e.hp<=0||e.healthWave===g.wave)continue;const ratio=e.hp/e.maxHp;e.maxHp=Math.round(e.maxHp*enemyHealthScale(g.wave)/enemyHealthScale(e.healthWave||g.wave));e.hp=e.maxHp*ratio;e.healthWave=g.wave;}
@@ -1414,6 +1423,15 @@ function tickGame(dt) {
   recycleDistantEnemies(g,dt);
   if(g.bossSpawned<3&&g.time>=[240,540,840][g.bossSpawned]&&!g.enemies.some(e=>e.boss&&e.hp>0)){g.bossSpawned++;spawnEnemy(true);}
   advanceEncounters(g,dt);
+  }else{
+    // Waves and other mobs stop inside the chamber. The guardian's attacks
+    // use fixed values instead of the escalating endless-wave multiplier.
+    advanceGuardian(g.guardianArena.boss,p,dt,damage=>{
+      if(p.invulnerable>0)return;
+      damagePlayer(g,damage);p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=9;
+      newParticle(p.x,p.y,'#ff7952',12,4);
+    });
+  }
   // Snapshot nearby agents in a spatial grid: soft separation, not solid collision.
   const cellSize=112,crowd=new Map();
   const crowdIndex=new Map();
@@ -1424,7 +1442,7 @@ function tickGame(dt) {
     crowd.get(key).push({e,x:e.x,y:e.y,r:e.r,i});crowdIndex.set(e,i);
   }
   for(const e of g.enemies){
-    if(e.hp<=0)continue;
+    if(e.hp<=0||e.guardian)continue;
     const prevX=e.x,prevY=e.y;
     const angle=Math.atan2(p.y-e.y,p.x-e.x),dist=Math.hypot(p.x-e.x,p.y-e.y);
     if(e.kind==='charger'){
@@ -1663,7 +1681,19 @@ function tickGame(dt) {
   g.floaters=g.floaters.filter(f=>f.life>0);
   settleRunMastery(g);
   if(p.hp<=0){updateHud();endRun();return;}
-  if(g.portal&&Math.hypot(p.x-g.portal.x,p.y-g.portal.y)<32){g.completed=true;g.masteryPending+=250;settleRunMastery(g);updateHud();endRun();return;}
+  if(g.guardianArena?.defeated){
+    g.completed=true;g.masteryPending+=250;settleRunMastery(g);
+    if(!developerMode)markThresholdCleared();
+    updateHud();endRun();return;
+  }
+  if(g.portal&&Math.hypot(p.x-g.portal.x,p.y-g.portal.y)<32){
+    enterGuardianArena(g);
+    g.encounterNotice={title:'THE IRON WARDEN',subtitle:'WAIT FOR THE SHELL TO OPEN',until:g.time+5};
+    g.spawnIntro=window.matchMedia('(prefers-reduced-motion: reduce)').matches?null:{t:0};
+    if(g.spawnIntro){mode='entering';$('pauseBtn').disabled=true;}
+    mouseMove.active=false;keys.clear();joystick.x=joystick.y=drag.x=drag.y=0;updateJoystickKnob();
+    lastMiniMap=-Infinity;updateHud();return;
+  }
   if(g.xp>=g.xpRequired){g.xp-=g.xpRequired;g.level++;g.xpRequired=Math.ceil(8+g.level*5.5);const restored=Math.min(50+.5*g.passives.heal,p.maxHp-p.hp);p.hp+=restored;newParticle(p.x,p.y,'#b7d4a2',8,3);const healingLabel=$('upgradeHealing');if(healingLabel)healingLabel.textContent=restored>0?`+${restored} HP restored`:'Health already full';updateHud();playLevelUp();triggerUpgrade();}
   else if(g.pendingChestUpgrades>0){g.pendingChestUpgrades--;playLevelUp();triggerUpgrade('chest');}
   g.lastUiRefresh+=dt;
@@ -1706,7 +1736,7 @@ function updateHud(){
   $('hudKills').textContent=game.kills;
   if(getAccount())game.gold=readProgress().gold;
   if($('hudGold'))$('hudGold').textContent=game.gold.toLocaleString();
-  $('hudTime').textContent=timeLabel(game.time)+' · W'+game.wave+(game.wave>15?' ∞':'/15')+(game.wave>=16?' · EXTREME':'')+(game.portal?' · PORTAL OPEN':game.wave>=16?' · DEFEAT FINAL BOSS':'');
+  $('hudTime').textContent=game.guardianArena?timeLabel(game.time)+' · WARDEN CHAMBER':timeLabel(game.time)+' · W'+game.wave+(game.wave>15?' ∞':'/15')+(game.wave>=16?' · EXTREME':'')+(game.portal?' · WARDEN PORTAL OPEN':game.wave>=16?' · DEFEAT FINAL BOSS':'');
   $('healthBar').style.width=`${100*game.player.hp/game.player.maxHp}%`;
   $('hpText').textContent=`${Math.ceil(game.player.hp)} / ${game.player.maxHp}`;
   $('xpBar').style.width=`${clamp(100*game.xp/game.xpRequired,0,100)}%`;
@@ -1720,6 +1750,9 @@ function updateHud(){
   const boss=game.enemies.find(e=>e.boss);
   isVisible('bossTrack',Boolean(boss));
   if(boss){$('bossTrack').querySelector('.boss-label span').textContent=boss.bossName;const percent=100*boss.hp/boss.maxHp;$('bossBar').style.width=`${percent}%`;$('bossPercent').textContent=`${Math.ceil(percent)}%`;}
+  const status=$('guardianStatus');
+  if(status){status.hidden=!boss?.guardian;if(boss?.guardian){const label=guardianStatus(boss)+(boss.enraged?' · ENRAGED':'');if(status.textContent!==label)status.textContent=label;}}
+  $('bossTrack').classList.toggle('guardian-sealed',Boolean(boss?.guardian&&boss.shellClosed));
 }
 
 function poly(cx,cy,r,sides,rotation=0){ctx.beginPath();for(let i=0;i<sides;i++){const a=i/sides*Math.PI*2+rotation;if(i===0)ctx.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);else ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);}ctx.closePath();}
@@ -1736,7 +1769,8 @@ function renderMiniMap(timestamp){
   const cell=400*scale;
   for(let x=((half-p.x*scale)%cell+cell)%cell;x<size;x+=cell){c.beginPath();c.moveTo(Math.round(x)+.5,0);c.lineTo(Math.round(x)+.5,size);c.stroke();}
   for(let y=((half-p.y*scale)%cell+cell)%cell;y<size;y+=cell){c.beginPath();c.moveTo(0,Math.round(y)+.5);c.lineTo(size,Math.round(y)+.5);c.stroke();}
-  for(const o of terrainNear(p.x,p.y,range,range,game.terrainSeed)){
+  if(game.guardianArena){const S=GUARDIAN_HALF_SIZE, [x,y]=point({x:-S,y:-S});c.fillStyle='#39333a';c.fillRect(x,y,2*S*scale,2*S*scale);c.strokeStyle='#c4a071';c.strokeRect(x,y,2*S*scale,2*S*scale);}
+  for(const o of game.guardianArena?[]:terrainNear(p.x,p.y,range,range,game.terrainSeed)){
     const [x,y]=point(o),r=Math.max(3,Math.round(o.r*scale));
     c.fillStyle='#4a302b';c.fillRect(x-r-2,y-r-2,r*2+4,r*2+4);
     c.fillStyle=o.lava?'#a34b32':'#68514b';c.fillRect(x-r,y-r,r*2,r*2);
@@ -1792,7 +1826,7 @@ function drawPortalGuide(ctx,g,w,h){
   ctx.beginPath();ctx.moveTo(17,0);ctx.lineTo(-10,-12);ctx.lineTo(-5,0);ctx.lineTo(-10,12);ctx.closePath();
   ctx.fillStyle=urgent?'#ffd18a':'#c4a1ff';ctx.strokeStyle='#241537';ctx.lineWidth=4;ctx.stroke();ctx.fill();ctx.restore();
   ctx.save();ctx.font='bold 11px monospace';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#21151e';ctx.fillStyle=urgent?'#ffd18a':'#e1caff';
-  const label=urgent?'EXIT PORTAL':'EXIT';
+  const label=urgent?'WARDEN PORTAL':'WARDEN';
   ctx.strokeText(label,x,y+25);ctx.fillText(label,x,y+25);ctx.restore();
 }
 const SPAWN_FALL=.56,SPAWN_DURATION=.98;
@@ -1821,7 +1855,7 @@ function renderGame(timestamp){
   const cx=w/2,cy=h/2;
   const player=game?.player||{x:0,y:0};
   const time=timestamp/1000;
-  drawArenaBackdrop(ctx,{w,h},player,time,game?.terrainSeed||0,renderQuality);
+  if(game?.guardianArena)drawGuardianFloor(ctx,{w,h},player);else drawArenaBackdrop(ctx,{w,h},player,time,game?.terrainSeed||0,renderQuality);
   if(!game)return;
   ctx.save();
   const introImpact=game.spawnIntro?game.spawnIntro.t-SPAWN_FALL:-1;
@@ -1843,8 +1877,10 @@ function renderGame(timestamp){
     for(let i=0;i<9;i++){const a=i*Math.PI*2/9;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*ice.r*.38,Math.sin(a)*ice.r*.38);ctx.lineTo(Math.cos(a+.12)*ice.r*.65,Math.sin(a+.12)*ice.r*.65);ctx.lineTo(Math.cos(a-.08)*ice.r,Math.sin(a-.08)*ice.r);ctx.stroke();}
     ctx.restore();
   }
-  drawMagma(ctx,game);
-  drawMeteorGround(ctx,game);
+  if(game.guardianArena){
+    ctx.save();const S=GUARDIAN_HALF_SIZE;ctx.beginPath();ctx.rect(-S,-S,S*2,S*2);ctx.clip();
+    drawGuardianTelegraphs(ctx,game.guardianArena.boss);ctx.restore();
+  }else{drawMagma(ctx,game);drawMeteorGround(ctx,game);}
   for(const hole of game.voidHoles){if(hole.x+hole.r<minX||hole.x-hole.r>maxX||hole.y+hole.r<minY||hole.y-hole.r>maxY)continue;drawBlackHole(ctx,hole.x,hole.y,hole.r,hole.t,hole.duration,renderQuality);}
   for(const e of game.enemies){
     if(game.wave>10||e.hp<=0||e.chargePhase!=='windup')continue;
@@ -1914,7 +1950,7 @@ function renderGame(timestamp){
       ctx.strokeStyle='#ffd34f';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,4,r-4,(r-4)*.58,0,0,Math.PI*2);ctx.stroke();
       for(let i=0;i<6;i++){const a=time*2+i*Math.PI/3;ctx.fillStyle=i%2?'#ffcd4b':'#f34e37';ctx.globalAlpha=.6+.4*pulse;ctx.fillRect(Math.round(Math.cos(a)*r),Math.round(Math.sin(a)*r-10),3,3);}ctx.restore();
     }
-    drawEnemy(ctx,e,time);
+    if(e.guardian)drawGuardian(ctx,e);else drawEnemy(ctx,e,time);
   }
   for(const shot of game.hostileShots){
     if(shot.x<minX||shot.x>maxX||shot.y<minY||shot.y>maxY)continue;
@@ -1964,7 +2000,7 @@ function renderGame(timestamp){
       ctx.globalAlpha=.35+.65*(.5+.5*Math.sin(time*5+i*1.7));
       ctx.fillStyle=i%3?'#74cfff':'#e7faff';ctx.fillRect(Math.round(Math.cos(a)*r)-1,Math.round(Math.sin(a)*r)-1,2,2);
     }
-    ctx.globalAlpha=1;ctx.fillStyle='#c7efff';ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText('EXIT PORTAL',0,-42);ctx.restore();
+    ctx.globalAlpha=1;ctx.fillStyle='#c7efff';ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText('WARDEN PORTAL',0,-42);ctx.restore();
   }
   drawRifts(ctx,game);
   for(const f of game.fireBursts){ctx.save();ctx.globalAlpha=1-f.t/.4;ctx.strokeStyle='#ff9b42';ctx.lineWidth=5;ctx.fillStyle='#ff60252a';ctx.beginPath();ctx.arc(f.x,f.y,f.r*Math.min(1,f.t/.14),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
@@ -1991,7 +2027,7 @@ function renderGame(timestamp){
     ctx.fillStyle=f.critical?'#ffe0a0':'#f3cb94';ctx.fillText(f.amount,f.x,f.y);ctx.restore();
   }
   ctx.restore();
-  drawArenaForeground(ctx,w,h,time);
+  if(!game.guardianArena)drawArenaForeground(ctx,w,h,time);
   const notice=game.encounterNotice;if(notice&&game.time<notice.until){ctx.save();ctx.globalAlpha=Math.min(1,(notice.until-game.time)*2);ctx.textAlign='center';ctx.font='bold 14px monospace';ctx.fillStyle='#21151edb';ctx.fillRect(w/2-110,48,220,43);ctx.strokeStyle='#80523f';ctx.strokeRect(w/2-110,48,220,43);ctx.fillStyle='#edc28b';ctx.fillText(notice.title,w/2,65);ctx.font='11px monospace';ctx.fillText(notice.subtitle,w/2,81);ctx.restore();}
   if(renderQuality>0){const vignette=ctx.createRadialGradient(cx,cy,Math.min(w,h)*.14,cx,cy,Math.max(w,h)*.82);
   vignette.addColorStop(0,'#00000000');vignette.addColorStop(1,'#03020155');ctx.fillStyle=vignette;ctx.fillRect(0,0,w,h);}
@@ -2145,12 +2181,13 @@ function installDeveloperPanel(){
   const label=document.createElement('label');label.append(god,' Invincible');panel.append(label);
   const wave=document.createElement('input');wave.type='number';wave.min='1';wave.max='100';wave.value='15';wave.style.cssText='width:65px;margin:6px;color:#111;background:#fff';panel.append(document.createElement('br'),'Wave ',wave);
   const action=(name,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.style.cssText='display:block;width:100%;margin:5px 0;padding:5px;background:#39232d;color:#edc28b;border:1px solid #80523f';b.onclick=()=>{if(!game||mode!=='playing')return;mouseMove.active=false;keys.clear();fn(game);updateHud();};panel.append(b);};
-  action('Jump to wave',g=>{const n=Math.max(1,Math.min(100,Math.floor(Number(wave.value)||1)));wave.value=n;g.wave=n;g.time=(n-1)*60;g.player.frostSlow=0;g.enemies=[];g.bullets=[];g.hostileShots=[];g.drops=[];g.chests=[];g.encounter=null;g.meteors=[];g.magmaBursts=[];g.portal=null;g.bossSpawned=[240,540,840].filter(t=>t<g.time).length;g.nextEncounter=g.time+30;g.nextEliteAt=g.time+20;g.spawnTimer=0;});
+  action('Jump to wave',g=>{const n=Math.max(1,Math.min(100,Math.floor(Number(wave.value)||1)));wave.value=n;g.wave=n;g.time=(n-1)*60;g.player.frostSlow=0;g.enemies=[];g.bullets=[];g.hostileShots=[];g.drops=[];g.chests=[];g.encounter=null;g.meteors=[];g.magmaBursts=[];g.portal=null;g.guardianArena=null;g.bossSpawned=[240,540,840].filter(t=>t<g.time).length;g.nextEncounter=g.time+30;g.nextEliteAt=g.time+20;g.spawnTimer=0;});
   action('Max ranger attack stats',g=>{if(ranger){g.attackCooldown=RUN_LIMITS.attack;g.arrowCount=5;g.meleeRange=750;g.arrowPierce=5;g.fireTimer=0;}});
   action('Heal to full',g=>{g.player.hp=g.player.maxHp;});
   action('Level up',g=>{g.xp=Math.max(g.xp,g.xpRequired);});
   action('Clear enemies',g=>{g.enemies=[];g.hostileShots=[];});
   action('Spawn Frost Wraith',g=>{if(g.wave>=11)spawnEnemy(false,'frost',g.player);});
+  action('Enter Warden chamber',g=>{enterGuardianArena(g);updateHud();});
   action('Spawn next boss',g=>{if(g.enemies.some(e=>e.boss&&e.hp>0))return;g.bossSpawned=Math.min(3,g.bossSpawned+1);spawnEnemy(true);});
   action('Trigger encounter',g=>{if(g.wave>=6&&!g.encounter){g.nextEncounter=g.time;advanceEncounters(g,0);}});
   action('Test magma eruption',g=>{const p=g.player;for(let i=0;i<5;i++){const a=i*Math.PI*2/5;g.magmaBursts.push({sx:p.x+80,sy:p.y,x:p.x+80+Math.cos(a)*65,y:p.y+Math.sin(a)*65,r:25,t:0,hit:false});}});

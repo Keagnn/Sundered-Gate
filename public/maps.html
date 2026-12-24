@@ -103,6 +103,8 @@ body .realm-marker.current{width:19%;border-color:#edc28b;background:#39232d!imp
 body .realm-marker.current .place-status{background:#87303e;border:2px solid #bd9160;color:#ffe0a6}
 body .realm-marker.current:hover,body .realm-marker.current:focus-visible{background:#51232b!important;border-color:#fff0bd;transform:translate(-50%,-50%)}
 body .realm-marker.current:focus-visible{outline:3px solid #fff0bd;outline-offset:-5px}
+body .realm-marker.unsealed{border-color:#b7b785;background:#392f2a!important;cursor:default;opacity:1}
+body .realm-marker.unsealed .place-status{background:#33462f;border-color:#8aaf73;color:#d6edb8}
 @media(max-width:750px){body .realm-marker strong{font-size:16px}body .realm-marker .place-status{font-size:10px}body .atlas-scroll{margin:0 5px}}
 </style><style>
 @media(max-width:700px){.tome-top{flex-wrap:wrap;gap:7px!important}.tome-top #accountSaveLabel{font-size:11px!important;order:3;width:100%;text-align:center}}
@@ -118,7 +120,7 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
 <header class="atlas-intro">
  <span class="tome-eyebrow">THE CARTOGRAPHER'S RECORD · VOLUME I</span>
  <h1>Atlas of the Broken Realms</h1>
- <p>Choose a destination on the map. Enter the Broken Threshold directly; the other realms remain sealed.</p>
+ <p>Enter the Broken Threshold, defeat the Gatebreaker, then enter its portal and destroy the Iron Warden to unseal the Ashen Wastes.</p>
 </header>
 <main>
  <div class="atlas-scroll" id="atlasScroll" aria-label="Scrollable illustrated world map with four realm locations" tabindex="0">
@@ -127,10 +129,10 @@ html body button:disabled:not(.realm-marker):not(.roster-tile):not(.tome-action)
      <span class="place-emblem" aria-hidden="true">✧</span><strong>The Broken<br>Threshold</strong><span class="place-status">✦ CLICK TO ENTER</span>
    </a>
    <button type="button" class="realm-marker locked r-ashen" data-realm="ashen" disabled aria-label="The Ashen Wastes, locked">
-     <span class="place-emblem" aria-hidden="true">🔒</span><strong>The Ashen<br>Wastes</strong><span class="place-status">II · REALM SEALED</span>
+     <span class="place-emblem" aria-hidden="true">🔒</span><strong>The Ashen<br>Wastes</strong><span class="place-status">II · DEFEAT IRON WARDEN</span>
    </button>
    <button type="button" class="realm-marker locked r-gilded" data-realm="gilded" disabled aria-label="The Gilded Bastion, locked">
-     <span class="place-emblem" aria-hidden="true">🔒</span><strong>The Gilded<br>Bastion</strong><span class="place-status">III · REALM SEALED</span>
+     <span class="place-emblem" aria-hidden="true">🔒</span><strong>The Gilded<br>Bastion</strong><span class="place-status">III · DEFEAT IRON WARDEN</span>
    </button>
    <button type="button" class="realm-marker locked r-hollow" data-realm="hollow" disabled aria-label="The Hollow Cathedral, locked">
      <span class="place-emblem" aria-hidden="true">🔒</span><strong>The Hollow<br>Cathedral</strong><span class="place-status">IV · REALM SEALED</span>
@@ -169,8 +171,11 @@ window.addEventListener('load',centerStartingRealm,{once:true});
 await initProgress();
 if(readProgress().threshold_cleared){
  document.querySelector('.r-threshold .place-status').textContent='✓ CONQUERED · REPLAY';
- document.querySelector('.r-ashen .place-status').textContent='II · UNSEALED · COMING SOON';
- document.querySelector('.r-ashen').setAttribute('aria-label','The Ashen Wastes, unlocked but not yet playable');
+ const ashen=document.querySelector('.r-ashen');
+ ashen.classList.remove('locked');ashen.classList.add('unsealed');
+ ashen.querySelector('.place-emblem').textContent='✓';
+ ashen.querySelector('.place-status').textContent='II · UNSEALED · COMING SOON';
+ ashen.setAttribute('aria-label','The Ashen Wastes, unlocked but not yet playable');
 }
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
 </script>
