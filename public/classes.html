@@ -283,7 +283,15 @@ html body #abilityOffers .skill-origin-group>.skill-path-toggle{grid-column:1/-1
 .skill-path-toggle[aria-expanded=false]:after{content:"▸"}
 .skill-path-toggle:focus-visible{outline:2px solid #edc28b}
 html body #abilityOffers .skill-origin-group.path-collapsed>:not(.skill-path-toggle){display:none!important}
-</style><style>@media(min-width:1151px){.roster-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.roster-tile{min-height:108px}}@media(min-width:801px){.roster{scrollbar-width:thin;scrollbar-color:#80523f #21151e}}</style></head>
+</style><style>@media(min-width:1151px){.roster-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.roster-tile{min-height:108px}}@media(min-width:801px){.roster{scrollbar-width:thin;scrollbar-color:#80523f #21151e}}</style><style>
+/* Keep the retro typeface; improve small prose contrast and spacing. */
+body .character-panel p,body .character-panel small,body #abilityPreviewDescription,body #abilityPreviewRequirement,body #skillDetail,body .attack small{font-family:"Courier New",monospace!important;font-size:12px!important;line-height:1.65!important;font-weight:500!important;letter-spacing:.015em;color:#f0dfc7;text-shadow:none}
+body .character-panel .shared-skill-req{font-size:10px!important;line-height:1.3!important;font-weight:bold!important}
+body .character-panel .purchase-note{color:#e0c6a6}
+body .lore,body .roster-foot,body .panel-head small,body .stage-caption{font-style:normal;color:#e0c6a6;line-height:1.6}
+body #abilityPreviewDescription{font-size:13px!important;color:#f0dfc7}
+body #abilityPreviewMeta{color:#edc28b}
+</style></head>
 <body>
 <div class="page">
  <nav class="tome-top" aria-label="Character navigation">
