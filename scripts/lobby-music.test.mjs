@@ -24,7 +24,7 @@ function setup({titlePage=false,local=store(),session=store(),blocked=false}={})
 }
 test('Title music stays on the front screen; detail screens switch to the same lobby track',()=>{
  const s=setup({titlePage:true});
- assert.equal(s.title.paused,false);assert.equal(s.lobby.paused,true);assert.equal(s.lobby.preload,'none');assert.equal(s.credit.hidden,false);
+ assert.equal(s.title.paused,false);assert.equal(s.title.autoplay,true);assert.equal(s.title.preload,'auto');assert.equal(s.lobby.paused,true);assert.equal(s.lobby.preload,'none');assert.equal(s.credit.hidden,false);
  s.home.hidden=true;s.win.dispatchEvent(new Event('sg-menu-screen'));
  assert.equal(s.title.paused,true);assert.equal(s.lobby.paused,false);assert.equal(s.lobby.autoplay,true);assert.equal(s.lobby.preload,'auto');assert.equal(s.credit.hidden,true);
  s.lobby.currentTime=17;s.home.hidden=false;s.win.dispatchEvent(new Event('sg-menu-screen'));
@@ -51,7 +51,7 @@ test('Mute is persistent; autoplay can recover on a real interaction without dup
 });
 test('All lobby documents include the shared player and mute control, but gameplay remains separate',()=>{
  for(const page of ['index.html','classes.html','maps.html','account.html']){
-  const html=read('public/'+page);assert.equal((html.match(/src="\/lobby-music\.js\?v=2"/g)||[]).length,1,page);
+  const html=read('public/'+page);assert.equal((html.match(/src="\/lobby-music\.js\?v=3"/g)||[]).length,1,page);
   assert.equal((html.match(/id="musicToggle"/g)||[]).length,1,page);
  }
  assert.doesNotMatch(read('public/play.html'),/lobby-music\.js/);
@@ -64,4 +64,15 @@ test('Lobby automatically requests playback on arrival and disables autoplay on 
  s.toggle.dispatchEvent(new Event('click'));assert.equal(s.lobby.autoplay,true);assert.equal(s.lobby.paused,false);
  s.win.dispatchEvent(new Event('pagehide'));assert.equal(s.lobby.autoplay,false);assert.equal(s.lobby.paused,true);
  s.win.dispatchEvent(new Event('pageshow'));assert.equal(s.lobby.autoplay,true);assert.equal(s.lobby.paused,false);
+});
+
+test('Music is enabled by default regardless of autoplay availability; the first toggle always disables it',async()=>{
+ for(const titlePage of [true,false]){
+  const s=setup({titlePage,blocked:true});
+  await Promise.resolve();const audio=titlePage?s.title:s.lobby;
+  assert.equal(audio.paused,true);assert.equal(audio.autoplay,true);assert.equal(s.label.textContent,'MUSIC ON');assert.equal(s.toggle['aria-pressed'],'true');
+  s.toggle.dispatchEvent(new Event('click'));assert.equal(s.label.textContent,'MUSIC OFF');assert.equal(s.toggle['aria-pressed'],'false');assert.equal(s.local.getItem('sg-menu-music-off'),'true');assert.equal(audio.autoplay,false);
+  s.unblock();s.doc.dispatchEvent(new Event('click'));assert.equal(audio.paused,true,'muted music must remain stopped during normal interactions');
+  s.toggle.dispatchEvent(new Event('click'));assert.equal(audio.paused,false);assert.equal(s.label.textContent,'MUSIC ON');assert.equal(s.toggle['aria-pressed'],'true');
+ }
 });
