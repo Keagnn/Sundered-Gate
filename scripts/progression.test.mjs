@@ -164,9 +164,12 @@ test('Every run exit waits for earned XP and a confirmed account checkpoint; fai
  const html=readFileSync(new URL('../public/play.html',import.meta.url),'utf8');
  for(const overlay of ['startOverlay','pauseOverlay','upgradeOverlay','endOverlay']){
    const markup=html.slice(html.indexOf('id="'+overlay+'"'));
-   assert.match(markup.split('\n')[0],/data-save-exit href="\/"[^>]*>Save &amp; Return Home/);
+   const line=markup.split('\n')[0];
+   assert.match(line,/data-save-exit href="\/"[^>]*>Save &amp; Return Home/);
+   assert.equal((line.match(/data-save-exit/g)||[]).length,1);
  }
- const links=['/','/maps.html'].map(href=>({href,textContent:'Save & Return',setAttribute(){},removeAttribute(){},addEventListener(_event,fn){this.click=fn;}}));
+ assert.doesNotMatch(html,/href="\/maps\.html"/);
+ const links=['/','/'].map(href=>({href,textContent:'Save & Return',setAttribute(){},removeAttribute(){},addEventListener(_event,fn){this.click=fn;}}));
  const buttons=new Map();
  const navigated=[],awarded=[];
  const context=vm.createContext({game:{masteryPending:10,masteryRemainder:50,runMasteryXp:0},classId:'sorcerer',developerMode:false,mode:'paused',leavingRun:false,document:{querySelectorAll:()=>links},window:{addEventListener(){}},location:{assign:href=>navigated.push(href)},getAccount:()=>({id:'player'}),earnMastery:(xp,id)=>{awarded.push([xp,id]);return true;},$:id=>{if(!buttons.has(id))buttons.set(id,{disabled:false});return buttons.get(id);},setTimeout:()=>0});
