@@ -378,13 +378,13 @@ document.querySelectorAll('[data-class]').forEach(tile=>tile.addEventListener('c
 document.getElementById('confirmClass').addEventListener('click',saveSelection);
 </script>
 <script type="module">
-import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills,sorcererSkills} from './mastery.js?v=bulk1';
+import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills,sorcererSkills} from './mastery.js?v=noarc1';
 import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 import {drawEnemy} from './enemy-art.js';
 import {abilities,sharedAbilities,meetsAbilityRequirement} from './ability-catalog.js';
-import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryRankCap,warriorBlockPercent} from './mastery-ledger.js?v=20261224guard';
+import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryRankCap,warriorBlockPercent} from './mastery-ledger.js?v=noarc1';
 import { getAccount,readProgress,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic,equippedWeapon,equipWeapon } from './progression.js';
 import {skins,skinTiers} from './cosmetics.js';
 import {weaponsForClass,defaultWeapon} from './weapon-catalog.js';
