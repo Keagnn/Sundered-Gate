@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
 
 const read = path => readFile(new URL('../public/' + path, import.meta.url),'utf8');
 
@@ -21,39 +22,48 @@ test('Class selection and realm atlas maintain browser play path',async()=>{
  assert.match(classes,/id="classLore"/);
  assert.match(classes,/id="attackName"/);
  assert.match(classes,/sg-selected-class/);
- const selectScript=classes.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+ const selectScript=classes.match(/<script>([\s\S]*?)<\/script>/)?.[1];
  assert.ok(selectScript,'Class selector has interactive code');
  assert.doesNotThrow(()=>new Function(selectScript));
  assert.match(classes,/href="\/maps\.html\?class=warrior"/);
- assert.match(map,/realm-atlas\.svg/);
+ assert.match(map,/src="\/realm-atlas-pixel\.webp"/);
  assert.match(map,/\/play\.html\?map=broken-threshold/);
  for(const name of ['The Broken Threshold','The Ashen Wastes','The Gilded Bastion','The Hollow Cathedral'])assert.ok(map.includes(name));
  assert.equal((map.match(/class="realm-marker /g)||[]).length,4);
- assert.equal((map.match(/class="realm-marker locked /g)||[]).length,3);
+ assert.equal((map.match(/<button[^>]+class="realm-marker locked [^"]+"[^>]*\bdisabled\b/g)||[]).length,3);
  assert.match(map,/<a class="realm-marker current r-threshold" href="\/play\.html\?map=broken-threshold"/);
- assert.match(map,/REALM SEALED — NOT YET AVAILABLE/);
- assert.match(map,/window\.location\.assign\('\/play\.html\?map=broken-threshold'\)/);
- assert.equal((map.match(/<button[^>]+class="realm-marker locked /g)||[]).length,3);
  const script=map.match(/<script>([\s\S]*?)<\/script>/)?.[1];
  assert.ok(script,'Map contains a controller');
- assert.doesNotThrow(()=>new Function(script));
+ const link={href:'/play.html?map=broken-threshold'};
+ runInNewContext(script,{location:{search:'?class=ranger&weapon=ranger_void_bow&dev=1'},URLSearchParams,document:{querySelector:()=>link}});
+ assert.equal(link.href,'/play.html?map=broken-threshold&class=ranger&weapon=ranger_void_bow&dev=1');
+ assert.match(map,/threshold_cleared/);
+ assert.match(map,/CONQUERED · REPLAY/);
+ assert.match(map,/COMING SOON/);
 });
 test('Arena remains playable with the original HUD and game module',async()=>{
  const html=await read('play.html'),game=await read('game.js');
  for(const id of ['gameCanvas','gameShell','startBtn','pauseBtn','restartBtn','upgradeOverlay','healthBar','xpBar','scoreForm'])
   assert.ok(html.includes('id="'+id+'"'),id);
- assert.match(html,/type="module" src="\.\/game\.js"/);
+ assert.match(html,/type="module" src="\.\/game\.js(?:\?[^"]*)?"/);
  assert.match(html,/antiquity\.css/);
  assert.doesNotMatch(html,/id="warriorSkill"/);
  assert.match(game,/function resolveCleave\(/);
  assert.doesNotMatch(game,/function warriorWhirlwind\(/);
 });
-test('Local static web server can serve original illustrated map',async()=>{
- const atlas=await read('realm-atlas.svg');
- const css=await read('tome.css');
- assert.match(atlas,/<svg[\s\S]*?viewBox="0 0 1400 820"/);
- assert.match(atlas,/<\/svg>\s*$/);
- assert.match(atlas,/id="mountain"/);
- assert.match(atlas,/id="pine"/);
- assert.match(css,/\.tome-action/);
+test('Pixel atlas shows the Broken Threshold in the volcanic southeast without card overlays',async()=>{
+ const map=await read('maps.html'),css=await read('realm-selection.css');
+ const asset=await readFile(new URL('../public/realm-atlas-pixel.webp',import.meta.url));
+ assert.equal(asset.toString('ascii',0,4),'RIFF');
+ assert.equal(asset.toString('ascii',8,12),'WEBP');
+ assert.ok(asset.length<500_000,'The complete pixel map must stay lightweight for mobile');
+ assert.match(css,/\.r-threshold\{left:74%;top:72%\}/);
+ assert.match(css,/\.r-hollow\{left:25%;top:28%\}/);
+ assert.match(css,/\.r-ashen\{left:25%;top:72%\}/);
+ assert.match(css,/\.realm-marker\{[^}]*background:none;box-shadow:none/);
+ assert.match(css,/\.atlas-canvas\{[^}]*aspect-ratio:16\/9/);
+ assert.match(css,/@media\(max-width:700px\)/);
+ assert.doesNotMatch(map,/min-width:860px|CLICK TO ENTER|realm-atlas\.svg/);
+ assert.match(map,/class="realm-lock"|realm-lock/);
+ assert.match(map,/aria-label="Enter The Broken Threshold, playable volcanic realm"/);
 });

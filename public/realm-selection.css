@@ -1,0 +1,71 @@
+/* Sundered Gate: the world map is the interface. No floating cards. */
+:root{--atlas-ink:#0c1011;--atlas-metal:#705642;--atlas-gold:#e4c48c;--atlas-muted:#ae9e88}
+body.atlas-page{background:#111517;color:var(--atlas-gold);font-family:"Courier New",monospace;min-height:100dvh}
+.atlas-layout{width:min(1480px,100%);margin:0 auto;padding:16px clamp(12px,2.7vw,36px) 20px}
+.atlas-nav{display:grid;grid-template-columns:minmax(90px,1fr) auto minmax(90px,1fr);align-items:center;gap:12px;padding:0 0 13px;border-bottom:2px solid #564334}
+.atlas-nav-link,.atlas-brand,.atlas-save,.lobby-music-toggle{font:bold 12px/1.25 "Courier New",monospace;text-decoration:none;color:var(--atlas-gold)}
+.atlas-nav-link{justify-self:start;border:1px solid #775b43;padding:9px 13px;background:#22201c;box-shadow:inset 0 2px #40352a}
+.atlas-brand{font-size:16px;letter-spacing:.07em;text-shadow:2px 2px #080a0b;white-space:nowrap}
+.atlas-nav-right{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
+.atlas-save{font-size:10px;color:var(--atlas-muted);text-align:right;overflow-wrap:anywhere}
+.lobby-music-toggle{display:flex;gap:5px;align-items:center;min-height:36px;border:1px solid #775b43;background:#22201c;padding:7px 9px;white-space:nowrap;cursor:pointer}
+.lobby-music-toggle[aria-pressed=true]{color:#bcd1a4;border-color:#637851}
+.atlas-nav-link:hover,.lobby-music-toggle:hover,.atlas-save:hover{color:#fff0b9;border-color:#c49b65}
+.atlas-intro{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:19px 0 13px}
+.atlas-intro h1{margin:0;font:bold clamp(20px,2.5vw,33px)/1.12 "Courier New",monospace;text-transform:uppercase;color:#e9d5a8;letter-spacing:-.025em;text-shadow:3px 3px #090b0c}
+.atlas-intro p{margin:0;font:bold 12px/1.4 "Courier New",monospace;color:var(--atlas-muted)}
+.atlas-main{margin:auto;width:min(100%,calc((100dvh - 166px) * 16 / 9));min-width:0}
+.atlas-scroll{position:relative;isolation:isolate;border:3px solid #806246;box-shadow:0 0 0 3px #28221d,0 5px 0 3px #080b0b;overflow:hidden;background:#142427}
+.atlas-canvas{position:relative;aspect-ratio:16/9;overflow:hidden;background:#142427}
+.pixel-atlas{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:fill;image-rendering:pixelated;pointer-events:none;user-select:none}
+.atlas-canvas::after{position:absolute;inset:0;content:"";pointer-events:none;box-shadow:inset 0 0 0 2px #0a1012b8,inset 0 0 16px 5px #0b1212a0;z-index:1}
+.realm-marker{position:absolute;appearance:none;display:flex;justify-content:center;align-items:flex-end;transform:translate(-50%,-50%);width:43%;height:39%;padding:0 4px 2.5%;border:0;background:none;box-shadow:none;color:#e2d6b4;text-align:center;z-index:2;text-decoration:none;touch-action:manipulation;line-height:1.12}
+.r-hollow{left:25%;top:28%}.r-gilded{left:74%;top:27%}.r-ashen{left:25%;top:72%}.r-threshold{left:74%;top:72%}
+.realm-label{display:flex;flex-direction:column;align-items:center;gap:3px;max-width:100%;padding:0 2px;pointer-events:none;filter:drop-shadow(1px 2px 0 #0a0b0bd0)}
+.realm-marker strong{display:block;max-width:19ch;font:bold clamp(11px,1.6vw,23px)/1.06 "Courier New",monospace;text-transform:uppercase;letter-spacing:-.035em;text-shadow:-1px -1px 0 #151314,1px -1px 0 #151314,-1px 1px #151314,2px 2px #151314,0 0 5px #0a0b0b}
+.place-status{font:bold clamp(9px,1vw,13px)/1.2 "Courier New",monospace;text-transform:uppercase;color:#c7b6a5;letter-spacing:.025em;text-shadow:1px 1px #111,0 0 4px #050707}
+.realm-marker.locked{cursor:not-allowed;color:#c5c4b5}
+.realm-marker.locked .realm-label{filter:drop-shadow(1px 2px 0 #0a0b0b)}
+.realm-marker.current{color:#ffe4a0;cursor:pointer;z-index:3}
+.realm-marker.current .place-status{color:#fff0b7;letter-spacing:.08em;text-shadow:1px 1px #442315,0 0 3px #100c08}
+.realm-marker.current:hover .realm-label,.realm-marker.current:focus-visible .realm-label{color:#fff5d1;filter:drop-shadow(0 0 6px #ffae50)}
+.realm-marker.current:focus-visible{outline:2px dashed #ffe4a0;outline-offset:-5px}
+.place-emblem{display:block;flex:none}
+.realm-open,.legend-open{width:17px;height:17px;display:inline-block;background:#f6ce75;clip-path:polygon(38% 0,62% 0,62% 20%,82% 20%,82% 38%,100% 38%,100% 62%,82% 62%,82% 82%,62% 82%,62% 100%,38% 100%,38% 82%,20% 82%,20% 62%,0 62%,0 38%,20% 38%,20% 20%,38% 20%);box-shadow:0 0 9px #ff9c37}
+.realm-open{animation:gate-glow 2.4s ease-in-out infinite}
+.realm-lock{display:inline-block;position:relative;width:15px;height:11px;flex:none;background:#b7b5a4;border:2px solid #333535;margin-top:7px;box-shadow:1px 1px #080a0b}
+.realm-lock::before{content:"";position:absolute;left:1px;right:1px;top:-8px;height:7px;border:2px solid #b7b5a4;border-bottom:0}
+.realm-lock::after{content:"";position:absolute;width:3px;height:4px;left:4px;top:2px;background:#4d4c44}
+.realm-coming{width:13px;height:13px;border:2px solid #accb89;transform:rotate(45deg);background:#476132}
+.realm-marker.unsealed{color:#c4d9a7;cursor:default}
+.realm-marker.unsealed .place-status{color:#c4d9a7}
+.atlas-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px 0 0;color:var(--atlas-muted);font:bold 11px/1.4 "Courier New",monospace}
+.atlas-footer p{margin:0;text-align:right}
+.atlas-legend{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.atlas-legend .legend-open{width:12px;height:12px}
+.atlas-legend .realm-lock{margin:2px 1px 0 10px;transform:scale(.8)}
+@keyframes gate-glow{0%,100%{opacity:1}50%{opacity:.62}}
+@media(max-height:600px) and (min-width:701px){.atlas-layout{padding-top:10px}.atlas-intro{padding:12px 0 8px}.atlas-main{width:min(100%,calc((100dvh - 128px) * 16 / 9))}.atlas-footer{padding-top:11px}}
+@media(max-width:700px){
+ .atlas-layout{padding:12px 9px 16px}
+ .atlas-nav{grid-template-columns:1fr auto;gap:7px;padding-bottom:10px}
+ .atlas-brand{grid-column:1;grid-row:1;font-size:14px}
+ .atlas-nav-link{grid-column:1;grid-row:2;font-size:11px;padding:9px 10px;min-height:36px}
+ .atlas-nav-right{grid-column:2;grid-row:1/span 2;flex-direction:column-reverse;align-items:flex-end;gap:6px}
+ .atlas-save{font-size:9px;max-width:150px}
+ .lobby-music-toggle{font-size:10px;min-height:36px}
+ .atlas-intro{align-items:flex-start;flex-direction:column;gap:4px;padding:15px 0 10px}
+ .atlas-intro h1{font-size:clamp(19px,5vw,29px)}
+ .atlas-intro p{font-size:11px}
+ .atlas-main{width:100%}
+ .atlas-scroll{border-width:2px}
+ .realm-marker{width:46%;height:43%;padding-bottom:1.5%}
+ .realm-marker strong{font-size:clamp(10px,2.8vw,17px);max-width:18ch}
+ .place-status{font-size:clamp(8px,2.1vw,11px);letter-spacing:0}
+ .realm-label{gap:2px}
+ .realm-open{width:13px;height:13px}
+ .realm-lock{transform:scale(.78);margin-top:4px}
+ .atlas-footer{align-items:flex-start;flex-direction:column;gap:9px;padding:13px 2px 0;font-size:10px}
+ .atlas-footer p{text-align:left}
+}
+@media(prefers-reduced-motion:reduce){.realm-open{animation:none}}
