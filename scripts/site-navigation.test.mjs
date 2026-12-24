@@ -67,3 +67,18 @@ test('Pixel atlas shows the Broken Threshold in the volcanic southeast without c
  assert.match(map,/class="realm-lock"|realm-lock/);
  assert.match(map,/aria-label="Enter The Broken Threshold, playable volcanic realm"/);
 });
+
+test('Chapter I lore connects the title, Exiles and death screen without replacing run instructions',async()=>{
+ const home=await read('index.html'),classes=await read('classes.html'),map=await read('maps.html'),play=await read('play.html'),game=await read('game.js');
+ assert.match(home,/Heaven rejects you\. Hell desires you\. <em>Death cannot keep you\.<\/em>/);
+ assert.match(classes,/Once sworn to the Ascendancy/);
+ assert.match(classes,/A guide to survivors of the Ashen Wastes/);
+ assert.match(classes,/studied fragments of the shattered Eternal Gate/);
+ assert.match(map,/The Eternal Gate shattered\. Choose an open gate\./);
+ assert.match(map,/Defeat the Iron Warden to unseal the Ashen Wastes/);
+ assert.match(play,/id="endLore"/);
+ assert.match(game,/game\.completed\?'The Warden falls\. The Gate still whispers\.':'Death cannot keep you\. The Gate calls you back\.'/);
+ assert.match(game,/WAIT FOR THE SHELL TO OPEN/);
+ assert.match(game,/Start your run to enable combat audio/);
+ assert.match(play,/Choose one fragment of power for this run/);
+});

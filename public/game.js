@@ -607,6 +607,7 @@ function endRun() {
   showOnlyOverlay('endOverlay');$('pauseBtn').disabled=true;
   if(!game.completed)deathMusic.start();
   $('endOverlay').querySelector('h2').textContent=game.completed?'THE THRESHOLD IS CONQUERED.':'AN EXILE FALLS.';
+  const endLore=$('endLore');if(endLore)endLore.textContent=game.completed?'The Warden falls. The Gate still whispers.':'Death cannot keep you. The Gate calls you back.';
   const realmUnlock=$('endRealmUnlock');if(realmUnlock){realmUnlock.hidden=!game.completed||developerMode;realmUnlock.textContent=game.completed?'THE ASHEN WASTES · UNSEALED':'';}
   $('endScore').textContent=scoreNow().toLocaleString();
   $('endTime').textContent=timeLabel(game.time);
@@ -2314,7 +2315,7 @@ prepareSwordAudio();
 if(!developerMode&&combatAudio&&combatAudio.state!=='running'){
   mode='ready';showOnlyOverlay('startOverlay');
   $('startOverlay').querySelector('h2').textContent='READY TO DESCEND';
-  $('startOverlay').querySelector('p').textContent='Start your run to enable combat audio.';
+  $('startOverlay').querySelector('p').textContent='Neither realm will claim you. Start your run to enable combat audio.';
   $('startBtn').textContent='START RUN';
 }else startRun();
 if(!wardenTest)loadLeaderboard();
