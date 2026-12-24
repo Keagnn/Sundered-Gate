@@ -38,7 +38,7 @@ function near(actual,expected){assert.ok(Math.abs(actual-expected)<1e-8,`${actua
 
 test('Warrior mastery and sword damage cards cannot increase Whirlwind or Hellfire Rift damage',()=>{
   const c=combat(false,100),g=c.state;
-  assert.equal(g.basicAttackDamage,220);
+  assert.equal(g.basicAttackDamage,252);
   c.upgrade('damage',4.5);
   const basic=g.basicAttackDamage;
   c.upgrade('whirlwind');c.upgrade('rift');
@@ -173,4 +173,48 @@ test('Shared skills fire on every class independently of basic attacks',()=>{
   assert.equal(g.attackState,originalAttack);assert.equal(g.skillState,null);assert.equal(g.riftCast,null);
   assert.equal(g.firebolt.interval,6);assert.equal(g.arrowrain.interval,8);
  }
+});
+
+test('Warrior aims behind himself while kiting and uses actual enemy edge reach',()=>{
+ const c=combat(),g=c.state,p=g.player;
+ p.turn=0;p.moving=true;
+ const pursuer={x:-95,y:0,r:10,hp:10000};g.enemies=[pursuer];
+ assert.equal(c.shoot(),true);assert.equal(g.attackState.target,pursuer);
+ near(Math.abs(g.attackState.angle),Math.PI);near(p.turn,0);
+ // Warrior has moved away during the windup. The enemy center is beyond
+ // nominal range, but its hitbox remains within the actual melee cleave.
+ p.x=12;c.advanceWarriorCombat(.105);
+ near(pursuer.hp,10000-63);near(Math.abs(g.attackState.angle),Math.PI);near(p.turn,0);
+ g.attackState=null;g.enemies=[{x:p.x-111,y:0,r:10,hp:10000}];assert.equal(c.shoot(),undefined);
+ const bulky={x:p.x+155,y:0,r:60,hp:10000};g.enemies=[bulky];
+ assert.equal(c.shoot(),true);c.advanceWarriorCombat(.105);
+ near(bulky.hp,10000-63);
+});
+test('Melee aim follows the live target during windup and retargets nearest at impact',()=>{
+ const c=combat(),g=c.state,p=g.player;
+ p.moving=true;p.turn=0;
+ const original={x:0,y:70,r:10,hp:10000},next={x:70,y:-30,r:10,hp:10000};
+ g.enemies=[original,next];assert.equal(c.shoot(),true);assert.equal(g.attackState.target,original);
+ p.x=20;next.x=14;next.y=-18;
+ c.advanceWarriorCombat(.04);near(g.attackState.angle,Math.atan2(70,-20));
+ c.advanceWarriorCombat(.065);assert.equal(g.attackState.target,next);
+ near(g.attackState.angle,Math.atan2(-18,-6));near(next.hp,10000-63);near(original.hp,10000);near(p.turn,0);
+ // A dead target is replaced before the hit, without missing an available enemy.
+ g.attackState=null;next.hp=0;assert.equal(c.shoot(),true);assert.equal(g.attackState.target,original);
+ original.hp=0;const replacement={x:-35,y:0,r:10,hp:10000};g.enemies.push(replacement);
+ c.advanceWarriorCombat(.105);near(replacement.hp,10000-63);
+});
+test('Warrior base weapon damage is increased independently of ranged and shared skills, including rapid attacks',async()=>{
+ const {warriorPose}=await import('../public/warrior-animation.js');
+ const c=combat(),g=c.state,p=g.player;
+ near(g.basicAttackDamage,63);near(combat(true).state.basicAttackDamage,38);
+ near(combat(false,0,{classId:'sorcerer'}).state.basicAttackDamage,44);
+ const maul=combat(false,0,{weapon:'warrior_maul',unlocked:['warrior_maul']});
+ near(maul.state.basicAttackDamage,63*2.1);
+ g.attackCooldown=.13;p.moving=true;p.turn=0;
+ const enemy={x:-80,y:0,r:15,hp:10000};g.enemies=[enemy];
+ assert.equal(c.shoot(),true);near(enemy.hp,10000-63);assert.equal(g.attackState,null);
+ assert.equal(warriorPose(p,g).name,'attack');near(Math.abs(warriorPose(p,g).angle),Math.PI);near(p.turn,0);
+ g.time+=.13;assert.equal(c.shoot(),true);near(enemy.hp,10000-126);assert.equal(g.attackState,null);
+ c.upgrade('firebolt');near(g.firebolt.damage,85);
 });

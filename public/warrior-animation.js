@@ -12,6 +12,8 @@ export function warriorPose(p,g){
  if(g.riftCast)return {name:'smash',progress:clamp(g.riftCast.t/.65,0,1),angle:g.riftCast.angle};
  if(g.skillState)return {name:'skill',progress:clamp(g.skillState.t/.53,0,1),angle:(g.skillState.angle??p.turn)+TAU*clamp(g.skillState.t/.53,0,1)};
  if(g.attackState)return {name:p.weaponId==='warrior_maul'?'smash':'attack',progress:clamp(g.attackState.t/g.attackState.duration,0,1),angle:g.attackState.angle};
+ const rapid=g.rapidAttackPose;
+ if(rapid&&g.time-rapid.startedAt<rapid.duration)return {name:p.weaponId==='warrior_maul'?'smash':'attack',progress:clamp((g.time-rapid.startedAt)/rapid.duration+.24,0,1),angle:rapid.angle};
  if(p.hurtTimer>0)return {name:'hurt',progress:1-clamp(p.hurtTimer/.28,0,1),angle:p.turn};
  return {name:p.moving?'run':'idle',progress:p.moving?(p.gaitPhase??p.animationClock/TAU):p.animationClock/TAU,angle:p.turn};
 }

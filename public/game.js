@@ -1,13 +1,13 @@
 import {installArenaGestureGuards,installArenaJoystick} from './arena-input.js?v=20261224floatingstick';
 import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic} from './guardian-audio.js';
-import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=20261224slamsafe';
+import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=20261224autoaim';
 import {mastery,earnMastery} from './mastery.js?v=20261223sorcerer';
 import {characterProgress,CHARACTER_LEVEL_CAP} from './mastery-ledger.js';
 import {weapons} from './weapon-catalog.js';
 import {abilities,availableAbilityIds} from './ability-catalog.js';
 import {accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
-import { drawWarrior } from './warrior-animation.js?v=maul2';
+import { drawWarrior } from './warrior-animation.js?v=20261224autoaim';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 const wardenTest=new URLSearchParams(location.search).get('test')==='warden';
@@ -436,9 +436,9 @@ function resetGame() {
     player:{weaponId:sorcerer?'sorcerer_staff':ranger?(requestedWeapon==='ranger_void_bow'&&(developerMode||readProgress().unlocked.includes('ranger_void_bow'))?'ranger_void_bow':'ranger_bow'):!ranged&&requestedWeapon==='warrior_maul'&&(developerMode||readProgress().unlocked.includes('warrior_maul'))?'warrior_maul':'warrior_sword',outfit:equippedCosmetic(classId),x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0,frostSlow:0},
     enemies:[], bullets:[], projectilePool:[], projectilePeak:0, projectileBlocked:0, projectileFired:0, hostileShots:[], drops:[], chests:[], pendingChestUpgrades:0, nextEliteAt:20, particles:[], floaters:[],
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
-    attackCooldown:.65, performanceAttackFloor:RUN_LIMITS.attack, nextBasicAttackSound:0, nextBasicAttackShake:0, basicAttackDamage:55, abilityDamageMultiplier:1, pickupRange:90,
+    attackCooldown:.65, performanceAttackFloor:RUN_LIMITS.attack, nextBasicAttackSound:0, nextBasicAttackShake:0, basicAttackDamage:63, abilityDamageMultiplier:1, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,
-    rainZones:[],firebolt:null,fireBursts:[],arcaneBeam:null,arcaneOrbs:null,knockback:null,energyBurst:null,energyPulses:[],attackState:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
+    rainZones:[],firebolt:null,fireBursts:[],arcaneBeam:null,arcaneOrbs:null,knockback:null,energyBurst:null,energyPulses:[],attackState:null,rapidAttackPose:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
     fireTimer:.27, spawnTimer:.8, wave:1,bossSpawned:0,completed:false,portal:null,guardianArena:null, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
@@ -752,20 +752,43 @@ function rangerAim(p,e,speed=ARROW_SPEED,range=game.meleeRange){
 }
 function effectiveAttackCooldown(g){return Math.max(RUN_LIMITS.attack,g.attackCooldown,g.performanceAttackFloor);}
 function basicAttackSound(g,play){if(g.time<g.nextBasicAttackSound)return;g.nextBasicAttackSound=g.time+.12;play();}
+// Melee acquisition uses the same edge-inclusive range as the actual
+// cleave. The nearest eligible center wins regardless of travel direction.
+function meleeTargetInRange(g,e){
+  if(!e||e.hp<=0)return false;
+  const reach=g.meleeRange+e.r;
+  return d2(g.player.x,g.player.y,e.x,e.y)<=reach*reach;
+}
+function nearestBasicTarget(g){
+  const p=g.player;let closest=null,shortest=ranged?g.meleeRange*g.meleeRange:Infinity;
+  for(const e of g.enemies){
+    const d=d2(p.x,p.y,e.x,e.y);
+    if(e.hp>0&&d<shortest&&(ranged||meleeTargetInRange(g,e))){shortest=d;closest=e;}
+  }
+  return closest;
+}
 function shoot(){
   const g=game,p=g.player;
   if(g.attackState||g.skillState||g.riftCast)return;
-  let closest=null,shortest=g.meleeRange*g.meleeRange;
-  for(const e of g.enemies){const d=d2(p.x,p.y,e.x,e.y);if(e.hp>0&&d<shortest){shortest=d;closest=e;}}
+  const closest=nearestBasicTarget(g);
   if(!closest)return;
   const aim=ranged?rangerAim(p,closest):Math.atan2(closest.y-p.y,closest.x-p.x);
-  if(!ranged||!p.moving)p.turn=aim;
+  // Only idle characters turn to face a target; movement owns p.turn.
+  if(!p.moving)p.turn=aim;
   const duration=ranger?Math.min(.44,Math.max(.12,g.attackCooldown*.85)):sorcerer?.62:p.weaponId==='warrior_maul'?Math.min(.78,g.attackCooldown*.9):.36;
   const hitAt=ranger?duration*(.28/.44):sorcerer?.38:p.weaponId==='warrior_maul'?duration*.5:.105;
   if(ranged&&g.bullets.length+g.arrowCount>basicProjectileCapacity(g))return false;
   if(!ranged&&p.weaponId!=='warrior_maul')basicAttackSound(g,playSwordAttack);
-  if(effectiveAttackCooldown(g)<duration+.04){resolveBasicAttack(g,aim);return true;}
-  g.attackState={t:0,hitAt,duration,resolved:false,angle:aim,target:ranged?closest:null};
+  if(effectiveAttackCooldown(g)<duration+.04){
+    if(!ranged){
+      // Purely cosmetic animation for rapid hits; never gates the next attack.
+      const old=g.rapidAttackPose,clip=Math.min(.24,duration);
+      if(!old||g.time-old.startedAt>=old.duration)g.rapidAttackPose={startedAt:g.time,duration:clip,angle:aim};
+      else old.angle=aim;
+    }
+    resolveBasicAttack(g,aim);return true;
+  }
+  g.attackState={t:0,hitAt,duration,resolved:false,angle:aim,target:closest};
   return true;
 }
 function resolveCleave(angle){
@@ -1040,8 +1063,20 @@ function advanceWarriorCombat(dt){
   const g=game;
   if(!g.attackState)return;
   const c=g.attackState;c.t+=dt;
-  if(ranged&&!c.resolved){const p=g.player;if(!c.target||c.target.hp<=0||Math.hypot(c.target.x-p.x,c.target.y-p.y)>g.meleeRange){let best=g.meleeRange**2;c.target=null;for(const e of g.enemies){const d=d2(p.x,p.y,e.x,e.y);if(e.hp>0&&d<best){best=d;c.target=e;}}}if(!c.target){g.attackState=null;return;}c.angle=rangerAim(p,c.target);}
-  if(!c.resolved&&c.t>=c.hitAt){c.resolved=true;resolveBasicAttack(g,c.angle);}
+  if(!c.resolved){
+    const p=g.player;
+    if(ranged){
+      if(!c.target||c.target.hp<=0||Math.hypot(c.target.x-p.x,c.target.y-p.y)>g.meleeRange)c.target=nearestBasicTarget(g);
+      if(!c.target){g.attackState=null;return;}
+      c.angle=rangerAim(p,c.target);
+    }else{
+      // Track the enemy during windup, then acquire the nearest eligible
+      // target again at impact: kiting and knockback can change positions.
+      if(c.t>=c.hitAt||!meleeTargetInRange(g,c.target))c.target=nearestBasicTarget(g);
+      if(c.target){c.angle=Math.atan2(c.target.y-p.y,c.target.x-p.x);if(!p.moving)p.turn=c.angle;}
+    }
+    if(c.t>=c.hitAt){c.resolved=true;if(ranged||c.target)resolveBasicAttack(g,c.angle);}
+  }
   if(c.t>=c.duration)g.attackState=null;
 }
 function addBoundedDrop(drop){const drops=game.drops;if(drops.length<600){drops.push(drop);return;}let nearest=null,best=Infinity;for(const d of drops){if(d.type!==drop.type||d.collected)continue;const distance=d2(d.x,d.y,drop.x,drop.y);if(distance<best){best=distance;nearest=d;}}if(nearest)nearest.value+=drop.value;else{const i=drops.findIndex(d=>d.collected);if(i>=0)drops[i]=drop;else{const old=drops[0];if(old){const other=drops.find((d,i)=>i>0&&d.type===old.type);if(other){other.value+=old.value;drops[0]=drop;}}}}}
@@ -1395,7 +1430,7 @@ function tickGame(dt) {
     if(distance>8){const amount=Math.min(1,(distance-8)/Math.max(1,moveSpeed*dt));dx=mx/distance*amount;dy=my/distance*amount;}
   }
   if(!Number.isFinite(dx)||!Number.isFinite(dy)){dx=0;dy=0;}
-  const oldX=p.x,oldY=p.y;p.lastValidX=oldX;p.lastValidY=oldY;const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*2;if(p.moving){p.x+=dx/Math.max(1,mag)*moveSpeed*dt;p.y+=dy/Math.max(1,mag)*moveSpeed*dt;if(ranged||!g.attackState)p.turn=Math.atan2(dy,dx);}
+  const oldX=p.x,oldY=p.y;p.lastValidX=oldX;p.lastValidY=oldY;const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*2;if(p.moving){p.x+=dx/Math.max(1,mag)*moveSpeed*dt;p.y+=dy/Math.max(1,mag)*moveSpeed*dt;p.turn=Math.atan2(dy,dx);}
   // Sparse rubble blocks movement with sliding; lava only burns after a short grace period.
   const terrain=g.guardianArena?[]:terrainNear(p.x,p.y,100,100,g.terrainSeed);
   if(g.guardianArena)constrainGuardianPlayer(p,g.guardianArena.boss);

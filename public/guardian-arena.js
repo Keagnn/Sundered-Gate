@@ -48,7 +48,7 @@ export function enterGuardianArena(g){
  // Leave old combat objects and uncollected loot in the previous realm.
  for(const id of ['bullets','hostileShots','drops','chests','particles','floaters','meteors','magmaBursts','rainZones','fireBursts','riftWaves','voidHoles','energyPulses'])g[id]=[];
  g.encounter=null;g.encounterNotice=null;g.lavaExposure=0;
- g.attackState=null;g.skillState=null;g.riftCast=null;
+ g.attackState=null;g.rapidAttackPose=null;g.skillState=null;g.riftCast=null;
  if(g.knockback)g.knockback.burst=null;
  if(g.arcaneOrbs)g.arcaneOrbs.blasts=[];
  if(g.arcaneBeam){g.arcaneBeam.target=null;g.arcaneBeam.remaining=0;}
