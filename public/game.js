@@ -1,5 +1,5 @@
 import {installArenaGestureGuards,installArenaJoystick} from './arena-input.js?v=20261224floatingstick';
-import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic} from './guardian-audio.js';
+import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic,setGuardianLevels} from './guardian-audio.js?v=levels1';
 import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=20261224entryscale';
 import {mastery,earnMastery} from './mastery.js?v=noarc1';
 import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent} from './mastery-ledger.js?v=20261224guard';
@@ -84,7 +84,7 @@ function playEnemyDeath(enemy){
     source.buffer=deathBuffers[kind];
     source.playbackRate.value=1+((deathPitch++%5)-2)*.055;
     gain.gain.value=(major?.065:.035)*attenuation;
-    source.connect(gain);gain.connect(ctx.destination);
+    source.connect(gain);gain.connect(effectOutput(ctx));
     source.onended=()=>{deathVoices=Math.max(0,deathVoices-1);source.disconnect();gain.disconnect();};
     source.start();deathVoices++;
     if(major)lastMajorDeath=now;
@@ -131,7 +131,7 @@ function playPlayerHurt(){
    const variants=hurtBuffers[ranger?'ranger':sorcerer?'sorcerer':'warrior'];
    const source=ctx.createBufferSource(),gain=ctx.createGain();
    source.buffer=variants[hurtVariant++%variants.length];gain.gain.value=.16;
-   source.connect(gain);gain.connect(ctx.destination);
+   source.connect(gain);gain.connect(effectOutput(ctx));
    source.onended=()=>{source.disconnect();gain.disconnect();};
    source.start();lastHurtSound=now;
  }catch{}
@@ -160,7 +160,7 @@ function playFreezeHit(){
   try{
     const source=ctx.createBufferSource(),gain=ctx.createGain();
     source.buffer=freezeBuffer;gain.gain.value=.26;
-    source.connect(gain);gain.connect(ctx.destination);
+    source.connect(gain);gain.connect(effectOutput(ctx));
     source.onended=()=>{source.disconnect();gain.disconnect();};
     source.start();lastFreezeSound=ctx.currentTime;
   }catch{}
@@ -209,7 +209,7 @@ function rewardTone(frequency,start,duration,volume){
   gain.gain.setValueAtTime(.00001,start);
   gain.gain.exponentialRampToValueAtTime(volume,start+.008);
   gain.gain.exponentialRampToValueAtTime(.00001,start+duration);
-  oscillator.connect(gain);gain.connect(ctx.destination);
+  oscillator.connect(gain);gain.connect(effectOutput(ctx));
   oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
   oscillator.start(start);oscillator.stop(start+duration+.01);
 }
@@ -232,7 +232,7 @@ function playLevelUp(){
     const source=combatAudio.createBufferSource(),gain=combatAudio.createGain();
     source.buffer=levelUpBuffer;
     gain.gain.value=.55;
-    source.connect(gain);gain.connect(combatAudio.destination);
+    source.connect(gain);gain.connect(effectOutput(combatAudio));
     source.onended=()=>{source.disconnect();gain.disconnect();};
     source.start();
   }catch{}
@@ -242,7 +242,7 @@ function playBowAttack(){
   try{
     const source=combatAudio.createBufferSource(),gain=combatAudio.createGain();
     source.buffer=bowBuffer;gain.gain.value=.12;
-    source.connect(gain);gain.connect(combatAudio.destination);
+    source.connect(gain);gain.connect(effectOutput(combatAudio));
     source.onended=()=>{source.disconnect();gain.disconnect();};
     source.start();
   }catch{}
@@ -278,7 +278,7 @@ function prepareSpellAudio(ctx){
 }
 function playSpellSound(kind){
  const ctx=combatAudio;if(!ctx||ctx.state!=='running'||!spellBuffers?.[kind]||spellVoices>=5)return;
- try{const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=spellBuffers[kind][Math.floor(Math.random()*3)];gain.gain.value=kind==='arcane'?.15:kind==='fire'?.25:.36;source.connect(gain);gain.connect(ctx.destination);source.onended=()=>{spellVoices=Math.max(0,spellVoices-1);source.disconnect();gain.disconnect();};source.start();spellVoices++;}catch{}
+ try{const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=spellBuffers[kind][Math.floor(Math.random()*3)];gain.gain.value=kind==='arcane'?.15:kind==='fire'?.25:.36;source.connect(gain);gain.connect(effectOutput(ctx));source.onended=()=>{spellVoices=Math.max(0,spellVoices-1);source.disconnect();gain.disconnect();};source.start();spellVoices++;}catch{}
 }
 let maulBuffers=null;
 function prepareMaulAudio(ctx){
@@ -299,7 +299,7 @@ function prepareMaulAudio(ctx){
 }
 function playMaulImpact(){
  const ctx=combatAudio;if(!ctx||ctx.state!=='running'||!maulBuffers)return;
- try{const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=maulBuffers[Math.floor(Math.random()*maulBuffers.length)];gain.gain.value=.42;source.connect(gain);gain.connect(ctx.destination);source.onended=()=>{source.disconnect();gain.disconnect();};source.start();}catch{}
+ try{const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=maulBuffers[Math.floor(Math.random()*maulBuffers.length)];gain.gain.value=.42;source.connect(gain);gain.connect(effectOutput(ctx));source.onended=()=>{source.disconnect();gain.disconnect();};source.start();}catch{}
 }
 function playSwordAttack(){
   if(!swordBuffer||!combatAudio||combatAudio.state!=='running')return;
@@ -308,7 +308,7 @@ function playSwordAttack(){
     source.buffer=swordBuffer;
     source.playbackRate.value=.96+Math.random()*.08;
     gain.gain.value=.45;
-    source.connect(gain);gain.connect(combatAudio.destination);
+    source.connect(gain);gain.connect(effectOutput(combatAudio));
     source.onended=()=>{source.disconnect();gain.disconnect();};
     source.start();
   }catch{}
@@ -529,7 +529,7 @@ let startingRun=false,leavingRun=false;
    }if(realmAudio.state==='suspended')realmAudio.resume().catch(()=>{});
   }catch{}
  }
- function setRealmAmbience(on){realmWanted=on;if(!realmBus)return;let allowed=true;try{allowed=localStorage.getItem('sg-menu-music-off')!=='true';}catch{}const t=realmAudio.currentTime;realmBus.gain.cancelScheduledValues(t);realmBus.gain.setTargetAtTime(on&&allowed?.16:0,t,on?1.8:.25);}
+ function setRealmAmbience(on){realmWanted=on;if(!realmBus)return;let allowed=true;try{allowed=localStorage.getItem('sg-menu-music-off')!=='true';}catch{}const t=realmAudio.currentTime;realmBus.gain.cancelScheduledValues(t);realmBus.gain.setTargetAtTime(on&&allowed?.16*audioLevels.master*audioLevels.music:0,t,on?1.8:.25);}
  window.addEventListener('pagehide',()=>{setRealmAmbience(false);realmAudio?.close().catch(()=>{});});
 
 async function startRun() {
@@ -2294,3 +2294,10 @@ if(!wardenTest)loadLeaderboard();
 requestAnimationFrame(loop);
 if(!wardenTest)setInterval(()=>{if(!document.hidden)loadLeaderboard();},45000);
 
+
+const audioDefaults={master:1,music:1,effects:1},audioLevels={...audioDefaults},effectBuses=new Map();
+try{const saved=JSON.parse(localStorage.getItem('sg-audio-levels')||'{}');for(const k of Object.keys(audioLevels))if(Number.isFinite(saved[k]))audioLevels[k]=Math.max(0,Math.min(1,saved[k]));}catch{}
+function effectOutput(ctx){if(!effectBuses.has(ctx)){const bus=ctx.createGain();bus.gain.value=audioLevels.master*audioLevels.effects;bus.connect(ctx.destination);effectBuses.set(ctx,bus);}return effectBuses.get(ctx);}
+function applyAudioLevels(){for(const [ctx,bus] of effectBuses)bus.gain.setTargetAtTime(audioLevels.master*audioLevels.effects,ctx.currentTime,.03);setGuardianLevels(audioLevels.master*audioLevels.music,audioLevels.master*audioLevels.effects);setRealmAmbience(realmWanted);try{localStorage.setItem('sg-audio-levels',JSON.stringify(audioLevels));}catch{}}
+for(const k of Object.keys(audioLevels)){const el=document.getElementById('audio-'+k),out=document.getElementById('audio-'+k+'-value');const sync=()=>{el.value=Math.round(audioLevels[k]*100);out.textContent=el.value+'%';};sync();el.addEventListener('input',()=>{audioLevels[k]=Number(el.value)/100;sync();applyAudioLevels();});}
+document.getElementById('audio-reset').addEventListener('click',()=>{for(const k of Object.keys(audioLevels)){audioLevels[k]=audioDefaults[k];document.getElementById('audio-'+k).value=100;document.getElementById('audio-'+k+'-value').textContent='100%';}applyAudioLevels();});applyAudioLevels();
