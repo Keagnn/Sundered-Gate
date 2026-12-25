@@ -345,7 +345,7 @@ const upgrades=[
  {id:'grave_mist_radius',abilityId:'grave_mist',symbol:'◎',name:'SPREADING MIST',...scalarPassive('graveMist.radius',{label:'Grave Mist radius',cap:380,step:7,mode:'rounded',kind:'flat',unit:' px'})},
  {id:'grave_mist_duration',abilityId:'grave_mist',symbol:'⌛',name:'LINGERING CURSE',...scalarPassive('graveMist.duration',{label:'Grave Mist duration',cap:5,step:.25,mode:'add',kind:'flat',unit:'s'})},
  {id:'grave_mist_rate',abilityId:'grave_mist',symbol:'⟳',name:'RESTLESS MIST',...scalarPassive('graveMist.interval',{label:'Grave Mist cooldown',cap:5,step:.06,mode:'cooldown',kind:'cooldown',unit:''})},
- {id:'raise_dead',ability:true,symbol:'☠',name:'RAISE DEAD',detail:()=> 'Every 7s, summon one skeleton if below your active summon limit. Starts with one slot; skeletons attack for 18 base damage and can die.',eligible:g=>g.player.weaponId==='necromancer_scepter'&&!g.raiseDead,apply:g=>{g.raiseDead=makeRaiseDead();}},
+ {id:'raise_dead',ability:true,symbol:'☠',name:'RAISE DEAD',detail:()=> 'Every 7s, summon one skeleton if below your active summon limit. Starts with one slot; skeletons attack for 18 base damage and can die.',eligible:g=>necromancer&&!g.raiseDead,apply:g=>{g.raiseDead=makeRaiseDead();}},
  {id:'raise_dead_count',abilityId:'raise_dead',symbol:'☠',name:'RESTLESS LEGION',...fixedCount('raiseDead.count','Maximum active skeletons',MAX_SKELETONS)},
  {id:'raise_dead_rate',abilityId:'raise_dead',symbol:'⟳',name:'RAPID REANIMATION',...scalarPassive('raiseDead.interval',{label:'Raise Dead cooldown',cap:2.5,step:.06,mode:'cooldown',kind:'cooldown',unit:''})},
  {id:'raise_dead_damage',abilityId:'raise_dead',symbol:'☠',name:'BONE SHARPENING',...scalarPassive('raiseDead.damage',{label:'Skeleton strike damage',cap:RUN_LIMITS.abilityDamage,step:.08,mode:'multiply',kind:'percent',unit:''})},
@@ -464,11 +464,11 @@ function resetGame() {
   if(ranger){game.player.speed=225;game.player.maxHp=110+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=38*(1+.03*(ranks.arrowPower||0));game.attackCooldown=1.05/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(RUN_LIMITS.projectileRange,340+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
   if(sorcerer){game.player.speed=205;game.player.maxHp=100+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=44*(1+.03*(ranks.arcaneAffinity||0));game.attackCooldown=1.15/(1+.02*(ranks.spellweaver||0));game.meleeRange=Math.min(RUN_LIMITS.projectileRange,320+2*(ranks.arcaneReach||0));game.abilityDamageMultiplier=1+.01*(ranks.spellAmplification||0);game.arrowCount=1;game.arrowPierce=1;game.blastRadius=48;game.passives.armor=0;}
   if(necromancer){game.player.speed=210;game.player.maxHp=105+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=24*(1+.03*(ranks.soulPower||0));game.attackCooldown=1.2/(1+.02*(ranks.soulHaste||0));game.meleeRange=Math.min(RUN_LIMITS.projectileRange,320+2*(ranks.soulReach||0));game.arrowCount=1;game.arrowPierce=RUN_LIMITS.pierce;game.passives.armor=0;}
-  if(game.player.weaponId==='necromancer_scepter'){game.raiseDead=makeRaiseDead();game.runAbilities.add('raise_dead');}
+  if(necromancer){game.raiseDead=makeRaiseDead();game.runAbilities.add('raise_dead');}
   if(game.player.weaponId==='ranger_void_bow'){game.basicAttackDamage*=1.65;game.attackCooldown*=.95;game.meleeRange=Math.min(RUN_LIMITS.projectileRange,game.meleeRange*1.15);}
   if(game.player.weaponId==='warrior_maul'){game.basicAttackDamage*=2.1;game.attackCooldown*=1.45;game.meleeRange=Math.min(RUN_LIMITS.meleeRange,game.meleeRange*1.2);game.cleaveAngle=Math.min(CLEAVE_ANGLE_CAP,game.cleaveAngle*1.4);}
   game.projectileBlockChance=ranged?0:warriorBlockPercent(ranks.projectileBlock)/100;
-  game.unlockedAbilities=availableAbilityIds(readProgress().unlocked,game.player.weaponId);
+  game.unlockedAbilities=availableAbilityIds(readProgress().unlocked,game.player.weaponId,classId);
   game.attackCooldown=Math.max(RUN_LIMITS.attack,game.attackCooldown);
   runToken = null;
   updateHud();
@@ -2414,7 +2414,7 @@ function installDeveloperPanel(){
   action('Spawn next boss',g=>{if(g.enemies.some(e=>e.boss&&e.hp>0))return;g.bossSpawned=Math.min(3,g.bossSpawned+1);spawnEnemy(true);});
   action('Trigger encounter',g=>{if(g.wave>=6&&!g.encounter){g.nextEncounter=g.time;advanceEncounters(g,0);}});
   action('Test magma eruption',g=>{const p=g.player;for(let i=0;i<5;i++){const a=i*Math.PI*2/5;g.magmaBursts.push({sx:p.x+80,sy:p.y,x:p.x+80+Math.cos(a)*65,y:p.y+Math.sin(a)*65,r:25,t:0,hit:false});}});
-  action('Unlock ability cards',g=>{g.unlockedAbilities=availableAbilityIds(abilities.map(a=>a.id),g.player.weaponId);});
+  action('Unlock ability cards',g=>{g.unlockedAbilities=availableAbilityIds(abilities.map(a=>a.id),g.player.weaponId,classId);});
   panel.addEventListener('keydown',e=>e.stopPropagation());document.body.append(panel);
 }
 const audioDefaults={master:1,music:1,effects:1},audioLevels={...audioDefaults},effectBuses=new Map();

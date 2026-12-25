@@ -1,7 +1,8 @@
 import {characterProgress} from './mastery-ledger.js';
+import {weapons} from './weapon-catalog.js';
 export const abilities=[
  {id:'grave_mist',unlockClass:'necromancer',requiredLevel:2,name:'Grave Mist',icon:'☠',cost:250,description:'Every 8s, release a ghastly green field that follows you for 3.5s, slowing normal enemies by 30% and dealing 8 base damage every half second within 120 px. Bosses resist the slow.'},
- {id:'raise_dead',classId:'necromancer',weaponId:'necromancer_scepter',name:'Raise Dead',icon:'☠',cost:0,description:'Start with one skeleton slot. Every 7s, summon one if below your active limit; no cast while full. Skeletons have 65 HP, deal 18 base damage per strike and distract nearby mobs. Rare upgrades raise the limit to 20; cooldown upgrades summon replacements faster.'},
+ {id:'raise_dead',classId:'necromancer',innate:true,name:'Raise Dead',icon:'☠',cost:0,description:'Start with one skeleton slot. Every 7s, summon one if below your active limit; no cast while full. Skeletons have 65 HP, deal 18 base damage per strike and distract nearby mobs. Rare upgrades raise the limit to 20; cooldown upgrades summon replacements faster.'},
  {id:'stormcaller',unlockClass:'sorcerer',requiredLevel:12,name:'Stormcaller',icon:'🌪',cost:400,description:'Summon a lightning-filled tornado that seeks enemies, damages and pushes them. Upgrade to summon up to three tornadoes.'},
  {id:'firebolt',unlockClass:'sorcerer',requiredLevel:2,name:'Fireball',icon:'🔥',cost:300,description:'Every 6 seconds, launch a fireball that explodes on impact, damaging nearby enemies.'},
  {id:'arcane_orbs',unlockClass:'sorcerer',requiredLevel:5,name:'Arcane Orbs',icon:'◉',cost:400,description:'Orbiting magical spheres damage enemies on contact. After 5 Orb upgrades, they explode and regenerate.'},
@@ -15,10 +16,10 @@ export const abilities=[
  {id:'rift',classId:'warrior',weaponId:'warrior_maul',name:'Hellfire Rift',icon:'♨',cost:1000,description:'Overhead ground smash and molten shockwave.'}
 ];
 
-// Purchased powers are account-wide; equipment skills are granted only by the equipped weapon.
-export const sharedAbilities=abilities.filter(a=>!a.weaponId);
-export function availableAbilityIds(unlocked,weaponId){
- return abilities.filter(a=>a.weaponId?a.weaponId===weaponId:unlocked.includes(a.id)).map(a=>a.id);
+// Purchased powers are account-wide; innate skills belong to a class, and equipment skills belong to the equipped weapon.
+export const sharedAbilities=abilities.filter(a=>!a.weaponId&&!a.innate);
+export function availableAbilityIds(unlocked,weaponId,classId=weapons.find(w=>w.id===weaponId)?.classId){
+ return abilities.filter(a=>a.innate?a.classId===classId:a.weaponId?a.weaponId===weaponId:unlocked.includes(a.id)).map(a=>a.id);
 }
 
 // Both the guest client and authoritative account purchase use this same requirement.
