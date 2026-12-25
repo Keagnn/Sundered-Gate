@@ -2378,21 +2378,6 @@ function installDeveloperPanel(){
   action('Unlock ability cards',g=>{g.unlockedAbilities=availableAbilityIds(abilities.map(a=>a.id),g.player.weaponId);});
   panel.addEventListener('keydown',e=>e.stopPropagation());document.body.append(panel);
 }
-if(developerMode)installDeveloperPanel();
-resizeCanvas();
-// Begin fetching/decoding immediately, even while autoplay is blocked.
-prepareSwordAudio();
-if(!developerMode&&combatAudio&&combatAudio.state!=='running'){
-  mode='ready';showOnlyOverlay('startOverlay');
-  $('startOverlay').querySelector('h2').textContent='READY TO DESCEND';
-  $('startOverlay').querySelector('p').textContent='Neither realm will claim you. Start your run to enable combat audio.';
-  $('startBtn').textContent='START RUN';
-}else startRun();
-if(!wardenTest&&!familiarTest)loadLeaderboard();
-requestAnimationFrame(loop);
-if(!wardenTest&&!familiarTest)setInterval(()=>{if(!document.hidden)loadLeaderboard();},45000);
-
-
 const audioDefaults={master:1,music:1,effects:1},audioLevels={...audioDefaults},effectBuses=new Map();
 try{const saved=JSON.parse(localStorage.getItem('sg-audio-levels')||'{}');for(const k of Object.keys(audioLevels))if(Number.isFinite(saved[k]))audioLevels[k]=Math.max(0,Math.min(1,saved[k]));}catch{}
 function effectOutput(ctx){if(!effectBuses.has(ctx)){const bus=ctx.createGain();bus.gain.value=audioLevels.master*audioLevels.effects;bus.connect(ctx.destination);effectBuses.set(ctx,bus);}return effectBuses.get(ctx);}
@@ -2441,3 +2426,18 @@ function drawMegaChest(c,g){
  for(const [label,y] of [[t.opening?'OPENING…':'MEGA BOSS CHEST',-43],['+'+t.gold+' GOLD',40],['APPROACH TO OPEN',55]]){c.strokeText(label,0,y);c.fillText(label,0,y);}
  c.restore();
 }
+
+// Start only after all runtime dependencies (including the audio mixer) exist.
+if(developerMode)installDeveloperPanel();
+resizeCanvas();
+// Begin fetching/decoding immediately, even while autoplay is blocked.
+prepareSwordAudio();
+if(!developerMode&&combatAudio&&combatAudio.state!=='running'){
+  mode='ready';showOnlyOverlay('startOverlay');
+  $('startOverlay').querySelector('h2').textContent='READY TO DESCEND';
+  $('startOverlay').querySelector('p').textContent='Neither realm will claim you. Start your run to enable combat audio.';
+  $('startBtn').textContent='START RUN';
+}else startRun();
+if(!wardenTest&&!familiarTest)loadLeaderboard();
+requestAnimationFrame(loop);
+if(!wardenTest&&!familiarTest)setInterval(()=>{if(!document.hidden)loadLeaderboard();},45000);
