@@ -3,7 +3,7 @@ import {createFamiliar,advanceFamiliar,familiarCollectsDrop} from './familiar-mo
 import {drawFamiliarSprite} from './familiar-art.js?v=20261225smoothpet1';
 import {createDeathMusic} from './death-music.js?v=1';
 import {installArenaGestureGuards,installArenaJoystick} from './arena-input.js?v=20261224floatingstick';
-import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic,setGuardianLevels} from './guardian-audio.js?v=levels1';
+import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic,setGuardianLevels} from './guardian-audio.js?v=gesture2';
 import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=20261224entryscale';
 import {mastery,earnMastery} from './mastery.js?v=20261225recovery1';
 import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus} from './mastery-ledger.js?v=20261225recovery1';
@@ -2273,7 +2273,15 @@ function unlockCombatAudio(){if(combatAudio?.state!=='running'||!swordBuffer||!b
 for(const event of ['pointerdown','pointerup','click','keydown','touchend'])window.addEventListener(event,unlockCombatAudio,{capture:true,passive:true});
 window.addEventListener('focus',unlockCombatAudio);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)unlockCombatAudio();});
-window.addEventListener('pointerdown',retryGuardianMusic);window.addEventListener('keydown',retryGuardianMusic);
+// The boss playtest auto-enters without a user gesture. Touch browsers can
+// grant media playback permission on pointerup/touchend/click instead of down.
+function unlockGuardianMusic(event){
+  if(event.target?.closest?.('#guardianMusicBtn'))return;
+  retryGuardianMusic(true);
+}
+for(const event of ['pointerdown','pointerup','touchend','click','keydown'])window.addEventListener(event,unlockGuardianMusic,{capture:true,passive:true});
+window.addEventListener('focus',()=>retryGuardianMusic());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)retryGuardianMusic();});
 $('guardianMusicBtn').addEventListener('click',toggleGuardianMusic);
 window.addEventListener('pagehide',()=>{stopGuardianAudio();stormAudio?.stop();deathMusic.stop();});
 document.addEventListener('visibilitychange',()=>deathMusic.sync());
