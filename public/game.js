@@ -15,8 +15,8 @@ import {claimFamiliar,familiarEquipped,accountRequest,collectWeapon,readProgress
 import { drawWarrior } from './warrior-animation.js?v=20261224autoaim';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {createNecromancerAudio} from './necromancer-audio.js';
-import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js';
-import {makeRaiseDead,advanceSkeletons,skeletonAggro,MAX_SKELETONS} from './necromancer-combat.js';
+import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=crescent1';
+import {makeRaiseDead,advanceSkeletons,skeletonAggro,MAX_SKELETONS} from './necromancer-combat.js?v=crescent1';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 const wardenTest=new URLSearchParams(location.search).get('test')==='warden';
 const familiarTest=new URLSearchParams(location.search).get('test')==='familiar';
@@ -1540,7 +1540,7 @@ function tickGame(dt) {
   if(!Number.isFinite(p.x)||!Number.isFinite(p.y)){p.x=oldX;p.y=oldY;}
   
   p.moveVX=dt>0?(p.x-oldX)/dt:0;p.moveVY=dt>0?(p.y-oldY)/dt:0;
-  const travelled=Math.hypot(p.x-oldX,p.y-oldY);p.moving=travelled>.001;p.gaitPhase=(p.gaitPhase+travelled/96)%1;
+  const travelled=Math.hypot(p.x-oldX,p.y-oldY);p.moving=travelled>.001;p.gaitPhase=(p.gaitPhase+travelled/96)%1;if(necromancer)p.necroMotion=(p.necroMotion||0)+((p.moving?1:0)-(p.necroMotion||0))*(1-Math.exp(-dt*12));
   const inLava=terrain.some(o=>o.lava&&Math.hypot(p.x-o.x,p.y-o.y)<o.r*.88);
   g.lavaExposure=inLava?g.lavaExposure+dt:0;
   if(g.lavaExposure>=.65){
