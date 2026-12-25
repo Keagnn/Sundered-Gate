@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {randomUUID,createHash} from 'node:crypto';
+import {randomUUID,createHash,createHmac} from 'node:crypto';
 import {characterProgress} from '../public/mastery-ledger.js';
 import {availableAbilityIds} from '../public/ability-catalog.js';
 import {USERNAME_PROFANITY_ERROR,inappropriateUsername} from '../public/username-filter.js';
@@ -139,6 +139,26 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   assert.equal(afterExit.runs_finished,persisted.runs_finished);
   assert.equal(afterExit.best_score,persisted.best_score);
 
+  // Familiar discovery must remain an authenticated, deterministic 3% guardian-only reward.
+  const familiarId='familiar_ashwing',familiarEquip={action:'equipFamiliar',accountId:a,familiarId};
+  assert.equal((await post(familiarEquip,session)).body.equipped,false);
+  assert.equal((await post({...familiarEquip,familiarId:'not-a-familiar'},session)).status,400);
+  const familiarRollKey=process.env.RUN_SIGNING_SECRET||'sg-local-weapon-roll',signingKey=process.env.RUN_SIGNING_SECRET||'only-for-local-development-change-me';
+  const runFor=(win)=>{let id;do{id=randomUUID();}while((createHmac('sha256',familiarRollKey).update(id+':familiar:guardian:1').digest().readUInt32BE(0)/4294967296<.03)!==win);return id;};
+  const signedRun=(id,seconds)=>{const raw=Buffer.from(JSON.stringify({v:1,id,at:Date.now()-seconds*1000,accountId:a,classId:'warrior'})).toString('base64url');return raw+'.'+createHmac('sha256',signingKey).update(raw).digest('base64url');};
+  const reward={action:'familiarReward',accountId:a,tier:'guardian',index:1},winning=signedRun(runFor(true),900);
+  assert.equal((await post({...reward,token:winning,tier:'boss'},session)).status,400);
+  assert.equal((await post({...reward,token:signedRun(runFor(true),60)},session)).status,400);
+  assert.equal((await post({...reward,token:signedRun(runFor(false),900)},session)).body.familiar,null);
+  const found=await post({...reward,token:winning},session);
+  assert.equal(found.body.familiar,familiarId);assert.ok(found.body.account.unlocked.includes(familiarId));
+  assert.equal((await post({...reward,token:winning},session)).body.familiar,null);
+  assert.equal((await post(familiarEquip,session)).body.equipped,true);
+  assert.equal((await get(device2)).body.account.mastery.equippedFamiliar,familiarId);
+  assert.equal((await post({...familiarEquip,familiarId:null},device2)).body.equipped,true);
+  assert.equal((await get(session)).body.account.mastery.equippedFamiliar,null);
+  assert.equal((await post({...familiarEquip,onlyIfUnset:true},session)).body.equipped,true);
+  assert.equal((await get(session)).body.account.mastery.equippedFamiliar,null);
   assert.equal((await post({action:'logout'},session)).status,200);assert.equal((await get(session)).body.account,null);
   assert.equal((await get(cookie(signIn))).body.account.id,a);
   assert.equal((await get(cookie(b))).body.account.gold,0);

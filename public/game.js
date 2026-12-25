@@ -1,3 +1,6 @@
+import {ironWardenFamiliar} from './familiar-catalog.js';
+import {createFamiliar,advanceFamiliar,familiarCollectsDrop} from './familiar-motion.js';
+import {drawFamiliarSprite} from './familiar-art.js';
 import {createDeathMusic} from './death-music.js?v=1';
 import {installArenaGestureGuards,installArenaJoystick} from './arena-input.js?v=20261224floatingstick';
 import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic,setGuardianLevels} from './guardian-audio.js?v=levels1';
@@ -428,7 +431,7 @@ function rollUpgrades(g){
 function resetGame() {
   const ledger=mastery(),ranks=ledger.ranks,requestedWeapon=new URLSearchParams(location.search).get('weapon')||(!developerMode?equippedWeapon(classId):null);
   game = {
-    familiar:(familiarEquipped()||developerMode&&new URLSearchParams(location.search).get('familiar')==='ashwing')?{x:0,y:0,timer:2,clock:0}:null,eliteFamiliarIndex:0,runAbilities:new Set(),unlockedAbilities:[],gold:readProgress().gold,runGold:0,runMasteryXp:0,characterStartLevel:characterProgress(ledger,classId).level,
+    familiar:(familiarEquipped()||developerMode&&['ashwing','warden'].includes(new URLSearchParams(location.search).get('familiar')))?createFamiliar():null,runAbilities:new Set(),unlockedAbilities:[],gold:readProgress().gold,runGold:0,runMasteryXp:0,characterStartLevel:characterProgress(ledger,classId).level,
     terrainSeed:Math.floor(Math.random()*100000), lavaExposure:0, magmaBursts:[], time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
     player:{weaponId:sorcerer?'sorcerer_staff':ranger?(requestedWeapon==='ranger_void_bow'&&(developerMode||readProgress().unlocked.includes('ranger_void_bow'))?'ranger_void_bow':'ranger_bow'):!ranged&&requestedWeapon==='warrior_maul'&&(developerMode||readProgress().unlocked.includes('warrior_maul'))?'warrior_maul':'warrior_sword',outfit:equippedCosmetic(classId),x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0,frostSlow:0},
     enemies:[], bullets:[], projectilePool:[], projectilePeak:0, projectileBlocked:0, projectileFired:0, hostileShots:[], drops:[], chests:[], pendingChestUpgrades:0, nextEliteAt:20, particles:[], floaters:[],
@@ -1490,7 +1493,7 @@ function tickGame(dt) {
   g.damageVignette=Math.max(0,(g.damageVignette||0)-dt);
   p.speed=Number.isFinite(p.speed)?Math.min(650,p.speed):(ranger?225:210);
   if(!Number.isFinite(p.x)||!Number.isFinite(p.y)){p.x=Number.isFinite(p.lastValidX)?p.lastValidX:0;p.y=Number.isFinite(p.lastValidY)?p.lastValidY:0;}g.pickupRange=Math.min(RUN_LIMITS.pickup,g.pickupRange);g.attackCooldown=Math.max(RUN_LIMITS.attack,g.attackCooldown);
-  advanceAegis(g,dt);advanceFamiliar(g,dt);
+  advanceAegis(g,dt);
   if(p.invulnerable>0)p.invulnerable-=dt;
   p.hurtTimer=Math.max(0,p.hurtTimer-dt);
   g.screenShake=Math.max(0,g.screenShake-dt*22);
@@ -1780,14 +1783,19 @@ function tickGame(dt) {
     }
   }
   g.hostileShots=g.hostileShots.filter(shot=>shot.life>0);
+  advanceFamiliar(g,dt,(e,baseDamage)=>{
+    const damage=baseDamage*enemyDamageFactor(e);e.hp-=damage;e.flash=.1;damageNumber(e,damage);
+    newParticle(e.x,e.y,'#ff9b55',5,3);if(e.hp<=0)killEnemy(e);
+  });
   g.enemies=g.enemies.filter(e=>e.hp>0);
   let goldPickedUp=0;
   for(const drop of g.drops){
+    if(drop.collected)continue;
     drop.bob+=dt*5;
     const dist=Math.hypot(drop.x-p.x,drop.y-p.y);
     if(drop.type==='weapon'){if(dist<p.r+drop.r+5&&performance.now()>=(drop.retryAt||0))void pickWeapon(drop,g);continue;}
     if(dist<g.pickupRange&&dist>1){drop.x+=(p.x-drop.x)/dist*Math.min(dist,280*dt);drop.y+=(p.y-drop.y)/dist*Math.min(dist,280*dt);}
-    if(dist<p.r+drop.r+5){
+    if(dist<p.r+drop.r+5||familiarCollectsDrop(g.familiar,drop)){
       if(drop.type==='xp'){const gained=drop.value*(1+.01*g.passives.xp);g.xp+=gained;if(g.floaters.length>=[20,40,65][renderQuality])g.floaters.shift();g.floaters.push({kind:'xp',x:drop.originX??drop.x,y:drop.originY??drop.y-12,amount:'+'+(Math.round(gained*10)/10)+' XP',life:.85,maxLife:.85});playXpPickup();}
       else if(drop.type==='gold'){goldPickedUp+=drop.value;}
       drop.collected=true;newParticle(drop.x,drop.y,drop.type==='xp'?'#e0bc79':'#ffd34f',4,3);
@@ -2156,7 +2164,7 @@ function renderGame(timestamp){
   }
   drawRifts(ctx,game);
   for(const f of game.fireBursts){ctx.save();ctx.globalAlpha=1-f.t/.4;ctx.strokeStyle='#ff9b42';ctx.lineWidth=5;ctx.fillStyle='#ff60252a';ctx.beginPath();ctx.arc(f.x,f.y,f.r*Math.min(1,f.t/.14),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
-  drawMegaChest(ctx,game);drawFamiliar(ctx,game);
+  drawMegaChest(ctx,game);if(game.familiar&&game.familiar.arena===(game.guardianArena||null))drawFamiliarSprite(ctx,game.familiar);
   if(game.spawnIntro)drawSpawnArrival(ctx,game,time,h);else (sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
   drawArcaneBeam(ctx,game);
   drawStormcaller(ctx,game);
@@ -2360,24 +2368,8 @@ function applyAudioLevels(){for(const [ctx,bus] of effectBuses)bus.gain.setTarge
 for(const k of Object.keys(audioLevels)){const el=document.getElementById('audio-'+k),out=document.getElementById('audio-'+k+'-value');const sync=()=>{el.value=Math.round(audioLevels[k]*100);out.textContent=el.value+'%';};sync();el.addEventListener('input',()=>{audioLevels[k]=Number(el.value)/100;sync();applyAudioLevels();});}
 document.getElementById('audio-reset').addEventListener('click',()=>{for(const k of Object.keys(audioLevels)){audioLevels[k]=audioDefaults[k];document.getElementById('audio-'+k).value=100;document.getElementById('audio-'+k+'-value').textContent='100%';}applyAudioLevels();});applyAudioLevels();
 
-async function rollFamiliar(e,g){
- const tier=e.guardian?'guardian':e.boss?'boss':'elite',index=tier==='elite'?++g.eliteFamiliarIndex:tier==='guardian'?1:e.bossIndex;
- if(developerMode||!runToken||readProgress().unlocked.includes('familiar_ashwing')||!getAccount())return;
- try{if(await claimFamiliar(runToken,tier,index)){const n=document.createElement('div');n.textContent='FAMILIAR DISCOVERED · ASHWING';n.style.cssText='position:fixed;top:22%;left:50%;transform:translateX(-50%);z-index:9999;background:#21151e;color:#ffd34f;border:2px solid #b88938;padding:16px;font:bold 16px monospace;pointer-events:none';document.body.append(n);setTimeout(()=>n.remove(),4500);}}catch(e){console.warn('Familiar reward unavailable',e.message);}
-}
-function advanceFamiliar(g,dt){
- const f=g.familiar;if(!f)return;const p=g.player;f.clock+=dt;f.timer-=dt;
- for(const e of g.enemies){if(e.hp<=0||!e.ashwingBleed)continue;const b=e.ashwingBleed;b.remaining-=dt;b.next-=dt;if(b.next<=0){b.next+=1;e.hp-=b.damage;damageNumber(e,b.damage);newParticle(e.x,e.y,'#a83e38',3,2);if(e.hp<=0)killEnemy(e);}if(b.remaining<=0)e.ashwingBleed=null;}
- if(f.target&&(f.target.hp<=0||!g.enemies.includes(f.target)))f.target=null;
- if(!f.target&&f.timer<=0){let best=350**2;for(const e of g.enemies){const d=(e.x-p.x)**2+(e.y-p.y)**2;if(e.hp>0&&!e.shellClosed&&d<best){best=d;f.target=e;}}if(f.target)f.timer=6;}
- const x=f.target?f.target.x:p.x+Math.cos(f.clock*1.3)*42,y=f.target?f.target.y:p.y-32+Math.sin(f.clock*1.3)*15;
- const dx=x-f.x,dy=y-f.y,d=Math.hypot(dx,dy),step=Math.min(d,(f.target?520:260)*dt);if(d>0){f.x+=dx/d*step;f.y+=dy/d*step;}if(d>600){f.x=p.x;f.y=p.y-32;}
- if(f.target&&d<18){const e=f.target;f.target=null;const scale=1+.02*(g.level-1),damage=40*scale;e.hp-=damage;damageNumber(e,damage);newParticle(e.x,e.y,'#a83e38',5,3);if(e.hp<=0)killEnemy(e);else e.ashwingBleed={remaining:4,next:1,damage:12*scale};}
-}
-function drawFamiliar(c,g){const f=g.familiar;if(!f)return;const flap=Math.round(Math.sin(f.clock*12)*4);c.save();c.translate(Math.round(f.x),Math.round(f.y));c.fillStyle='#241b1c';c.fillRect(-12,-2-flap,24,5);c.fillStyle='#79523a';c.fillRect(-11,-3-flap,8,4);c.fillRect(3,-3-flap,8,4);c.fillRect(-4,-5,8,11);c.fillStyle='#c8ad83';c.fillRect(-3,-6,6,4);c.fillStyle='#e5b651';c.fillRect(-1,-8,3,3);c.fillStyle='#38261f';c.fillRect(-3,5,6,4);c.restore();}
-
 async function openMegaChest(g,chest){
- try{if(!developerMode&&runToken&&getAccount()&&!readProgress().unlocked.includes('familiar_ashwing')){const found=await claimFamiliar(runToken,'guardian',1);chest.found=found;}if(game!==g)return;const before=g.gold;if(developerMode)g.gold+=chest.gold;else g.gold=addGold(chest.gold).gold;const awarded=Math.max(0,g.gold-before);g.runGold+=awarded;chest.opened=true;playLevelUp();if(game===g){const n=document.createElement('div');n.textContent='MEGA BOSS CHEST · +'+awarded+' GOLD'+(chest.found?' · FAMILIAR DISCOVERED: ASHWING':'');n.style.cssText='position:fixed;top:22%;left:50%;transform:translateX(-50%);z-index:9999;background:#21151e;color:#ffd34f;border:2px solid #b88938;padding:16px;font:bold 16px monospace;pointer-events:none';document.body.append(n);setTimeout(()=>n.remove(),4500);}}catch(e){chest.opening=false;console.warn('Chest claim failed',e.message);}
+ try{if(!developerMode&&runToken&&getAccount()&&!readProgress().unlocked.includes(ironWardenFamiliar.id)){const found=await claimFamiliar(runToken,'guardian',1);chest.found=found;}if(game!==g)return;const before=g.gold;if(developerMode)g.gold+=chest.gold;else g.gold=addGold(chest.gold).gold;const awarded=Math.max(0,g.gold-before);g.runGold+=awarded;chest.opened=true;playLevelUp();if(game===g){const n=document.createElement('div');n.textContent='MEGA BOSS CHEST · +'+awarded+' GOLD'+(chest.found?' · FAMILIAR DISCOVERED: '+ironWardenFamiliar.name.toUpperCase():'');n.style.cssText='position:fixed;top:22%;left:50%;transform:translateX(-50%);z-index:9999;background:#21151e;color:#ffd34f;border:2px solid #b88938;padding:16px;font:bold 16px monospace;pointer-events:none';document.body.append(n);setTimeout(()=>n.remove(),4500);}}catch(e){chest.opening=false;console.warn('Chest claim failed',e.message);}
 }
 function drawMegaChest(c,g){
  const t=g.megaChest;if(!t||t.opened)return;

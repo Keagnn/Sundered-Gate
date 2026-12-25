@@ -4,6 +4,7 @@ import { randomBytes, randomUUID, createHash, createHmac, scrypt, timingSafeEqua
 import { promisify } from 'node:util';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
+import {familiars,ironWardenFamiliar} from '../public/familiar-catalog.js';
 import {bossWeaponLoot,weapons} from '../public/weapon-catalog.js';
 import { jsonResponse,readToken } from './core.mjs';
 import {sharedAbilities,meetsAbilityRequirement} from '../public/ability-catalog.js';
@@ -54,6 +55,8 @@ const fail=(status,message)=>Object.assign(new Error(message),{status});
 const integer=(v,max,min=0)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 const validWeapon=(classId,weaponId)=>weapons.find(w=>w.classId===classId&&w.id===weaponId);
 const canEquipWeapon=(a,classId,weaponId)=>{const w=validWeapon(classId,weaponId);return !!w&&(w.starter||a.unlocked.includes(weaponId));};
+const validFamiliar=id=>id===null||familiars.some(f=>f.id===id);
+const canEquipFamiliar=(a,id)=>validFamiliar(id)&&(id===null||a.unlocked.includes(id));
 const validSkin=(classId,skinId)=>skins.some(s=>s.classId===classId&&s.id===skinId);
 const canEquip=(a,classId,skinId)=>validSkin(classId,skinId)&&(skinId==='default'||a.unlocked.includes(skinId));
 async function passwordDigest(password,salt){
@@ -147,6 +150,18 @@ const remote={
     }
     throw fail(409,'Account changed while equipping weapon. Please retry.');
   },
+  async equipFamiliar(id,familiarId,onlyIfUnset){
+    for(let attempt=0;attempt<5;attempt++){
+      const a=await this.get(id);if(!a||!canEquipFamiliar(a,familiarId))return {equipped:false,account:a};
+      const current=a.mastery?.equippedFamiliar;
+      if(current===familiarId||(onlyIfUnset&&current!==undefined))return {equipped:true,account:a};
+      const revision=Number(a.revision);if(!Number.isSafeInteger(revision))throw fail(503,'Account storage unavailable.');
+      const mastery={...a.mastery,equippedFamiliar:familiarId};
+      const updated=await rest('PATCH','sg_accounts?id=eq.'+encodeURIComponent(id)+'&revision=eq.'+revision+'&select='+fields,{mastery,revision:revision+1});
+      if(updated?.length)return {equipped:true,account:updated[0]};
+    }
+    throw fail(409,'Account changed while equipping familiar. Please retry.');
+  },
   async equipSkin(id,classId,skinId,onlyIfUnset){
     for(let attempt=0;attempt<3;attempt++){
       const a=await this.get(id);if(!a||!canEquip(a,classId,skinId))return {equipped:false,account:a};
@@ -193,6 +208,7 @@ const local={
   purchase:(id,ability)=>localTransaction(db=>{const a=db.accounts[id],price=prices[ability];const purchased=Boolean(price&&a.gold>=price&&!a.unlocked.includes(ability)&&canPurchaseAbility(a,ability));if(purchased){a.gold-=price;a.unlocked.push(ability);a.revision++;}return {purchased,account:a};}),
   discoverWeapon:(id,weaponId)=>localTransaction(db=>{const a=db.accounts[id];if(!a.unlocked.includes(weaponId)){a.unlocked.push(weaponId);a.revision++;}return a;}),
   equipWeapon:(id,classId,weaponId)=>localTransaction(db=>{const a=db.accounts[id];if(!canEquipWeapon(a,classId,weaponId))return {equipped:false,account:a};if(a.mastery?.equippedWeapons?.[classId]!==weaponId){(a.mastery??={}).equippedWeapons??={};a.mastery.equippedWeapons[classId]=weaponId;a.revision++;}return {equipped:true,account:a};}),
+  equipFamiliar:(id,familiarId,onlyIfUnset)=>localTransaction(db=>{const a=db.accounts[id];if(!canEquipFamiliar(a,familiarId))return {equipped:false,account:a};const current=a.mastery?.equippedFamiliar;if(current!==familiarId&&!(onlyIfUnset&&current!==undefined)){(a.mastery??={}).equippedFamiliar=familiarId;a.revision++;}return {equipped:true,account:a};}),
   equipSkin:(id,classId,skinId,onlyIfUnset)=>localTransaction(db=>{const a=db.accounts[id];if(!canEquip(a,classId,skinId))return {equipped:false,account:a};const current=a.mastery?.equippedSkins?.[classId];if(current!==skinId&&!(onlyIfUnset&&current!==undefined)){(a.mastery??={}).equippedSkins??={};a.mastery.equippedSkins[classId]=skinId;a.revision++;}return {equipped:true,account:a};})
 };
 const db=dbReady?remote:local;
@@ -266,14 +282,14 @@ export async function accountHandler(method,body,headers={},ip='unknown'){
     if(body.accountId!==a.id)throw fail(409,'Your active account changed. Sign in to the original account.');
     if(action==='familiarReward'){
       const run=readToken(body.token),tier=body.tier,index=body.index;
-      const odds={guardian:.03};
+      const odds={guardian:ironWardenFamiliar.dropChance};
       if(!run||run.accountId!==a.id||!Object.hasOwn(odds,tier)||!Number.isSafeInteger(index)||index<1)throw fail(400,'Invalid familiar reward.');
       const minimum=tier==='elite'?20+(index-1)*20:tier==='guardian'?840:[0,240,540,840][index];
       if(!Number.isFinite(minimum)||run.secondsSinceStart<minimum-5||tier==='guardian'&&index!==1)throw fail(400,'Invalid familiar reward timing.');
-      if(a.unlocked.includes('familiar_ashwing'))return jsonResponse(200,{familiar:null});
+      if(a.unlocked.includes(ironWardenFamiliar.id))return jsonResponse(200,{familiar:null});
       const roll=createHmac('sha256',process.env.RUN_SIGNING_SECRET||'sg-local-weapon-roll').update(run.runId+':familiar:'+tier+':'+index).digest().readUInt32BE(0)/4294967296;
       if(roll>=odds[tier])return jsonResponse(200,{familiar:null});
-      return jsonResponse(200,{familiar:'familiar_ashwing',account:cleanAccount(await db.discoverWeapon(a.id,'familiar_ashwing'))});
+      return jsonResponse(200,{familiar:ironWardenFamiliar.id,account:cleanAccount(await db.discoverWeapon(a.id,ironWardenFamiliar.id))});
     }
     if(action==='weaponRoll'||action==='weaponCollect'){
       const run=readToken(body.token),index=body.bossIndex;
@@ -289,6 +305,11 @@ export async function accountHandler(method,body,headers={},ip='unknown'){
       if(!Object.hasOwn(prices,body.ability))throw fail(400,'Unknown ability.');
       const result=await db.purchase(a.id,body.ability);
       return jsonResponse(200,{purchased:result.purchased,account:cleanAccount(result.account)});
+    }
+    if(action==='equipFamiliar'){
+      if(!validFamiliar(body.familiarId))throw fail(400,'Unknown familiar.');
+      const result=await db.equipFamiliar(a.id,body.familiarId,body.onlyIfUnset===true);
+      return jsonResponse(200,{equipped:result.equipped,account:cleanAccount(result.account)});
     }
     if(action==='equipWeapon'){
       if(!validWeapon(body.classId,body.weaponId))throw fail(400,'Unknown weapon.');

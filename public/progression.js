@@ -1,3 +1,4 @@
+import {familiars,ironWardenFamiliar} from './familiar-catalog.js';
 import {solveAuthChallenge} from './auth-challenge.js';
 import {classXp} from './mastery-ledger.js';
 import {skins,purchasableSkins,legacyCosmeticIds} from './cosmetics.js';
@@ -11,7 +12,7 @@ function get(key){try{return localStorage.getItem(key);}catch{return null;}}
 function set(key,value){try{localStorage.setItem(key,value);return true;}catch{return false;}}
 function remove(key){try{localStorage.removeItem(key);}catch{}}
 function notify(){window.dispatchEvent(new Event('sg-progress'));}
-function known(ids){return [...abilities.map(a=>a.id),...purchasableSkins.map(s=>s.id),...legacyCosmeticIds,...weapons.filter(w=>!w.starter).map(w=>w.id)].filter(id=>Array.isArray(ids)&&ids.includes(id));}
+function known(ids,accountOwned=false){return [...abilities.map(a=>a.id),...purchasableSkins.map(s=>s.id),...legacyCosmeticIds,...weapons.filter(w=>!w.starter).map(w=>w.id),...(accountOwned?familiars.map(f=>f.id):[])].filter(id=>Array.isArray(ids)&&ids.includes(id));}
 export function guestProgress(){
  let p={};try{p=JSON.parse(get(guestKey)||'{}')||{};}catch{}
  return {gold:Number.isSafeInteger(p.gold)&&p.gold>=0?p.gold:0,unlocked:known(p.unlocked),threshold_cleared:get('sg-threshold-cleared')==='1'};
@@ -46,7 +47,7 @@ function accept(a){
 export function readProgress(){
  if(blocked)return {gold:0,unlocked:[],threshold_cleared:false};
  if(!account)return guestProgress();
- return {gold:Number(account.gold)+(activeRun?Math.max(0,activeRun.gold-ackGold):0),unlocked:known(account.unlocked),threshold_cleared:account.threshold_cleared||Boolean(activeRun?.cleared)};
+ return {gold:Number(account.gold)+(activeRun?Math.max(0,activeRun.gold-ackGold):0),unlocked:known(account.unlocked,true),threshold_cleared:account.threshold_cleared||Boolean(activeRun?.cleared)};
 }
 export async function initProgress(){
  if(initialized)return !blocked;
@@ -58,7 +59,7 @@ export async function initProgress(){
      else blocked=Boolean(get(hintKey));
    }catch{blocked=Boolean(get(hintKey));}
    initialized=true;
-   if(account){await flushAllProgress();await migrateLocalOutfits();}
+   if(account){await flushAllProgress();await migrateLocalOutfits();await migrateLocalFamiliar();}
    notify();
    return !blocked;
  })();
@@ -71,7 +72,7 @@ export async function signIn(action,username,password,importGuest=false,onStatus
  onStatus('Opening your account…');
  const data=await accountRequest({action,username,password,proof,...(action==='register'&&importGuest?{guest:guestImportProgress()}: {})});
  accept(data.account);blocked=false;initialized=true;
- await flushAllProgress();await migrateLocalOutfits();notify();return account;
+ await flushAllProgress();await migrateLocalOutfits();await migrateLocalFamiliar();notify();return account;
 }
 export async function signOut(){
  if(account&&!(await flushAllProgress()))throw new Error('Progress has not synced yet. Retry before signing out.');
@@ -201,7 +202,7 @@ export function attachSaveStatus(id){
  const render=()=>{el.textContent=progressStatus();};
  window.addEventListener('sg-progress',render);render();
 }
-window.addEventListener('online',()=>{void flushAllProgress();void migrateLocalOutfits();});
+window.addEventListener('online',()=>{void flushAllProgress();void migrateLocalOutfits();void migrateLocalFamiliar();});
 window.addEventListener('pagehide',()=>{void flushAllProgress();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)void flushAllProgress();});
 setInterval(()=>{if(account)void flushProgress();},10000);
@@ -210,6 +211,27 @@ export function cloudMastery(){const m=account?.mastery?.warrior||{xp:0,ranks:{}
 export function earnCloudMastery(amount,classId){if(!account||blocked)return false;if(!activeRun)beginProgressRun(classId);if(activeRun.classId!==classId)return false;activeRun.masteryXp+=amount;queueRun();return true;}
 export async function spendCloudMastery(skill,amount=1){if(!account||blocked)return false;if(!await flushAllProgress())throw new Error('Save pending. Reconnect to spend points.');const data=await accountRequest({action:'masterySpend',accountId:account.id,skill,amount});accept(data.account);notify();return data.purchased;}
 
-export async function claimFamiliar(token,tier,index){const id=account?.id;if(!id||blocked)return false;const data=await accountRequest({action:'familiarReward',accountId:id,token,tier,index});if(account?.id!==id||!data.account)return false;accept(data.account);notify();return readProgress().unlocked.includes('familiar_ashwing');}
-export function familiarEquipped(){try{return readProgress().unlocked.includes('familiar_ashwing')&&localStorage.getItem('sg-familiar-'+(account?.id||'guest'))==='familiar_ashwing';}catch{return false;}}
-export function equipFamiliar(on){if(!readProgress().unlocked.includes('familiar_ashwing'))return false;try{localStorage.setItem('sg-familiar-'+(account?.id||'guest'),on?'familiar_ashwing':'');return true;}catch{return false;}}
+export async function claimFamiliar(token,tier,index){
+ const id=account?.id;if(!id||blocked)return false;
+ const data=await accountRequest({action:'familiarReward',accountId:id,token,tier,index});
+ if(account?.id!==id||!data.account)return false;
+ accept(data.account);notify();return readProgress().unlocked.includes(ironWardenFamiliar.id);
+}
+const familiarKey=id=>'sg-familiar-'+id;
+export function familiarEquipped(){
+ if(!account||blocked||!readProgress().unlocked.includes(ironWardenFamiliar.id))return false;
+ const saved=account.mastery?.equippedFamiliar;
+ return (saved===undefined?get(familiarKey(account.id)):saved)===ironWardenFamiliar.id;
+}
+export async function equipFamiliar(on){
+ if(!account||blocked||!readProgress().unlocked.includes(ironWardenFamiliar.id))return false;
+ const id=account.id,data=await accountRequest({action:'equipFamiliar',accountId:id,familiarId:on?ironWardenFamiliar.id:null});
+ if(account?.id!==id||!data.account)return false;
+ accept(data.account);if(data.equipped)remove(familiarKey(id));notify();return data.equipped;
+}
+async function migrateLocalFamiliar(){
+ if(!account||blocked)return;
+ const id=account.id,key=familiarKey(id),legacy=get(key);if(legacy===null)return;
+ if(account.mastery?.equippedFamiliar!==undefined||legacy!==ironWardenFamiliar.id||!readProgress().unlocked.includes(legacy)){remove(key);return;}
+ try{const data=await accountRequest({action:'equipFamiliar',accountId:id,familiarId:legacy,onlyIfUnset:true});if(account?.id!==id||!data.account)return;accept(data.account);if(data.equipped)remove(key);}catch{/* Retry legacy selection on reconnect. */}
+}

@@ -24,6 +24,8 @@ test('browser progression isolates account and guest data and retries cumulative
      const old=seen.get(b.runId)||{gold:0,xp:0};user.gold+=Math.max(0,b.gold-old.gold);addMastery(user.mastery.warrior,Math.max(0,(b.masteryXp||0)-old.xp),b.classId);seen.set(b.runId,{gold:Math.max(b.gold,old.gold),xp:Math.max(b.masteryXp||0,old.xp),finished:old.finished||b.finished});user.threshold_cleared||=b.cleared;user.revision++;
      if(dropResponse){dropResponse=false;throw Error('response lost');}
      response={account:user};
+   }else if(b.action==='equipFamiliar'){
+     assert.equal(b.accountId,user.id);assert.ok(user.unlocked.includes('familiar_ashwing'));user.mastery.equippedFamiliar=b.familiarId;user.revision++;response={account:user,equipped:true};
    }else if(b.action==='purchase'){
      user.gold-=sharedAbilities.find(a=>a.id===b.ability).cost;user.unlocked.push(b.ability);user.revision++;response={account:user,purchased:true};
    }
@@ -93,6 +95,14 @@ test('browser progression isolates account and guest data and retries cumulative
   assert.equal(characterProgress(other.cloudMastery(),'ranger').level,2);
   assert.equal(characterProgress(other.cloudMastery(),'sorcerer').level,5);
   assert.equal(other.progressStatus(),'exile · CLOUD SAVED');
+  // Existing discoveries survive the legacy ID and equipping is saved to the account.
+  user.unlocked.push('familiar_ashwing');user.revision++;
+  await other.signOut();await other.signIn('login','exile','test-only-password');
+  assert.ok(other.readProgress().unlocked.includes('familiar_ashwing'));
+  assert.equal(other.familiarEquipped(),false);
+  assert.equal(await other.equipFamiliar(true),true);assert.equal(other.familiarEquipped(),true);
+  await other.signOut();await other.signIn('login','exile','test-only-password');
+  assert.equal(other.familiarEquipped(),true);assert.equal(await other.equipFamiliar(false),true);assert.equal(other.familiarEquipped(),false);
   await other.signOut();
 
  }finally{globalThis.setInterval=originalInterval;}

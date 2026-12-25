@@ -403,6 +403,8 @@ import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 import {drawEnemy} from './enemy-art.js';
+import {ironWardenFamiliar} from './familiar-catalog.js';
+import {drawFamiliarSprite} from './familiar-art.js';
 import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=3';
 import {abilities,sharedAbilities,meetsAbilityRequirement} from './ability-catalog.js';
 import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryUsefulRankCap,masteryBonus} from './mastery-ledger.js?v=20261225recovery1';
@@ -500,7 +502,21 @@ function weaponPortrait(w,discovered){
  else{rect(-3,-14,6,41,'#654b3c');rect(-1,-14,2,41,'#ae8657');rect(-7,-25,14,14,'#263b65');rect(-4,-22,8,8,'#73baff');rect(-2,-21,4,5,'#e1faff');}
  return c;
 }
-function renderFamiliars(){const root=document.getElementById('familiarOffers'),owned=readProgress().unlocked.includes('familiar_ashwing');root.replaceChildren();const card=document.createElement('div');card.style.cssText='display:grid;gap:10px;padding:12px;border:2px solid '+(owned?'#83bc80':'#665b60')+';background:#21151e';const name=document.createElement('strong');name.textContent=owned?'ASHWING · RARE':'??? · UNDISCOVERED';const art=document.createElement('canvas');art.width=32;art.height=32;art.style.cssText='width:80px;image-rendering:pixelated';const c=art.getContext('2d');c.fillStyle=owned?'#79523a':'#514950';c.fillRect(3,12,26,5);c.fillRect(6,9,7,8);c.fillRect(19,9,7,8);c.fillRect(12,10,8,15);c.fillStyle=owned?'#c8ad83':'#514950';c.fillRect(13,7,6,7);c.fillStyle=owned?'#e5b651':'#514950';c.fillRect(15,5,3,4);const desc=document.createElement('p');desc.textContent=owned?'Rending Talons · Dives every 6 seconds for 40 damage and 12 bleed damage per second for 4 seconds.':'Rare companion discovered in mega boss treasure chests.';card.append(art,name,desc);if(owned){const btn=document.createElement('button');btn.type='button';btn.textContent=familiarEquipped()?'UNEQUIP ASHWING':'EQUIP ASHWING';btn.onclick=()=>{equipFamiliar(!familiarEquipped());renderFamiliars();};card.append(btn);}root.append(card);}
+function renderFamiliars(){
+ const root=document.getElementById('familiarOffers'),spec=ironWardenFamiliar,owned=readProgress().unlocked.includes(spec.id);
+ root.replaceChildren();
+ const card=document.createElement('div');card.style.cssText='display:grid;gap:8px;padding:12px;border:2px solid '+(owned?'#83bc80':'#665b60')+';background:#21151e';
+ const name=document.createElement('strong');name.textContent=owned?spec.name.toUpperCase()+' · '+spec.rarity.toUpperCase():'??? · UNDISCOVERED';
+ const art=document.createElement('canvas');art.width=80;art.height=80;art.style.cssText='width:112px;height:112px;image-rendering:pixelated;justify-self:center';
+ const ctx=art.getContext('2d');if(ctx){if(!owned){ctx.globalAlpha=.42;ctx.filter='grayscale(1)';}drawFamiliarSprite(ctx,{facing:Math.PI/4,clock:0,moving:false,attackRemaining:0},40,40);}
+ const desc=document.createElement('p');desc.textContent=owned?spec.description+' Deals '+spec.damage+' base damage per strike, scaling with run level.':'Rare companion discovered in '+spec.boss+'’s mega boss treasure chest.';
+ card.append(art,name,desc);
+ if(owned){
+  const btn=document.createElement('button'),msg=document.createElement('small');btn.type='button';btn.textContent=(familiarEquipped()?'UNEQUIP ':'EQUIP ')+spec.name.toUpperCase();
+  msg.setAttribute('role','status');btn.onclick=async()=>{btn.disabled=true;try{if(!await equipFamiliar(!familiarEquipped()))throw Error('Could not save familiar selection.');renderFamiliars();}catch(e){msg.textContent=e.message;btn.disabled=false;}};card.append(btn,msg);
+ }
+ root.append(card);
+}
 window.addEventListener('sg-progress',renderFamiliars);renderFamiliars();
 function renderWeapons(){
  const root=document.getElementById('weaponOffers'),id=selectedClass(),progress=readProgress(),prior=selectedWeapons;

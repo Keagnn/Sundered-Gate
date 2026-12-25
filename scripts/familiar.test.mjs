@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {ironWardenFamiliar as spec} from '../public/familiar-catalog.js';
+import {createFamiliar,advanceFamiliar,familiarCollectsDrop} from '../public/familiar-motion.js';
+const fresh=()=>({familiar:createFamiliar(),player:{x:0,y:0,speed:210,turn:0},drops:[],enemies:[],level:1,guardianArena:null});
+const loot=(type,x,y=0)=>({type,x,y,r:7,value:3});
+const enemy=(x,y=0,props={})=>({x,y,r:12,hp:100,...props});
+const tick=(g,seconds,onHit=()=>{})=>{for(let i=0;i<Math.ceil(seconds/.02);i++){advanceFamiliar(g,.02,onHit);for(const d of g.drops)if(familiarCollectsDrop(g.familiar,d))d.collected=true;}};
+test('the mini Warden retains the original reward ID and 3% boss chest drop',()=>{
+ assert.equal(spec.id,'familiar_ashwing');assert.equal(spec.dropChance,.03);
+ const server=readFileSync(new URL('../server/accounts.mjs',import.meta.url),'utf8');
+ assert.match(server,/const odds=\{guardian:ironWardenFamiliar\.dropChance\}/);
+ assert.match(server,/tier==='guardian'\?840/);
+});
+test('familiar follows the player and picks up XP and gold but not weapons or chests',()=>{
+ const g=fresh();g.drops=[loot('gold',100),loot('xp',-100),loot('weapon',100),loot('chest',-100),loot('gold',500)];
+ tick(g,2);
+ assert.equal(g.drops[0].collected,true);assert.equal(g.drops[1].collected,true);
+ assert.ok(!g.drops[2].collected&&!g.drops[3].collected&&!g.drops[4].collected);
+ assert.equal(familiarCollectsDrop(g.familiar,g.drops[0]),false); // reward cannot be credited twice
+ g.player.x=200;tick(g,.8);assert.ok(Math.abs(g.familiar.x-154)<5);
+});
+test('familiar attacks an enemy along its route without abandoning nearby pickups',()=>{
+ const g=fresh();g.level=11;g.drops=[loot('xp',150)];
+ const blocked=enemy(0,0,{shellClosed:true}),dead=enemy(-35,0,{hp:0}),live=enemy(50),far=enemy(500);
+ g.enemies=[blocked,dead,live,far];
+ const hits=[];tick(g,.8,(e,n)=>{hits.push(e);e.hp-=n;});
+ assert.deepEqual(hits,[live]);assert.ok(Math.abs(live.hp-(100-spec.damage*1.2))<1e-8);
+ assert.ok(g.drops[0].collected);assert.ok(g.familiar.attackCooldown>0);
+});
+test('familiar stays nearby at high movement speed, and repositions without phantom attacks on arena entry',()=>{
+ const g=fresh();g.player.speed=650;
+ for(let i=0;i<180;i++){g.player.x+=13;advanceFamiliar(g,.02,()=>{});}
+ assert.ok(Math.abs(g.player.x-g.familiar.x)<70);
+ const e=enemy(1000);g.enemies=[e];g.guardianArena={};g.player.x=0;g.player.y=245;
+ let hits=0;advanceFamiliar(g,.02,()=>hits++);
+ assert.equal(hits,0);assert.ok(Math.abs(g.familiar.x)<100);assert.ok(Math.abs(g.familiar.y-245)<100);
+});
+test('loot shares the player reward path, and no legacy bleed attack remains',()=>{
+ const game=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
+ assert.match(game,/if\(dist<p\.r\+drop\.r\+5\|\|familiarCollectsDrop\(g\.familiar,drop\)\)/);
+ assert.match(game,/goldPickedUp\+=drop\.value/);assert.match(game,/g\.xp\+=gained/);
+ assert.doesNotMatch(game,/ashwingBleed|rollFamiliar\(/);
+});
+
+test('mini boss art renders cached directional walk and attack poses without mutating pet state',async()=>{
+ const saved=globalThis.OffscreenCanvas;
+ let created=0,composites=0;
+ const ctx=()=>new Proxy({}, {get(_t,k){return k==='drawImage'?()=>{composites++;}:()=>{};},set(){return true;}});
+ globalThis.OffscreenCanvas=class{constructor(w,h){this.width=w;this.height=h;created++;}getContext(){return ctx();}};
+ try{
+  const {drawFamiliarSprite}=await import('../public/familiar-art.js');
+  for(const state of [{facing:0,clock:0},{facing:Math.PI,clock:.24,moving:true},{facing:0,clock:.24,attackRemaining:.16}]){
+   const pet={...createFamiliar(),...state},before={...pet};
+   drawFamiliarSprite(ctx(),pet);const count=created;
+   drawFamiliarSprite(ctx(),pet);assert.equal(created,count);
+   assert.deepEqual(pet,before);
+  }
+  assert.ok(composites>6);assert.ok(created<50);
+ }finally{if(saved===undefined)delete globalThis.OffscreenCanvas;else globalThis.OffscreenCanvas=saved;}
+});
