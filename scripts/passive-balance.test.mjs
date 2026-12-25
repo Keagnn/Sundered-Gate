@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {masteryRankCap,masteryUsefulRankCap,masteryBonus} from '../public/mastery-ledger.js';
+import {masteryRankCap,masteryUsefulRankCap,masteryBonus,recoveryBonus,globalSkills} from '../public/mastery-ledger.js';
 const source=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
 const section=source.slice(source.indexOf('const rarities='),source.indexOf('function resetGame()'));
 const {cards,eligible,roll,abilityDamage,averageSpinInterval}=runInNewContext(section+';({cards:upgrades,eligible:eligibleUpgrades,roll:rollUpgrades,abilityDamage,averageSpinInterval})',{ranger:false,sorcerer:false,ranged:false,orbUpgradeText:g=>g.arcaneOrbs.ranks>=5?'Explosive orbs active.':'Orb upgrades: '+(g.arcaneOrbs.ranks+1)+'/5.'});
@@ -86,4 +86,20 @@ test('Beam cooldown and duration allow continuous channeling without offering pa
  b.interval=1.6;b.duration=1.5;assert.equal(duration.eligible(g),false);assert.equal(rate.eligible(g),true);
  rate.apply(g,4.5);near(b.interval,1.5);assert.equal(rate.eligible(g),false);
  b.interval=8;b.duration=7.75;assert.equal(duration.eligible(g),true);duration.apply(g,1);near(b.duration,8);assert.equal(rate.eligible(g),false);assert.equal(duration.eligible(g),false);
+});
+
+test('Global Recovery adds one HP per point to the normal level-up heal',()=>{
+ assert.ok(globalSkills.includes('heal'));
+ const description=readFileSync(new URL('../public/mastery.js',import.meta.url),'utf8');
+ assert.match(description,/name:'Recovery',description:'\+1 HP healed on level-up per rank'/);
+ const expression=source.match(/const restored=(Math\.min\(50\+recoveryBonus\(g\.passives\.heal\),p\.maxHp-p\.hp\))/)?.[1];
+ assert.ok(expression,'level-up uses the shared recovery bonus');
+ for(const rank of [0,1,5,20,1000]){
+  assert.equal(recoveryBonus(rank),rank);
+  assert.equal(masteryBonus('heal',rank),'+'+rank+' HP');
+  const restore=missing=>runInNewContext(expression,{recoveryBonus,g:{passives:{heal:rank}},p:{maxHp:2000,hp:2000-missing}});
+  assert.equal(restore(2000),50+rank);
+  assert.equal(restore(12),12);
+  assert.equal(restore(0),0);
+ }
 });

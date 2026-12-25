@@ -8,6 +8,7 @@ export const PROJECTILE_BLOCK_MAX_RANK=20;
 export const masteryRankCap=skill=>skill==='projectileBlock'?PROJECTILE_BLOCK_MAX_RANK:1000;
 // Keep the original storage cap for existing paid ranks; stop purchases at meaningful combat limits.
 export const masteryUsefulRankCap=skill=>({reach:400,arrowReach:580,arcaneReach:590,pickup:617}[skill]??masteryRankCap(skill));
+export const recoveryBonus=rank=>Math.max(0,Number(rank)||0);
 export function masteryBonus(skill,rank){
  const n=Math.max(0,Number(rank)||0),fmt=x=>Number(x.toFixed(2));
  if(skill==='projectileBlock')return warriorBlockPercent(n)+'% block chance';
@@ -16,7 +17,7 @@ export function masteryBonus(skill,rank){
  if(skill==='arcaneReach')return '+'+Math.min(1180,2*n)+' px';
  if(skill==='pickup')return '+'+fmt(100*(Math.min(1200,90*(1+.02*n))/90-1))+'%';
  if(skill==='armor')return fmt(100*(1-1/(1+.02*n)))+'% damage reduction';
- if(skill==='heal')return '+'+fmt(.5*n)+' HP';
+ if(skill==='heal')return '+'+fmt(recoveryBonus(n))+' HP';
  if(skill==='health')return '+'+n+' HP';
  return '+'+fmt(({damage:3,haste:2,xp:1,arrowPower:3,drawSpeed:2,arcaneAffinity:3,spellweaver:2,spellAmplification:1}[skill]||0)*n)+'%';
 }
