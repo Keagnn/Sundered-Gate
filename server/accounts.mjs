@@ -15,7 +15,7 @@ const dbReady=Boolean(process.env.SUPABASE_URL&&process.env.SUPABASE_SERVICE_ROL
 const cookieName=deployed?'__Host-sg_session':'sg_session';
 const ttl=30*24*60*60;
 const hashPassword=promisify(scrypt);
-const skills=[...globalSkills,...classSkills,...rangerSkills,...sorcererSkills];
+const skills=[...globalSkills,...classSkills,...rangerSkills,...sorcererSkills,...necromancerSkills];
 const prices=Object.fromEntries([...sharedAbilities,...purchasableSkins].map(s=>[s.id,s.cost]));
 const abilityRequirements=new Map(sharedAbilities.map(a=>[a.id,a]));
 const canPurchaseAbility=(a,id)=>!abilityRequirements.has(id)||meetsAbilityRequirement(abilityRequirements.get(id),a.mastery?.warrior);

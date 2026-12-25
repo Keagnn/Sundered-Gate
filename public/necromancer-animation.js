@@ -30,8 +30,14 @@ export function drawNecromancer(c,p,g={},img,time=0){
  rect(c,-1,0,7,13,'#27383a');rect(c,1,7,6,5,'#b5ad91');
  c.translate(4,9);c.rotate(cast*.70+walk*.08);c.translate(0,-6);
  rect(c,-2,-20,5,34,'#101818');rect(c,0,-20,2,32,'#7e7963');
- rect(c,-6,-30,15,12,'#263c31');rect(c,-4,-32,11,4,'#b5ad91');rect(c,-7,-28,4,8,'#a49e86');rect(c,6,-28,4,8,'#a49e86');
- rect(c,-2,-29,7,8,cast>.55?'#8dff9d':'#44bc77');rect(c,0,-27,3,4,'#d3ffbf');rect(c,-3,1,7,5,'#b5ad91');
+ // Skull crown: rounded bone cranium, cheekbones, hollow nose, teeth and twin spectral eyes.
+ const glow=cast>.55?'#d2ffbd':'#7dff9b';
+ c.globalAlpha=.24;rect(c,-10,-35,20,22,'#42e78b');c.globalAlpha=1;
+ rect(c,-7,-33,14,15,'#111b1b');rect(c,-5,-35,10,3,'#cac4a5');rect(c,-7,-30,14,9,'#b5b69b');
+ rect(c,-5,-32,10,10,'#e0d8b4');rect(c,-8,-26,5,4,'#b1b198');rect(c,3,-26,5,4,'#b1b198');
+ rect(c,-5,-28,4,4,'#244735');rect(c,1,-28,4,4,'#244735');rect(c,-5,-28,3,2,glow);rect(c,2,-28,3,2,glow);
+ rect(c,-1,-24,2,3,'#202f28');rect(c,-4,-21,8,4,'#d0c8a2');rect(c,-3,-20,1,3,'#5d6350');rect(c,0,-20,1,3,'#5d6350');rect(c,3,-20,1,3,'#5d6350');
+ rect(c,-3,-16,7,3,'#48aa76');rect(c,-2,-15,3,2,'#b4efaa');rect(c,-3,1,7,5,'#b5ad91');
  c.restore();c.restore();
 }
 export function drawSkeleton(c,m){

@@ -403,7 +403,9 @@ document.getElementById('confirmClass').addEventListener('click',saveSelection);
 import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills} from './mastery.js?v=necromancer1';
 import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
-import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=crescent1';
+import {drawGraveMist} from './grave-mist.js';
+import {createNecromancerAudio} from './necromancer-audio.js?v=graveMist1';
+import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=skull1';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 import {drawEnemy} from './enemy-art.js';
 import {ironWardenFamiliar} from './familiar-catalog.js';
@@ -415,7 +417,7 @@ import { familiarEquipped,equipFamiliar,getAccount,readProgress,lifetimeKills,ne
 import {skins,skinTiers} from './cosmetics.js';
 import {weaponsForClass,defaultWeapon} from './weapon-catalog.js';
 let purchasing=false,shopReady=false,previewId=null,previewStart=performance.now();
-let previewCtx=null,previewBus=null,previewStorm=null,previewSpell=null,previewMaul=null,previewBow=null,previewBowLoading=null,previewLast=-1;
+let previewCtx=null,previewBus=null,previewStorm=null,previewSpell=null,previewMaul=null,previewBow=null,previewBowLoading=null,previewLast=-1,previewNecro=null;
 const previewSources=new Set();
 function stopPreviewAudio(){previewStorm?.stop();for(const source of previewSources){try{source.stop();}catch{}}previewSources.clear();previewLast=-1;}
 function preparePreviewAudio(){
@@ -431,6 +433,7 @@ function preparePreviewAudio(){
 }
 function playPreviewCue(kind){
  const ctx=previewCtx;if(!ctx||ctx.state!=='running')return;
+ if(kind==='aura'){if(!previewNecro)previewNecro=createNecromancerAudio(ctx,()=>previewBus);previewNecro.play('aura');return;}
  if(kind==='wind'||kind==='lightning'){previewStorm?.play(kind);return;}
  if(previewSources.size>=5)return;
  try{
@@ -441,7 +444,7 @@ function playPreviewCue(kind){
  }catch{}
 }
 function advancePreviewAudio(elapsed){
- const cues=previewCues[previewId]||[],previous=previewLast;previewLast=elapsed;
+ const cues=previewId==='grave_mist'?[[.3,'aura']]:previewCues[previewId]||[],previous=previewLast;previewLast=elapsed;
  if(elapsed-previous>.5&&previous>=0)return;
  const cycle=Math.floor(elapsed/3);
  for(const n of [cycle-1,cycle])if(n>=0)for(const [time,kind] of cues){const at=n*3+time;if(at>previous&&at<=elapsed&&elapsed-at<.3)playPreviewCue(kind);}
@@ -501,7 +504,7 @@ function weaponPortrait(w,discovered){
  ctx.rotate(-.65);const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};
  if(w.id==='warrior_sword'){rect(-5,-26,10,38,'#17151e');rect(-3,-24,6,33,'#aab4c4');rect(0,-24,3,33,'#e5e8ed');rect(-2,-28,4,5,'#e5e8ed');rect(-10,9,20,5,'#b58a50');rect(-3,14,6,12,'#79503c');rect(-5,25,10,4,'#b58a50');}
  else if(w.id==='warrior_maul'){rect(-4,-8,8,35,'#422b25');rect(-2,-8,4,35,'#a6754c');rect(-20,-23,40,20,'#17151e');rect(-17,-20,34,14,'#73636a');rect(-12,-16,24,4,'#ff8538');rect(-15,-22,5,18,'#a09391');rect(10,-22,5,18,'#a09391');}
- else if(w.classId==='necromancer'){rect(-3,-14,6,41,'#676451');rect(-10,-25,20,14,'#adb49b');rect(-6,-23,12,10,'#274f3b');rect(-4,-21,8,6,'#8cffac');}
+ else if(w.classId==='necromancer'){rect(-3,-14,6,41,'#676451');rect(-2,-14,2,41,'#9d9170');rect(-6,-30,12,4,'#d6d0b3');rect(-10,-27,20,15,'#b5ba9f');rect(-8,-26,16,11,'#e0d8b4');rect(-7,-23,5,5,'#214a33');rect(2,-23,5,5,'#214a33');rect(-6,-22,4,3,'#8cffac');rect(2,-22,4,3,'#8cffac');rect(-2,-18,4,4,'#28382c');rect(-6,-12,12,5,'#d6d0b3');rect(-3,-11,2,4,'#57644f');rect(2,-11,2,4,'#57644f');rect(-4,-7,8,3,'#55bf83');}
  else if(w.classId==='ranger'){const v=w.id==='ranger_void_bow';ctx.strokeStyle='#17151e';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(-11,-25);ctx.lineTo(4,-17);ctx.lineTo(13,0);ctx.lineTo(4,17);ctx.lineTo(-11,25);ctx.stroke();ctx.strokeStyle=v?'#a66ce8':'#b58a50';ctx.lineWidth=4;ctx.stroke();ctx.strokeStyle=v?'#e4a8ff':'#e2d7b4';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-11,-25);ctx.lineTo(-11,25);ctx.stroke();rect(-13,-27,4,4,v?'#e4a8ff':'#d9b477');rect(-13,23,4,4,v?'#e4a8ff':'#d9b477');}
  else{rect(-3,-14,6,41,'#654b3c');rect(-1,-14,2,41,'#ae8657');rect(-7,-25,14,14,'#263b65');rect(-4,-22,8,8,'#73baff');rect(-2,-21,4,5,'#e1faff');}
  return c;
@@ -581,7 +584,7 @@ function renderShop(){
  target.replaceChildren();
  document.getElementById('sharedSkillsCount').textContent=sharedAbilities.filter(a=>p.unlocked.includes(a.id)).length+'/'+sharedAbilities.length+' shared skills unlocked';
  if(!sharedAbilities.some(a=>a.id===previewId)){stopPreviewAudio();previewId=null;document.getElementById('abilityPreview').hidden=true;}
- for(const id of ['warrior','ranger','sorcerer']){
+ for(const id of ['warrior','ranger','sorcerer','necromancer']){
   const offers=sharedAbilities.filter(a=>a.unlockClass===id).sort((a,b)=>a.requiredLevel-b.requiredLevel);
   if(!offers.length)continue;
   const progress=characterProgress(ledger,id);
@@ -712,6 +715,11 @@ function paintAbility(now){
  }else if(previewId==='arrowrain'){
    hero();
    if(t>=.85&&t<2.5){ctx.save();ctx.translate(85,0);ctx.strokeStyle='#bd9160';ctx.beginPath();ctx.arc(0,0,75,0,Math.PI*2);ctx.stroke();for(let i=0;i<18;i++){const a=i*2.39996,r=70*Math.sqrt((i+.5)/18),q=((t-.85)*2+i*.17)%1;const x=Math.cos(a)*r,y=Math.sin(a)*r;ctx.fillStyle='#edc28b';ctx.fillRect(x-12*(1-q),y-100*(1-q),2,14);}ctx.restore();}
+ }else if(previewId==='grave_mist'){
+   ctx.scale(.85,.85);p.x=-42+t*28;p.y=4;p.turn=0;p.moving=true;p.gaitPhase=t*2;
+   const age=t-.3,active=age>=0;drawGraveMist(ctx,p,{radius:120,age:Math.max(0,age),remaining:active?Math.min(3.5,3-t):0});
+   for(let i=0;i<4;i++){const a=i*Math.PI/2+.6,d=112-t*8;drawEnemy(ctx,{x:Math.cos(a)*d,y:Math.sin(a)*d,r:13,kind:'infernal',facing:a+Math.PI,moving:true,animClock:now/(active?230:130),hp:active?100-Math.floor(age/.5)*8:100,maxHp:100,flash:active&&age%.5<.1?.08:0},now/1000);}
+   hero();
  }else if(previewId==='energy_burst'){
    const age=t-.8,q=Math.max(0,Math.min(1,age/.45)),r=120*Math.min(1,q*2.5);
    if(age>=0&&age<.45){ctx.save();ctx.globalAlpha=(1-q)*.2;ctx.fillStyle='#56c7ee';ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1-q;ctx.strokeStyle='#8feaff';ctx.lineWidth=7*(1-q)+2;ctx.stroke();ctx.strokeStyle='#e5fbff';ctx.lineWidth=2;ctx.stroke();ctx.restore();}

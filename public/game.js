@@ -14,8 +14,9 @@ import {claimFamiliar,familiarEquipped,accountRequest,collectWeapon,readProgress
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js?v=20261224autoaim';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
-import {createNecromancerAudio} from './necromancer-audio.js';
-import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=crescent1';
+import {createGraveMist,advanceGraveMist,graveMistSpeed,drawGraveMist} from './grave-mist.js';
+import {createNecromancerAudio} from './necromancer-audio.js?v=graveMist1';
+import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=skull1';
 import {makeRaiseDead,advanceSkeletons,skeletonAggro,MAX_SKELETONS} from './necromancer-combat.js?v=crescent1';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 const wardenTest=new URLSearchParams(location.search).get('test')==='warden';
@@ -187,7 +188,7 @@ function prepareSwordAudio(){
     prepareFreezeAudio(combatAudio);
     prepareMaulAudio(combatAudio);
     prepareSpellAudio(combatAudio);
-    if(necromancer&&!necromancerAudio)necromancerAudio=createNecromancerAudio(combatAudio,()=>effectOutput(combatAudio));
+    if((necromancer||readProgress().unlocked.includes('grave_mist'))&&!necromancerAudio)necromancerAudio=createNecromancerAudio(combatAudio,()=>effectOutput(combatAudio));
     if(!stormAudio)stormAudio=createStormAudio(combatAudio,()=>effectOutput(combatAudio));
     void stormAudio.preload();
     if(!levelUpLoading&&!levelUpBuffer){
@@ -339,6 +340,11 @@ function averageSpinInterval(rate){const lo=.8/rate,hi=1.2/rate;if(lo>=.6)return
 
 // Ability damage is independent of basic attack cards and permanent attack mastery.
 const upgrades=[
+ {id:'grave_mist',ability:true,symbol:'☠',name:'GRAVE MIST',detail:()=> 'Every 8s, a green aura follows you for 3.5s. Slows normal enemies by 30% and deals 8 base damage every 0.5s.',eligible:g=>!g.graveMist,apply:g=>{g.graveMist=createGraveMist();}},
+ {id:'grave_mist_damage',abilityId:'grave_mist',symbol:'☠',name:'WITHERING SOULS',...scalarPassive('graveMist.damage',{label:'Grave Mist damage',cap:RUN_LIMITS.abilityDamage,step:.08,mode:'multiply',kind:'percent',unit:''})},
+ {id:'grave_mist_radius',abilityId:'grave_mist',symbol:'◎',name:'SPREADING MIST',...scalarPassive('graveMist.radius',{label:'Grave Mist radius',cap:380,step:7,mode:'rounded',kind:'flat',unit:' px'})},
+ {id:'grave_mist_duration',abilityId:'grave_mist',symbol:'⌛',name:'LINGERING CURSE',...scalarPassive('graveMist.duration',{label:'Grave Mist duration',cap:5,step:.25,mode:'add',kind:'flat',unit:'s'})},
+ {id:'grave_mist_rate',abilityId:'grave_mist',symbol:'⟳',name:'RESTLESS MIST',...scalarPassive('graveMist.interval',{label:'Grave Mist cooldown',cap:5,step:.06,mode:'cooldown',kind:'cooldown',unit:''})},
  {id:'raise_dead',ability:true,symbol:'☠',name:'RAISE DEAD',detail:()=> 'Summon a skeleton that attacks for 18 base damage and distracts nearby mobs.',eligible:g=>g.player.weaponId==='necromancer_scepter'&&!g.raiseDead,apply:g=>{g.raiseDead=makeRaiseDead();}},
  {id:'raise_dead_count',abilityId:'raise_dead',symbol:'☠',name:'RESTLESS LEGION',...fixedCount('raiseDead.count','Skeletons',MAX_SKELETONS)},
  {id:'raise_dead_damage',abilityId:'raise_dead',symbol:'☠',name:'BONE SHARPENING',...scalarPassive('raiseDead.damage',{label:'Skeleton strike damage',cap:RUN_LIMITS.abilityDamage,step:.08,mode:'multiply',kind:'percent',unit:''})},
@@ -449,7 +455,7 @@ function resetGame() {
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
     attackCooldown:.65, performanceAttackFloor:RUN_LIMITS.attack, nextBasicAttackSound:0, nextBasicAttackShake:0, basicAttackDamage:63, abilityDamageMultiplier:1, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,
-    rainZones:[],firebolt:null,fireBursts:[],arcaneBeam:null,arcaneOrbs:null,stormcaller:null,knockback:null,energyBurst:null,energyPulses:[],attackState:null,rapidAttackPose:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
+    rainZones:[],firebolt:null,fireBursts:[],arcaneBeam:null,arcaneOrbs:null,stormcaller:null,knockback:null,energyBurst:null,graveMist:null,energyPulses:[],attackState:null,rapidAttackPose:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
     fireTimer:.27, spawnTimer:.8, wave:1,bossSpawned:0,completed:false,portal:null,guardianArena:null, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
@@ -1575,6 +1581,7 @@ function tickGame(dt) {
     constrainGuardianPlayer(p,g.guardianArena.boss);
     for(const cue of drainGuardianCues(g.guardianArena.boss))playGuardianCue(cue);
   }
+  advanceGraveMist(g,dt,(e,base)=>{const damage=abilityDamage(g,base)*enemyDamageFactor(e);e.hp-=damage;e.flash=.08;damageNumber(e,damage);if(e.hp<=0)killEnemy(e);},()=>necromancerAudio?.play('aura'));
   // Snapshot nearby agents in a spatial grid: soft separation, not solid collision.
   const cellSize=112,crowd=new Map();
   const crowdIndex=new Map();
@@ -1657,7 +1664,7 @@ function tickGame(dt) {
     const separation=e.boss?strength:strength*1.3;
     let vx=Math.cos(e.steerAngle)*forward+ax*separation,vy=Math.sin(e.steerAngle)*forward+ay*separation;
     const speedScale=Math.max(1,Math.hypot(vx,vy));
-    const speed=e.speed*(e.boss?1:e.speedBias);
+    const speed=e.speed*(e.boss?1:e.speedBias)*graveMistSpeed(g,e);
     vx=vx/speedScale*speed;vy=vy/speedScale*speed;
     const ease=1-Math.exp(-dt*(e.boss?12:8));
     e.steerVX=(e.steerVX||0)+(vx-(e.steerVX||0))*ease;
@@ -1671,7 +1678,7 @@ function tickGame(dt) {
       if(d<limit){
         const a=d>0?Math.atan2(oy,ox):angle+Math.PI/2;
         const turn=Math.sin(angle-a)>=0?1:-1;
-        const next=a+turn*e.speed*dt/limit;
+        const next=a+turn*e.speed*graveMistSpeed(g,e)*dt/limit;
         e.x=o.x+Math.cos(next)*limit;e.y=o.y+Math.sin(next)*limit;
       }
     }
@@ -2057,6 +2064,7 @@ function renderGame(timestamp){
     ctx.save();const S=GUARDIAN_HALF_SIZE;ctx.beginPath();ctx.rect(-S,-S,S*2,S*2);ctx.clip();
     drawGuardianTelegraphs(ctx,game.guardianArena.boss,player);ctx.restore();
   }else{drawMagma(ctx,game);drawMeteorGround(ctx,game);}
+  drawGraveMist(ctx,game.player,game.graveMist);
   for(const hole of game.voidHoles){if(hole.x+hole.r<minX||hole.x-hole.r>maxX||hole.y+hole.r<minY||hole.y-hole.r>maxY)continue;drawBlackHole(ctx,hole.x,hole.y,hole.r,hole.t,hole.duration,renderQuality);}
   for(const e of game.enemies){
     if(game.wave>10||e.hp<=0||e.chargePhase!=='windup')continue;
