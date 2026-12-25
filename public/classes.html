@@ -405,7 +405,7 @@ import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawGraveMist} from './grave-mist.js';
 import {createNecromancerAudio} from './necromancer-audio.js?v=graveMist1';
-import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=minionAura1';
+import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=reanimate1';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 import {drawEnemy} from './enemy-art.js';
 import {ironWardenFamiliar} from './familiar-catalog.js';
@@ -660,10 +660,10 @@ paintRanger(document.getElementById('sorcererTile'),0,false,true);
 function paintNecromancer(canvas,now,preview=false){
  const c=canvas.getContext('2d'),size=canvas.width,scale=size/(preview?105:80);
  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,size,size);c.setTransform(scale,0,0,scale,size/2,size*.77);
- const cycle=Math.floor(now/2200),t=(now%2200)/1000,pose=Math.floor(cycle/8)%3;
- const p={...player,turn:preview?(cycle%8)*Math.PI/4:Math.PI/2,moving:preview&&pose===1,gaitPhase:t*2,animationClock:now/100,weaponId:'necromancer_scepter'};
- if(preview)drawSkeleton(c,{x:-25,y:5,facing:p.turn,clock:now/1000,moving:p.moving,swing:pose===2&&t<.32?.32-t:0});
- drawNecromancer(c,p,preview&&pose===2&&t<.6?{attackState:{t,duration:.6,angle:p.turn}}:{},null,now/1000);
+ const cycle=Math.floor(now/2200),t=(now%2200)/1000,pose=cycle%4;
+ const p={...player,turn:preview?(Math.floor(cycle/4)%8)*Math.PI/4:Math.PI/2,moving:preview&&pose===1,gaitPhase:t*2,animationClock:now/100,weaponId:'necromancer_scepter'};
+ if(preview)drawSkeleton(c,{x:-25,y:5,facing:p.turn,clock:now/1000,moving:p.moving,swing:pose===2&&t<.32?.32-t:0,rise:pose===3?Math.max(0,.48-t):0});
+ drawNecromancer(c,p,preview&&pose===2&&t<.6?{attackState:{t,duration:.6,angle:p.turn}}:preview&&pose===3&&t<.72?{raiseDead:{castRemaining:.72-t}}:{},null,now/1000);
  if(preview&&pose===2&&t>.35&&t<.7)drawGhostBolt(c,{x:Math.cos(p.turn)*(t-.35)*100,y:-15+Math.sin(p.turn)*(t-.35)*100,angle:p.turn});
 }
 paintNecromancer(document.getElementById('necromancerTile'),0);

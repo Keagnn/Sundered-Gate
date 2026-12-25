@@ -1,6 +1,6 @@
 export const NECROMANCER_KILLS=10000;
 export const MAX_SKELETONS=20;
-export function makeRaiseDead(){return {count:1,damage:18,minions:[],interval:7,timer:0,arena:null};}
+export function makeRaiseDead(){return {count:1,damage:18,minions:[],interval:7,timer:0,castRemaining:0,arena:null};}
 const dist2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
 // Bounded nearest-enemy scans, staggered across the army. No physics bodies.
 export function advanceSkeletons(g,dt,hit,spawn,collapse){
@@ -12,18 +12,18 @@ export function advanceSkeletons(g,dt,hit,spawn,collapse){
  }
  // Deaths are removed before the periodic cast checks available summon slots.
  for(let i=a.minions.length-1;i>=0;i--)if(a.minions[i].hp<=0){collapse?.(a.minions[i]);a.minions.splice(i,1);}
- a.timer=Math.max(0,a.timer-dt);
+ a.timer=Math.max(0,a.timer-dt);a.castRemaining=Math.max(0,a.castRemaining-dt);
  if(a.timer===0){
   a.timer=a.interval;
   if(a.minions.length<a.count){
    const n=a.minions.length,angle=p.turn+Math.PI+n*2.4;
-   const m={x:p.x+Math.cos(angle)*42,y:p.y+Math.sin(angle)*42,r:10,hp:65,maxHp:65,clock:0,scan:0,cooldown:.5,swing:0,facing:p.turn,moving:false,motion:0,vx:0,vy:0,hurt:0,target:null,attackTarget:null};
-   a.minions.push(m);spawn(m);
+   const m={x:p.x+Math.cos(angle)*42,y:p.y+Math.sin(angle)*42,r:10,hp:65,maxHp:65,clock:0,scan:0,cooldown:.5,rise:.48,swing:0,facing:p.turn,moving:false,motion:0,vx:0,vy:0,hurt:0,target:null,attackTarget:null};
+   a.castRemaining=.72;a.minions.push(m);spawn(m);
   }
  }
  for(let i=0;i<a.minions.length;i++){
   const m=a.minions[i];if(m.hp<=0)continue;
-  m.clock+=dt;m.cooldown=Math.max(0,m.cooldown-dt);const priorSwing=m.swing;m.swing=Math.max(0,m.swing-dt);m.hurt=Math.max(0,m.hurt-dt);m.scan-=dt;
+  m.clock+=dt;m.cooldown=Math.max(0,m.cooldown-dt);if(m.rise>0){m.rise=Math.max(0,m.rise-dt);m.hurt=Math.max(0,m.hurt-dt);if(m.rise>0)continue;}const priorSwing=m.swing;m.swing=Math.max(0,m.swing-dt);m.hurt=Math.max(0,m.hurt-dt);m.scan-=dt;
   const playerDistance=dist2(m,p);
   if(playerDistance>520**2){m.x=p.x-Math.cos(p.turn)*45;m.y=p.y-Math.sin(p.turn)*45;m.target=null;m.attackTarget=null;m.swing=0;m.vx=m.vy=0;m.scan=0;}
   if(m.scan<=0||(m.target&&(m.target.hp<=0||dist2(m.target,p)>370**2))){
