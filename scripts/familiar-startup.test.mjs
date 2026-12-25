@@ -39,6 +39,10 @@ test('familiar demo boots with suspended audio and accepts keyboard and mobile p
   let clock=performance.now();
   const runFrames=n=>{for(let i=0;i<n;i++){const f=frames.shift();assert.ok(f,'animation loop is running');clock+=20;f(clock);}};
   runFrames(65);assert.equal(mod.mode,'playing');assert.ok(mod.game.time>0);
+  // Stand still with the player's attacks disabled: the real combat and reward
+  // code must credit kills, XP and gold from the familiar independently.
+  runFrames(280);assert.ok(mod.game.kills>=1,'the familiar must actively kill enemies without player attacks');
+  assert.ok(mod.game.gold>0,'familiar should collect gold');assert.ok(mod.game.xp>0,'familiar should collect XP');
   const emit=(target,type,fields)=>{const e=new Event(type,{cancelable:true});for(const [k,v] of Object.entries(fields))Object.defineProperty(e,k,{value:v});target.dispatchEvent(e);};
   const startX=mod.game.player.x;
   emit(win,'keydown',{code:'KeyD',repeat:false});runFrames(20);emit(win,'keyup',{code:'KeyD'});

@@ -75,3 +75,32 @@ test('dedicated familiar playtest equips the pet, seeds real rewards and enemies
  assert.match(source,/const ready=wardenTest\|\|familiarTest\|\|await initProgress\(\)/);
  assert.match(source,/if\(developerMode\)\{startingRun=false;return;\}/);
 });
+
+test('hunts stationary enemies with no loot and hits from sword range rather than body contact',()=>{
+ const g=fresh(),e=enemy(190);
+ g.enemies=[e];
+ let strikeDistance=0;
+ tick(g,1,(target,damage)=>{assert.equal(target,e);strikeDistance=Math.hypot(g.familiar.x-target.x,g.familiar.y-target.y);target.hp-=damage;});
+ assert.ok(strikeDistance>e.r+20,'attack should connect well before body contact');
+ assert.ok(strikeDistance<=e.r+spec.attackRange+6);
+ assert.ok(e.hp<100);
+});
+test('hunts threats, gathers both loot types between swings even on the opposite side, then resumes fighting',()=>{
+ const g=fresh(),e=enemy(145,0,{hp:200,maxHp:200});
+ g.enemies=[e];g.drops=[loot('xp',-130),loot('gold',30,145)];
+ let hits=0,firstPickupAt=0;
+ for(let i=0;i<300;i++){
+  advanceFamiliar(g,.02,(target,damage)=>{hits++;target.hp-=damage;});
+  for(const d of g.drops)if(familiarCollectsDrop(g.familiar,d)){d.collected=true;if(!firstPickupAt)firstPickupAt=hits;}
+ }
+ assert.ok(hits>=2);assert.ok(g.drops.every(d=>d.collected),'combat must not starve collection');
+ assert.ok(firstPickupAt>=1,'fighting starts before the loot route finishes');
+});
+test('abandons distant or sealed threats and returns when the player leaves the combat leash',()=>{
+ const g=fresh(),far=enemy(spec.aggroRadius+20),sealed=enemy(10,0,{shellClosed:true});
+ g.enemies=[far,sealed];let hits=0;tick(g,1,()=>hits++);
+ assert.equal(hits,0);assert.ok(Math.abs(g.familiar.x+46)<3);
+ const near=enemy(170);g.enemies=[near];tick(g,.3,()=>hits++);
+ g.player.x=-200;tick(g,1,()=>hits++);
+ assert.ok(Math.hypot(g.familiar.x-g.player.x,g.familiar.y-g.player.y)<80);
+});

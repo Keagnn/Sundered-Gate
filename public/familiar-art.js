@@ -1,5 +1,6 @@
 import {drawDemonEngine} from './demon-engine-art.js?v=20261224overload';
-const frames=new Map(),TAU=Math.PI*2,SIZE=80,CENTER=40;
+import {ironWardenFamiliar as spec} from './familiar-catalog.js';
+const frames=new Map(),TAU=Math.PI*2,SIZE=112,CENTER=56;
 function surface(){
  try{const c=typeof OffscreenCanvas==='function'?new OffscreenCanvas(SIZE,SIZE):document.createElement('canvas');c.width=c.height=SIZE;return c;}catch{return null;}
 }
@@ -12,7 +13,7 @@ function familiarFrame(f){
  const s=surface(),c=s?.getContext('2d');if(!c)return null;
  c.translate(CENTER,CENTER);c.scale(.20,.20);c.imageSmoothingEnabled=false;
  const pose={visualFacing:facing,animClock:frame*.14,gaitBlend:walking?1:0,walkClock:frame*2,enraged:false};
- if(attacking)pose.impact={type:'sweep',angle:facing,halfAngle:.85,radius:145,duration:.32,remaining:.32*(1-frame/4)};
+ if(attacking)pose.impact={type:'sweep',angle:facing,halfAngle:.85,radius:spec.attackRange/.20,duration:.32,remaining:.32*(1-frame/4)};
  drawDemonEngine(c,pose);frames.set(key,s);return s;
 }
 export function drawFamiliarSprite(c,f,x=f.x,y=f.y){
