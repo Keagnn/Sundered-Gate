@@ -16,7 +16,7 @@ import { drawWarrior } from './warrior-animation.js?v=20261224autoaim';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {createGraveMist,advanceGraveMist,graveMistSpeed,drawGraveMist} from './grave-mist.js';
 import {createNecromancerAudio} from './necromancer-audio.js?v=graveMist1';
-import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=skull1';
+import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=greenStaff1';
 import {makeRaiseDead,advanceSkeletons,skeletonAggro,MAX_SKELETONS} from './necromancer-combat.js?v=crescent1';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 const wardenTest=new URLSearchParams(location.search).get('test')==='warden';

@@ -405,7 +405,7 @@ import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawGraveMist} from './grave-mist.js';
 import {createNecromancerAudio} from './necromancer-audio.js?v=graveMist1';
-import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=skull1';
+import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=greenStaff1';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 import {drawEnemy} from './enemy-art.js';
 import {ironWardenFamiliar} from './familiar-catalog.js';
@@ -504,7 +504,7 @@ function weaponPortrait(w,discovered){
  ctx.rotate(-.65);const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};
  if(w.id==='warrior_sword'){rect(-5,-26,10,38,'#17151e');rect(-3,-24,6,33,'#aab4c4');rect(0,-24,3,33,'#e5e8ed');rect(-2,-28,4,5,'#e5e8ed');rect(-10,9,20,5,'#b58a50');rect(-3,14,6,12,'#79503c');rect(-5,25,10,4,'#b58a50');}
  else if(w.id==='warrior_maul'){rect(-4,-8,8,35,'#422b25');rect(-2,-8,4,35,'#a6754c');rect(-20,-23,40,20,'#17151e');rect(-17,-20,34,14,'#73636a');rect(-12,-16,24,4,'#ff8538');rect(-15,-22,5,18,'#a09391');rect(10,-22,5,18,'#a09391');}
- else if(w.classId==='necromancer'){rect(-3,-14,6,41,'#676451');rect(-2,-14,2,41,'#9d9170');rect(-6,-30,12,4,'#d6d0b3');rect(-10,-27,20,15,'#b5ba9f');rect(-8,-26,16,11,'#e0d8b4');rect(-7,-23,5,5,'#214a33');rect(2,-23,5,5,'#214a33');rect(-6,-22,4,3,'#8cffac');rect(2,-22,4,3,'#8cffac');rect(-2,-18,4,4,'#28382c');rect(-6,-12,12,5,'#d6d0b3');rect(-3,-11,2,4,'#57644f');rect(2,-11,2,4,'#57644f');rect(-4,-7,8,3,'#55bf83');}
+ else if(w.classId==='necromancer'){rect(-5,-25,10,52,'#224b36');rect(-2,-24,4,49,'#65d990');rect(-10,-28,20,20,'#184d36');rect(-7,-31,14,24,'#41cb79');rect(-4,-27,8,15,'#abffb6');rect(-2,-24,4,9,'#e5ffe2');rect(-6,-7,12,3,'#32915b');}
  else if(w.classId==='ranger'){const v=w.id==='ranger_void_bow';ctx.strokeStyle='#17151e';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(-11,-25);ctx.lineTo(4,-17);ctx.lineTo(13,0);ctx.lineTo(4,17);ctx.lineTo(-11,25);ctx.stroke();ctx.strokeStyle=v?'#a66ce8':'#b58a50';ctx.lineWidth=4;ctx.stroke();ctx.strokeStyle=v?'#e4a8ff':'#e2d7b4';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-11,-25);ctx.lineTo(-11,25);ctx.stroke();rect(-13,-27,4,4,v?'#e4a8ff':'#d9b477');rect(-13,23,4,4,v?'#e4a8ff':'#d9b477');}
  else{rect(-3,-14,6,41,'#654b3c');rect(-1,-14,2,41,'#ae8657');rect(-7,-25,14,14,'#263b65');rect(-4,-22,8,8,'#73baff');rect(-2,-21,4,5,'#e1faff');}
  return c;
