@@ -1,11 +1,16 @@
 export const NECROMANCER_KILLS=10000;
 export const MAX_SKELETONS=20;
-export function makeRaiseDead(){return {count:1,damage:18,minions:[],interval:7,timer:0,castRemaining:0,arena:null};}
+export function makeRaiseDead(){return {count:1,damage:18,maxHp:65,level:1,minions:[],interval:7,timer:0,castRemaining:0,arena:null};}
 const dist2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
 // Bounded nearest-enemy scans, staggered across the army. No physics bodies.
 export function advanceSkeletons(g,dt,hit,spawn,collapse){
  const a=g.raiseDead;if(!a)return;
  const p=g.player,arena=g.guardianArena||null;
+ // Modest linear run-level scaling; keep existing health percentages and never revive dead minions.
+ const level=Math.max(1,g.level||1);
+ if(a.level!==level){a.level=level;a.damage=18*(1+.02*(level-1));a.maxHp=Math.round(65*(1+.03*(level-1)));
+  for(const m of a.minions){if(m.hp>0)m.hp=Math.min(a.maxHp,m.hp/m.maxHp*a.maxHp);m.maxHp=a.maxHp;}
+ }
  if(a.arena!==arena){
   a.arena=arena;
   for(let i=0;i<a.minions.length;i++){const m=a.minions[i],angle=p.turn+Math.PI+i*2.4;m.x=p.x+Math.cos(angle)*42;m.y=p.y+Math.sin(angle)*42;m.target=null;m.attackTarget=null;m.swing=0;m.vx=m.vy=0;m.scan=0;}
@@ -17,7 +22,7 @@ export function advanceSkeletons(g,dt,hit,spawn,collapse){
   a.timer=a.interval;
   if(a.minions.length<a.count){
    const n=a.minions.length,angle=p.turn+Math.PI+n*2.4;
-   const m={x:p.x+Math.cos(angle)*42,y:p.y+Math.sin(angle)*42,r:10,hp:65,maxHp:65,clock:0,scan:0,cooldown:.5,rise:.48,swing:0,facing:p.turn,moving:false,motion:0,vx:0,vy:0,hurt:0,target:null,attackTarget:null};
+   const m={x:p.x+Math.cos(angle)*42,y:p.y+Math.sin(angle)*42,r:10,hp:a.maxHp,maxHp:a.maxHp,clock:0,scan:0,cooldown:.5,rise:.48,swing:0,facing:p.turn,moving:false,motion:0,vx:0,vy:0,hurt:0,target:null,attackTarget:null};
    a.castRemaining=.72;a.minions.push(m);spawn(m);
   }
  }

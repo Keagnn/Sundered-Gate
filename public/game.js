@@ -17,7 +17,7 @@ import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {createGraveMist,advanceGraveMist,graveMistSpeed,drawGraveMist} from './grave-mist.js';
 import {createNecromancerAudio} from './necromancer-audio.js?v=graveMist1';
 import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=reanimate1';
-import {makeRaiseDead,advanceSkeletons,skeletonAggro,skeletonContact,skeletonSplash,skeletonIntercept,MAX_SKELETONS} from './necromancer-combat.js?v=reanimate1';
+import {makeRaiseDead,advanceSkeletons,skeletonAggro,skeletonContact,skeletonSplash,skeletonIntercept,MAX_SKELETONS} from './necromancer-combat.js?v=levelScaling1';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 const wardenTest=new URLSearchParams(location.search).get('test')==='warden';
 const familiarTest=new URLSearchParams(location.search).get('test')==='familiar';
@@ -345,10 +345,8 @@ const upgrades=[
  {id:'grave_mist_radius',abilityId:'grave_mist',symbol:'◎',name:'SPREADING MIST',...scalarPassive('graveMist.radius',{label:'Grave Mist radius',cap:380,step:7,mode:'rounded',kind:'flat',unit:' px'})},
  {id:'grave_mist_duration',abilityId:'grave_mist',symbol:'⌛',name:'LINGERING CURSE',...scalarPassive('graveMist.duration',{label:'Grave Mist duration',cap:5,step:.25,mode:'add',kind:'flat',unit:'s'})},
  {id:'grave_mist_rate',abilityId:'grave_mist',symbol:'⟳',name:'RESTLESS MIST',...scalarPassive('graveMist.interval',{label:'Grave Mist cooldown',cap:5,step:.06,mode:'cooldown',kind:'cooldown',unit:''})},
- {id:'raise_dead',ability:true,symbol:'☠',name:'RAISE DEAD',detail:()=> 'Every 7s, summon one skeleton if below your active summon limit. Starts with one slot; skeletons attack for 18 base damage and can die.',eligible:g=>necromancer&&!g.raiseDead,apply:g=>{g.raiseDead=makeRaiseDead();}},
+ {id:'raise_dead',ability:true,symbol:'☠',name:'RAISE DEAD',detail:()=> 'Every 7s, summon one skeleton if below your active summon limit. Starts with one slot. Skeletons begin with 65 HP and 18 damage; gain +3% base HP and +2% base damage per run level.',eligible:g=>necromancer&&!g.raiseDead,apply:g=>{g.raiseDead=makeRaiseDead();}},
  {id:'raise_dead_count',abilityId:'raise_dead',symbol:'☠',name:'RESTLESS LEGION',...fixedCount('raiseDead.count','Maximum active skeletons',MAX_SKELETONS)},
- {id:'raise_dead_rate',abilityId:'raise_dead',symbol:'⟳',name:'RAPID REANIMATION',...scalarPassive('raiseDead.interval',{label:'Raise Dead cooldown',cap:2.5,step:.06,mode:'cooldown',kind:'cooldown',unit:''})},
- {id:'raise_dead_damage',abilityId:'raise_dead',symbol:'☠',name:'BONE SHARPENING',...scalarPassive('raiseDead.damage',{label:'Skeleton strike damage',cap:RUN_LIMITS.abilityDamage,step:.08,mode:'multiply',kind:'percent',unit:''})},
  {id:'ghost_power',necromancerOnly:true,symbol:'✦',name:'SOUL FORCE',...scalarPassive('basicAttackDamage',{label:'Ghost bolt damage',cap:RUN_LIMITS.basicAttackDamage,step:.08,mode:'multiply',kind:'percent',unit:''})},
  {id:'ghost_range',necromancerOnly:true,symbol:'⇢',name:'SPIRIT REACH',...scalarPassive('meleeRange',{label:'Ghost bolt range',cap:RUN_LIMITS.projectileRange,step:12,mode:'rounded',kind:'flat',unit:' px'})},
  {id:'energy_burst',ability:true,symbol:'✺',name:'ENERGY BURST',detail:()=> 'Every 6s, release a pulse for 65 base damage around your feet.',eligible:g=>!g.energyBurst,apply:g=>{g.energyBurst={interval:6,timer:6,radius:120,damage:65};}},
@@ -1761,7 +1759,7 @@ function tickGame(dt) {
     }
   }
 
-  advanceSkeletons(g,dt,(e,base)=>{necromancerAudio?.play('strike');const damage=abilityDamage(g,base)*enemyDamageFactor(e);e.hp-=damage;e.flash=.1;damageNumber(e,damage);if(e.hp<=0)killEnemy(e);},m=>{newParticle(m.x,m.y,'#64e99a',8,3);necromancerAudio?.play('summon');},m=>{newParticle(m.x,m.y,'#b4caa4',6,3);necromancerAudio?.play('collapse');});
+  advanceSkeletons(g,dt,(e,base)=>{necromancerAudio?.play('strike');const damage=base*enemyDamageFactor(e);e.hp-=damage;e.flash=.1;damageNumber(e,damage);if(e.hp<=0)killEnemy(e);},m=>{newParticle(m.x,m.y,'#64e99a',8,3);necromancerAudio?.play('summon');},m=>{newParticle(m.x,m.y,'#b4caa4',6,3);necromancerAudio?.play('collapse');});
   advanceEnergyBurst(g,dt);
   advanceKnockback(g,dt);
   advanceStormcaller(g,dt);
