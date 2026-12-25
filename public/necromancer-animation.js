@@ -38,11 +38,20 @@ export function drawNecromancer(c,p,g={},img,time=0){
  rect(c,-3,-21,7,3,'#50ad70');rect(c,-3,1,7,5,'#b5ad91');
  c.restore();c.restore();
 }
+let skeletonAura;
+function getSkeletonAura(){
+ if(skeletonAura)return skeletonAura;
+ const c=document.createElement('canvas');c.width=34;c.height=18;const x=c.getContext('2d');
+ x.fillStyle='#32b86c47';x.beginPath();x.ellipse(17,9,15,7,0,0,TAU);x.fill();
+ x.strokeStyle='#7eeaa399';x.lineWidth=1.2;x.beginPath();x.ellipse(17,9,13,5.5,0,0,TAU);x.stroke();
+ skeletonAura=c;return c;
+}
 export function drawSkeleton(c,m){
  c.save();c.translate(Math.round(m.x),Math.round(m.y));const side=Math.cos(m.facing||0)<0?-1:1;
  const blend=m.motion??(m.moving?1:0),walk=Math.sin((m.clock||0)*10)*blend,bob=-Math.abs(walk)*1.2;
  const r=(x,y,w,h,color)=>rect(c,x,y+bob,w,h,color);
- c.globalAlpha=.22;rect(c,-9,3,18,4,'#000');c.globalAlpha=1;
+ // Friendly marker, cached and shared by the entire army.
+ c.drawImage(getSkeletonAura(),-17,-4);
  rect(c,-6+walk*1.5,-7,3,10+walk*2,'#d4d3b5');rect(c,3-walk*1.5,-7,3,10-walk*2,'#d4d3b5');
  r(-6,-17,12,12,'#414d40');r(-4,-17,8,12,'#b5b69b');for(let y=-15;y<-7;y+=3){r(-7,y,14,2,'#d2d2b5');r(-2,y,4,1,'#495a49');}
  r(-7,-28,14,12,'#4f594a');r(-5,-27,10,10,'#dbd9b9');r(-4,-24,3,3,'#2d5e3b');r(1,-24,3,3,'#2d5e3b');r(-4,-24,2,2,'#82ff9c');r(2,-24,2,2,'#82ff9c');r(-2,-19,4,2,'#67725c');
