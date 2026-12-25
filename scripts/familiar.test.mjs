@@ -19,20 +19,20 @@ test('familiar follows the player and picks up XP and gold but not weapons or ch
  assert.equal(g.drops[0].collected,true);assert.equal(g.drops[1].collected,true);
  assert.ok(!g.drops[2].collected&&!g.drops[3].collected&&!g.drops[4].collected);
  assert.equal(familiarCollectsDrop(g.familiar,g.drops[0]),false); // reward cannot be credited twice
- g.player.x=200;tick(g,.8);assert.ok(Math.abs(g.familiar.x-154)<5);
+ g.player.x=200;tick(g,1.4);assert.ok(Math.hypot(g.familiar.x-g.player.x,g.familiar.y-g.player.y)>55);assert.ok(Math.hypot(g.familiar.x-g.player.x,g.familiar.y-g.player.y)<97);
 });
 test('familiar attacks an enemy along its route without abandoning nearby pickups',()=>{
  const g=fresh();g.level=11;g.drops=[loot('xp',150)];
  const blocked=enemy(0,0,{shellClosed:true}),dead=enemy(-35,0,{hp:0}),live=enemy(50),far=enemy(500);
  g.enemies=[blocked,dead,live,far];
- const hits=[];tick(g,.8,(e,n)=>{hits.push(e);e.hp-=n;});
+ const hits=[];tick(g,1.25,(e,n)=>{hits.push(e);e.hp-=n;});
  assert.deepEqual(hits,[live]);assert.ok(Math.abs(live.hp-(100-spec.damage*1.2))<1e-8);
  assert.ok(g.drops[0].collected);assert.ok(g.familiar.attackCooldown>0);
 });
 test('familiar stays nearby at high movement speed, and repositions without phantom attacks on arena entry',()=>{
  const g=fresh();g.player.speed=650;
  for(let i=0;i<180;i++){g.player.x+=13;advanceFamiliar(g,.02,()=>{});}
- assert.ok(Math.abs(g.player.x-g.familiar.x)<70);
+ assert.ok(Math.abs(g.player.x-g.familiar.x)<155);
  const e=enemy(1000);g.enemies=[e];g.guardianArena={};g.player.x=0;g.player.y=245;
  let hits=0;advanceFamiliar(g,.02,()=>hits++);
  assert.equal(hits,0);assert.ok(Math.abs(g.familiar.x)<100);assert.ok(Math.abs(g.familiar.y-245)<100);
@@ -80,7 +80,7 @@ test('hunts stationary enemies with no loot and hits from sword range rather tha
  const g=fresh(),e=enemy(190);
  g.enemies=[e];
  let strikeDistance=0;
- tick(g,1,(target,damage)=>{assert.equal(target,e);strikeDistance=Math.hypot(g.familiar.x-target.x,g.familiar.y-target.y);target.hp-=damage;});
+ tick(g,1.4,(target,damage)=>{assert.equal(target,e);strikeDistance=Math.hypot(g.familiar.x-target.x,g.familiar.y-target.y);target.hp-=damage;});
  assert.ok(strikeDistance>e.r+20,'attack should connect well before body contact');
  assert.ok(strikeDistance<=e.r+spec.attackRange+6);
  assert.ok(e.hp<100);
@@ -99,8 +99,48 @@ test('hunts threats, gathers both loot types between swings even on the opposite
 test('abandons distant or sealed threats and returns when the player leaves the combat leash',()=>{
  const g=fresh(),far=enemy(spec.aggroRadius+20),sealed=enemy(10,0,{shellClosed:true});
  g.enemies=[far,sealed];let hits=0;tick(g,1,()=>hits++);
- assert.equal(hits,0);assert.ok(Math.abs(g.familiar.x+46)<3);
+ assert.equal(hits,0);assert.ok(Math.hypot(g.familiar.x,g.familiar.y)>55&&Math.hypot(g.familiar.x,g.familiar.y)<95);
  const near=enemy(170);g.enemies=[near];tick(g,.3,()=>hits++);
  g.player.x=-200;tick(g,1,()=>hits++);
- assert.ok(Math.hypot(g.familiar.x-g.player.x,g.familiar.y-g.player.y)<80);
+ assert.ok(Math.hypot(g.familiar.x-g.player.x,g.familiar.y-g.player.y)<105);
+});
+
+test('companion trails with space, accelerates gradually, and turns rather than instantly mirroring the player',()=>{
+ const g=fresh();tick(g,1.2);
+ const initial=Math.hypot(g.familiar.x,g.familiar.y);
+ assert.ok(initial>=55&&initial<=95);
+ const x=g.familiar.x;g.player.x+=4.2;advanceFamiliar(g,.02,()=>{});
+ assert.ok(Math.abs(g.familiar.x-x)<4.2,'companion does not instantly mirror a running player');
+ for(let i=0;i<90;i++){g.player.x+=4.2;advanceFamiliar(g,.02,()=>{});}
+ const heading=g.familiar.followHeading,vx=g.familiar.vx;g.player.turn=Math.PI;g.player.x-=4.2;advanceFamiliar(g,.02,()=>{});
+ assert.ok(Math.abs(g.familiar.followHeading-heading)<.2,'heading turns gradually');
+ assert.ok(Math.abs(g.familiar.vx-vx)<100,'velocity eases through a direction reversal');
+ assert.ok(Math.hypot(g.player.x-g.familiar.x,g.player.y-g.familiar.y)>55);
+});
+test('a sword swing anticipates, hits once at the visible contact beat, then recovers',()=>{
+ const g=fresh();g.familiar.x=-48;g.familiar.y=0;g.enemies=[enemy(0)];let hits=0;
+ advanceFamiliar(g,.02,()=>hits++);
+ assert.ok(g.familiar.attackRemaining>0);assert.equal(hits,0,'no instant damage on windup');
+ for(let i=0;i<10;i++)advanceFamiliar(g,.02,()=>hits++);
+ assert.equal(hits,0);
+ for(let i=0;i<7;i++)advanceFamiliar(g,.02,()=>hits++);
+ assert.equal(hits,1);assert.ok(g.familiar.attackRemaining>0,'recovering after contact');
+ for(let i=0;i<15;i++)advanceFamiliar(g,.02,()=>hits++);
+ assert.equal(hits,1);
+});
+test('art samples a denser sword animation with a windup and recovery',async()=>{
+ const {familiarAnimationPose}=await import('../public/familiar-art.js');
+ const f={...createFamiliar(),facing:0,attackAngle:0};
+ const keys=new Set();
+ for(let i=0;i<18;i++){
+  f.attackRemaining=spec.attackDuration*(1-i/18);
+  const {key,pose}=familiarAnimationPose(f);keys.add(key);
+  if(i===0)assert.ok(pose.tell&&!pose.impact);
+  if(i===12)assert.ok(pose.impact&&!pose.tell);
+ }
+ assert.ok(keys.size>=15,'swing uses many distinct cached poses, not four jumps');
+ const early=familiarAnimationPose({...f,attackRemaining:spec.attackDuration}).pose;
+ const late=familiarAnimationPose({...f,attackRemaining:.001}).pose;
+ assert.equal(early.tell.remaining,spec.windup);
+ assert.ok(late.impact.remaining<.04);
 });
