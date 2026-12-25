@@ -1901,6 +1901,7 @@ function updateHud(){
   $('hpText').textContent=`${Math.ceil(game.player.hp)} / ${game.player.maxHp}`;
   $('xpBar').style.width=`${clamp(100*game.xp/game.xpRequired,0,100)}%`;
   $('levelText').textContent=`LVL ${game.level}`;
+  const minionCount=$('minionCount');if(minionCount){const visible=necromancer&&!!game.raiseDead;minionCount.hidden=!visible;if(visible){let active=0;for(const m of game.raiseDead.minions)if(m.hp>0)active++;const value=active+' / '+game.raiseDead.count,el=$('minionCountValue');if(el.textContent!==value)el.textContent=value;}}
   const attackMaxed=game.attackCooldown<=RUN_LIMITS.attack,attackThrottled=game.performanceAttackFloor>game.attackCooldown;
   let attackCap=$('attackCapStatus');
   if(!attackCap&&(attackMaxed||attackThrottled)){attackCap=document.createElement('span');attackCap.id='attackCapStatus';attackCap.setAttribute('role','status');attackCap.style.cssText='display:block;color:#edc28b;font:bold 10px/1.3 monospace;text-align:center;letter-spacing:.3px';$('levelText').insertAdjacentElement('afterend',attackCap);}
