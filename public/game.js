@@ -5,15 +5,17 @@ import {createDeathMusic} from './death-music.js?v=1';
 import {installArenaGestureGuards,installArenaJoystick} from './arena-input.js?v=20261224floatingstick';
 import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic,setGuardianLevels} from './guardian-audio.js?v=gesture2';
 import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=20261224entryscale';
-import {mastery,earnMastery} from './mastery.js?v=20261225recovery1';
-import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus} from './mastery-ledger.js?v=20261225recovery1';
+import {mastery,earnMastery} from './mastery.js?v=necromancer1';
+import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus} from './mastery-ledger.js?v=necromancer1';
 import {weapons} from './weapon-catalog.js';
 import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=3';
 import {abilities,availableAbilityIds} from './ability-catalog.js';
-import {claimFamiliar,familiarEquipped,accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
+import {claimFamiliar,familiarEquipped,accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,recordRunKills,necromancerUnlocked,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js?v=20261224autoaim';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
+import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js';
+import {makeRaiseDead,advanceSkeletons,skeletonAggro,MAX_SKELETONS} from './necromancer-combat.js';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 const wardenTest=new URLSearchParams(location.search).get('test')==='warden';
 const familiarTest=new URLSearchParams(location.search).get('test')==='familiar';
@@ -23,8 +25,8 @@ const developerMode=wardenTest||familiarTest||new URLSearchParams(location.searc
 let devGod=!wardenTest;
 const requestedClass=new URLSearchParams(location.search).get('class');
 // Sorcerer remains sealed until its full release.
-const classId=['ranger','sorcerer'].includes(requestedClass)?requestedClass:'warrior';
-const ranger=classId==='ranger',sorcerer=classId==='sorcerer',ranged=ranger||sorcerer;
+const classId=['ranger','sorcerer','necromancer'].includes(requestedClass)?requestedClass:'warrior';
+const ranger=classId==='ranger',sorcerer=classId==='sorcerer',necromancer=classId==='necromancer',ranged=ranger||sorcerer||necromancer;
 import { drawArenaBackdrop, drawArenaForeground, terrainNear } from './arena-art.js?v=20261223smoothground';
 import { drawEnemy } from './enemy-art.js?v=20261223frost';
 import {drawVoidArrow,drawBlackHole} from './void-art.js';
@@ -335,6 +337,11 @@ function averageSpinInterval(rate){const lo=.8/rate,hi=1.2/rate;if(lo>=.6)return
 
 // Ability damage is independent of basic attack cards and permanent attack mastery.
 const upgrades=[
+ {id:'raise_dead',ability:true,symbol:'☠',name:'RAISE DEAD',detail:()=> 'Summon a skeleton that attacks for 18 base damage and distracts nearby mobs.',eligible:g=>g.player.weaponId==='necromancer_scepter'&&!g.raiseDead,apply:g=>{g.raiseDead=makeRaiseDead();}},
+ {id:'raise_dead_count',abilityId:'raise_dead',symbol:'☠',name:'RESTLESS LEGION',...fixedCount('raiseDead.count','Skeletons',MAX_SKELETONS)},
+ {id:'raise_dead_damage',abilityId:'raise_dead',symbol:'☠',name:'BONE SHARPENING',...scalarPassive('raiseDead.damage',{label:'Skeleton strike damage',cap:RUN_LIMITS.abilityDamage,step:.08,mode:'multiply',kind:'percent',unit:''})},
+ {id:'ghost_power',necromancerOnly:true,symbol:'✦',name:'SOUL FORCE',...scalarPassive('basicAttackDamage',{label:'Ghost bolt damage',cap:RUN_LIMITS.basicAttackDamage,step:.08,mode:'multiply',kind:'percent',unit:''})},
+ {id:'ghost_range',necromancerOnly:true,symbol:'⇢',name:'SPIRIT REACH',...scalarPassive('meleeRange',{label:'Ghost bolt range',cap:RUN_LIMITS.projectileRange,step:12,mode:'rounded',kind:'flat',unit:' px'})},
  {id:'energy_burst',ability:true,symbol:'✺',name:'ENERGY BURST',detail:()=> 'Every 6s, release a pulse for 65 base damage around your feet.',eligible:g=>!g.energyBurst,apply:g=>{g.energyBurst={interval:6,timer:6,radius:120,damage:65};}},
  {id:'energy_burst_damage',abilityId:'energy_burst',symbol:'✺',name:'SURGING ENERGY',...scalarPassive('energyBurst.damage',{label:'Energy Burst damage',cap:RUN_LIMITS.abilityDamage,step:0.08,mode:'multiply',kind:'percent',unit:''})},
  {id:'energy_burst_radius',abilityId:'energy_burst',symbol:'◎',name:'EXPANDING PULSE',...scalarPassive('energyBurst.radius',{label:'Energy Burst radius',cap:600,step:6,mode:'add',kind:'flat',unit:' px'})},
@@ -409,7 +416,7 @@ function eligibleUpgrades(g){
       if(g.runAbilities.size>=RUN_ABILITY_LIMIT||!g.unlockedAbilities.includes(u.id)||g.runAbilities.has(u.id))return false;
     }else if(u.abilityId){
       if(!g.runAbilities.has(u.abilityId)||!g.unlockedAbilities.includes(u.abilityId))return false;
-    }else if((u.sorcererOnly&&!sorcerer)||(u.rangerOnly&&!ranger)||(u.warriorOnly&&ranged))return false;
+    }else if((u.necromancerOnly&&!necromancer)||(u.sorcererOnly&&!sorcerer)||(u.rangerOnly&&!ranger)||(u.warriorOnly&&ranged))return false;
     return !u.eligible||u.eligible(g);
   });
 }
@@ -417,6 +424,7 @@ function rollUpgrades(g){
   const pool=eligibleUpgrades(g),choices=[];
   // Equipped weapon skills get a guaranteed offer at level 5 only and a 25% bonus offer at other levels, while eligible.
   const weaponSkillId=({warrior_sword:'whirlwind',warrior_maul:'rift',ranger_void_bow:'void_arrow',sorcerer_staff:'arcane_beam'})[g.player.weaponId];
+  if(necromancer){const more=pool.find(u=>u.id==='raise_dead_count');if(more){pool.splice(pool.indexOf(more),1);if(g.level===2||Math.random()<.10)choices.push({upgrade:more,rarity:{name:'Rare',mult:1}});}}
   const weaponSkill=pool.find(u=>u.ability&&u.id===weaponSkillId);
   if(weaponSkill&&(g.level===5||Math.random()<.25)){
     pool.splice(pool.indexOf(weaponSkill),1);
@@ -434,7 +442,7 @@ function resetGame() {
   game = {
     familiar:(familiarTest||familiarEquipped()||developerMode&&['ashwing','warden'].includes(new URLSearchParams(location.search).get('familiar')))?createFamiliar():null,runAbilities:new Set(),unlockedAbilities:[],gold:readProgress().gold,runGold:0,runMasteryXp:0,characterStartLevel:characterProgress(ledger,classId).level,
     terrainSeed:Math.floor(Math.random()*100000), lavaExposure:0, magmaBursts:[], time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
-    player:{weaponId:sorcerer?'sorcerer_staff':ranger?(requestedWeapon==='ranger_void_bow'&&(developerMode||readProgress().unlocked.includes('ranger_void_bow'))?'ranger_void_bow':'ranger_bow'):!ranged&&requestedWeapon==='warrior_maul'&&(developerMode||readProgress().unlocked.includes('warrior_maul'))?'warrior_maul':'warrior_sword',outfit:equippedCosmetic(classId),x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0,frostSlow:0},
+    player:{weaponId:necromancer?'necromancer_scepter':sorcerer?'sorcerer_staff':ranger?(requestedWeapon==='ranger_void_bow'&&(developerMode||readProgress().unlocked.includes('ranger_void_bow'))?'ranger_void_bow':'ranger_bow'):!ranged&&requestedWeapon==='warrior_maul'&&(developerMode||readProgress().unlocked.includes('warrior_maul'))?'warrior_maul':'warrior_sword',outfit:equippedCosmetic(classId),x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0,frostSlow:0},
     enemies:[], bullets:[], projectilePool:[], projectilePeak:0, projectileBlocked:0, projectileFired:0, hostileShots:[], drops:[], chests:[], pendingChestUpgrades:0, nextEliteAt:20, particles:[], floaters:[],
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
     attackCooldown:.65, performanceAttackFloor:RUN_LIMITS.attack, nextBasicAttackSound:0, nextBasicAttackShake:0, basicAttackDamage:63, abilityDamageMultiplier:1, pickupRange:90,
@@ -446,6 +454,7 @@ function resetGame() {
   game.meleeRange=Math.min(RUN_LIMITS.meleeRange,game.meleeRange+ranks.reach);game.passives=ranks;game.masteryPending=0;game.masteryRemainder=0;game.basicAttackDamage*=1+.03*ranks.damage;game.attackCooldown/=1+.02*ranks.haste;game.player.maxHp+=ranks.health;game.player.hp=game.player.maxHp;game.pickupRange=Math.min(RUN_LIMITS.pickup,game.pickupRange*(1+.02*ranks.pickup));
   if(ranger){game.player.speed=225;game.player.maxHp=110+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=38*(1+.03*(ranks.arrowPower||0));game.attackCooldown=1.05/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(RUN_LIMITS.projectileRange,340+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
   if(sorcerer){game.player.speed=205;game.player.maxHp=100+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=44*(1+.03*(ranks.arcaneAffinity||0));game.attackCooldown=1.15/(1+.02*(ranks.spellweaver||0));game.meleeRange=Math.min(RUN_LIMITS.projectileRange,320+2*(ranks.arcaneReach||0));game.abilityDamageMultiplier=1+.01*(ranks.spellAmplification||0);game.arrowCount=1;game.arrowPierce=1;game.blastRadius=48;game.passives.armor=0;}
+  if(necromancer){game.player.speed=210;game.player.maxHp=105+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=24*(1+.03*(ranks.soulPower||0));game.attackCooldown=1.2/(1+.02*(ranks.soulHaste||0));game.meleeRange=Math.min(RUN_LIMITS.projectileRange,320+2*(ranks.soulReach||0));game.arrowCount=1;game.arrowPierce=RUN_LIMITS.pierce;game.passives.armor=0;game.raiseDead=makeRaiseDead();game.runAbilities.add('raise_dead');}
   if(game.player.weaponId==='ranger_void_bow'){game.basicAttackDamage*=1.65;game.attackCooldown*=.95;game.meleeRange=Math.min(RUN_LIMITS.projectileRange,game.meleeRange*1.15);}
   if(game.player.weaponId==='warrior_maul'){game.basicAttackDamage*=2.1;game.attackCooldown*=1.45;game.meleeRange=Math.min(RUN_LIMITS.meleeRange,game.meleeRange*1.2);game.cleaveAngle=Math.min(CLEAVE_ANGLE_CAP,game.cleaveAngle*1.4);}
   game.projectileBlockChance=ranged?0:warriorBlockPercent(ranks.projectileBlock)/100;
@@ -556,6 +565,7 @@ async function startRun() {
     $('startOverlay').querySelector('p').textContent='Your cloud save is unavailable. Sign in again before starting a run.';
     $('startBtn').textContent='OPEN ACCOUNT';startingRun=false;return;
   }
+  if(necromancer&&!developerMode&&!necromancerUnlocked()){location.replace('/classes.html');return;}
   if(!developerMode)beginProgressRun(classId);
   prepareSwordAudio();
   stormAudio?.stop();stopGuardianAudio();resetGame();setRealmAmbience(!wardenTest);
@@ -787,7 +797,7 @@ function newParticle(x,y,color,n=5,size=3) {
   for(let i=0;i<n&&game.particles.length<cap;i++)game.particles.push({x,y,vx:random(-150,150),vy:random(-150,150),life:random(.2,.65),maxLife:.65,size:random(1.2,size),color});
 }
 // Normal attack clips resolve on their impact frame; rapid attacks bypass the clip.
-const ARROW_SPEED=sorcerer?340:460;
+const ARROW_SPEED=necromancer?380:sorcerer?340:460;
 function rangerAim(p,e,speed=ARROW_SPEED,range=game.meleeRange){
   const x=e.x-p.x,y=e.y-p.y,vx=e.moveVX||0,vy=e.moveVY||0;
   const a=vx*vx+vy*vy-speed**2,b=2*(x*vx+y*vy),c=x*x+y*y;
@@ -823,8 +833,8 @@ function shoot(){
   const aim=ranged?rangerAim(p,closest):Math.atan2(closest.y-p.y,closest.x-p.x);
   // Only idle characters turn to face a target; movement owns p.turn.
   if(!p.moving)p.turn=aim;
-  const duration=ranger?Math.min(.44,Math.max(.12,g.attackCooldown*.85)):sorcerer?.62:p.weaponId==='warrior_maul'?Math.min(.78,g.attackCooldown*.9):.36;
-  const hitAt=ranger?duration*(.28/.44):sorcerer?.38:p.weaponId==='warrior_maul'?duration*.5:.105;
+  const duration=ranger?Math.min(.44,Math.max(.12,g.attackCooldown*.85)):(sorcerer||necromancer)?.62:p.weaponId==='warrior_maul'?Math.min(.78,g.attackCooldown*.9):.36;
+  const hitAt=ranger?duration*(.28/.44):(sorcerer||necromancer)?.38:p.weaponId==='warrior_maul'?duration*.5:.105;
   if(ranged&&g.bullets.length+g.arrowCount>basicProjectileCapacity(g))return false;
   if(!ranged&&p.weaponId!=='warrior_maul')basicAttackSound(g,playSwordAttack);
   if(effectiveAttackCooldown(g)<duration+.04){
@@ -1097,7 +1107,7 @@ function recycleProjectile(g,b){
   b.hit.clear();if(g.projectilePool.length<512)g.projectilePool.push(b);
 }
 function resolveBasicAttack(g,angle){
-  if(ranged){const cap=basicProjectileCapacity(g);const count=Math.min(g.arrowCount,Math.max(0,cap-g.bullets.length));g.projectileBlocked+=g.arrowCount-count;if(ranger&&count>0)basicAttackSound(g,playBowAttack);for(let i=0;i<count;i++){const a=angle+(ranger?(i===0?0:Math.ceil(i/2)*.13*(i%2?-1:1)):(i-(g.arrowCount-1)/2)*.13);if(sorcerer&&i===0)basicAttackSound(g,()=>playSpellSound('arcane'));const b=acquireProjectile(g);Object.assign(b,{fireShot:false,fireRadius:0,x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,angle:a,voidShot:false,r:sorcerer?7:4,life:g.meleeRange/ARROW_SPEED,damage:g.basicAttackDamage,remaining:g.arrowPierce});g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);}}else resolveCleave(angle);
+  if(ranged){const cap=basicProjectileCapacity(g);const count=Math.min(g.arrowCount,Math.max(0,cap-g.bullets.length));g.projectileBlocked+=g.arrowCount-count;if(ranger&&count>0)basicAttackSound(g,playBowAttack);for(let i=0;i<count;i++){const a=angle+(ranger?(i===0?0:Math.ceil(i/2)*.13*(i%2?-1:1)):(i-(g.arrowCount-1)/2)*.13);if((sorcerer||necromancer)&&i===0)basicAttackSound(g,()=>playSpellSound('arcane'));const b=acquireProjectile(g);Object.assign(b,{fireShot:false,fireRadius:0,x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,angle:a,voidShot:false,r:(sorcerer||necromancer)?7:4,life:g.meleeRange/ARROW_SPEED,damage:g.basicAttackDamage,remaining:g.arrowPierce});g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);}}else resolveCleave(angle);
 }
 function advanceFireball(g,dt){
   const f=g.firebolt;if(!f)return;
@@ -1484,6 +1494,7 @@ function awardRunMastery(g,amount){
   return true;
 }
 function settleRunMastery(g){
+  if(g&&!developerMode&&g.kills!==(g.savedKills||0)){recordRunKills(g.kills-(g.savedKills||0),g.kills);g.savedKills=g.kills;}
   if(!g?.masteryPending)return true;
   if(!awardRunMastery(g,g.masteryPending))return false;
   g.masteryPending=0;
@@ -1574,7 +1585,8 @@ function tickGame(dt) {
   for(const e of g.enemies){
     if(e.hp<=0||e.guardian)continue;
     const prevX=e.x,prevY=e.y;
-    const angle=Math.atan2(p.y-e.y,p.x-e.x),dist=Math.hypot(p.x-e.x,p.y-e.y);
+    const decoy=skeletonAggro(g,e),target=decoy||p;
+    const angle=Math.atan2(target.y-e.y,target.x-e.x),dist=Math.hypot(target.x-e.x,target.y-e.y);
     if(e.kind==='charger'){
       e.chargeCooldown=Math.max(0,(e.chargeCooldown??2)-dt);
       if(!e.chargePhase&&e.chargeCooldown===0&&dist>=85&&dist<=420){
@@ -1600,7 +1612,7 @@ function tickGame(dt) {
       }
     }
     // Demons rush, angels hold distance and fire readable projectiles.
-    const preferred=e.kind==='frost'?280:e.kind==='bombardier'?270:e.kind==='celestial'||e.kind==='summoner'?235:e.boss?56:p.r+e.r*.7;
+    const preferred=e.kind==='frost'?280:e.kind==='bombardier'?270:e.kind==='celestial'||e.kind==='summoner'?235:e.boss?56:decoy?Math.max(2,decoy.r+e.r*.75-13):p.r+e.r*.7;
     const forward=e.kind==='frost'&&e.windup>0?0:dist>preferred+12?1:(e.kind==='celestial'||e.kind==='frost')&&dist<155?-.4:0;
     let ax=0,ay=0;
     const cx=Math.floor(e.x/cellSize),cy=Math.floor(e.y/cellSize);
@@ -1625,7 +1637,7 @@ function tickGame(dt) {
     if(e.thinkTimer<=0||!Number.isFinite(e.goalAngle)){
       e.thinkTimer=e.reaction*random(.8,1.2);
       let targetAngle=angle;
-      if(!e.boss&&dist>preferred+20&&e.tactic>=.28){
+      if(!decoy&&!e.boss&&dist>preferred+20&&e.tactic>=.28){
         const motion=Math.hypot(p.moveVX||0,p.moveVY||0);
         const blend=Math.min(1,(dist-preferred-20)/100);
         const hx=motion>15?p.moveVX/motion:Math.cos(angle),hy=motion>15?p.moveVY/motion:Math.sin(angle);
@@ -1700,7 +1712,8 @@ function tickGame(dt) {
     }
     e.flash=Math.max(0,e.flash-dt);
     e.spin+=dt*(e.boss?-.65:1);
-    if(dist<p.r+e.r*.75&&p.invulnerable<=0){
+    if(decoy&&dist<decoy.r+e.r*.75&&decoy.hurt<=0){decoy.hp-=scaledEnemyDamage(g,e.kind==='brute'?18:10);decoy.hurt=.65;}
+    if(Math.hypot(p.x-e.x,p.y-e.y)<p.r+e.r*.75&&p.invulnerable<=0){
       const damage=e.boss?bossSpecs[e.bossIndex-1].damage:e.kind==='brute'?22:e.elite?16:12;
       damagePlayer(g,scaledEnemyDamage(g,damage));p.invulnerable=.75;p.hurtTimer=.28;
       g.screenShake=8;newParticle(p.x,p.y,'#cc6545',12,4);
@@ -1735,6 +1748,7 @@ function tickGame(dt) {
     }
   }
 
+  advanceSkeletons(g,dt,(e,base)=>{const damage=abilityDamage(g,base)*enemyDamageFactor(e);e.hp-=damage;e.flash=.1;damageNumber(e,damage);if(e.hp<=0)killEnemy(e);},m=>newParticle(m.x,m.y,'#64e99a',8,3));
   advanceEnergyBurst(g,dt);
   advanceKnockback(g,dt);
   advanceStormcaller(g,dt);
@@ -1769,7 +1783,7 @@ function tickGame(dt) {
       if(bullet.voidShot)openVoid(g,bullet,ox+t*sx,oy+t*sy);
       bullet.hit.add(e);bullet.remaining--;
       const damage=bullet.damage*enemyDamageFactor(e);e.hp-=damage;e.flash=.10;damageNumber(e,damage);
-      newParticle(bullet.x,bullet.y,'#f7dca7',3,3);
+      newParticle(bullet.x,bullet.y,necromancer?'#80eca8':'#f7dca7',3,3);
       if(e.hp<=0)killEnemy(e);
       if(sorcerer&&!bullet.voidShot){newParticle(e.x,e.y,'#86caff',18,5);for(const other of g.enemies){if(other===e||other.hp<=0||d2(other.x,other.y,e.x,e.y)>g.blastRadius**2)continue;const splash=bullet.damage*.55*enemyDamageFactor(other);other.hp-=splash;other.flash=.1;damageNumber(other,splash);if(other.hp<=0)killEnemy(other);}}
       if(bullet.remaining<=0){bullet.life=0;break;}
@@ -1992,7 +2006,7 @@ const SPAWN_FALL=.56,SPAWN_DURATION=.98;
 function drawSpawnArrival(ctx,g,time,h){
   const p=g.player,t=g.spawnIntro.t,fall=Math.min(1,t/SPAWN_FALL),impact=Math.max(0,t-SPAWN_FALL);
   const height=(h*.5+85)*(1-fall*fall);
-  const drawHero=sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior;
+  const drawHero=necromancer?drawNecromancer:sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior;
   ctx.save();ctx.translate(p.x,p.y);
   if(t<SPAWN_FALL){
     ctx.globalAlpha=.24+fall*.38;ctx.fillStyle='#080609';ctx.beginPath();ctx.ellipse(0,9,8+fall*7,3+fall*3,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
@@ -2072,6 +2086,7 @@ function renderGame(timestamp){
   }
   for(const bullet of game.bullets){
     if(bullet.x<minX||bullet.x>maxX||bullet.y<minY||bullet.y>maxY)continue;
+    if(necromancer&&!bullet.fireShot&&!bullet.voidShot){drawGhostBolt(ctx,bullet);continue;}
     if(bullet.voidShot){drawVoidArrow(ctx,bullet.x,bullet.y,bullet.angle);continue;}
     const sprite=projectileSprite(bullet.fireShot?'firebolt':sorcerer?'arcane':game.player.weaponId==='ranger_void_bow'?'void_basic':'arrow');if(sprite&&(ranged||bullet.fireShot)){if(sorcerer||bullet.fireShot)ctx.drawImage(sprite,Math.round(bullet.x)-24,Math.round(bullet.y)-24);else{ctx.save();ctx.translate(bullet.x,bullet.y);ctx.rotate(bullet.angle??Math.atan2(bullet.vy,bullet.vx));ctx.drawImage(sprite,-24,-24);ctx.restore();}continue;}
     if(sorcerer||bullet.fireShot){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.fillStyle=bullet.fireShot?'#a44325':'#285ba0';ctx.fillRect(-8,-8,16,16);ctx.fillStyle=bullet.fireShot?'#ffb553':'#78bfff';ctx.fillRect(-5,-5,10,10);ctx.fillStyle='#effaff';ctx.fillRect(-2,-3,4,6);ctx.restore();continue;}
@@ -2166,8 +2181,8 @@ function renderGame(timestamp){
   }
   drawRifts(ctx,game);
   for(const f of game.fireBursts){ctx.save();ctx.globalAlpha=1-f.t/.4;ctx.strokeStyle='#ff9b42';ctx.lineWidth=5;ctx.fillStyle='#ff60252a';ctx.beginPath();ctx.arc(f.x,f.y,f.r*Math.min(1,f.t/.14),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
-  drawMegaChest(ctx,game);if(game.familiar&&game.familiar.arena===(game.guardianArena||null))drawFamiliarSprite(ctx,game.familiar);
-  if(game.spawnIntro)drawSpawnArrival(ctx,game,time,h);else (sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
+  drawMegaChest(ctx,game);if(game.raiseDead)for(const m of game.raiseDead.minions)if(m.hp>0&&m.x>=minX&&m.x<=maxX&&m.y>=minY&&m.y<=maxY)drawSkeleton(ctx,m);if(game.familiar&&game.familiar.arena===(game.guardianArena||null))drawFamiliarSprite(ctx,game.familiar);
+  if(game.spawnIntro)drawSpawnArrival(ctx,game,time,h);else (necromancer?drawNecromancer:sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
   drawArcaneBeam(ctx,game);
   drawStormcaller(ctx,game);
   drawArcaneOrbs(ctx,game);
@@ -2368,7 +2383,7 @@ function installDeveloperPanel(){
       const button=document.createElement('button');button.type='button';button.textContent=text;button.style.cssText='display:block;width:100%;margin:5px 0;padding:8px;background:#39232d;color:#edc28b;border:1px solid #80523f';button.onclick=fn;panel.append(button);
     }
     const classes=document.createElement('div');classes.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:9px';
-    for(const id of ['warrior','ranger','sorcerer']){const a=document.createElement('a');a.href='/play.html?test=warden&class='+id+(wardenTestPhase===2?'&phase=2':'')+(wardenTestAttack?'&attack='+wardenTestAttack:'');a.textContent=id[0].toUpperCase()+id.slice(1);a.style.color=id===classId?'#fff0bc':'#edc28b';if(id===classId)a.setAttribute('aria-current','page');classes.append(a);}
+    for(const id of ['warrior','ranger','sorcerer','necromancer']){const a=document.createElement('a');a.href='/play.html?test=warden&class='+id+(wardenTestPhase===2?'&phase=2':'')+(wardenTestAttack?'&attack='+wardenTestAttack:'');a.textContent=id[0].toUpperCase()+id.slice(1);a.style.color=id===classId?'#fff0bc':'#edc28b';if(id===classId)a.setAttribute('aria-current','page');classes.append(a);}
     const combo=document.createElement('a');combo.href='/play.html?test=warden&class='+classId+'&phase=2&attack=overload';combo.textContent='Test overload combo';combo.style.cssText='display:block;color:#edc28b;margin-top:10px';panel.append(combo);panel.append(classes);panel.addEventListener('keydown',e=>e.stopPropagation());document.body.append(panel);return;
   }
   const wave=document.createElement('input');wave.type='number';wave.min='1';wave.max='100';wave.value='15';wave.style.cssText='width:65px;margin:6px;color:#111;background:#fff';panel.append(document.createElement('br'),'Wave ',wave);

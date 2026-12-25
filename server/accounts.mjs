@@ -1,5 +1,5 @@
 import {inappropriateUsername,USERNAME_PROFANITY_ERROR} from '../public/username-filter.js';
-import {globalSkills,classSkills,rangerSkills,sorcererSkills,classGroups,classXp,addMastery,availablePoints,skillClass,masteryRankCap,masteryUsefulRankCap} from '../public/mastery-ledger.js';
+import {globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills,classGroups,classXp,addMastery,availablePoints,skillClass,masteryRankCap,masteryUsefulRankCap} from '../public/mastery-ledger.js';
 import { randomBytes, randomUUID, createHash, createHmac, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
@@ -23,6 +23,21 @@ const usernamePattern=/^[a-z0-9_-]{3,18}$/;
 
 
 const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const KILL_GOAL=10000;
+const killTotal=a=>Math.min(KILL_GOAL,Number(a.mastery?.killMilestone?.total??a.best_kills??0));
+function applyExtraProgress(a,b){
+ const mastery={...a.mastery};let changed=false;
+ const total=killTotal(a);
+ if(total<KILL_GOAL&&b.kills>0){
+  const prior=mastery.killMilestone?.runs||{},old=Number(prior[b.runId])||0,delta=Math.max(0,b.kills-old);
+  if(delta>0){const next=Math.min(KILL_GOAL,total+delta);mastery.killMilestone={total:next,runs:next>=KILL_GOAL?{}:{...prior,[b.runId]:b.kills}};changed=true;}
+ }
+ if(b.classId==='necromancer'&&b.masteryXp){
+  const runs=mastery.necromancerXpRuns||{},old=Number(runs[b.runId])||0,delta=Math.max(0,b.masteryXp-old);
+  if(delta>0){const m=structuredClone(mastery.warrior||{xp:0,ranks:{}});mastery.warrior=addMastery(m,delta,'necromancer');mastery.necromancerXpRuns={...runs,[b.runId]:b.masteryXp};changed=true;}
+ }
+ return changed?mastery:null;
+}
 const fields='id,username,gold,unlocked,threshold_cleared,best_score,best_seconds,best_kills,runs_finished,revision,mastery';
 const digest=token=>createHash('sha256').update(token).digest('hex');
 const bucket=label=>createHmac('sha256',process.env.RUN_SIGNING_SECRET||'sg-local-rate-limits').update(label).digest('hex');
@@ -106,9 +121,17 @@ const remote={
   async session(hash,accountId,expires){await rest('POST','sg_sessions',{token_hash:hash,account_id:accountId,expires_at:expires});},
   async resolve(hash){const index=(await rest('GET','sg_sessions?token_hash=eq.'+hash+'&expires_at=gt.'+encodeURIComponent(new Date().toISOString())+'&select=account_id'))[0];return index?this.get(index.account_id):null;},
   async logout(hash){await rest('DELETE','sg_sessions?token_hash=eq.'+hash);},
-  async checkpoint(id,b){await rest('POST','rpc/sg_checkpoint',{p_account:id,p_run:b.runId,p_gold:b.gold,p_cleared:b.cleared,p_finished:b.finished,p_score:b.score,p_seconds:b.seconds,p_kills:b.kills});if(b.masteryXp)await rest('POST','rpc/sg_class_mastery_checkpoint',{p_account:id,p_run:b.runId,p_xp:b.masteryXp,p_class:b.classId??null});return this.get(id);},
+  async checkpoint(id,b){
+    // Record kills before best-run stats update, so a new record isn't counted twice.
+    for(let attempt=0;attempt<12;attempt++){
+      const a=await this.get(id),mastery=applyExtraProgress(a,b);if(!mastery)break;
+      const revision=Number(a.revision),updated=await rest('PATCH','sg_accounts?id=eq.'+encodeURIComponent(id)+'&revision=eq.'+revision+'&select='+fields,{mastery,revision:revision+1});
+      if(updated?.length)break;
+      if(attempt===11)throw fail(503,'Progress save busy; retry.');
+    }
+    await rest('POST','rpc/sg_checkpoint',{p_account:id,p_run:b.runId,p_gold:b.gold,p_cleared:b.cleared,p_finished:b.finished,p_score:b.score,p_seconds:b.seconds,p_kills:b.kills});if(b.masteryXp&&b.classId!=='necromancer')await rest('POST','rpc/sg_class_mastery_checkpoint',{p_account:id,p_run:b.runId,p_xp:b.masteryXp,p_class:b.classId??null});return this.get(id);},
   async spend(id,skill,amount=1){
-    if(amount===1&&masteryUsefulRankCap(skill)===masteryRankCap(skill)&&!classSkills.includes(skill)&&!sorcererSkills.includes(skill)){const purchased=await rest('POST','rpc/sg_mastery_spend',{p_account:id,p_skill:skill});return {purchased,account:await this.get(id)};}
+    if(amount===1&&masteryUsefulRankCap(skill)===masteryRankCap(skill)&&!classSkills.includes(skill)&&!sorcererSkills.includes(skill)&&!necromancerSkills.includes(skill)){const purchased=await rest('POST','rpc/sg_mastery_spend',{p_account:id,p_skill:skill});return {purchased,account:await this.get(id)};}
     // All Warrior and Sorcerer ranks use the revision guard. Legacy SQL
     // does not include Iron Guard in Warrior spent points, so routing the
     // entire branch here prevents double spending and requires no DB migration.
@@ -198,10 +221,11 @@ const local={
   logout:hash=>localTransaction(db=>{delete db.sessions[hash];}),
   checkpoint:(id,b)=>localTransaction(db=>{
     const a=db.accounts[id],key=id+':'+b.runId,old=db.runs[key]||{gold:0,finished:false};
+    const extra=applyExtraProgress(a,b);if(extra)a.mastery=extra;
     a.gold+=Math.max(0,b.gold-old.gold);a.threshold_cleared||=b.cleared;
     if(b.finished){a.best_score=Math.max(a.best_score,b.score);a.best_seconds=Math.max(a.best_seconds,b.seconds);a.best_kills=Math.max(a.best_kills,b.kills);if(!old.finished)a.runs_finished++;}
     const m=(a.mastery??={}).warrior??={xp:0,ranks:{}};if(b.masteryXp&&old.masteryClass!==undefined&&old.masteryClass!==(b.classId??null))throw fail(400,'Run class cannot change.');
-    addMastery(m,Math.max(0,(b.masteryXp||0)-(old.masteryXp||0)),b.classId??null);
+    if(b.classId!=='necromancer')addMastery(m,Math.max(0,(b.masteryXp||0)-(old.masteryXp||0)),b.classId??null);
     db.runs[key]={...(b.masteryXp?{masteryClass:b.classId??null}:old.masteryClass!==undefined?{masteryClass:old.masteryClass}:{}),masteryXp:Math.max(old.masteryXp||0,b.masteryXp||0),gold:Math.max(old.gold,b.gold),finished:old.finished||b.finished};a.revision++;return a;
   }),
   spend:(id,skill,amount=1)=>localTransaction(db=>{const a=db.accounts[id],m=(a.mastery??={}).warrior??={xp:0,ranks:{}};const rank=m.ranks[skill]||0;const purchased=rank+amount<=masteryUsefulRankCap(skill)&&availablePoints(m,skill)>=amount;if(purchased){m.ranks[skill]=rank+amount;a.revision++;}return {purchased,account:a};}),
@@ -216,7 +240,7 @@ function isConfigured(){return !deployed||(dbReady&&Boolean(process.env.RUN_SIGN
 function initialAccount(username,password_hash,guest){
   const unlocked=[...Object.keys(prices),...legacyCosmeticIds].filter(id=>Array.isArray(guest?.unlocked)&&guest.unlocked.includes(id));
   const xp=integer(guest?.mastery?.warrior?.xp,100000000)?guest.mastery.warrior.xp:0,ranks={};
-  for(const group of [globalSkills,classSkills,rangerSkills,sorcererSkills]){
+  for(const group of [globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills]){
     let remaining=Math.floor(xp/250);
     for(const skill of group){const value=guest?.mastery?.warrior?.ranks?.[skill];if(integer(value,1000)&&value>0){const rank=Math.min(remaining,value,masteryRankCap(skill));if(rank>0)ranks[skill]=rank;remaining-=rank;}}
   }
@@ -225,7 +249,7 @@ function initialAccount(username,password_hash,guest){
   const equippedSkins={};
   for(const classId of new Set(skins.map(s=>s.classId))){const skinId=guest?.mastery?.equippedSkins?.[classId];if(canEquip({unlocked},classId,skinId))equippedSkins[classId]=skinId;}
   return {id:randomUUID(),username,password_hash,gold:integer(guest?.gold,1000000)?guest.gold:0,
-    unlocked,threshold_cleared:guest?.threshold_cleared===true,mastery:{warrior:ledger,equippedSkins},
+    unlocked,threshold_cleared:guest?.threshold_cleared===true,mastery:{warrior:ledger,equippedSkins,killMilestone:{total:integer(guest?.lifetimeKills,KILL_GOAL)?guest.lifetimeKills:0,runs:{}}},
     best_score:0,best_seconds:0,best_kills:0,runs_finished:0,revision:0};
 }
 
@@ -293,7 +317,7 @@ export async function accountHandler(method,body,headers={},ip='unknown'){
     }
     if(action==='weaponRoll'||action==='weaponCollect'){
       const run=readToken(body.token),index=body.bossIndex;
-      if(!run||run.accountId!==a.id||!['warrior','ranger','sorcerer'].includes(run.classId)||!integer(index,3,1)||run.secondsSinceStart<[0,240,540,840][index]-5)throw fail(400,'Invalid boss reward claim.');
+      if(!run||run.accountId!==a.id||!['warrior','ranger','sorcerer','necromancer'].includes(run.classId)||!integer(index,3,1)||run.secondsSinceStart<[0,240,540,840][index]-5)throw fail(400,'Invalid boss reward claim.');
       const bytes=createHmac('sha256',process.env.RUN_SIGNING_SECRET||'sg-local-weapon-roll').update(run.runId+':'+index).digest();let offset=0;const rng=()=>{const n=bytes.readUInt32BE(offset);offset+=4;return n/4294967296;};
       const weapon=bossWeaponLoot({boss:true,bossIndex:index},[],rng,run.classId);
       if(!weapon)return jsonResponse(200,{weapon:null});
@@ -323,6 +347,7 @@ export async function accountHandler(method,body,headers={},ip='unknown'){
     }
     if(action==='masterySpend'){if(!skills.includes(body.skill))throw fail(400,'Unknown passive skill.');const amount=body.amount??1;if(!Number.isSafeInteger(amount)||amount<1||amount>masteryUsefulRankCap(body.skill))throw fail(400,'Invalid point amount.');const result=await db.spend(a.id,body.skill,amount);return jsonResponse(200,{purchased:result.purchased,account:cleanAccount(result.account)});}
     if(action==='checkpoint'){
+      if(body.classId==='necromancer'&&killTotal(a)<KILL_GOAL)throw fail(403,'Necromancer requires 10,000 enemy kills.');
       if(body.classId!==undefined&&!Object.hasOwn(classGroups,body.classId))throw fail(400,'Invalid run class.');
       if(!integer(body.masteryXp??0,100000000))throw fail(400,'Invalid mastery XP.');
       if(typeof body.runId!=='string'||!uuidPattern.test(body.runId)||!integer(body.gold,100000000)||!integer(body.score,10000000000)||!integer(body.seconds,604800)||!integer(body.kills,10000000)||typeof body.cleared!=='boolean'||typeof body.finished!=='boolean')

@@ -1,5 +1,5 @@
-import {globalSkills,classSkills,rangerSkills,sorcererSkills,skillGroup,classXp,addMastery,availablePoints,masteryRankCap,masteryUsefulRankCap} from './mastery-ledger.js?v=20261225recovery1';
-export {globalSkills,classSkills,rangerSkills,sorcererSkills,skillGroup};
+import {globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills,skillGroup,classXp,addMastery,availablePoints,masteryRankCap,masteryUsefulRankCap} from './mastery-ledger.js?v=necromancer1';
+export {globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills,skillGroup};
 import {getAccount,progressBlocked,cloudMastery,earnCloudMastery,spendCloudMastery} from './progression.js';
 export const trees={warrior:[
 {id:'damage',name:'Strength',description:'+3% basic sword damage per rank'},
@@ -17,15 +17,16 @@ trees.warrior.push({id:'arrowPower',name:'Deadeye',description:'+3% basic arrow 
 
 trees.warrior.push({id:'arcaneAffinity',name:'Arcane Affinity',description:'+3% basic bolt damage per rank'},{id:'spellweaver',name:'Spellweaver',description:'+2% basic attack frequency per rank'},{id:'arcaneReach',name:'Arcane Reach',description:'+2 px bolt range per rank (max 1500 px)'},{id:'spellAmplification',name:'Spell Amplification',description:'+1% base ability damage per rank (not basic attacks)'});
 
+trees.warrior.push({id:'soulPower',name:'Soul Power',description:'+3% basic ghost bolt damage per rank'},{id:'soulHaste',name:'Soul Haste',description:'+2% basic attack frequency per rank'},{id:'soulReach',name:'Spirit Reach',description:'+2 px ghost bolt range per rank'});
 const key='sg-mastery-v1:warrior';
 export function mastery(){
  let p={};try{p=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{}
  if(progressBlocked())p={};else if(getAccount())p=cloudMastery();
  const ranks={};for(const s of trees.warrior)ranks[s.id]=Math.min(masteryRankCap(s.id),Math.max(0,Math.floor(Number(p.ranks?.[s.id])||0)));
  const xp=Math.max(0,Math.floor(Number(p.xp)||0)),earned=Math.floor(xp/250);
- const ledger={xp,ranks,classXp:Object.fromEntries(['warrior','ranger','sorcerer'].map(id=>[id,classXp(p,id)]))};
- return {...ledger,earned,globalPoints:availablePoints(ledger,'health'),classPoints:availablePoints(ledger,'damage'),rangerPoints:availablePoints(ledger,'arrowPower'),sorcererPoints:availablePoints(ledger,'arcaneAffinity')};
+ const ledger={xp,ranks,classXp:Object.fromEntries(['warrior','ranger','sorcerer','necromancer'].map(id=>[id,classXp(p,id)]))};
+ return {...ledger,earned,globalPoints:availablePoints(ledger,'health'),classPoints:availablePoints(ledger,'damage'),rangerPoints:availablePoints(ledger,'arrowPower'),sorcererPoints:availablePoints(ledger,'arcaneAffinity'),necromancerPoints:availablePoints(ledger,'soulPower')};
 }
 function save(p){try{localStorage.setItem(key,JSON.stringify(p));return true;}catch{return false;}}
-export function earnMastery(amount,id='warrior'){if(progressBlocked()||!['warrior','ranger','sorcerer'].includes(id))return false;if(getAccount())return earnCloudMastery(amount,id);return save(addMastery(mastery(),amount,id));}
+export function earnMastery(amount,id='warrior'){if(progressBlocked()||!['warrior','ranger','sorcerer','necromancer'].includes(id))return false;if(getAccount())return earnCloudMastery(amount,id);return save(addMastery(mastery(),amount,id));}
 export async function spendPoint(skill,amount=1){if(!Number.isSafeInteger(amount)||amount<1)return false;if(progressBlocked()||!trees.warrior.some(s=>s.id===skill))return false;if(getAccount())return await spendCloudMastery(skill,amount);const p=mastery();if(availablePoints(p,skill)<amount||p.ranks[skill]+amount>masteryUsefulRankCap(skill))return false;p.ranks[skill]+=amount;return save(p);}

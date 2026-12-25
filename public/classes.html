@@ -319,14 +319,14 @@ html body #abilityOffers .ability-tile[aria-pressed=true]{border-color:#edc28b;b
     <button type="button" class="roster-tile" data-class="warrior" data-selected="true" aria-pressed="true"><span class="portrait"><canvas id="warriorTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Warrior</span><span class="tile-level" id="warriorLevel">LV 1</span></button>
     <button type="button" class="roster-tile" data-class="ranger" data-selected="false" aria-pressed="false"><span class="portrait"><canvas id="rangerTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Ranger</span><span class="tile-level" id="rangerLevel">LV 1</span></button>
     <button type="button" class="roster-tile" data-class="sorcerer" data-selected="false" aria-pressed="false"><span class="portrait"><canvas id="sorcererTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Sorcerer</span><span class="tile-level" id="sorcererLevel">LV 1</span></button>
-    <button type="button" class="roster-tile locked" data-class="future-1" data-selected="false" aria-pressed="false" aria-label="Unknown exile 4, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
+    <button type="button" class="roster-tile locked" data-class="necromancer" data-selected="false" aria-pressed="false"><span id="necromancerLock" class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><canvas id="necromancerTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Necromancer</span><span class="tile-level" id="necromancerLevel">LOCKED</span></button>
     <button type="button" class="roster-tile locked" data-class="future-2" data-selected="false" aria-pressed="false" aria-label="Unknown exile 5, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
     <button type="button" class="roster-tile locked" data-class="future-3" data-selected="false" aria-pressed="false" aria-label="Unknown exile 6, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
     <button type="button" class="roster-tile locked" data-class="future-4" data-selected="false" aria-pressed="false" aria-label="Unknown exile 7, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
     <button type="button" class="roster-tile locked" data-class="future-5" data-selected="false" aria-pressed="false" aria-label="Unknown exile 8, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
     <button type="button" class="roster-tile locked" data-class="future-6" data-selected="false" aria-pressed="false" aria-label="Unknown exile 9, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
    </div>
-   <p class="roster-foot">Warrior and Ranger have awakened. Other paths remain sealed.</p>
+   <p class="roster-foot">More exiles awaken as you progress.</p>
   </section>
   <section class="preview framed" aria-label="Selected character preview">
    <div class="preview-art" aria-hidden="true"></div><div class="preview-light" aria-hidden="true"></div>
@@ -355,7 +355,9 @@ html body #abilityOffers .ability-tile[aria-pressed=true]{border-color:#edc28b;b
  <p class="roster-legend">Choose a class · Confirm your selection · Cross into the atlas of realms</p>
 </div>
 <script>
+let necromancerKillCount=0;
 const options={
+ necromancer:{name:'Necromancer',path:'THE WAY OF THE GRAVE',role:'Piercing · Summoner',lore:'The dead answer an exile who defies the laws of both thrones. A grave sceptre binds restless souls to his command.',attack:'Ghost Bolt',attackText:'Fires piercing green spirit bolts. Raise Dead summons a skeleton to fight and draw enemy attention.',icon:'☠',caption:'The Way of the Grave',symbol:'☠',available:false},
  warrior:{name:'Warrior',path:'THE WAY OF STEEL',role:'Melee · Endurance',lore:'Once sworn to the Ascendancy, the Warrior refused an order that demanded obedience over mercy. Their blade now serves no throne.',attack:'Basic Slash',attackText:'Automatically aims sweeping strikes at nearby enemies. Iron Guard can deflect normal mob projectiles.',icon:'⚔',caption:'The Way of Steel · First among the Exiled',available:true},
  ranger:{name:'Ranger',path:'THE WAY OF THE HUNT',role:'Ranged · Mobility',lore:'A guide to survivors of the Ashen Wastes, the Ranger vanished into the broken wilds. Now both armies have reason to fear the hunt.',attack:'Bow Shot',attackText:'Automatically fires arrows at nearby enemies from a distance.',icon:'➶',caption:'The Way of the Hunt · Awakened',symbol:'♐',available:true},
  sorcerer:{name:'Sorcerer',path:'THE WAY OF THE RIFT',role:'Magic · Area Damage',lore:'The Sorcerer studied fragments of the shattered Eternal Gate, wielding light and flame without kneeling before either throne.',attack:'Arcane Bolt',attackText:'Automatically casts arcane bolts that burst on impact, damaging nearby enemies.',icon:'✵',caption:'The Way of the Rift · Awakened',symbol:'✵',available:true}
@@ -377,16 +379,16 @@ function inspectClass(id){
  document.getElementById('attackText').textContent=selected.attackText;
  document.getElementById('stageCaption').textContent=selected.caption;
  document.getElementById('previewHeading').textContent=selected.available?'THE CHOSEN EXILE':'A SEALED PATH';
- document.getElementById('previewFigure').classList.toggle('hidden',!selected.available&&!['ranger','sorcerer'].includes(id));
+ document.getElementById('previewFigure').classList.toggle('hidden',!selected.available&&!['ranger','sorcerer','necromancer'].includes(id));
  const silhouette=document.getElementById('previewSilhouette');
- silhouette.classList.toggle('hidden',selected.available||['ranger','sorcerer'].includes(id));silhouette.textContent=selected.symbol||'';
+ silhouette.classList.toggle('hidden',selected.available||['ranger','sorcerer','necromancer'].includes(id));silhouette.textContent=selected.symbol||'';
  const area=document.getElementById('confirmArea');
  area.replaceChildren();
  if(selected.available){
   const a=document.createElement('a');a.id='confirmClass';a.className='tome-action';a.href='/maps.html?class='+id;a.textContent='Confirm '+selected.name+' ✦';
   a.addEventListener('click',saveSelection);area.append(a);
  }else{
-  const message=document.createElement('span');message.className='sealed-message';message.textContent=id==='ranger'?'♜ Ranger combat in development':'♜ This exile remains sealed';area.append(message);
+  const message=document.createElement('span');message.className='sealed-message';message.textContent=id==='necromancer'?'♜ Defeat 10,000 enemies · '+necromancerKillCount.toLocaleString()+' / 10,000':id==='ranger'?'♜ Ranger combat in development':'♜ This exile remains sealed';area.append(message);
  }
  window.dispatchEvent(new Event('sg-class-change'));
 }
@@ -398,17 +400,18 @@ document.querySelectorAll('[data-class]').forEach(tile=>tile.addEventListener('c
 document.getElementById('confirmClass').addEventListener('click',saveSelection);
 </script>
 <script type="module">
-import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills,sorcererSkills} from './mastery.js?v=20261225recovery1';
+import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills} from './mastery.js?v=necromancer1';
 import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
+import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 import {drawEnemy} from './enemy-art.js';
 import {ironWardenFamiliar} from './familiar-catalog.js';
 import {drawFamiliarSprite} from './familiar-art.js?v=20261225smoothpet1';
 import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=3';
 import {abilities,sharedAbilities,meetsAbilityRequirement} from './ability-catalog.js';
-import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryUsefulRankCap,masteryBonus} from './mastery-ledger.js?v=20261225recovery1';
-import { familiarEquipped,equipFamiliar,getAccount,readProgress,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic,equippedWeapon,equipWeapon } from './progression.js';
+import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryUsefulRankCap,masteryBonus} from './mastery-ledger.js?v=necromancer1';
+import { familiarEquipped,equipFamiliar,getAccount,readProgress,lifetimeKills,necromancerUnlocked,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic,equippedWeapon,equipWeapon } from './progression.js';
 import {skins,skinTiers} from './cosmetics.js';
 import {weaponsForClass,defaultWeapon} from './weapon-catalog.js';
 let purchasing=false,shopReady=false,previewId=null,previewStart=performance.now();
@@ -449,7 +452,7 @@ function closeSkillPreview(){stopPreviewAudio();previewId=null;document.getEleme
 document.getElementById('returnCharacterPreview').addEventListener('click',closeSkillPreview);
 window.addEventListener('sg-class-change',closeSkillPreview);
 for(const b of document.querySelectorAll('.character-tabs button'))b.addEventListener('click',()=>{if(b.id!=='tab-skills')closeSkillPreview();});
-let outfits={warrior:'default',ranger:'default',sorcerer:'default'},skinPreview=null;
+let outfits={warrior:'default',ranger:'default',sorcerer:'default',necromancer:'default'},skinPreview=null;
 const selectedClass=()=>document.querySelector('[data-class][data-selected="true"]').dataset.class;
 const sandbox=new URLSearchParams(location.search).get('dev')==='1',sandboxWeapons={};
 let selectedWeapons={},weaponSaving=false,weaponMessage='';
@@ -469,10 +472,10 @@ function drawAegis(ctx,g){
 }
 attachSaveStatus("accountSaveLabel");
 const tree=document.getElementById('masteryTree');let selectedSkill='pickup',spending=false;
-const symbols={damage:'✸',haste:'⚔',health:'♥',armor:'▣',heal:'✚',pickup:'◎',xp:'✦',reach:'⇢',arc:'✧',projectileBlock:'⛨',arrowPower:'➶',drawSpeed:'⚡',arrowReach:'⇢',arcaneAffinity:'✵',spellweaver:'⚡',arcaneReach:'⇢',spellAmplification:'✦'};
+const symbols={damage:'✸',haste:'⚔',health:'♥',armor:'▣',heal:'✚',pickup:'◎',xp:'✦',reach:'⇢',arc:'✧',projectileBlock:'⛨',arrowPower:'➶',drawSpeed:'⚡',arrowReach:'⇢',arcaneAffinity:'✵',spellweaver:'⚡',arcaneReach:'⇢',spellAmplification:'✦',soulPower:'☠',soulHaste:'⚡',soulReach:'⇢'};
 function renderMastery(){
- const id=selectedClass(),isSorcerer=id==='sorcerer',isRanger=id==='ranger',idsForClass=isSorcerer?sorcererSkills:isRanger?rangerSkills:classSkills;
- const p=mastery(),available=isSorcerer?p.sorcererPoints:isRanger?p.rangerPoints:p.classPoints,className=id[0].toUpperCase()+id.slice(1);
+ const id=selectedClass(),isSorcerer=id==='sorcerer',isRanger=id==='ranger',idsForClass=id==='necromancer'?necromancerSkills:isSorcerer?sorcererSkills:isRanger?rangerSkills:classSkills;
+ const p=mastery(),available=id==='necromancer'?p.necromancerPoints:isSorcerer?p.sorcererPoints:isRanger?p.rangerPoints:p.classPoints,className=id[0].toUpperCase()+id.slice(1);
  if(![...globalSkills,...idsForClass].includes(selectedSkill))selectedSkill='pickup';
  document.getElementById('masteryPoints').textContent=p.globalPoints+' GLOBAL / '+available+' '+id.toUpperCase();
  document.getElementById('masteryXP').textContent='Global '+(p.xp%250)+'/250 XP · '+className+' '+(p.classXp[id]%250)+'/250 XP · '+(getAccount()?'Account save':'Device save');
@@ -498,6 +501,7 @@ function weaponPortrait(w,discovered){
  ctx.rotate(-.65);const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};
  if(w.id==='warrior_sword'){rect(-5,-26,10,38,'#17151e');rect(-3,-24,6,33,'#aab4c4');rect(0,-24,3,33,'#e5e8ed');rect(-2,-28,4,5,'#e5e8ed');rect(-10,9,20,5,'#b58a50');rect(-3,14,6,12,'#79503c');rect(-5,25,10,4,'#b58a50');}
  else if(w.id==='warrior_maul'){rect(-4,-8,8,35,'#422b25');rect(-2,-8,4,35,'#a6754c');rect(-20,-23,40,20,'#17151e');rect(-17,-20,34,14,'#73636a');rect(-12,-16,24,4,'#ff8538');rect(-15,-22,5,18,'#a09391');rect(10,-22,5,18,'#a09391');}
+ else if(w.classId==='necromancer'){rect(-3,-14,6,41,'#676451');rect(-10,-25,20,14,'#adb49b');rect(-6,-23,12,10,'#274f3b');rect(-4,-21,8,6,'#8cffac');}
  else if(w.classId==='ranger'){const v=w.id==='ranger_void_bow';ctx.strokeStyle='#17151e';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(-11,-25);ctx.lineTo(4,-17);ctx.lineTo(13,0);ctx.lineTo(4,17);ctx.lineTo(-11,25);ctx.stroke();ctx.strokeStyle=v?'#a66ce8':'#b58a50';ctx.lineWidth=4;ctx.stroke();ctx.strokeStyle=v?'#e4a8ff':'#e2d7b4';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-11,-25);ctx.lineTo(-11,25);ctx.stroke();rect(-13,-27,4,4,v?'#e4a8ff':'#d9b477');rect(-13,23,4,4,v?'#e4a8ff':'#d9b477');}
  else{rect(-3,-14,6,41,'#654b3c');rect(-1,-14,2,41,'#ae8657');rect(-7,-25,14,14,'#263b65');rect(-4,-22,8,8,'#73baff');rect(-2,-21,4,5,'#e1faff');}
  return c;
@@ -520,7 +524,7 @@ function renderFamiliars(){
 window.addEventListener('sg-progress',renderFamiliars);renderFamiliars();
 function renderWeapons(){
  const root=document.getElementById('weaponOffers'),id=selectedClass(),progress=readProgress(),prior=selectedWeapons;
- selectedWeapons=Object.fromEntries(['warrior','ranger','sorcerer'].map(cls=>[cls,(sandbox&&sandboxWeapons[cls])||equippedWeapon(cls)]));
+ selectedWeapons=Object.fromEntries(['warrior','ranger','sorcerer','necromancer'].map(cls=>[cls,(sandbox&&sandboxWeapons[cls])||equippedWeapon(cls)]));
  const equipped=weaponFor(id),current=weaponsForClass(id).find(w=>w.id===equipped);
  const confirm=document.getElementById('confirmClass');
  if(confirm){const next=new URLSearchParams({class:id,weapon:equipped});if(sandbox)next.set('dev','1');confirm.href='/maps.html?'+next;confirm.setAttribute('aria-disabled',String(weaponSaving));}
@@ -537,7 +541,7 @@ function renderWeapons(){
   const status=document.createElement('small');status.textContent=active?'✓ EQUIPPED':w.starter?'STARTER WEAPON':discovered?'LEGENDARY · DISCOVERED':'LEGENDARY · SANDBOX';status.style.color=active?'#83bc80':'#ffd34f';
   const heading=document.createElement('div');heading.style.cssText='display:flex;align-items:center;gap:10px;min-width:0';const copy=document.createElement('div');copy.style.cssText='display:grid;gap:4px;min-width:0';copy.append(name,status);heading.append(weaponPortrait(w,true),copy);row.append(heading,attack);
   const exclusive=discovered?abilities.find(a=>a.weaponId===w.id):null;
-  if(exclusive){const skill=document.createElement('small');skill.textContent='Weapon-exclusive skill: '+exclusive.name+' · Available through level-ups while equipped';const skillDetail=document.createElement('small');skillDetail.textContent=exclusive.description;row.append(skill,skillDetail);}
+  if(exclusive){const skill=document.createElement('small');skill.textContent='Weapon-exclusive skill: '+exclusive.name+(exclusive.id==='raise_dead'?' · Active from the start of each run':' · Available through level-ups while equipped');const skillDetail=document.createElement('small');skillDetail.textContent=exclusive.description;row.append(skill,skillDetail);}
   const equip=document.createElement('button');equip.type='button';equip.className='tome-action';equip.textContent=active?'EQUIPPED':sandbox?'EQUIP · SANDBOX':'EQUIP';equip.disabled=active||weaponSaving||(!sandbox&&(!shopReady||progressBlocked()));
   equip.addEventListener('click',async()=>{
     if(weaponSaving)return;weaponMessage='';
@@ -557,9 +561,9 @@ function xpProgressText(progress){
  return progress.maxed?'MAX CHARACTER LEVEL':progress.xpIntoLevel.toLocaleString()+' / '+progress.xpForNextLevel.toLocaleString()+' XP to next level';
 }
 function renderClassLevels(ledger){
- for(const id of ['warrior','ranger','sorcerer']){
+ for(const id of ['warrior','ranger','sorcerer','necromancer']){
   const progress=characterProgress(ledger,id);
-  document.getElementById(id+'Level').textContent=progress.maxed?'LV '+CHARACTER_LEVEL_CAP+' · MAX':'LV '+progress.level;
+  document.getElementById(id+'Level').textContent=id==='necromancer'&&!options.necromancer.available?'LOCKED':progress.maxed?'LV '+CHARACTER_LEVEL_CAP+' · MAX':'LV '+progress.level;
  }
  const id=selectedClass(),panel=document.getElementById('classLevelProgress');
  panel.hidden=!options[id]?.available;
@@ -614,7 +618,15 @@ function renderShop(){
 
 }
 
-window.addEventListener('sg-class-change',renderShop);renderShop();initProgress().then(()=>{shopReady=true;renderWeapons();renderShop();renderMastery();renderSkins();if(progressBlocked())document.getElementById('shopMessage').textContent='Sign in again to restore your account.';});
+window.addEventListener('sg-class-change',renderShop);renderShop();initProgress().then(()=>{shopReady=true;refreshNecromancerLock();renderWeapons();renderShop();renderMastery();renderSkins();if(progressBlocked())document.getElementById('shopMessage').textContent='Sign in again to restore your account.';});
+function refreshNecromancerLock(){
+ const old=options.necromancer.available,prior=necromancerKillCount;
+ necromancerKillCount=lifetimeKills();options.necromancer.available=sandbox||necromancerUnlocked();
+ const tile=document.querySelector('[data-class="necromancer"]');tile.classList.toggle('locked',!options.necromancer.available);
+ document.getElementById('necromancerLock').hidden=options.necromancer.available;
+ if(selectedClass()==='necromancer'&&(old!==options.necromancer.available||prior!==necromancerKillCount))inspectClass('necromancer');
+}
+window.addEventListener('sg-progress',refreshNecromancerLock);
 window.addEventListener('sg-progress',renderShop);window.addEventListener('sg-progress',renderMastery);window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});window.addEventListener('storage',renderShop);
 const figure=document.getElementById('previewFigure');
 const tile=document.getElementById('warriorTile');
@@ -642,6 +654,16 @@ function paintRanger(canvas,now,preview=false,magic=false,forcedSkin=null){
 }
 paintRanger(rangerTile,0);
 paintRanger(document.getElementById('sorcererTile'),0,false,true);
+function paintNecromancer(canvas,now,preview=false){
+ const c=canvas.getContext('2d'),size=canvas.width,scale=size/(preview?105:80);
+ c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,size,size);c.setTransform(scale,0,0,scale,size/2,size*.77);
+ const cycle=Math.floor(now/2200),t=(now%2200)/1000,pose=Math.floor(cycle/8)%3;
+ const p={...player,turn:preview?(cycle%8)*Math.PI/4:Math.PI/2,moving:preview&&pose===1,gaitPhase:t,animationClock:now/100,weaponId:'necromancer_scepter'};
+ if(preview)drawSkeleton(c,{x:-25,y:5,facing:p.turn,clock:now/1000,moving:p.moving,swing:pose===2&&t<.3?t:0});
+ drawNecromancer(c,p,preview&&pose===2&&t<.6?{attackState:{t,duration:.6}}:{},null,now/1000);
+ if(preview&&pose===2&&t>.35&&t<.7)drawGhostBolt(c,{x:Math.cos(p.turn)*(t-.35)*100,y:-15+Math.sin(p.turn)*(t-.35)*100,angle:p.turn});
+}
+paintNecromancer(document.getElementById('necromancerTile'),0);
 function paintAbility(now){
  const panel=document.getElementById('abilityPreview');
  if(!previewId||panel.hidden||document.getElementById('abilityShop').hidden||document.hidden)return;
@@ -651,7 +673,7 @@ function paintAbility(now){
  ctx.strokeStyle='#3a3143';for(let x=0;x<c.width;x+=24){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,c.height);ctx.stroke();}for(let y=0;y<c.height;y+=24){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(c.width,y);ctx.stroke();}
  const id=selectedClass(),p={...player,outfit:appearanceFor(id),weaponId:weaponFor(id),x:0,y:0,turn:Math.PI/2,animationClock:now/500};
  const g={player:p};
- const hero=()=> (id==='ranger'?drawRanger:id==='sorcerer'?drawSorcerer:drawWarrior)(ctx,p,g,null,now/1000);
+ const hero=()=> (id==='necromancer'?drawNecromancer:id==='ranger'?drawRanger:id==='sorcerer'?drawSorcerer:drawWarrior)(ctx,p,g,null,now/1000);
  ctx.setTransform(.76,0,0,.76,160,112);
  if(previewId==='knockback'){
    ctx.scale(.72,.72);
@@ -701,7 +723,7 @@ function paintAbility(now){
 function renderSkins(){
  const progress=readProgress(),id=selectedClass(),target=document.getElementById('skinOffers');
  document.getElementById('skinGold').textContent=progress.gold.toLocaleString()+' GOLD';
- const next={warrior:equippedCosmetic('warrior'),ranger:equippedCosmetic('ranger'),sorcerer:equippedCosmetic('sorcerer')};
+ const next={warrior:equippedCosmetic('warrior'),ranger:equippedCosmetic('ranger'),sorcerer:equippedCosmetic('sorcerer'),necromancer:equippedCosmetic('necromancer')};
  const warriorChanged=next.warrior!==outfits.warrior,rangerChanged=next.ranger!==outfits.ranger,sorcererChanged=next.sorcerer!==outfits.sorcerer;outfits=next;
  if(warriorChanged)paint(tile,0);if(rangerChanged)paintRanger(rangerTile,0);if(sorcererChanged)paintRanger(document.getElementById('sorcererTile'),0,false,true);
  target.replaceChildren();
@@ -711,7 +733,7 @@ function renderSkins(){
    const row=document.createElement('div');row.style.cssText='border:2px solid '+(previewing?'#fff0bd':tier.color)+';background:#21151e;padding:8px;display:grid;gap:6px';
    const summary=document.createElement('div');summary.style.cssText='display:flex;align-items:center;gap:9px';
    const portrait=document.createElement('canvas');portrait.width=64;portrait.height=64;portrait.style.cssText='width:64px;height:64px;flex:none;background:#191923;border:1px solid #80523f;image-rendering:pixelated';portrait.setAttribute('aria-hidden','true');
-   if(id==='ranger'||id==='sorcerer')paintRanger(portrait,0,false,id==='sorcerer',s.id);else paint(portrait,0,s.id);
+   if(id==='necromancer')paintNecromancer(portrait,0);else if(id==='ranger'||id==='sorcerer')paintRanger(portrait,0,false,id==='sorcerer',s.id);else paint(portrait,0,s.id);
    const copy=document.createElement('div');copy.style.cssText='display:grid;gap:4px';const title=document.createElement('strong');title.textContent=s.name+(equipped?' · EQUIPPED':'');const desc=document.createElement('small');desc.textContent=s.description;const rarity=document.createElement('small');rarity.textContent=tier.name.toUpperCase()+(s.cost?' · '+s.cost.toLocaleString()+' GOLD':'');rarity.style.cssText='font-weight:bold;letter-spacing:1px;color:'+tier.color;copy.append(rarity,title,desc);summary.append(portrait,copy);
    const actions=document.createElement('div');actions.className='shop-actions';
    const preview=document.createElement('button');preview.type='button';preview.className='tome-action preview-action';preview.style.cssText='font-size:11px;padding:6px;min-height:0';preview.textContent=previewing?'PREVIEWING':'PREVIEW';preview.setAttribute('aria-pressed',String(previewing));preview.addEventListener('click',()=>{skinPreview={classId:id,id:s.id};renderSkins();});
@@ -733,7 +755,7 @@ window.addEventListener('storage',renderSkins);
 renderSkins();
 function animate(now){
  paintAbility(now);
- if(!figure.classList.contains('hidden')&&!document.hidden){if(document.querySelector('[data-class="sorcerer"]').dataset.selected==='true'){paintRanger(figure,now,true,true);figure.setAttribute('aria-label','Sorcerer directional staff animation preview');}else if(document.querySelector('[data-class="ranger"]').dataset.selected==='true'){paintRanger(figure,now,true);figure.setAttribute('aria-label','Ranger directional longbow animation preview');}else{paint(figure,now);figure.setAttribute('aria-label','Warrior animation preview');}}
+ if(!figure.classList.contains('hidden')&&!document.hidden){if(selectedClass()==='necromancer'){paintNecromancer(figure,now,true);figure.setAttribute('aria-label','Necromancer ghost bolt and skeleton preview');}else if(document.querySelector('[data-class="sorcerer"]').dataset.selected==='true'){paintRanger(figure,now,true,true);figure.setAttribute('aria-label','Sorcerer directional staff animation preview');}else if(document.querySelector('[data-class="ranger"]').dataset.selected==='true'){paintRanger(figure,now,true);figure.setAttribute('aria-label','Ranger directional longbow animation preview');}else{paint(figure,now);figure.setAttribute('aria-label','Warrior animation preview');}}
  requestAnimationFrame(animate);
 }
 requestAnimationFrame(animate);

@@ -2,29 +2,30 @@
 export const globalSkills=['pickup','health','xp','heal'];
 export const classSkills=['damage','haste','armor','reach','projectileBlock'];
 export const rangerSkills=['arrowPower','drawSpeed','arrowReach'];
+export const necromancerSkills=['soulPower','soulHaste','soulReach'];
 export const sorcererSkills=['arcaneAffinity','spellweaver','arcaneReach','spellAmplification'];
 export const PROJECTILE_BLOCK_BASE=10;
 export const PROJECTILE_BLOCK_MAX_RANK=20;
 export const masteryRankCap=skill=>skill==='projectileBlock'?PROJECTILE_BLOCK_MAX_RANK:1000;
 // Keep the original storage cap for existing paid ranks; stop purchases at meaningful combat limits.
-export const masteryUsefulRankCap=skill=>({reach:400,arrowReach:580,arcaneReach:590,pickup:617}[skill]??masteryRankCap(skill));
+export const masteryUsefulRankCap=skill=>({reach:400,arrowReach:580,arcaneReach:590,soulReach:590,pickup:617}[skill]??masteryRankCap(skill));
 export const recoveryBonus=rank=>Math.max(0,Number(rank)||0);
 export function masteryBonus(skill,rank){
  const n=Math.max(0,Number(rank)||0),fmt=x=>Number(x.toFixed(2));
  if(skill==='projectileBlock')return warriorBlockPercent(n)+'% block chance';
  if(skill==='reach')return '+'+Math.min(400,n)+' px (base sword)';
  if(skill==='arrowReach')return '+'+Math.min(1160,2*n)+' px (base bow)';
- if(skill==='arcaneReach')return '+'+Math.min(1180,2*n)+' px';
+ if(skill==='arcaneReach'||skill==='soulReach')return '+'+Math.min(1180,2*n)+' px';
  if(skill==='pickup')return '+'+fmt(100*(Math.min(1200,90*(1+.02*n))/90-1))+'%';
  if(skill==='armor')return fmt(100*(1-1/(1+.02*n)))+'% damage reduction';
  if(skill==='heal')return '+'+fmt(recoveryBonus(n))+' HP';
  if(skill==='health')return '+'+n+' HP';
- return '+'+fmt(({damage:3,haste:2,xp:1,arrowPower:3,drawSpeed:2,arcaneAffinity:3,spellweaver:2,spellAmplification:1}[skill]||0)*n)+'%';
+ return '+'+fmt(({damage:3,haste:2,xp:1,arrowPower:3,drawSpeed:2,arcaneAffinity:3,spellweaver:2,spellAmplification:1,soulPower:3,soulHaste:2}[skill]||0)*n)+'%';
 }
 export function warriorBlockPercent(rank=0){return PROJECTILE_BLOCK_BASE+Math.max(0,Math.min(PROJECTILE_BLOCK_MAX_RANK,Math.floor(Number(rank)||0)));}
-export const classGroups={warrior:classSkills,ranger:rangerSkills,sorcerer:sorcererSkills};
-export const skillGroup=skill=>globalSkills.includes(skill)?globalSkills:rangerSkills.includes(skill)?rangerSkills:sorcererSkills.includes(skill)?sorcererSkills:classSkills;
-export const skillClass=skill=>globalSkills.includes(skill)?null:rangerSkills.includes(skill)?'ranger':sorcererSkills.includes(skill)?'sorcerer':'warrior';
+export const classGroups={warrior:classSkills,ranger:rangerSkills,sorcerer:sorcererSkills,necromancer:necromancerSkills};
+export const skillGroup=skill=>globalSkills.includes(skill)?globalSkills:rangerSkills.includes(skill)?rangerSkills:sorcererSkills.includes(skill)?sorcererSkills:necromancerSkills.includes(skill)?necromancerSkills:classSkills;
+export const skillClass=skill=>globalSkills.includes(skill)?null:rangerSkills.includes(skill)?'ranger':sorcererSkills.includes(skill)?'sorcerer':necromancerSkills.includes(skill)?'necromancer':'warrior';
 export const spent=(ranks,group)=>group.reduce((sum,id)=>sum+(Number(ranks?.[id])||0),0);
 // Legacy XP was shared across all classes. Keep paid ranks, not duplicated unspent points.
 export function classXp(m,id){
