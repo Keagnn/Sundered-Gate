@@ -16,9 +16,10 @@ import { drawWarrior } from './warrior-animation.js?v=20261224autoaim';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 const wardenTest=new URLSearchParams(location.search).get('test')==='warden';
+const familiarTest=new URLSearchParams(location.search).get('test')==='familiar';
 const wardenTestPhase=wardenTest&&new URLSearchParams(location.search).get('phase')==='2'?2:1;
 const wardenTestAttack=wardenTest&&new URLSearchParams(location.search).get('attack')==='overload'?'overload':'';
-const developerMode=wardenTest||new URLSearchParams(location.search).get('dev')==='1';
+const developerMode=wardenTest||familiarTest||new URLSearchParams(location.search).get('dev')==='1';
 let devGod=!wardenTest;
 const requestedClass=new URLSearchParams(location.search).get('class');
 // Sorcerer remains sealed until its full release.
@@ -431,7 +432,7 @@ function rollUpgrades(g){
 function resetGame() {
   const ledger=mastery(),ranks=ledger.ranks,requestedWeapon=new URLSearchParams(location.search).get('weapon')||(!developerMode?equippedWeapon(classId):null);
   game = {
-    familiar:(familiarEquipped()||developerMode&&['ashwing','warden'].includes(new URLSearchParams(location.search).get('familiar')))?createFamiliar():null,runAbilities:new Set(),unlockedAbilities:[],gold:readProgress().gold,runGold:0,runMasteryXp:0,characterStartLevel:characterProgress(ledger,classId).level,
+    familiar:(familiarTest||familiarEquipped()||developerMode&&['ashwing','warden'].includes(new URLSearchParams(location.search).get('familiar')))?createFamiliar():null,runAbilities:new Set(),unlockedAbilities:[],gold:readProgress().gold,runGold:0,runMasteryXp:0,characterStartLevel:characterProgress(ledger,classId).level,
     terrainSeed:Math.floor(Math.random()*100000), lavaExposure:0, magmaBursts:[], time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
     player:{weaponId:sorcerer?'sorcerer_staff':ranger?(requestedWeapon==='ranger_void_bow'&&(developerMode||readProgress().unlocked.includes('ranger_void_bow'))?'ranger_void_bow':'ranger_bow'):!ranged&&requestedWeapon==='warrior_maul'&&(developerMode||readProgress().unlocked.includes('warrior_maul'))?'warrior_maul':'warrior_sword',outfit:equippedCosmetic(classId),x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0,frostSlow:0},
     enemies:[], bullets:[], projectilePool:[], projectilePeak:0, projectileBlocked:0, projectileFired:0, hostileShots:[], drops:[], chests:[], pendingChestUpgrades:0, nextEliteAt:20, particles:[], floaters:[],
@@ -547,7 +548,7 @@ async function startRun() {
   if(!wardenTest)prepareRealmAudio();
   // Resume synchronously in the Start/Restart gesture, before account awaits.
   prepareSwordAudio();
-  const ready=wardenTest||await initProgress();
+  const ready=wardenTest||familiarTest||await initProgress();
   if(leavingRun){startingRun=false;return;}
   if(!ready){
     mode='ready';showOnlyOverlay('startOverlay');
@@ -559,6 +560,7 @@ async function startRun() {
   prepareSwordAudio();
   stormAudio?.stop();stopGuardianAudio();resetGame();setRealmAmbience(!wardenTest);
   if(wardenTest){prepareGuardianPlaytest(game,classId,upgrades,wardenTestPhase,wardenTestAttack);startGuardianAudio();lastMiniMap=-Infinity;updateHud();}
+  if(familiarTest){prepareFamiliarPlaytest(game);lastMiniMap=-Infinity;updateHud();}
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   game.spawnIntro=reducedMotion?null:{t:0};
   mode=reducedMotion?'playing':'entering';showOnlyOverlay(null);lastFrame=performance.now();nextRenderAt=0;
@@ -2207,7 +2209,7 @@ function renderGame(timestamp){
   drawBossGuide(ctx,guideBoss,player,w,h);
 }
 
-const perfEnabled=(developerMode&&!wardenTest)||new URLSearchParams(location.search).get('perf')==='1';
+const perfEnabled=(developerMode&&!wardenTest&&!familiarTest)||new URLSearchParams(location.search).get('perf')==='1';
 let perfPanel=null,perfNext=0,perfFrames=0,perfTotal=0,perfWorst=0,perfRender=0,perfUpdate=0,perfMini=0;
 function loop(now){
   requestAnimationFrame(loop);
@@ -2314,14 +2316,44 @@ $('pauseBtn').addEventListener('click',()=>mode==='playing'?pauseRun():mode==='p
 $('refreshBoardBtn').addEventListener('click',loadLeaderboard);
 $('scoreForm').addEventListener('submit',saveScore);
 
-if(wardenTest){
- for(const id of ['pauseSaveLabel','endSaveLabel'])$(id).textContent='WARDEN PLAYTEST · NO PROGRESS SAVED';
+if(wardenTest||familiarTest){
+ for(const id of ['pauseSaveLabel','endSaveLabel'])$(id).textContent=(familiarTest?'FAMILIAR':'WARDEN')+' PLAYTEST · NO PROGRESS SAVED';
 }else{attachSaveStatus('pauseSaveLabel');attachSaveStatus('endSaveLabel');}
+// A disposable, reproducible familiar demo. Use the real enemy and pickup
+// systems, but leave the player's attacks off so the pet's work is obvious.
+function seedFamiliarTestLoot(g){
+ const p=g.player;
+ for(const [dx,dy,type,value] of [[-112,-38,'xp',3],[105,45,'gold',3],[-145,86,'gold',2],[137,-86,'xp',3],[20,138,'xp',2],[-40,-149,'gold',2]]){
+  if(g.drops.length>=600)break;
+  g.drops.push({x:p.x+dx,y:p.y+dy,type,value,r:7,bob:0});
+ }
+}
+function seedFamiliarTestEnemies(g){
+ const p=g.player;
+ for(const [dx,dy] of [[94,48],[-120,38],[32,-145]]){
+  if(g.enemies.length>=24)break;
+  spawnEnemy(false,'infernal',p);
+  const e=g.enemies.at(-1);e.x=p.x+dx;e.y=p.y+dy;e.hp=e.maxHp=55;
+ }
+}
+function prepareFamiliarPlaytest(g){
+ g.familiar=createFamiliar();g.gold=0;g.runGold=0;g.xp=0;g.xpRequired=100;
+ g.pickupRange=30;g.passives.xp=0;g.fireTimer=Infinity;
+ g.spawnTimer=Infinity;g.nextEliteAt=Infinity;g.nextEncounter=Infinity;
+ seedFamiliarTestLoot(g);seedFamiliarTestEnemies(g);
+}
 function installDeveloperPanel(){
   const panel=document.createElement('details');panel.style.cssText='position:fixed;right:12px;bottom:12px;z-index:10000;background:#21151ef5;color:#edc28b;border:1px solid #80523f;padding:10px;max-width: min(280px,85vw);font:12px monospace;max-height:65vh;overflow:auto';
-  const summary=document.createElement('summary');summary.textContent=wardenTest?'WARDEN PLAYTEST · NO SAVES':'DEV SANDBOX · NO SAVES';panel.append(summary);
+  const summary=document.createElement('summary');summary.textContent=familiarTest?'FAMILIAR TEST · NO SAVES':wardenTest?'WARDEN PLAYTEST · NO SAVES':'DEV SANDBOX · NO SAVES';panel.append(summary);
   const god=document.createElement('input');god.type='checkbox';god.checked=devGod;god.onchange=()=>{devGod=god.checked;if(game&&devGod)game.player.hp=game.player.maxHp;};
   const label=document.createElement('label');label.append(god,' Invincible');panel.append(label);
+  if(familiarTest){
+    const help=document.createElement('p');help.textContent='Move normally, or stand still to watch the mini Warden gather loot and fight. Your attacks start disabled.';help.style.cssText='font:12px/1.4 monospace;margin:8px 0';panel.append(help);
+    for(const [label,fn] of [['Add gold & XP',()=>{if(game&&mode==='playing')seedFamiliarTestLoot(game);}],['Spawn enemies',()=>{if(game&&mode==='playing')seedFamiliarTestEnemies(game);}],['Toggle player attacks',()=>{if(game&&mode==='playing'){game.fireTimer=Number.isFinite(game.fireTimer)?Infinity:0;}}],['Restart familiar test',()=>{panel.open=false;void startRun();}]]){
+      const button=document.createElement('button');button.type='button';button.textContent=label;button.style.cssText='display:block;width:100%;margin:5px 0;padding:8px;background:#39232d;color:#edc28b;border:1px solid #80523f';button.onclick=fn;panel.append(button);
+    }
+    panel.addEventListener('keydown',e=>e.stopPropagation());document.body.append(panel);return;
+  }
   if(wardenTest){
     const help=document.createElement('p');help.textContent='Dodge the red warnings. Break the shell, then defeat the Demon Engine.';help.style.cssText='font:12px/1.4 monospace;margin:8px 0';panel.append(help);
     for(const [text,fn] of [['Heal to full',()=>{if(game){game.player.hp=game.player.maxHp;updateHud();}}],['Skip to phase II',()=>{if(game?.guardianArena&&jumpToGuardianPhaseTwo(game.guardianArena.boss)){game.player.hp=game.player.maxHp;updateHud();}}],['Restart boss test',()=>{panel.open=false;void startRun();}]]){
@@ -2356,9 +2388,9 @@ if(!developerMode&&combatAudio&&combatAudio.state!=='running'){
   $('startOverlay').querySelector('p').textContent='Neither realm will claim you. Start your run to enable combat audio.';
   $('startBtn').textContent='START RUN';
 }else startRun();
-if(!wardenTest)loadLeaderboard();
+if(!wardenTest&&!familiarTest)loadLeaderboard();
 requestAnimationFrame(loop);
-if(!wardenTest)setInterval(()=>{if(!document.hidden)loadLeaderboard();},45000);
+if(!wardenTest&&!familiarTest)setInterval(()=>{if(!document.hidden)loadLeaderboard();},45000);
 
 
 const audioDefaults={master:1,music:1,effects:1},audioLevels={...audioDefaults},effectBuses=new Map();

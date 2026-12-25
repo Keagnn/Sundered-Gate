@@ -60,3 +60,18 @@ test('mini boss art renders cached directional walk and attack poses without mut
   assert.ok(composites>6);assert.ok(created<50);
  }finally{if(saved===undefined)delete globalThis.OffscreenCanvas;else globalThis.OffscreenCanvas=saved;}
 });
+
+test('dedicated familiar playtest equips the pet, seeds real rewards and enemies, and disables player attacks and saves',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const source=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
+ const code=source.slice(source.indexOf('function seedFamiliarTestLoot('),source.indexOf('function installDeveloperPanel('));
+ const g=fresh();g.passives={xp:10};g.gold=999;
+ const prepare=runInNewContext(code+';prepareFamiliarPlaytest',{createFamiliar,spawnEnemy:()=>g.enemies.push({hp:100,maxHp:100,r:14})});
+ prepare(g);
+ assert.ok(g.familiar);assert.equal(g.gold,0);assert.equal(g.fireTimer,Infinity);assert.equal(g.spawnTimer,Infinity);
+ assert.equal(g.drops.filter(d=>d.type==='xp').length,3);assert.equal(g.drops.filter(d=>d.type==='gold').length,3);
+ assert.equal(g.enemies.length,3);assert.ok(g.enemies.every(e=>e.hp===55));
+ assert.match(source,/const developerMode=wardenTest\|\|familiarTest\|\|/);
+ assert.match(source,/const ready=wardenTest\|\|familiarTest\|\|await initProgress\(\)/);
+ assert.match(source,/if\(developerMode\)\{startingRun=false;return;\}/);
+});
