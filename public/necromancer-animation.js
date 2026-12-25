@@ -29,14 +29,13 @@ export function drawNecromancer(c,p,g={},img,time=0){
  c.save();c.scale(side,1);c.translate(12,-25+bob);c.rotate(-walk*.16-cast*.43*(Math.cos(aim)*side<-.2?-1:1));
  rect(c,-1,0,7,13,'#27383a');rect(c,1,7,6,5,'#b5ad91');
  c.translate(4,9);c.rotate(cast*.70+walk*.08);c.translate(0,-6);
- rect(c,-2,-20,5,34,'#101818');rect(c,0,-20,2,32,'#7e7963');
- // Bold green energy crystal and luminous shaft, readable at gameplay scale.
+ // Long green staff extends to the feet; compact crystal reads cleanly at small scale.
  const glow=cast>.55?'#e2ffd0':'#a6ffb4';
- c.globalAlpha=.18;rect(c,-5,-36,12,49,'#48dc85');rect(c,-11,-36,24,20,'#48dc85');c.globalAlpha=1;
- rect(c,-2,-22,5,36,'#214735');rect(c,0,-22,2,34,'#63d38b');
- rect(c,-4,-35,9,4,'#2d7752');rect(c,-7,-31,15,13,'#174c36');
- rect(c,-5,-32,11,14,'#3fce7a');rect(c,-3,-30,7,10,glow);rect(c,-1,-29,3,6,'#e5ffe2');
- rect(c,-4,-18,9,3,'#50ad70');rect(c,-3,1,7,5,'#b5ad91');
+ c.globalAlpha=.18;rect(c,-4,-34,9,59,'#48dc85');rect(c,-7,-35,15,15,'#48dc85');c.globalAlpha=1;
+ rect(c,-2,-24,5,48,'#101818');rect(c,-1,-23,3,46,'#214735');rect(c,0,-23,2,45,'#63d38b');
+ rect(c,-3,-34,7,3,'#2d7752');rect(c,-5,-31,11,10,'#174c36');
+ rect(c,-3,-32,7,11,'#3fce7a');rect(c,-2,-30,5,7,glow);rect(c,0,-29,2,4,'#e5ffe2');
+ rect(c,-3,-21,7,3,'#50ad70');rect(c,-3,1,7,5,'#b5ad91');
  c.restore();c.restore();
 }
 export function drawSkeleton(c,m){
@@ -47,6 +46,7 @@ export function drawSkeleton(c,m){
  rect(c,-6+walk*1.5,-7,3,10+walk*2,'#d4d3b5');rect(c,3-walk*1.5,-7,3,10-walk*2,'#d4d3b5');
  r(-6,-17,12,12,'#414d40');r(-4,-17,8,12,'#b5b69b');for(let y=-15;y<-7;y+=3){r(-7,y,14,2,'#d2d2b5');r(-2,y,4,1,'#495a49');}
  r(-7,-28,14,12,'#4f594a');r(-5,-27,10,10,'#dbd9b9');r(-4,-24,3,3,'#2d5e3b');r(1,-24,3,3,'#2d5e3b');r(-4,-24,2,2,'#82ff9c');r(2,-24,2,2,'#82ff9c');r(-2,-19,4,2,'#67725c');
+ if(m.hp<m.maxHp&&m.hp>0){rect(c,-9,-33,18,3,'#18241c');rect(c,-8,-32,Math.max(1,Math.round(16*m.hp/m.maxHp)),1,'#78f594');}
  c.scale(side,1);c.save();c.translate(-7,-16+bob);c.rotate(walk*.28);rect(c,-2,0,3,10,'#b5bd9f');c.restore();
  const swing=m.swing>0?Math.sin(Math.PI*Math.max(0,Math.min(1,1-m.swing/.32))):0;
  c.translate(7,-16+bob);c.rotate(-walk*.2-swing*1.65);rect(c,-1,0,3,9,'#b5bd9f');

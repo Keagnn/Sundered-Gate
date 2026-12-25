@@ -1,17 +1,25 @@
 export const NECROMANCER_KILLS=10000;
 export const MAX_SKELETONS=20;
-export function makeRaiseDead(){return {count:1,damage:18,minions:[],respawn:0,arena:null};}
+export function makeRaiseDead(){return {count:1,damage:18,minions:[],interval:7,timer:0,arena:null};}
 const dist2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
 // Bounded nearest-enemy scans, staggered across the army. No physics bodies.
 export function advanceSkeletons(g,dt,hit,spawn,collapse){
  const a=g.raiseDead;if(!a)return;
  const p=g.player,arena=g.guardianArena||null;
- if(a.arena!==arena){a.arena=arena;a.minions.length=0;a.respawn=0;}
- a.respawn=Math.max(0,a.respawn-dt);
- if(a.minions.length<a.count&&a.respawn===0){
-  const n=a.minions.length,angle=p.turn+Math.PI+n*2.4;
-  const m={x:p.x+Math.cos(angle)*42,y:p.y+Math.sin(angle)*42,r:10,hp:65,maxHp:65,clock:0,scan:0,cooldown:.5,swing:0,facing:p.turn,moving:false,motion:0,vx:0,vy:0,hurt:0,target:null,attackTarget:null};
-  a.minions.push(m);a.respawn=a.minions.length<a.count?.7:7;spawn(m);
+ if(a.arena!==arena){
+  a.arena=arena;
+  for(let i=0;i<a.minions.length;i++){const m=a.minions[i],angle=p.turn+Math.PI+i*2.4;m.x=p.x+Math.cos(angle)*42;m.y=p.y+Math.sin(angle)*42;m.target=null;m.attackTarget=null;m.swing=0;m.vx=m.vy=0;m.scan=0;}
+ }
+ // Deaths are removed before the periodic cast checks available summon slots.
+ for(let i=a.minions.length-1;i>=0;i--)if(a.minions[i].hp<=0){collapse?.(a.minions[i]);a.minions.splice(i,1);}
+ a.timer=Math.max(0,a.timer-dt);
+ if(a.timer===0){
+  a.timer=a.interval;
+  if(a.minions.length<a.count){
+   const n=a.minions.length,angle=p.turn+Math.PI+n*2.4;
+   const m={x:p.x+Math.cos(angle)*42,y:p.y+Math.sin(angle)*42,r:10,hp:65,maxHp:65,clock:0,scan:0,cooldown:.5,swing:0,facing:p.turn,moving:false,motion:0,vx:0,vy:0,hurt:0,target:null,attackTarget:null};
+   a.minions.push(m);spawn(m);
+  }
  }
  for(let i=0;i<a.minions.length;i++){
   const m=a.minions[i];if(m.hp<=0)continue;
@@ -41,7 +49,6 @@ export function advanceSkeletons(g,dt,hit,spawn,collapse){
   if(target&&target.hp>0&&dist2(m,target)<=(target.r+22)**2&&m.cooldown===0){m.cooldown=1.35;m.swing=.32;m.attackTarget=target;}
 
  }
- for(let i=a.minions.length-1;i>=0;i--)if(a.minions[i].hp<=0){collapse?.(a.minions[i]);a.minions.splice(i,1);a.respawn=Math.max(a.respawn,7);}
 }
 // Only a subset of ordinary melee mobs are distracted, and only when a minion is nearby.
 export function skeletonAggro(g,e){
@@ -51,4 +58,29 @@ export function skeletonAggro(g,e){
  let closest=null,best=Math.min(155**2,dist2(e,g.player)*1.35);
  for(const m of a.minions){if(m.hp<=0)continue;const d=dist2(e,m);if(d<best){closest=m;best=d;}}
  return closest;
+}
+
+// Any nearby melee enemy can injure a skeleton, even if it isn't its aggro target.
+export function hurtSkeleton(m,damage){
+ if(!m||m.hp<=0||m.hurt>0)return false;
+ m.hp=Math.max(0,m.hp-damage);m.hurt=.65;return true;
+}
+export function skeletonContact(g,e,damage){
+ if(!g.raiseDead?.minions.length)return;
+ if(e.skeletonContact>g.time)return;
+ let nearest=null,best=Infinity;
+ for(const m of g.raiseDead.minions){
+  if(m.hp<=0||m.hurt>0)continue;const d=dist2(m,e);
+  if(d<(m.r+e.r+5)**2&&d<best){best=d;nearest=m;}
+ }
+ if(hurtSkeleton(nearest,damage))e.skeletonContact=g.time+.65;
+}
+export function skeletonSplash(g,x,y,r,damage){
+ if(!g.raiseDead)return;
+ for(const m of g.raiseDead.minions)if(m.hp>0&&(m.x-x)**2+(m.y-y)**2<(r+m.r)**2)hurtSkeleton(m,damage);
+}
+export function skeletonIntercept(g,shot,damage){
+ if(!g.raiseDead)return false;
+ for(const m of g.raiseDead.minions)if(m.hp>0&&(m.x-shot.x)**2+(m.y-shot.y)**2<(m.r+shot.r)**2&&hurtSkeleton(m,damage))return true;
+ return false;
 }
