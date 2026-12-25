@@ -1951,6 +1951,33 @@ function drawPortalGuide(ctx,g,w,h){
   const label=urgent?'WARDEN PORTAL':'WARDEN';
   ctx.strokeText(label,x,y+25);ctx.fillText(label,x,y+25);ctx.restore();
 }
+// The living boss is picked up during the existing enemy draw pass, before culling.
+// Use the collision body, not attack telegraphs or the minimap range, for visibility.
+function bossGuidePosition(boss,p,w,h){
+  if(!boss||boss.dead||boss.hp<=0)return null;
+  const dx=boss.x-p.x,dy=boss.y-p.y;
+  const beyondX=Math.max(0,Math.abs(dx)-w/2),beyondY=Math.max(0,Math.abs(dy)-h/2);
+  if(beyondX*beyondX+beyondY*beyondY<=boss.r*boss.r)return null;
+  // Reserve room for the HUD, minimap, and mobile controls without DOM reads.
+  const side=Math.min(44,w*.25);
+  const top=Math.min(h*.4,w>1000?248:w>650?172:158);
+  const bottom=Math.min(h*.35,w<=650?176:94);
+  const fx=dx===0?Infinity:(w/2-side)/Math.abs(dx);
+  const fy=dy===0?Infinity:(h/2-(dy<0?top:bottom))/Math.abs(dy);
+  const f=Math.min(fx,fy);
+  return {x:w/2+dx*f,y:h/2+dy*f,angle:Math.atan2(dy,dx)};
+}
+function drawBossGuide(ctx,boss,p,w,h){
+  const marker=bossGuidePosition(boss,p,w,h);
+  if(!marker)return;
+  const {x,y,angle}=marker;
+  ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+  ctx.beginPath();ctx.moveTo(17,0);ctx.lineTo(-12,-12);ctx.lineTo(-5,0);ctx.lineTo(-12,12);ctx.closePath();
+  ctx.lineJoin='round';ctx.lineWidth=4;ctx.strokeStyle='#21151e';ctx.fillStyle='#ff7777';ctx.stroke();ctx.fill();
+  ctx.restore();
+  ctx.save();ctx.font='bold 11px monospace';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#21151e';ctx.fillStyle='#ffc0b0';
+  ctx.strokeText('BOSS',x,y+26);ctx.fillText('BOSS',x,y+26);ctx.restore();
+}
 const SPAWN_FALL=.56,SPAWN_DURATION=.98;
 function drawSpawnArrival(ctx,g,time,h){
   const p=g.player,t=g.spawnIntro.t,fall=Math.min(1,t/SPAWN_FALL),impact=Math.max(0,t-SPAWN_FALL);
@@ -2063,7 +2090,9 @@ function renderGame(timestamp){
       ctx.setLineDash([]);ctx.restore();
     }
   }
+  let guideBoss=null;
   for(const e of game.enemies){
+    if(e.boss&&e.hp>0&&!e.dead)guideBoss=e;
     const margin=e.guardian?650:25;
     if(e.x<minX-margin||e.x>maxX+margin||e.y<minY-margin||e.y>maxY+margin)continue;
     if(e.elite){
@@ -2167,6 +2196,7 @@ function renderGame(timestamp){
     ctx.fillStyle=edge;ctx.fillRect(0,0,w,h);
   }
   drawPortalGuide(ctx,game,w,h);
+  drawBossGuide(ctx,guideBoss,player,w,h);
 }
 
 const perfEnabled=(developerMode&&!wardenTest)||new URLSearchParams(location.search).get('perf')==='1';
