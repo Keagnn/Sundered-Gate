@@ -14,6 +14,7 @@ import {claimFamiliar,familiarEquipped,accountRequest,collectWeapon,readProgress
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js?v=20261224autoaim';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
+import {createNecromancerAudio} from './necromancer-audio.js';
 import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js';
 import {makeRaiseDead,advanceSkeletons,skeletonAggro,MAX_SKELETONS} from './necromancer-combat.js';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
@@ -48,7 +49,7 @@ window.addEventListener('resize',()=>{markCanvasDirty();joystick.reset();});
 let game = null, mode = 'ready', runToken = null;
 let leaderboardAvailable = false;
 // Decode once, then reuse the buffer for responsive automatic melee attacks.
-let combatAudio=null, swordBuffer=null, swordLoading=null,stormAudio=null;
+let combatAudio=null, swordBuffer=null, swordLoading=null,stormAudio=null,necromancerAudio=null;
 let bowBuffer=null,bowLoading=null;
 const deathMusic=createDeathMusic({getContext:()=>combatAudio,getVolume:()=>{try{if(localStorage.getItem('sg-menu-music-off')==='true')return 0;}catch{}return audioLevels.master*audioLevels.music;},isVisible:()=>!document.hidden});
 let levelUpBuffer=null, levelUpLoading=null;
@@ -186,6 +187,7 @@ function prepareSwordAudio(){
     prepareFreezeAudio(combatAudio);
     prepareMaulAudio(combatAudio);
     prepareSpellAudio(combatAudio);
+    if(necromancer&&!necromancerAudio)necromancerAudio=createNecromancerAudio(combatAudio,()=>effectOutput(combatAudio));
     if(!stormAudio)stormAudio=createStormAudio(combatAudio,()=>effectOutput(combatAudio));
     void stormAudio.preload();
     if(!levelUpLoading&&!levelUpBuffer){
@@ -1107,7 +1109,7 @@ function recycleProjectile(g,b){
   b.hit.clear();if(g.projectilePool.length<512)g.projectilePool.push(b);
 }
 function resolveBasicAttack(g,angle){
-  if(ranged){const cap=basicProjectileCapacity(g);const count=Math.min(g.arrowCount,Math.max(0,cap-g.bullets.length));g.projectileBlocked+=g.arrowCount-count;if(ranger&&count>0)basicAttackSound(g,playBowAttack);for(let i=0;i<count;i++){const a=angle+(ranger?(i===0?0:Math.ceil(i/2)*.13*(i%2?-1:1)):(i-(g.arrowCount-1)/2)*.13);if((sorcerer||necromancer)&&i===0)basicAttackSound(g,()=>playSpellSound('arcane'));const b=acquireProjectile(g);Object.assign(b,{fireShot:false,fireRadius:0,x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,angle:a,voidShot:false,r:(sorcerer||necromancer)?7:4,life:g.meleeRange/ARROW_SPEED,damage:g.basicAttackDamage,remaining:g.arrowPierce});g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);}}else resolveCleave(angle);
+  if(ranged){const cap=basicProjectileCapacity(g);const count=Math.min(g.arrowCount,Math.max(0,cap-g.bullets.length));g.projectileBlocked+=g.arrowCount-count;if(ranger&&count>0)basicAttackSound(g,playBowAttack);for(let i=0;i<count;i++){const a=angle+(ranger?(i===0?0:Math.ceil(i/2)*.13*(i%2?-1:1)):(i-(g.arrowCount-1)/2)*.13);if(i===0){if(necromancer)basicAttackSound(g,()=>necromancerAudio?.play('bolt'));else if(sorcerer)basicAttackSound(g,()=>playSpellSound('arcane'));}const b=acquireProjectile(g);Object.assign(b,{fireShot:false,fireRadius:0,x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,angle:a,voidShot:false,r:(sorcerer||necromancer)?7:4,life:g.meleeRange/ARROW_SPEED,damage:g.basicAttackDamage,remaining:g.arrowPierce});g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);}}else resolveCleave(angle);
 }
 function advanceFireball(g,dt){
   const f=g.firebolt;if(!f)return;
@@ -1748,7 +1750,7 @@ function tickGame(dt) {
     }
   }
 
-  advanceSkeletons(g,dt,(e,base)=>{const damage=abilityDamage(g,base)*enemyDamageFactor(e);e.hp-=damage;e.flash=.1;damageNumber(e,damage);if(e.hp<=0)killEnemy(e);},m=>newParticle(m.x,m.y,'#64e99a',8,3));
+  advanceSkeletons(g,dt,(e,base)=>{necromancerAudio?.play('strike');const damage=abilityDamage(g,base)*enemyDamageFactor(e);e.hp-=damage;e.flash=.1;damageNumber(e,damage);if(e.hp<=0)killEnemy(e);},m=>{newParticle(m.x,m.y,'#64e99a',8,3);necromancerAudio?.play('summon');},()=>necromancerAudio?.play('collapse'));
   advanceEnergyBurst(g,dt);
   advanceKnockback(g,dt);
   advanceStormcaller(g,dt);
@@ -1784,6 +1786,7 @@ function tickGame(dt) {
       bullet.hit.add(e);bullet.remaining--;
       const damage=bullet.damage*enemyDamageFactor(e);e.hp-=damage;e.flash=.10;damageNumber(e,damage);
       newParticle(bullet.x,bullet.y,necromancer?'#80eca8':'#f7dca7',3,3);
+      if(necromancer&&!bullet.voidShot)necromancerAudio?.play('impact');
       if(e.hp<=0)killEnemy(e);
       if(sorcerer&&!bullet.voidShot){newParticle(e.x,e.y,'#86caff',18,5);for(const other of g.enemies){if(other===e||other.hp<=0||d2(other.x,other.y,e.x,e.y)>g.blastRadius**2)continue;const splash=bullet.damage*.55*enemyDamageFactor(other);other.hp-=splash;other.flash=.1;damageNumber(other,splash);if(other.hp<=0)killEnemy(other);}}
       if(bullet.remaining<=0){bullet.life=0;break;}

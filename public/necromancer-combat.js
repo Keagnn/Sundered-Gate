@@ -3,7 +3,7 @@ export const MAX_SKELETONS=20;
 export function makeRaiseDead(){return {count:1,damage:18,minions:[],respawn:0,arena:null};}
 const dist2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
 // At most twenty minions, each searches only five times per second. No projectiles or physics bodies.
-export function advanceSkeletons(g,dt,hit,spawn){
+export function advanceSkeletons(g,dt,hit,spawn,collapse){
  const a=g.raiseDead;if(!a)return;
  const p=g.player,arena=g.guardianArena||null;
  if(a.arena!==arena){a.arena=arena;a.minions.length=0;a.respawn=0;}
@@ -26,7 +26,7 @@ export function advanceSkeletons(g,dt,hit,spawn){
   m.moving=d>reach;if(m.moving){const speed=Math.min(d-reach,175*dt);m.x+=dx/d*speed;m.y+=dy/d*speed;m.facing=Math.atan2(dy,dx);}
   if(target&&target.hp>0&&dist2(m,target)<=(target.r+22)**2&&m.cooldown===0){m.cooldown=1.35;m.swing=.3;hit(target,a.damage);}
  }
- for(let i=a.minions.length-1;i>=0;i--)if(a.minions[i].hp<=0){a.minions.splice(i,1);a.respawn=Math.max(a.respawn,7);}
+ for(let i=a.minions.length-1;i>=0;i--)if(a.minions[i].hp<=0){collapse?.(a.minions[i]);a.minions.splice(i,1);a.respawn=Math.max(a.respawn,7);}
 }
 // Only a subset of ordinary melee mobs are distracted, and only when a minion is nearby.
 export function skeletonAggro(g,e){
