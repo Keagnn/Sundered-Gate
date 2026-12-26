@@ -2215,6 +2215,22 @@ function bossGuidePosition(boss,p,w,h){
   const f=Math.min(fx,fy);
   return {x:w/2+dx*f,y:h/2+dy*f,angle:Math.atan2(dy,dx)};
 }
+const itemGuideStyles={magnet:['MAGNET','#ffd36b'],frenzy:['FRENZY RUNE','#ff927e'],bloodstone:['BLOODSTONE','#a8e6a0'],weapon:['WEAPON','#d4b0ff']};
+function drawItemGuides(ctx,g,p,w,h){
+ const markers=[];
+ for(const d of g.drops){
+  const style=itemGuideStyles[d.type];if(!style||d.collected)continue;
+  const m=bossGuidePosition({x:d.x,y:d.y,r:d.r||12,hp:1},p,w,h);if(!m)continue;
+  const distance=(d.x-p.x)**2+(d.y-p.y)**2;
+  const overlap=markers.findIndex(n=>Math.abs(n.x-m.x)<95&&Math.abs(n.y-m.y)<42);
+  if(overlap>=0){const n=markers[overlap];if(distance<n.distance)markers[overlap]={...m,style,distance,count:n.count+1};else n.count++;}else markers.push({...m,style,distance,count:1});
+ }
+ for(const m of markers){
+  const [label,color]=m.style;ctx.save();ctx.translate(m.x,m.y);ctx.rotate(m.angle);
+  ctx.beginPath();ctx.moveTo(13,0);ctx.lineTo(-9,-9);ctx.lineTo(-4,0);ctx.lineTo(-9,9);ctx.closePath();ctx.lineJoin='round';ctx.lineWidth=3;ctx.strokeStyle='#21151e';ctx.fillStyle=color;ctx.stroke();ctx.fill();ctx.restore();
+  ctx.save();ctx.font='bold 10px monospace';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#21151e';ctx.fillStyle=color;const name=label+(m.count>1?' +'+(m.count-1):'');const x=Math.max(55,Math.min(w-55,m.x));ctx.strokeText(name,x,m.y+22);ctx.fillText(name,x,m.y+22);ctx.restore();
+ }
+}
 function drawBossGuide(ctx,boss,p,w,h){
   const marker=bossGuidePosition(boss,p,w,h);
   if(!marker)return;
@@ -2451,6 +2467,7 @@ function renderGame(timestamp){
     ctx.fillStyle=edge;ctx.fillRect(0,0,w,h);
   }
   drawPortalGuide(ctx,game,w,h);
+  drawItemGuides(ctx,game,player,w,h);
   drawBossGuide(ctx,guideBoss,player,w,h);
 }
 
