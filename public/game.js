@@ -417,7 +417,9 @@ function rollRarity(){
   for(const rarity of rarities){roll-=rarity.weight;if(roll<0)return rarity;}
   return rarities[0];
 }
-const RUN_ABILITY_LIMIT=4;
+const RUN_ABILITY_LIMIT=4,RUN_PASSIVE_LIMIT=3;
+const isRunPassive=u=>!u.ability&&!u.abilityId;
+function canSelectRunPassive(g,u){return !isRunPassive(u)||g.runPassiveIds.has(u.id)||g.runPassiveIds.size<RUN_PASSIVE_LIMIT;}
 function eligibleUpgrades(g){
   return upgrades.filter(u=>{
     if(u.ability){
@@ -425,7 +427,7 @@ function eligibleUpgrades(g){
     }else if(u.abilityId){
       if(!g.runAbilities.has(u.abilityId)||!g.unlockedAbilities.includes(u.abilityId))return false;
     }else if((u.necromancerOnly&&!necromancer)||(u.sorcererOnly&&!sorcerer)||(u.rangerOnly&&!ranger)||(u.warriorOnly&&ranged))return false;
-    return !u.eligible||u.eligible(g);
+    return canSelectRunPassive(g,u)&&(!u.eligible||u.eligible(g));
   });
 }
 function rollUpgrades(g){
@@ -448,7 +450,7 @@ function rollUpgrades(g){
 function resetGame() {
   const ledger=mastery(),ranks=ledger.ranks,requestedWeapon=new URLSearchParams(location.search).get('weapon')||(!developerMode?equippedWeapon(classId):null);
   game = {
-    familiar:(familiarTest||familiarEquipped()||developerMode&&['ashwing','warden'].includes(new URLSearchParams(location.search).get('familiar')))?createFamiliar():null,runAbilities:new Set(),unlockedAbilities:[],gold:readProgress().gold,runGold:0,runMasteryXp:0,characterStartLevel:characterProgress(ledger,classId).level,
+    familiar:(familiarTest||familiarEquipped()||developerMode&&['ashwing','warden'].includes(new URLSearchParams(location.search).get('familiar')))?createFamiliar():null,runAbilities:new Set(),runPassiveIds:new Set(),unlockedAbilities:[],gold:readProgress().gold,runGold:0,runMasteryXp:0,characterStartLevel:characterProgress(ledger,classId).level,
     terrainSeed:Math.floor(Math.random()*100000), lavaExposure:0, magmaBursts:[], time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
     player:{weaponId:necromancer?'necromancer_scepter':sorcerer?'sorcerer_staff':ranger?(requestedWeapon==='ranger_void_bow'&&(developerMode||readProgress().unlocked.includes('ranger_void_bow'))?'ranger_void_bow':'ranger_bow'):!ranged&&requestedWeapon==='warrior_maul'&&(developerMode||readProgress().unlocked.includes('warrior_maul'))?'warrior_maul':'warrior_sword',outfit:equippedCosmetic(classId),x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0,frostSlow:0},
     enemies:[], bullets:[], projectilePool:[], projectilePeak:0, projectileBlocked:0, projectileFired:0, hostileShots:[], drops:[], chests:[], pendingChestUpgrades:0, nextEliteAt:20, particles:[], floaters:[],
@@ -1874,6 +1876,7 @@ function showMaxNotice(name){
 function triggerUpgrade(source='level'){
   stormAudio?.stop();mode='upgrade';$('upgradeLevel').textContent=source==='chest'?'ELITE CHEST':`LEVEL ${game.level} REACHED`;
   if(source==='chest')$('upgradeHealing').textContent='Bonus power-up · no level required';
+  const passiveStatus=$('upgradePassiveStatus');if(passiveStatus){const names=upgrades.filter(u=>game.runPassiveIds.has(u.id)).map(u=>u.name);passiveStatus.textContent='PASSIVES '+names.length+' / '+RUN_PASSIVE_LIMIT+(names.length?' · '+names.join(' · '):' · Choose up to three unique passives')+(names.length===RUN_PASSIVE_LIMIT?' · LOCKED IN':'')+' · Skills do not count';}
   const options=rollUpgrades(game);
   if(!options.length){mode='playing';showOnlyOverlay(null);lastFrame=performance.now();return;}
   const target=$('upgradeOptions');target.replaceChildren();
@@ -1885,7 +1888,7 @@ function triggerUpgrade(source='level'){
     const detail=document.createElement('small');detail.textContent=upgrade.detail(rarity.mult,game);
     button.append(tier,symbol,title,detail);
     if(!upgrade.ability&&rarity.mult>=2){for(let i=0;i<6;i++){const spark=document.createElement('i');spark.className='rarity-spark';spark.setAttribute('aria-hidden','true');spark.style.setProperty('--sx', (8+i*16)+'%');spark.style.setProperty('--delay',(-i*.37)+'s');button.append(spark);}}
-    button.addEventListener('click',()=>{if(leavingRun||mode!=='upgrade')return;if(upgrade.ability&&(game.runAbilities.size>=RUN_ABILITY_LIMIT||game.runAbilities.has(upgrade.id)))return;if(upgrade.eligible&&!upgrade.eligible(game))return;upgrade.apply(game,rarity.mult);if(upgrade.ability)game.runAbilities.add(upgrade.id);if(!upgrade.ability&&upgrade.eligible&&!upgrade.eligible(game)){if(upgrade.id!=='haste')showMaxNotice(upgrade.name);}mode='playing';showOnlyOverlay(null);updateHud();lastFrame=performance.now();});
+    button.addEventListener('click',()=>{if(leavingRun||mode!=='upgrade')return;if(upgrade.ability&&(game.runAbilities.size>=RUN_ABILITY_LIMIT||game.runAbilities.has(upgrade.id)))return;if(!canSelectRunPassive(game,upgrade)||(upgrade.eligible&&!upgrade.eligible(game)))return;upgrade.apply(game,rarity.mult);if(upgrade.ability)game.runAbilities.add(upgrade.id);else if(isRunPassive(upgrade))game.runPassiveIds.add(upgrade.id);if(!upgrade.ability&&upgrade.eligible&&!upgrade.eligible(game)){if(upgrade.id!=='haste')showMaxNotice(upgrade.name);}mode='playing';showOnlyOverlay(null);updateHud();lastFrame=performance.now();});
     target.append(button);
   }
   showOnlyOverlay('upgradeOverlay');
