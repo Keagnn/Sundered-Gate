@@ -24,8 +24,8 @@ test('storm assets decode once, cap voices, and stop immediately',async ()=>{
   audio.play('wind');assert.equal(sources.length,4);
  }finally{globalThis.fetch=oldFetch;}
 });
-test('all seven shared skill previews have timed audio cues',()=>{
- assert.deepEqual(Object.keys(previewCues).sort(),['aegis','arcane_orbs','arrowrain','energy_burst','firebolt','knockback','stormcaller'].sort());
+test('all shared spell skill previews have timed audio cues',()=>{
+ assert.deepEqual(Object.keys(previewCues).sort(),['aegis','arcane_orbs','arrowrain','energy_burst','firebolt','grasp_of_the_dead','knockback','stormcaller'].sort());
  assert.ok(previewCues.stormcaller.some(([t,k])=>t===.35&&k==='lightning'));
  assert.ok(previewCues.stormcaller.some(([t,k])=>t===.35&&k==='wind'));
  for(const cues of Object.values(previewCues))for(const [t] of cues)assert.ok(t>=0&&t<3);

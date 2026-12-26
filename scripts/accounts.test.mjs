@@ -164,6 +164,18 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   assert.equal((await get(session)).body.account.mastery.equippedFamiliar,null);
   assert.equal((await post({...familiarEquip,onlyIfUnset:true},session)).body.equipped,true);
   assert.equal((await get(session)).body.account.mastery.equippedFamiliar,null);
+  // Necromancer's shared level-five skill uses the same authoritative account debit.
+  const graspPurchase={action:'purchase',accountId:a,ability:'grasp_of_the_dead'};
+  assert.equal((await post(graspPurchase,session)).body.purchased,false);
+  await post({...checkpoint,runId:randomUUID(),gold:0,masteryXp:0,kills:5000,finished:false,cleared:false,classId:'warrior'},session);
+  const necroRun={...checkpoint,runId:randomUUID(),gold:0,masteryXp:999,kills:0,finished:false,cleared:false,classId:'necromancer'};
+  assert.equal((await post(necroRun,session)).status,200);
+  assert.equal((await post(graspPurchase,session)).body.purchased,false);
+  assert.equal((await post({...necroRun,masteryXp:1000},session)).status,200);
+  const graspResult=await post(graspPurchase,session);
+  assert.equal(graspResult.body.purchased,true);assert.equal(graspResult.body.account.gold,45);
+  assert.ok(availableAbilityIds(graspResult.body.account.unlocked,'warrior_sword').includes('grasp_of_the_dead'));
+  assert.equal((await post(graspPurchase,session)).body.purchased,false);
   assert.equal((await post({action:'logout'},session)).status,200);assert.equal((await get(session)).body.account,null);
   assert.equal((await get(cookie(signIn))).body.account.id,a);
   assert.equal((await get(cookie(b))).body.account.gold,0);

@@ -152,7 +152,7 @@ test('Shared Skills UI groups every ability by its unlock class and clearly show
  const groups=nodes.get('abilityOffers').children;
  assert.equal(groups.length,4);
  const all=groups.flatMap(group=>group.children.slice(3));
- assert.equal(all.length,8);
+ assert.equal(all.length,9);
  const card=name=>all.find(tile=>tile.children[1].textContent===name);
  assert.equal(card('Knockback').dataset.owned,'false');
  assert.equal(card('Arrow Rain').dataset.owned,'true');
@@ -168,6 +168,8 @@ test('Shared Skills UI groups every ability by its unlock class and clearly show
  progress.gold=150;assert.equal(preview('firebolt').dataset.state,'available');progress.gold=500;
  assert.equal(preview('arcane_orbs').dataset.state,'level-locked');
  assert.equal(preview('stormcaller').dataset.state,'level-locked');
+ assert.equal(preview('grasp_of_the_dead').dataset.state,'level-locked');
+ ledger.classXp.necromancer=1000;assert.equal(preview('grasp_of_the_dead').dataset.state,'available');assert.equal(nodes.get('abilityPreviewMeta').textContent,'275 GOLD');
  assert.equal(nodes.get('warriorLevel').textContent,'LV 1');
  assert.equal(nodes.get('sorcererLevel').textContent,'LV 3');
  context.selected='sorcerer';vm.runInContext('renderShop()',context);
@@ -272,11 +274,11 @@ test('Death music uses one loop, honors music volume and ignores late loading af
 });
 
 test('Shared skill prices preserve early, mid and late progression without pricing weapon skills',()=>{
- const expected={grave_mist:125,knockback:125,firebolt:150,arrowrain:150,aegis:250,energy_burst:275,arcane_orbs:300,stormcaller:500};
+ const expected={grave_mist:125,grasp_of_the_dead:275,knockback:125,firebolt:150,arrowrain:150,aegis:250,energy_burst:275,arcane_orbs:300,stormcaller:500};
  assert.deepEqual(Object.fromEntries(sharedAbilities.map(a=>[a.id,a.cost])),expected);
- assert.equal(sharedAbilities.reduce((total,a)=>total+a.cost,0),1875);
+ assert.equal(sharedAbilities.reduce((total,a)=>total+a.cost,0),2150);
  const early=sharedAbilities.filter(a=>a.requiredLevel===2),mid=sharedAbilities.filter(a=>a.requiredLevel===5),late=sharedAbilities.filter(a=>a.requiredLevel===12);
- assert.equal(early.length,4);assert.equal(mid.length,3);assert.equal(late.length,1);
+ assert.equal(early.length,4);assert.equal(mid.length,4);assert.equal(late.length,1);
  assert.ok(Math.max(...early.map(a=>a.cost))<Math.min(...mid.map(a=>a.cost)));
  assert.ok(Math.max(...mid.map(a=>a.cost))<Math.min(...late.map(a=>a.cost)));
 });

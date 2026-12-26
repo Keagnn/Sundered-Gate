@@ -4,7 +4,7 @@ export function makeSpellBuffers(ctx){
 
 
  spellBuffers={};
- for(const [kind,duration] of [['arcane',.18],['arcane_blast',.25],['fire',.38],['fire_impact',.62],['impact',.46],['echo_cast',.29],['echo_impact',.34],['aegis_cast',.65],['aegis_hit',.22],['aegis_break',.38]]){
+ for(const [kind,duration] of [['arcane',.18],['arcane_blast',.25],['fire',.38],['fire_impact',.62],['impact',.46],['echo_cast',.29],['echo_impact',.34],['aegis_cast',.65],['aegis_hit',.22],['aegis_break',.38],['grasp_gather',.36],['grasp_rise',.55],['grasp_release',.38]]){
   spellBuffers[kind]=Array.from({length:3},(_,variant)=>{
    const rate=ctx.sampleRate,b=ctx.createBuffer(1,Math.ceil(rate*duration),rate),data=b.getChannelData(0);
    let phase=0,phase2=0,phase3=0,low=0,mid=0,air=0,airSoft=0,body=0;
@@ -63,6 +63,25 @@ export function makeSpellBuffers(ctx){
      air+=airFilter*(n-air);airSoft+=airFilter*(air-airSoft);
      const crack=(n-mid)*.30*Math.exp(-t*45),scatter=Math.exp(-t*11)*(.52+.48*Math.sin(t*82)**2);
      v=crack+scatter*(airSoft*.58+Math.sin(phase)*.22+Math.sin(phase2)*.16+Math.sin(phase3)*.075);
+    }else if(kind==='grasp_gather'){
+     // Subterranean pressure and irregular dry earth cracks before emergence.
+     phase+=2*Math.PI*(64+42*t/.36+variant*3)/rate;
+     const swell=Math.sin(Math.PI*u)**.7;
+     air+=airFilter*(n-air);airSoft+=airFilter*(air-airSoft);body+=bodyFilter*(airSoft-body);
+     let grit=0;for(const start of [.07,.16,.27])if(t>=start)grit+=Math.exp(-(t-start)*82);
+     v=swell*(Math.sin(phase)*.29+body*1.2+mid*.39)+grit*((n-mid)*.24+mid*.23);
+    }else if(kind==='grasp_rise'){
+     // Bursting soil, rattling bones, and a low unearthly resonant growl.
+     phase+=2*Math.PI*(114*Math.exp(-t*8)+56+variant*3)/rate;
+     phase2+=2*Math.PI*(176+35*Math.sin(t*8)+variant*7)/rate;
+     let rattle=0;for(const start of [.025,.071,.115,.167,.23])if(t>=start){const age=t-start;rattle+=Math.exp(-age*90)*((n-mid)*.35+Math.sin(age*2*Math.PI*510)*.20+Math.sin(age*2*Math.PI*825)*.11);}
+     const burst=Math.exp(-t*14),ghost=Math.sin(Math.PI*u)**.85*Math.exp(-t*3);
+     v=burst*(Math.sin(phase)*.55+mid*.76+low*.46)+rattle+(Math.sin(phase2)*.23+low*.52)*ghost;
+    }else if(kind==='grasp_release'){
+     // Bones buckle back into the earth in one soft, dispersing collapse.
+     phase+=2*Math.PI*(120-65*u+variant*3)/rate;
+     let rattle=0;for(const start of [.025,.071,.129,.198])if(t>=start){const age=t-start;rattle+=Math.exp(-age*82)*((n-mid)*.25+Math.sin(age*2*Math.PI*480)*.18);}
+     v=rattle+Math.sin(Math.PI*u)**.75*(Math.sin(phase)*.19+mid*.24+low*.64)*(1-u);
     }else if(kind==='fire'){
      // Combustion ignition, rushing air, and a low flame roar in one bounded cue.
      const hz=140+360*Math.exp(-t*12);phase+=2*Math.PI*hz/rate;phase2+=2*Math.PI*(185+variant*17)*Math.exp(-t*3)/rate;
@@ -117,7 +136,7 @@ export function rewardTone(ctx,output,frequency,start,duration,volume){
   oscillator.start(start);oscillator.stop(start+duration+.01);return oscillator;
 }
 
-export const spellGain=kind=>kind==='arcane'?.15:kind==='arcane_blast'?.19:kind==='echo_cast'?.22:kind==='echo_impact'?.19:kind==='aegis_cast'?.22:kind==='aegis_hit'?.11:kind==='aegis_break'?.16:kind==='fire'?.25:kind==='fire_impact'?.30:.36;
+export const spellGain=kind=>kind==='arcane'?.15:kind==='arcane_blast'?.19:kind==='echo_cast'?.22:kind==='echo_impact'?.19:kind==='aegis_cast'?.22:kind==='aegis_hit'?.11:kind==='aegis_break'?.16:kind==='grasp_gather'?.18:kind==='grasp_rise'?.25:kind==='grasp_release'?.14:kind==='fire'?.25:kind==='fire_impact'?.30:.36;
 export function createStormAudio(ctx,output){
  const buffers={},loading={},active={wind:new Set(),lightning:new Set()},last={wind:-Infinity,lightning:-Infinity};
  const assets={wind:'/audio/storm-wind.mp3',lightning:'/audio/storm-lightning.mp3'};
@@ -147,6 +166,7 @@ export function createStormAudio(ctx,output){
 }
 // Times match the three-second visual demonstrations; only trigger crossed cues.
 export const previewCues={
+ grasp_of_the_dead:[[.5,'grasp_gather'],[.86,'grasp_rise'],[2.36,'grasp_release']],
  stormcaller:[[.35,'wind'],[.35,'lightning'],[2.25,'wind']],
  firebolt:[[.4,'fire'],[1.05,'fire_impact']],arcane_orbs:[[2.2,'impact']],
  arrowrain:[[.85,'bow']],knockback:[[.8,'maul']],energy_burst:[[.8,'energy']],aegis:[[.4,'aegis_cast'],[1.18,'aegis_hit'],[1.90,'aegis_break']]
