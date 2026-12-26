@@ -1,35 +1,37 @@
-import {ARCHON_SIZE,paintArchon} from './archon-art.js';
+import {ARCHON_SIZE,paintArchon} from './archon-art.js?v=twoWings1';
 // A separate, deterministic Ashen Wastes mega encounter. It shares the
 // Warden chamber's run cleanup, boundary and reward pipeline, not its attacks.
 const TAU=Math.PI*2,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),edge=360;
 const turn=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 export const ARCHON_HEALTH=Object.freeze({one:30000,two:42000});
-export const ARCHON_DAMAGE=Object.freeze({one:Object.freeze({blade:30,judgment:26,swords:24,wings:22}),two:Object.freeze({blade:42,judgment:34,swords:32,wings:28,beam:44,sanctuary:48})});
-const phaseOne=['blade','judgment','swords','wings'],phaseTwo=['beam','swords','blade','sanctuary','judgment','wings'];
+export const ARCHON_DAMAGE=Object.freeze({one:Object.freeze({blade:30,judgment:26,swords:24,wings:22}),two:Object.freeze({blade:42,judgment:34,swords:32,wings:28,beam:44,cross:40,sanctuary:48})});
+const phaseOne=['blade','judgment','swords','wings','judgment'],phaseTwo=['beam','swords','blade','sanctuary','judgment','wings','cross','blade'];
+// Combos are consecutive, independently telegraphed blows. No overlapping damage windows.
+const comboCount=(form,type)=>form===2?(type==='judgment'?3:['blade','beam','swords','cross'].includes(type)?2:1):type==='judgment'?2:1;
 export function createArchon(scale=1){
- const b={kind:'archon',guardian:true,archon:true,boss:true,bossIndex:4,bossName:'THE LAST ARCHON',form:1,phase:'ready',r:56,speed:80,maxHp:Math.round(ARCHON_HEALTH.one*scale),entryHealthScale:scale,elapsed:0,clock:0,attackStep:0,flash:0,spin:0,x:0,y:0,facing:Math.PI/2,moveVX:0,moveVY:0,tell:null,impact:null,audioCues:[]};
+ const b={kind:'archon',guardian:true,archon:true,boss:true,bossIndex:4,bossName:'THE LAST ARCHON',form:1,phase:'ready',r:56,speed:80,maxHp:Math.round(ARCHON_HEALTH.one*scale),entryHealthScale:scale,elapsed:0,clock:0,attackStep:0,comboLeft:0,comboIndex:0,flash:0,spin:0,x:0,y:0,facing:Math.PI/2,moveVX:0,moveVY:0,tell:null,impact:null,audioCues:[]};
  let hp=b.maxHp,x=0,y=0;
  Object.defineProperties(b,{hp:{enumerable:true,get:()=>hp,set:v=>{if(Number.isFinite(v)&&!(b.shellClosed&&v<hp))hp=clamp(v,0,b.maxHp);}},x:{enumerable:true,get:()=>x,set:()=>{}},y:{enumerable:true,get:()=>y,set:()=>{}},shellClosed:{get:()=>b.phase==='transforming'},moveTo:{value:(nx,ny)=>{x=clamp(nx,-220,220);y=clamp(ny,-220,220);}}});
  return b;
 }
 export function beginArchonPhaseTwo(b){
  if(!b.archon||b.form!==1||b.hp>0)return false;
- Object.assign(b,{form:2,phase:'transforming',elapsed:0,maxHp:Math.round(ARCHON_HEALTH.two*b.entryHealthScale),bossName:'THE LAST ARCHON · ASCENSION OF RUIN',tell:null,impact:null,attackStep:0,r:62});b.hp=b.maxHp;b.audioCues.push('enrage');return true;
+ Object.assign(b,{form:2,phase:'transforming',elapsed:0,maxHp:Math.round(ARCHON_HEALTH.two*b.entryHealthScale),bossName:'THE LAST ARCHON · ASCENSION OF RUIN',tell:null,impact:null,attackStep:0,comboLeft:0,comboIndex:0,r:62});b.hp=b.maxHp;b.audioCues.push('enrage');return true;
 }
 const safePoint=(x,y)=>({x:clamp(x,-edge+58,edge-58),y:clamp(y,-edge+58,edge-58)});
 // Sanctuary is chosen at cast time from reachable paths, not an arbitrary
 // boss-relative perpendicular. It does not follow the player after locking.
 // Keep the entire refuge inside the chamber and out of the boss collision disk.
 export function archonSanctuary(b,p){
- const r=70,limit=edge-r-8,min=b.r+p.r-.25,angle=Math.atan2(p.y-b.y,p.x-b.x),side=b.attackStep%2?1:-1;
+ const r=54,limit=edge-r-8,min=b.r+p.r-.25,angle=Math.atan2(p.y-b.y,p.x-b.x),side=b.attackStep%2?1:-1;
  let best=null,score=-Infinity;
- for(const distance of [230,190,150,110])for(let i=0;i<16;i++){
+ for(const distance of [245,220,180,140,110])for(let i=0;i<16;i++){
   const a=angle+side*(Math.PI/2+i*TAU/16),x=clamp(p.x+Math.cos(a)*distance,-limit,limit),y=clamp(p.y+Math.sin(a)*distance,-limit,limit);
   const dx=x-p.x,dy=y-p.y,len2=dx*dx+dy*dy;if(len2<1)continue;
   const t=clamp(((b.x-p.x)*dx+(b.y-p.y)*dy)/len2,0,1);
   const clearance=Math.hypot(p.x+dx*t-b.x,p.y+dy*t-b.y);
   if(clearance<min-.01||Math.hypot(x-b.x,y-b.y)<b.r+r+5)continue;
-  const d=Math.sqrt(len2),value=-Math.abs(d-210)+Math.min(30,clearance-min)*.2;
+  const d=Math.sqrt(len2),value=-Math.abs(d-230)+Math.min(30,clearance-min)*.2;
   if(value>score){score=value;best={x,y,r};}
  }
  // Only reached for unusual collision states; a player-adjacent refuge is
@@ -37,19 +39,26 @@ export function archonSanctuary(b,p){
  return best||{x:clamp(p.x,-limit,limit),y:clamp(p.y,-limit,limit),r};
 }
 export function makeArchonTell(b,p,type){
- const angle=Math.atan2(p.y-b.y,p.x-b.x),phase=b.form===2,base={type,x:b.x,y:b.y,angle,age:0,duration:phase?1.15:1.35,damage:ARCHON_DAMAGE[phase?'two':'one'][type]};
- if(type==='blade')return {...base,r:180,half:1.02,label:'DIVINE BLADE — FLANK',duration:phase?1.12:1.2};
- if(type==='wings')return {...base,r:148,label:'WING BURST — BACK AWAY',duration:1.15};
- if(type==='judgment')return {...base,marks:[safePoint(p.x,p.y),safePoint(p.x+Math.cos(angle+Math.PI/2)*105,p.y+Math.sin(angle+Math.PI/2)*105)],r:72,label:'DIVINE JUDGMENT — KEEP MOVING'};
- if(type==='swords')return {...base,marks:[safePoint(p.x,p.y),safePoint(p.x+Math.cos(angle)*115,p.y+Math.sin(angle)*115),safePoint(p.x+Math.cos(angle+Math.PI/2)*115,p.y+Math.sin(angle+Math.PI/2)*115)],r:53,label:'FALLING SWORDS — DODGE',duration:1.25};
- if(type==='beam')return {...base,half:.23,r:1000,label:'RUIN BEAM — MOVE SIDEWAYS',duration:1.3};
- return {...base,safe:archonSanctuary(b,p),label:'SANCTUARY — SEEK THE LIGHT',duration:1.8};
+ const angle=Math.atan2(p.y-b.y,p.x-b.x),phase=b.form===2,base={type,x:b.x,y:b.y,angle,age:0,duration:phase?.94:1.12,damage:ARCHON_DAMAGE[phase?'two':'one'][type]};
+ if(type==='blade')return {...base,r:190,half:1.02,label:phase?'DIVINE BLADE':'DIVINE BLADE — FLANK',duration:phase?1.12:1.17};
+ if(type==='wings')return {...base,r:phase?165:158,label:phase?'WING BURST':'WING BURST — BACK AWAY',duration:phase?1.06:1.10};
+ if(type==='judgment'){
+  const vx=p.moveVX||0,vy=p.moveVY||0,v=Math.hypot(vx,vy),direction=v>20?Math.atan2(vy,vx):angle+Math.PI/2*(b.attackStep%2?1:-1),lead=phase?106:90;
+  return {...base,marks:[safePoint(p.x,p.y),safePoint(p.x+Math.cos(direction)*lead,p.y+Math.sin(direction)*lead)],r:phase?74:72,label:phase?'JUDGMENT BARRAGE':'DIVINE JUDGMENT — KEEP MOVING'};
+ }
+ if(type==='swords'){
+  const v=Math.hypot(p.moveVX||0,p.moveVY||0),heading=v>20?Math.atan2(p.moveVY||0,p.moveVX||0):angle,side=b.attackStep%2?1:-1;
+  return {...base,marks:[safePoint(p.x,p.y),safePoint(p.x+Math.cos(heading)*105,p.y+Math.sin(heading)*105),safePoint(p.x+Math.cos(heading+side*Math.PI/2)*96,p.y+Math.sin(heading+side*Math.PI/2)*96)],r:phase?59:55,label:phase?'FALLING SWORDS':'FALLING SWORDS — DODGE',duration:phase?1.02:1.13};
+ }
+ if(type==='beam'||type==='cross'){const d=Math.hypot(p.x-b.x,p.y-b.y);return {...base,half:type==='cross'?.16:.23,r:1000,label:type==='cross'?'DIVINE CROSS':'RUIN BEAM',duration:type==='cross'?clamp(.76+d*.0009,.94,1.36):clamp(.78+d*.0011,.94,1.45)};}
+ return {...base,safe:archonSanctuary(b,p),label:'SANCTUARY',duration:1.48};
 }
 export function archonHits(t,p){
  const d=Math.hypot(p.x-t.x,p.y-t.y),a=Math.atan2(p.y-t.y,p.x-t.x),pad=p.r*.6;
  if(t.type==='blade')return d<t.r+pad&&Math.abs(turn(a,t.angle))<t.half;
  if(t.type==='wings')return d<t.r+pad;
  if(t.type==='beam')return Math.abs(turn(a,t.angle))<t.half&&d<t.r;
+ if(t.type==='cross')return d<t.r&&[0,1,2,3].some(i=>Math.abs(turn(a,t.angle+i*Math.PI/2))<t.half);
  if(t.type==='sanctuary')return Math.hypot(p.x-t.safe.x,p.y-t.safe.y)>t.safe.r-pad;
  return t.marks.some(m=>Math.hypot(p.x-m.x,p.y-m.y)<t.r+pad);
 }
@@ -66,13 +75,25 @@ export function advanceArchon(b,p,dt,onHit){
   }return;
  }
  b.facing+=clamp(turn(Math.atan2(p.y-b.y,p.x-b.x),b.facing),-dt*4,dt*4);
- if(b.phase==='recover'&&b.elapsed<(b.form===2?.65:.9))return;
- const dist=Math.hypot(p.x-b.x,p.y-b.y),speed=b.form===2?108:76;
- if(dist>145){b.moveTo(b.x+Math.cos(b.facing)*speed*dt,b.y+Math.sin(b.facing)*speed*dt);}
- if(b.elapsed<(b.form===2?1.2:1.6))return;
+ // A combo locks a new aim for each strike; brief recovery between
+ // blows prevents overlapping hitboxes while removing safe autopilot circles.
+ if(b.phase==='recover'&&b.comboLeft>0){
+  if(b.elapsed<.25)return;
+  let type=b.comboType;
+  const d=Math.hypot(p.x-b.x,p.y-b.y);
+  if(type==='blade'&&d>205)type='judgment';
+  b.comboLeft--;b.comboIndex++;b.tell=makeArchonTell(b,p,type);
+  b.tell.label+=' · '+(b.comboIndex+1)+'/'+b.comboTotal;b.facing=b.tell.angle;
+  b.phase='casting';b.elapsed=0;b.audioCues.push('bellcast');return;
+ }
+ if(b.phase==='recover'&&b.elapsed<(b.form===2?.48:.7))return;
+ const dist=Math.hypot(p.x-b.x,p.y-b.y),speed=b.form===2?142:96;
+ if(dist>(b.form===2?118:140)){b.moveTo(b.x+Math.cos(b.facing)*speed*dt,b.y+Math.sin(b.facing)*speed*dt);}
+ if(b.elapsed<(b.form===2?.88:1.28))return;
  const pattern=b.form===2?phaseTwo:phaseOne;
- let type=pattern[b.attackStep++%pattern.length];if(type==='blade'&&dist>215)type='judgment';if(type==='wings'&&dist>195)type='swords';
- b.tell=makeArchonTell(b,p,type);b.phase='casting';b.elapsed=0;b.audioCues.push('bellcast');
+ let type=pattern[b.attackStep++%pattern.length];if(type==='blade'&&dist>205)type='judgment';if(type==='wings'&&dist>195)type='swords';
+ b.comboType=type;b.comboTotal=comboCount(b.form,type);b.comboLeft=b.comboTotal-1;b.comboIndex=0;
+ b.tell=makeArchonTell(b,p,type);if(b.comboTotal>1)b.tell.label+=' · 1/'+b.comboTotal;b.facing=b.tell.angle;b.phase='casting';b.elapsed=0;b.audioCues.push('bellcast');
 }
 // Explicit disposable wave-16 preset. In real runs the boss never scales down
 // to player stats, so strong builds and progression remain meaningful.
@@ -98,18 +119,22 @@ export function drawArchon(c,b){
  const poseFrame=Math.min(31,Math.floor(clamp(time,0,1)*32)),frame=stage==='idle'?Math.floor((b.clock||0)*20)%32:poseFrame;
  const key=[b.form,dir,action,stage,frame].join(':');let sprite=cache.get(key);
  if(sprite){cache.delete(key);cache.set(key,sprite);}
- else{sprite=surface(ARCHON_SIZE.w,ARCHON_SIZE.h);if(sprite){const q=sprite.getContext('2d');q.translate(ARCHON_SIZE.x,ARCHON_SIZE.y);paintArchon(q,b.form,dir,frame,action,stage,poseFrame/31);cache.set(key,sprite);if(cache.size>96)cache.delete(cache.keys().next().value);}}
+ else{sprite=surface(ARCHON_SIZE.w,ARCHON_SIZE.h);if(sprite){const q=sprite.getContext('2d');q.translate(ARCHON_SIZE.x,ARCHON_SIZE.y);paintArchon(q,b.form,dir,frame,action,stage,poseFrame/31);cache.set(key,sprite);if(cache.size>80)cache.delete(cache.keys().next().value);}}
  c.save();c.translate(Math.round(b.x),Math.round(b.y));c.fillStyle='#140c16aa';c.beginPath();c.ellipse(0,12,56,18,0,0,TAU);c.fill();c.scale(1.42,1.42);if(sprite)c.drawImage(sprite,-ARCHON_SIZE.x,-ARCHON_SIZE.y);else paintArchon(c,b.form,dir,frame,action,stage,poseFrame/31);c.restore();
 }
 export function drawArchonTelegraphs(c,b){
- const t=b.tell||b.impact;if(!t)return;
- const hit=!b.tell,q=clamp(t.age/(hit?.55:t.duration),0,1),fade=1-q;
+ if(b.impact)drawArchonEffect(c,b.impact,true);
+ if(b.tell)drawArchonEffect(c,b.tell,false);
+}
+function drawArchonEffect(c,t,hit,angle=t.angle,ray=false){
+ if(t.type==='cross'&&!ray){for(let i=0;i<4;i++)drawArchonEffect(c,t,hit,t.angle+i*Math.PI/2,true);return;}
+ const q=clamp(t.age/(hit?.55:t.duration),0,1),fade=1-q;
  const poly=(pts,col)=>{c.fillStyle=col;c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();};
  const sigil=(x,y,r)=>{c.save();c.translate(x,y);c.globalAlpha=hit?fade*.85:.25+q*.45;c.strokeStyle='#f1cd83';c.lineWidth=2;for(let i=0;i<12;i++){const a=i*TAU/12+q*.14;c.beginPath();c.arc(0,0,r,a,a+.32);c.stroke();const xx=Math.cos(a)*r,yy=Math.sin(a)*r;c.fillStyle='#fff3c6';c.fillRect(xx-2,yy-2,4,4);}c.restore();};
  c.save();
- if(t.type==='blade'||t.type==='beam'){
-  c.translate(t.x,t.y);c.rotate(t.angle);
-  if(!hit){c.globalAlpha=.15+q*.21;c.fillStyle='#d6a150';c.beginPath();c.moveTo(0,0);c.arc(0,0,t.r,-t.half,t.half);c.closePath();c.fill();
+ if(t.type==='blade'||t.type==='beam'||ray){
+  c.translate(t.x,t.y);c.rotate(angle);
+  if(!hit){c.globalAlpha=.095+q*q*.22;c.fillStyle='#d6a150';c.beginPath();c.moveTo(0,0);c.arc(0,0,t.r,-t.half,t.half);c.closePath();c.fill();
    c.strokeStyle='#e8c67e';c.lineWidth=2;c.beginPath();c.arc(0,0,Math.min(t.r,65),-t.half,t.half);c.stroke();
   }else if(t.type==='blade'){
    const head=-t.half+2*t.half*Math.min(1,q*2.8+.3),tail=Math.max(-t.half,head-1.45);
@@ -128,7 +153,7 @@ export function drawArchonTelegraphs(c,b){
   for(let i=0;i<8;i++){const a=i*TAU/8+q*.2,x=t.safe.x+Math.cos(a)*t.safe.r*.68,y=t.safe.y+Math.sin(a)*t.safe.r*.68;c.fillStyle='#fff3cc';c.fillRect(x-1,y-13*q,3,13*q);}
  }else{
   const marks=t.marks||[t];for(const m of marks){
-   if(!hit){c.globalAlpha=.12+q*.23;c.fillStyle='#d9a95e';c.beginPath();c.arc(m.x,m.y,t.r,0,TAU);c.fill();sigil(m.x,m.y,t.r);}
+   if(!hit){c.globalAlpha=.10+q*q*.23;c.fillStyle='#d9a95e';c.beginPath();c.arc(m.x,m.y,t.r,0,TAU);c.fill();sigil(m.x,m.y,t.r);}
    else if(t.type==='wings'){
     for(let j=0;j<3;j++){const radius=t.r*(.36+.64*q)-j*8;c.globalAlpha=fade*(.8-j*.16);c.strokeStyle=j?'#e1a649':'#fff3c6';c.lineWidth=4-j;for(let i=0;i<12;i++){const a=i*TAU/12+q*.3;c.beginPath();c.arc(m.x,m.y,Math.max(1,radius),a,a+.39);c.stroke();}}
     for(let i=0;i<16;i++){const a=i*TAU/16,r=t.r*q;c.globalAlpha=fade*.85;c.fillStyle='#f4c66d';c.fillRect(m.x+Math.cos(a)*r,m.y+Math.sin(a)*r,4,4);}

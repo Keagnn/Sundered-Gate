@@ -1,9 +1,10 @@
-// The Last Archon's six-winged rig. All shape work is done in quantized cached
+// The Last Archon's two-winged rig. All shape work is done in quantized cached
 // frames. Separate phases and cast poses preserve the silhouette at game scale.
 const TAU=Math.PI*2,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),smooth=t=>t*t*(3-2*t);
 const INK='#17131c',VOID='#2d202c',DARK='#4a3944',STEEL='#76696b',ASH='#a49387',IVORY='#d8c6aa',PALE='#fff0cd',GOLD='#b68b43',BRONZE='#77512f',LIGHT='#f6ca71',FIRE='#f18d41',HOT='#fff2ad';
-export const ARCHON_SIZE={w:290,h:198,x:145,y:132};
+export const ARCHON_SIZE={w:320,h:220,x:160,y:150};
 export function paintArchon(c,form,dir,frame,action,stage,pct){
+ if(action==='cross')action='beam';
  const corrupted=form===2,mirror=dir>=3&&dir<=5,back=dir>=5,side=dir===0||dir===4,phase=frame/32*TAU;
  const charge=stage==='charge'?smooth(pct):stage==='release'?1-smooth(pct):0,release=stage==='release'?Math.sin(Math.PI*clamp(pct*1.6,0,1)):0,transform=stage==='transform'?Math.sin(Math.PI*pct):0;
  const flare=(action==='wings'||action==='sanctuary'?15:action==='beam'?9:4)*charge+release*9+transform*12;
@@ -13,8 +14,8 @@ export function paintArchon(c,form,dir,frame,action,stage,pct){
  const L=(a,b,w,col)=>{const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1,x=-dy/d*w/2,z=dx/d*w/2;P([[a[0]+x,a[1]+z],[b[0]+x,b[1]+z],[b[0]-x,b[1]-z],[a[0]-x,a[1]-z]],col);};
  const diamond=(x,z,r,col)=>{P([[x,z-r],[x+r,z],[x,z+r],[x-r,z]],INK);P([[x,z-r+1],[x+r-1,z],[x,z+r-1],[x-r+1,z]],col);R(x-1,z-r+2,2,2,PALE);};
  const plate=(a,b,w,col=IVORY)=>{L(a,b,w+3,INK);L(a,b,w,col);let dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1;L([a[0]-dy/d*w*.25,a[1]+dx/d*w*.25],[b[0]-dy/d*w*.25,b[1]+dx/d*w*.25],2,PALE);L([a[0]+dy/d*w*.27,a[1]-dx/d*w*.27],[b[0]+dy/d*w*.27,b[1]-dx/d*w*.27],2,GOLD);};
- // Each of the three pairs has a different bone angle and oscillation. Long
- // overlapping primaries hang from the elbow to create a feathered silhouette.
+ // One connected wing per shoulder: articulated upper arm, elbow, wrist,
+ // long overlapping primaries and layered coverts form a broad silhouette.
  const feather=(root,tip,width,shade,light,torn)=>{
   const dx=tip[0]-root[0],dy=tip[1]-root[1],d=Math.hypot(dx,dy)||1,nx=-dy/d*width,nz=dx/d*width;
   const A=[root[0]+nx*.5,root[1]+nz*.5],B=[root[0]-nx*.5,root[1]-nz*.5],mid=[root[0]+dx*.52,root[1]+dy*.52];
@@ -23,17 +24,32 @@ export function paintArchon(c,form,dir,frame,action,stage,pct){
   L([root[0]+dx*.15,root[1]+dy*.15],[tip[0]-dx*.13,tip[1]-dy*.13],1,light);
   if(torn){L([mid[0],mid[1]],[mid[0]+nx*.75,mid[1]+nz*.75],2,VOID);R(tip[0]-dx*.2,tip[1]-dy*.2,2,2,FIRE);}
  };
- for(let pair=2;pair>=0;pair--)for(const s of [-1,1]){
-  const lag=phase-pair*.85+s*.2,flap=Math.sin(lag)*(5+pair*1.5),compress=side?.73:1,spread=(corrupted?7:0)+flare;
-  const a=[s*12,-55+pair*15],mid=[s*(38+spread*.45+flap)*compress,-70+pair*23+flap*.6],tip=[s*(91-pair*11+spread+flap)*compress,-96+pair*39+flap*1.2];
-  P([a,[mid[0],mid[1]-11],tip,[tip[0]-s*5,tip[1]+18],[mid[0],mid[1]+27],[a[0],a[1]+17]],INK);
-  P([[a[0],a[1]+1],[mid[0],mid[1]-8],[tip[0]-s*4,tip[1]+5],[mid[0],mid[1]+19],[a[0],a[1]+12]],corrupted?VOID:ASH);
-  for(let i=8;i>=0;i--){const t=i/8,root=[a[0]+(tip[0]-a[0])*t*.96,a[1]+(tip[1]-a[1])*t*.93-3*Math.sin(t*Math.PI)],end=[root[0]+s*(12+8*t),root[1]+(pair===0?31:pair===1?40:34)-t*7+Math.sin(lag+i*.23)*3];
-   feather(root,end,6.4-i*.22,corrupted?(i%3===0?STEEL:DARK):(i%3===0?ASH:IVORY),corrupted?BRONZE:PALE,corrupted&&(i+pair)%3===1);
+ for(const s of [-1,1]){
+  const lag=phase+s*.30,flap=Math.sin(lag)*9,compress=side?.74:dir%2?.91:1,spread=(corrupted?7:0)+flare;
+  const isBurst=action==='wings',fold=isBurst&&stage==='charge'?charge*26:0,stretch=spread*.48-fold+(isBurst?release*9:0),lift=isBurst?(-charge*21+release*19):-charge*5;
+  const root=[s*13,-57],elbow=[s*(39+spread*.22)*compress,-87+flap*.8+lift*.55],wrist=[s*(79+stretch+flap)*compress,-99+flap*.9+lift*.8],tip=[s*(117+stretch+flap*.7)*compress,-107+flap*1.15+lift];
+  const point=(x,z)=>[s*x*compress,z+flap*.65+lift*Math.min(1,x/118)],mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+  // The wing is a single contiguous shape, not rows of independent appendages.
+  P([root,elbow,[wrist[0],wrist[1]-4],tip,point(119+stretch,-84),point(109+stretch,-54),point(88+stretch*.7,-24),point(62+stretch*.4,-5),point(37,8),point(20,-9),[root[0],root[1]+12]],INK);
+  P([[root[0],root[1]+2],[elbow[0],elbow[1]+3],[wrist[0],wrist[1]+1],[tip[0]-s*4,tip[1]+4],point(111+stretch,-75),point(103+stretch,-56),point(83+stretch*.7,-29),point(60+stretch*.4,-12),point(37,1),point(23,-14),[root[0],root[1]+10]],corrupted?VOID:ASH);
+  // Outer primaries grow from the one upper wrist; the staggered trailing
+  // edge forms a broad angel-wing fan, with jagged burnt tips in phase II.
+  for(let i=10;i>=0;i--){
+   const t=i/10,a=mix(elbow,tip,t),x=34+85*t+stretch*(.24+.76*t),
+    z=8-83*Math.pow(t,1.32)+Math.sin(lag+i*.22)*3;
+   const end=point(x,z),shade=corrupted?(i%3===0?STEEL:i%2?DARK:VOID):(i%3===0?ASH:i%2?IVORY:'#e2d3b9');
+   feather([a[0],a[1]+8],end,9.2-3.2*t,shade,corrupted?BRONZE:PALE,corrupted&&i%3!==0);
   }
-  // Smaller coverts layered across the wing skeleton, gold-plated pinions.
-  for(let i=0;i<7;i++){const t=i/7,root=[a[0]+(tip[0]-a[0])*t*.87,a[1]+(tip[1]-a[1])*t*.85-5],end=[root[0]+s*9,root[1]+13+Math.sin(lag+i)*2];feather(root,end,4.3,corrupted?DARK:STEEL,GOLD,corrupted&&i%3===0);}
-  L(a,mid,3,BRONZE);L(mid,tip,2,GOLD);diamond(mid[0],mid[1],4,corrupted?FIRE:LIGHT);
+  // Inner secondaries overlap the long primaries without adding another wing.
+  for(let i=6;i>=0;i--){const t=i/6,a=mix(root,elbow,t),end=point(23+28*t+stretch*.14,1-24*t+Math.sin(lag+i)*2);
+   feather(a,end,7.6,corrupted?(i%2?DARK:STEEL):(i%2?IVORY:ASH),corrupted?BRONZE:PALE,corrupted&&i%2===0);}
+  // Two rows of overlapping protective coverts hug the same wing bone.
+  for(let row=1;row>=0;row--)for(let i=9;i>=0;i--){const t=i/9,a=mix(elbow,tip,t),down=row?15:4;
+   const start=[a[0]-s*down*.22,a[1]+down],end=[a[0]+s*(5+row*3),a[1]+26+row*17-t*13+Math.sin(lag+i)*2];
+   feather(start,end,5.6-row,corrupted?(i%3?DARK:STEEL):(row?IVORY:STEEL),corrupted?GOLD:row?PALE:GOLD,corrupted&&i%4===0);}
+  L(root,elbow,4,BRONZE);L(elbow,wrist,3,GOLD);L(wrist,tip,2,GOLD);
+  diamond(elbow[0],elbow[1],5,corrupted?FIRE:LIGHT);diamond(wrist[0],wrist[1],3,corrupted?FIRE:LIGHT);
+  if(corrupted)for(let i=0;i<6;i++){const a=mix(elbow,tip,i/6),zz=a[1]+20+i%3*9;R(a[0]+s*5,zz,2,3,FIRE);R(a[0]+s*6,zz+3,1,4,HOT);}
  }
  // Broken elliptical halo, staggered crown segments with gold facets.
  for(let k=0;k<(corrupted?2:1);k++)for(let i=0;i<14;i++){

@@ -35,7 +35,7 @@ test('expanded detailed rigs draw all direction, cast and phase variants without
   const e={kind:k,x:0,y:0,r:ASHEN_ENEMY_SPECS[k][2],facing:dir*Math.PI/4,ashAttack:{type,t:.8,windup:1.15,angle:0},bellEnraged:k==='bellkeeper'};
   const before=structuredClone(e);drawAshenEnemy(c,e,1);drawAshenTelegraph(c,e);assert.deepEqual(e,before);e.ashAttack.t=1.4;e.ashAttack.hit=true;drawAshenEnemy(c,e,1.1);drawAshenTelegraph(c,e);
  }
- for(const form of [1,2])for(const type of ['blade','beam','swords','judgment','wings','sanctuary']){
+ for(const form of [1,2])for(const type of ['blade','beam','cross','swords','judgment','wings','sanctuary']){
   const b={form,x:0,y:0,facing:Math.PI/2,clock:1,tell:{type,age:.8,duration:1.2,x:0,y:0,r:100,half:1,angle:0,marks:[{x:0,y:0}],safe:{x:20,y:20,r:50}}};
   const before=structuredClone(b);drawArchon(c,b);drawArchonTelegraphs(c,b);assert.deepEqual(b,before);b.impact={...b.tell,age:.15};b.tell=null;drawArchon(c,b);drawArchonTelegraphs(c,b);
  }
@@ -57,10 +57,11 @@ test('All Archon attacks have an escape route at unupgraded Sorcerer speed, incl
   for(let bx=-220;bx<=220;bx+=110)for(let by=-220;by<=220;by+=110){
    boss.moveTo(bx,by);
    for(let px=-345;px<=345;px+=57.5)for(let py=-345;py<=345;py+=57.5){
-    const p={x:px,y:py,r:15};if(Math.hypot(px-bx,py-by)<boss.r+p.r-1e-6)continue;
-    for(const type of form===1?['blade','judgment','swords','wings']:['blade','judgment','swords','wings','beam','sanctuary']){
+    const heading=(Math.abs(Math.round(px/57.5))+Math.abs(Math.round(py/57.5)))%8*Math.PI/4;
+    const p={x:px,y:py,r:15,moveVX:Math.cos(heading)*205,moveVY:Math.sin(heading)*205};if(Math.hypot(px-bx,py-by)<boss.r+p.r-1e-6)continue;
+    for(const type of form===1?['blade','judgment','swords','wings']:['blade','judgment','swords','wings','beam','cross','sanctuary']){
      const t=makeArchonTell(boss,p,type);tested++;
-     if(type==='sanctuary'){assert.ok(Math.abs(t.safe.x)+t.safe.r<=360&&Math.abs(t.safe.y)+t.safe.r<=360);assert.ok(Math.hypot(p.x-t.safe.x,p.y-t.safe.y)<=230.01);}
+     if(type==='sanctuary'){assert.ok(Math.abs(t.safe.x)+t.safe.r<=360&&Math.abs(t.safe.y)+t.safe.r<=360);assert.ok(Math.hypot(p.x-t.safe.x,p.y-t.safe.y)<=245.01);}
      if(!archonHits(t,p))continue;threatened++;
      const travel=speed*(t.duration-reaction);let safe=false;
      for(let d=0;d<24&&!safe;d++){
@@ -79,4 +80,20 @@ test('Wave-16 preview creates explicit level-28 test builds without auto-scaling
   const g={player:{weaponId,x:0,y:0},passives:{armor:5}};
   prepareArchonPlaytest(g,classId,[]);assert.equal(g.wave,16);assert.equal(g.level,28);assert.ok(g.player.maxHp>=195);assert.equal(g.player.hp,g.player.maxHp);assert.equal(g.passives.armor,0);assert.equal(g.portal.openedAt,900);assert.equal(g.bellkeeperDefeated,true);
  }
+});
+
+test('Archon combos lock aim separately, resolve once per strike, and reset at phase transition',()=>{
+ const boss=createArchon(),p={x:0,y:145,r:15};boss.hp=0;beginArchonPhaseTwo(boss);boss.phase='ready';boss.elapsed=2;boss.attackStep=0;
+ advanceArchon(boss,p,0,()=>{});assert.equal(boss.tell.type,'beam');assert.equal(boss.comboLeft,1);const first=boss.tell,firstAngle=first.angle;
+ let hits=0;advanceArchon(boss,p,first.duration-.1,()=>hits++);assert.equal(hits,0);assert.equal(boss.tell.angle,firstAngle);
+ advanceArchon(boss,p,.11,()=>hits++);assert.equal(hits,1);assert.equal(boss.tell,null);
+ p.x=100;p.y=100;advanceArchon(boss,p,.24,()=>hits++);assert.equal(boss.tell,null);
+ advanceArchon(boss,p,.02,()=>hits++);assert.equal(boss.tell.type,'beam');assert.notEqual(boss.tell.angle,firstAngle);assert.equal(boss.comboLeft,0);assert.equal(boss.impact.type,'beam');
+ advanceArchon(boss,p,boss.tell.duration+.01,()=>hits++);assert.equal(hits,2);assert.equal(boss.tell,null);advanceArchon(boss,p,.1,()=>hits++);assert.equal(hits,2);
+ const firstForm=createArchon();firstForm.comboLeft=2;firstForm.hp=0;beginArchonPhaseTwo(firstForm);assert.equal(firstForm.comboLeft,0);assert.equal(firstForm.tell,null);
+});
+test('Judgment barrage predicts motion but locks its ground markers at cast start',()=>{
+ const b=createArchon(),p={x:0,y:160,r:15,moveVX:205,moveVY:0};b.hp=0;beginArchonPhaseTwo(b);b.phase='ready';b.elapsed=2;b.attackStep=4;
+ advanceArchon(b,p,0,()=>{});const a=b.tell;assert.equal(a.type,'judgment');assert.equal(b.comboLeft,2);assert.ok(a.marks[1].x>a.marks[0].x+90);
+ const old=structuredClone(a.marks);p.moveVX=-205;p.x=40;advanceArchon(b,p,.2,()=>{});assert.deepEqual(a.marks,old);
 });

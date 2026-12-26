@@ -1,4 +1,4 @@
-import {createArchon,prepareArchonPlaytest,beginArchonPhaseTwo,advanceArchon,archonStatus,drawArchon,drawArchonTelegraphs,drawArchonFloor} from './archon-arena.js?v=balance1';
+import {createArchon,prepareArchonPlaytest,beginArchonPhaseTwo,advanceArchon,archonStatus,drawArchon,drawArchonTelegraphs,drawArchonFloor} from './archon-arena.js?v=twoWingsCombos1';
 import {BELLKEEPER,EXPANSION_KINDS,bellShouldSpawn,expansionCast,expansionRelease,advanceExpansionHazards,expansionZoneMultiplier,drawExpansionHazards} from './ashen-expansion.js';
 import {ironWardenFamiliar} from './familiar-catalog.js?v=lootOnly1';
 import {createFamiliar,advanceFamiliar,familiarCollectsDrop} from './familiar-motion.js?v=lootOnly1';
