@@ -11,8 +11,8 @@ function groundCell(i,j,seed){
  let item=null;
  if(i===0&&j===0)item={x:274,y:62,r:51,k:.46,geyser:true,solid:false,type:'geyser'};
  else if(x*x+y*y>245**2){
-  if(k<.26)item={x,y,r:45+hash(i+17,j+4)*14,k,geyser:true,solid:false,type:'geyser'};
-  else if(k<.49)item={x,y,r:20,k,type:'rubble',solid:false};
+  if(k<.20)item={x,y,r:45+hash(i+17,j+4)*14,k,geyser:true,solid:false,type:'geyser'};
+  else if(k<.43)item={x,y,r:20,k,type:'rubble',solid:false};
  }
  return put(cells,key,item,768);
 }
