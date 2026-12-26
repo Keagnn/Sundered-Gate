@@ -34,15 +34,15 @@ test('browser progression isolates account and guest data and retries cumulative
  try{
   const p=await import('../public/progression.js');
   await p.initProgress();assert.equal(p.readProgress().gold,0);
-  p.addGold(49);assert.equal(p.readProgress().gold,49);
+  p.addGold(149);assert.equal(p.readProgress().gold,149);
   assert.equal(await p.buyAbility('firebolt'),false);
   values.set('sg-mastery-v1:warrior',JSON.stringify({xp:249,ranks:{},classXp:{sorcerer:249}}));
   assert.equal(await p.buyAbility('firebolt'),false);
   values.set('sg-mastery-v1:warrior',JSON.stringify({xp:250,ranks:{},classXp:{sorcerer:250}}));
-  assert.equal(await p.buyAbility('firebolt'),false);assert.equal(p.readProgress().gold,49);
-  p.addGold(451);
+  assert.equal(await p.buyAbility('firebolt'),false);assert.equal(p.readProgress().gold,149);
+  p.addGold(351);
   assert.equal(await p.buyAbility('firebolt'),true);
-  assert.equal(p.readProgress().gold,450);
+  assert.equal(p.readProgress().gold,350);
   await p.signIn('login','exile','test-only-password');
   assert.equal(p.readProgress().gold,500);
   assert.equal(await p.buyAbility('firebolt'),false);
@@ -54,12 +54,12 @@ test('browser progression isolates account and guest data and retries cumulative
   assert.equal(await p.buyAbility('arrowrain'),false);
   assert.equal(await p.buyAbility('firebolt'),false);
   p.earnCloudMastery(1,'ranger');
-  assert.equal(await p.buyAbility('arrowrain'),true);assert.equal(p.readProgress().gold,500);
+  assert.equal(await p.buyAbility('arrowrain'),true);assert.equal(p.readProgress().gold,400);
   assert.deepEqual(p.readProgress().unlocked,['arrowrain']);
   assert.equal(await p.buyAbility('whirlwind'),false);
   assert.equal(await p.buyAbility('arrowrain'),false);
-  await p.signOut();assert.equal(p.readProgress().gold,450);assert.deepEqual(p.readProgress().unlocked,['firebolt']);assert.equal(p.readProgress().threshold_cleared,false);
-  await p.signIn('login','exile','test-only-password');assert.equal(p.readProgress().gold,500);
+  await p.signOut();assert.equal(p.readProgress().gold,350);assert.deepEqual(p.readProgress().unlocked,['firebolt']);assert.equal(p.readProgress().threshold_cleared,false);
+  await p.signIn('login','exile','test-only-password');assert.equal(p.readProgress().gold,400);
   // A final checkpoint arriving during another upload must still reach the account.
   p.beginProgressRun('warrior');p.addGold(20);p.earnCloudMastery(100,'warrior');
   let release;holdNextCheckpoint=new Promise(resolve=>{release=resolve;});
@@ -68,12 +68,12 @@ test('browser progression isolates account and guest data and retries cumulative
   const completion=p.finishProgressRun({score:900,seconds:60,kills:30});
   release();assert.equal(await inFlight,true);assert.equal(await completion,true);
   assert.equal(user.mastery.warrior.classXp.warrior,250);
-  assert.equal(user.gold,550);
+  assert.equal(user.gold,450);
   assert.ok([...seen.values()].some(r=>r.finished&&r.xp===250&&r.gold===50));
   p.beginProgressRun('sorcerer');p.earnCloudMastery(1000,'sorcerer');
   assert.equal(await p.finishProgressRun({score:2500,seconds:300,kills:100}),true);
   assert.equal(await p.buyAbility('firebolt'),true);
-  assert.equal(p.readProgress().gold,500);
+  assert.equal(p.readProgress().gold,300);
   // Abandon a new run before death/completion. The early exit must save the
   // newest cumulative XP even while an earlier checkpoint is uploading.
   p.beginProgressRun('warrior');p.earnCloudMastery(100,'warrior');
@@ -92,7 +92,7 @@ test('browser progression isolates account and guest data and retries cumulative
   await other.initProgress();assert.equal(other.readProgress().gold,0);
   await other.signIn('login','exile','test-only-password');
   assert.deepEqual(other.readProgress().unlocked.sort(),['arrowrain','firebolt']);
-  assert.equal(other.readProgress().gold,500);assert.equal(other.readProgress().threshold_cleared,true);
+  assert.equal(other.readProgress().gold,300);assert.equal(other.readProgress().threshold_cleared,true);
   assert.equal(characterProgress(other.cloudMastery(),'warrior').level,3);
   assert.equal(characterProgress(other.cloudMastery(),'ranger').level,2);
   assert.equal(characterProgress(other.cloudMastery(),'sorcerer').level,5);
@@ -162,10 +162,10 @@ test('Shared Skills UI groups every ability by its unlock class and clearly show
  assert.equal(preview('arrowrain').dataset.state,'owned');
  assert.match(nodes.get('abilityPreviewRequirement').textContent,/Unlocked for all classes/);
  assert.equal(preview('firebolt').dataset.state,'available');
- assert.equal(nodes.get('abilityPreviewMeta').textContent,'50 GOLD');
- progress.gold=49;assert.equal(preview('firebolt').dataset.state,'unaffordable');
+ assert.equal(nodes.get('abilityPreviewMeta').textContent,'150 GOLD');
+ progress.gold=149;assert.equal(preview('firebolt').dataset.state,'unaffordable');
  assert.match(nodes.get('abilityPreviewGoldNote').textContent,/Need 1 more gold/);
- progress.gold=50;assert.equal(preview('firebolt').dataset.state,'available');progress.gold=500;
+ progress.gold=150;assert.equal(preview('firebolt').dataset.state,'available');progress.gold=500;
  assert.equal(preview('arcane_orbs').dataset.state,'level-locked');
  assert.equal(preview('stormcaller').dataset.state,'level-locked');
  assert.equal(nodes.get('warriorLevel').textContent,'LV 1');
@@ -272,9 +272,9 @@ test('Death music uses one loop, honors music volume and ignores late loading af
 });
 
 test('Shared skill prices preserve early, mid and late progression without pricing weapon skills',()=>{
- const expected={grave_mist:40,knockback:40,firebolt:50,arrowrain:50,aegis:100,energy_burst:120,arcane_orbs:140,stormcaller:250};
+ const expected={grave_mist:125,knockback:125,firebolt:150,arrowrain:150,aegis:250,energy_burst:275,arcane_orbs:300,stormcaller:500};
  assert.deepEqual(Object.fromEntries(sharedAbilities.map(a=>[a.id,a.cost])),expected);
- assert.equal(sharedAbilities.reduce((total,a)=>total+a.cost,0),790);
+ assert.equal(sharedAbilities.reduce((total,a)=>total+a.cost,0),1875);
  const early=sharedAbilities.filter(a=>a.requiredLevel===2),mid=sharedAbilities.filter(a=>a.requiredLevel===5),late=sharedAbilities.filter(a=>a.requiredLevel===12);
  assert.equal(early.length,4);assert.equal(mid.length,3);assert.equal(late.length,1);
  assert.ok(Math.max(...early.map(a=>a.cost))<Math.min(...mid.map(a=>a.cost)));

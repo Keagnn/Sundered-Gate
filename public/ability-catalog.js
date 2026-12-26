@@ -4,18 +4,18 @@ import {weapons} from './weapon-catalog.js';
 // mid-tier build choices, and a premium level-12 unlock. Weapon and innate
 // skills remain equipment/class grants, not gold purchases.
 export const abilities=[
- {id:'grave_mist',unlockClass:'necromancer',requiredLevel:2,name:'Grave Mist',icon:'☠',cost:40,description:'Every 8s, release a ghastly green field that follows you for 3.5s, slowing normal enemies by 30% and dealing 8 base damage every half second within 120 px. Bosses resist the slow.'},
+ {id:'grave_mist',unlockClass:'necromancer',requiredLevel:2,name:'Grave Mist',icon:'☠',cost:125,description:'Every 8s, release a ghastly green field that follows you for 3.5s, slowing normal enemies by 30% and dealing 8 base damage every half second within 120 px. Bosses resist the slow.'},
  {id:'raise_dead',classId:'necromancer',innate:true,name:'Raise Dead',icon:'☠',cost:0,description:'Start with one skeleton slot. Every 7s, summon one if below your active limit; no cast while full. Skeletons start with 65 HP and 18 damage per strike, gaining +3% base HP and +2% base damage per run level. Upgrades increase the maximum summons up to 20 or shorten the summoning cooldown to 2.5s.'},
- {id:'stormcaller',unlockClass:'sorcerer',requiredLevel:12,name:'Stormcaller',icon:'🌪',cost:250,description:'Summon a lightning-filled tornado that seeks enemies, damages and pushes them. Upgrade to summon up to three tornadoes.'},
- {id:'firebolt',unlockClass:'sorcerer',requiredLevel:2,name:'Fireball',icon:'🔥',cost:50,description:'Every 6 seconds, launch an explosive fireball that burns enemies for 30% additional impact damage over 3 seconds. Burns refresh but do not stack.'},
- {id:'arcane_orbs',unlockClass:'sorcerer',requiredLevel:5,name:'Arcane Orbs',icon:'◉',cost:140,description:'Orbiting magical spheres damage enemies on contact. After 5 Orb upgrades, they explode and regenerate.'},
+ {id:'stormcaller',unlockClass:'sorcerer',requiredLevel:12,name:'Stormcaller',icon:'🌪',cost:500,description:'Summon a lightning-filled tornado that seeks enemies, damages and pushes them. Upgrade to summon up to three tornadoes.'},
+ {id:'firebolt',unlockClass:'sorcerer',requiredLevel:2,name:'Fireball',icon:'🔥',cost:150,description:'Every 6 seconds, launch an explosive fireball that burns enemies for 30% additional impact damage over 3 seconds. Burns refresh but do not stack.'},
+ {id:'arcane_orbs',unlockClass:'sorcerer',requiredLevel:5,name:'Arcane Orbs',icon:'◉',cost:300,description:'Orbiting magical spheres damage enemies on contact. After 5 Orb upgrades, they explode and regenerate.'},
  {id:'arcane_beam',classId:'sorcerer',weaponId:'sorcerer_staff',name:'Arcane Beam',icon:'ϟ',cost:0,description:'Channel a damaging beam at the highest-health enemy in range for 1.5 seconds every 8 seconds.'},
- {id:'energy_burst',unlockClass:'ranger',requiredLevel:5,name:'Energy Burst',icon:'✺',cost:120,description:'Release a circular surge of energy from your feet every 6 seconds, damaging nearby enemies.'},
- {id:'arrowrain',unlockClass:'ranger',requiredLevel:2,name:'Arrow Rain',icon:'⇣',cost:50,description:'Rain arrows over a nearby enemy cluster.'},
+ {id:'energy_burst',unlockClass:'ranger',requiredLevel:5,name:'Energy Burst',icon:'✺',cost:275,description:'Release a circular surge of energy from your feet every 6 seconds, damaging nearby enemies.'},
+ {id:'arrowrain',unlockClass:'ranger',requiredLevel:2,name:'Arrow Rain',icon:'⇣',cost:150,description:'Rain arrows over a nearby enemy cluster.'},
  {id:'void_arrow',classId:'ranger',weaponId:'ranger_void_bow',name:'Void Arrow',icon:'☄',cost:1000,description:'Fire a magic arrow that opens a black hole, pulling in enemies and dealing damage.'},
  {id:'whirlwind',classId:'warrior',weaponId:'warrior_sword',name:'Whirlwind',icon:'⟳',cost:250,description:'Automatic circular sword strikes.'},
- {id:'knockback',unlockClass:'warrior',requiredLevel:2,name:'Knockback',icon:'↔',cost:40,description:'Release a damaging circular shockwave every 5 seconds, pushing enemies away. Bosses resist most of the push.'},
- {id:'aegis',unlockClass:'warrior',requiredLevel:5,name:'Arcane Aegis',icon:'⛨',cost:100,description:'Periodic protective shield.'},
+ {id:'knockback',unlockClass:'warrior',requiredLevel:2,name:'Knockback',icon:'↔',cost:125,description:'Release a damaging circular shockwave every 5 seconds, pushing enemies away. Bosses resist most of the push.'},
+ {id:'aegis',unlockClass:'warrior',requiredLevel:5,name:'Arcane Aegis',icon:'⛨',cost:250,description:'Periodic protective shield.'},
  {id:'rift',classId:'warrior',weaponId:'warrior_maul',name:'Hellfire Rift',icon:'♨',cost:1000,description:'Overhead ground smash and molten shockwave.'}
 ];
 
