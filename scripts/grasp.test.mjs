@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {GRASP,createGrasp,advanceGrasp,graspTarget,graspRooted} from '../public/grasp-of-the-dead.js';
-import {drawGraspGround,drawGraspHands,drawGraspBind} from '../public/grasp-art.js';
+import {drawGraspGround,drawGraspVines,drawGraspBindBack,drawGraspBind} from '../public/grasp-art.js';
 import {ARCANE_ECHO_UPGRADE} from '../public/arcane-echo.js';
 import {MAX_SKELETONS} from '../public/necromancer-combat.js';
 import {sharedAbilities,meetsAbilityRequirement,availableAbilityIds} from '../public/ability-catalog.js';
@@ -76,9 +76,9 @@ test('Grasp renders all phases and quality levels with bounded sprite cache, no 
   const c=ctx();
   for(let i=0;i<150;i++){
    const a={x:20,y:25,r:i%2?90:380,t:i/60,duration:1.5},e=make(30,40,{graspRootUntil:2,graspRootDuration:1.5}),before=structuredClone(a),enemy=structuredClone(e);
-   drawGraspGround(c,a);drawGraspHands(c,a,i%3);drawGraspBind(c,e,i/60);assert.equal(c.depth,0);assert.deepEqual(a,before);assert.deepEqual(e,enemy);
+   drawGraspGround(c,a);drawGraspVines(c,a,i%3);drawGraspBindBack(c,e,i/60);drawGraspBind(c,e,i/60);assert.equal(c.depth,0);assert.deepEqual(a,before);assert.deepEqual(e,enemy);
   }
-  assert.ok(created.length>3&&created.length<=15);assert.ok(created.every(s=>s.c.depth===0&&s.width<=132&&s.height<=132));
+  assert.ok(created.length>3&&created.length<=25);assert.ok(created.every(s=>s.c.depth===0&&s.width<=144&&s.height<=144));
  }finally{if(original===undefined)delete globalThis.OffscreenCanvas;else globalThis.OffscreenCanvas=original;}
 });
 test('Three unique, safe audio cues are shared and match preview animation',()=>{
@@ -88,5 +88,12 @@ test('Three unique, safe audio cues are shared and match preview animation',()=>
   for(const buffer of b[k]){const d=buffer.getChannelData(0);assert.ok(d.every(v=>Number.isFinite(v)&&Math.abs(v)<=1));assert.ok(d.some(v=>Math.abs(v)>.1));assert.ok(Math.abs(d.at(-1))<.001);}
  }
  assert.deepEqual(previewCues.grasp_of_the_dead,[[.5,'grasp_gather'],[.86,'grasp_rise'],[2.36,'grasp_release']]);
- for(const name of ['drawGraspGround','drawGraspHands','drawGraspBind']){assert.match(page,new RegExp(name+'\\(ctx,'));assert.match(game,new RegExp(name+'\\(ctx,'));}
+ for(const name of ['drawGraspGround','drawGraspVines','drawGraspBindBack','drawGraspBind']){assert.match(page,new RegExp(name+'\\(ctx,'));assert.match(game,new RegExp(name+'\\(ctx,'));}
+});
+
+test('Vines render behind and in front of the enemy instead of detached hands',()=>{
+ assert.doesNotMatch(game,/drawGraspHands|skeletal hands erupt/i);
+ assert.doesNotMatch(page,/drawGraspHands/);
+ assert.match(game,/drawGraspBindBack\(ctx,e,game.time\);\s*if\(e.archon\)/);
+ assert.match(page,/drawGraspBindBack\(ctx,e,t\);drawEnemy\(ctx,e,now\/1000\);drawGraspBind\(ctx,e,t\)/);
 });

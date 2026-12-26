@@ -406,7 +406,7 @@ import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawGraveMist} from './grave-mist.js';
 import {GRASP} from './grasp-of-the-dead.js';
-import {drawGraspGround,drawGraspHands,drawGraspBind} from './grasp-art.js';
+import {drawGraspGround,drawGraspVines,drawGraspBindBack,drawGraspBind} from './grasp-art.js?v=ghastlyVines1';
 import {AEGIS_VFX,drawAegis,drawAegisGround} from './aegis-art.js';
 import {drawEnergyPulse} from './energy-burst-art.js';
 import {createNecromancerAudio} from './necromancer-audio.js?v=graveMist1';
@@ -417,7 +417,7 @@ import {familiars,archonFamiliar} from './familiar-catalog.js?v=realmFamiliars1'
 import {drawArchon} from './archon-arena.js?v=seraphicSweep1';
 import {drawFamiliarSprite} from './familiar-art.js?v=lootOnly1';
 import {drawFireball,drawFireballBurst,drawFireballLaunch,drawFireballGather,drawFireballBurn} from './fireball-art.js';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=graveGraspV1';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=ghastlyVines1';
 import {abilities,sharedAbilities,meetsAbilityRequirement} from './ability-catalog.js';
 import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryUsefulRankCap,masteryBonus} from './mastery-ledger.js?v=relicDuration1';
 import { familiarEquipped,equipFamiliar,getAccount,readProgress,lifetimeKills,necromancerUnlocked,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic,equippedWeapon,equipWeapon } from './progression.js';
@@ -720,15 +720,15 @@ function paintAbility(now){
    hero();
    if(t>=.85&&t<2.5){ctx.save();ctx.translate(85,0);ctx.strokeStyle='#bd9160';ctx.beginPath();ctx.arc(0,0,75,0,Math.PI*2);ctx.stroke();for(let i=0;i<18;i++){const a=i*2.39996,r=70*Math.sqrt((i+.5)/18),q=((t-.85)*2+i*.17)%1;const x=Math.cos(a)*r,y=Math.sin(a)*r;ctx.fillStyle='#edc28b';ctx.fillRect(x-12*(1-q),y-100*(1-q),2,14);}ctx.restore();}
  }else if(previewId==='grasp_of_the_dead'){
-   // The same ground, hands, and ankle bind renderers used during a run.
+   // The same ground roots and two-layer spectral coils used during a run.
    ctx.translate(-45,5);p.turn=0;const age=t-.5,impact=.5+GRASP.windup,end=impact+GRASP.duration;
    const root=t>=impact&&t<end,field={x:95,y:0,r:GRASP.radius,t:age,duration:GRASP.duration};drawGraspGround(ctx,field);
    for(let i=0;i<4;i++){
      const offsets=[[-32,-28],[20,-31],[-18,20],[34,18]],d=offsets[i],drift=Math.min(t,impact)*11+(t>=end?(t-end)*11:0);
      const e={x:field.x+d[0]+13-drift,y:d[1],r:13,kind:'infernal',facing:Math.PI,moving:!root,animClock:Math.min(t,impact)*9+(t>=end?(t-end)*9:0),hp:t>=impact?45:130,maxHp:130,flash:t>=impact&&t<impact+.12?.12:0,graspRootUntil:root?end:0,graspRootDuration:GRASP.duration};
-     drawEnemy(ctx,e,now/1000);drawGraspBind(ctx,e,t);
+     drawGraspBindBack(ctx,e,t);drawEnemy(ctx,e,now/1000);drawGraspBind(ctx,e,t);
    }
-   drawGraspHands(ctx,field);hero();
+   drawGraspVines(ctx,field);hero();
  }else if(previewId==='grave_mist'){
    ctx.scale(.85,.85);p.x=-42+t*28;p.y=4;p.turn=0;p.moving=true;p.gaitPhase=t*2;
    const age=t-.3,active=age>=0;drawGraveMist(ctx,p,{radius:120,age:Math.max(0,age),remaining:active?Math.min(3.5,3-t):0});

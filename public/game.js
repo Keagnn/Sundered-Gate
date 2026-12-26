@@ -1,5 +1,5 @@
 import {GRASP,createGrasp,advanceGrasp,graspRooted} from './grasp-of-the-dead.js';
-import {drawGraspGround,drawGraspHands,drawGraspBind} from './grasp-art.js';
+import {drawGraspGround,drawGraspVines,drawGraspBindBack,drawGraspBind} from './grasp-art.js?v=ghastlyVines1';
 import {drawEnergyPulse} from './energy-burst-art.js';
 import {AEGIS_VFX,drawAegis,drawAegisGround} from './aegis-art.js';
 import {FIREBALL_VFX,drawFireball,drawFireballBurst,drawFireballLaunch,drawFireballGather,drawFireballBurn,addFireballBurst} from './fireball-art.js';
@@ -16,7 +16,7 @@ import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGu
 import {mastery,earnMastery} from './mastery.js?v=relicDuration1';
 import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus,soulLegionBonus,legionCardChance} from './mastery-ledger.js?v=relicDuration1';
 import {weapons} from './weapon-catalog.js';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=graveGraspV1';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=ghastlyVines1';
 import {abilities,availableAbilityIds} from './ability-catalog.js';
 import {claimFamiliar,equippedFamiliarId,accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,recordRunKills,necromancerUnlocked,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
@@ -362,7 +362,7 @@ const upgrades=[
  {id:'grave_mist_radius',abilityId:'grave_mist',symbol:'◎',name:'SPREADING MIST',...scalarPassive('graveMist.radius',{label:'Grave Mist radius',cap:380,step:7,mode:'rounded',kind:'flat',unit:' px'})},
  {id:'grave_mist_duration',abilityId:'grave_mist',symbol:'⌛',name:'LINGERING CURSE',...scalarPassive('graveMist.duration',{label:'Grave Mist duration',cap:5,step:.25,mode:'add',kind:'flat',unit:'s'})},
  {id:'grave_mist_rate',abilityId:'grave_mist',symbol:'⟳',name:'RESTLESS MIST',...scalarPassive('graveMist.interval',{label:'Grave Mist cooldown',cap:5,step:.06,mode:'cooldown',kind:'cooldown',unit:''})},
- {id:'grasp_of_the_dead',ability:true,symbol:'✋',name:'GRASP OF THE DEAD',detail:()=> 'Every 8s, skeletal hands erupt beneath a nearby cluster for 85 base damage in a 90 px radius and root enemies for 1.5s. Bosses take damage only.',eligible:g=>!g.grasp,apply:g=>{g.grasp=createGrasp();}},
+ {id:'grasp_of_the_dead',ability:true,symbol:'⛓',name:'GRASP OF THE DEAD',detail:()=> 'Every 8s, spectral vines erupt beneath a nearby cluster for 85 base damage in a 90 px radius and root enemies for 1.5s. Bosses take damage only.',eligible:g=>!g.grasp,apply:g=>{g.grasp=createGrasp();}},
  {id:'grasp_damage',abilityId:'grasp_of_the_dead',symbol:'☠',name:'GRAVE STRENGTH',...scalarPassive('grasp.damage',{label:'Grasp damage',cap:RUN_LIMITS.abilityDamage,step:.08,mode:'multiply',kind:'percent'})},
  {id:'grasp_radius',abilityId:'grasp_of_the_dead',symbol:'◎',name:'MASS BURIAL',...scalarPassive('grasp.radius',{label:'Grasp radius',cap:GRASP.maxRadius,step:7,mode:'rounded',kind:'flat',unit:' px'})},
  {id:'grasp_duration',abilityId:'grasp_of_the_dead',symbol:'⌛',name:'UNDYING GRIP',...scalarPassive('grasp.duration',{label:'Root duration',cap:GRASP.maxDuration,step:.15,mode:'add',kind:'flat',unit:'s'})},
@@ -2557,11 +2557,12 @@ function renderGame(timestamp){
       ctx.strokeStyle='#ffd34f';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,4,r-4,(r-4)*.58,0,0,Math.PI*2);ctx.stroke();
       for(let i=0;i<6;i++){const a=time*2+i*Math.PI/3;ctx.fillStyle=i%2?'#ffcd4b':'#f34e37';ctx.globalAlpha=.6+.4*pulse;ctx.fillRect(Math.round(Math.cos(a)*r),Math.round(Math.sin(a)*r-10),3,3);}ctx.restore();
     }
+    if(graspRooted(game,e))drawGraspBindBack(ctx,e,game.time);
     if(e.archon)drawArchon(ctx,e);else if(e.guardian)drawGuardian(ctx,e);else if(isAshenEnemy(e.kind))drawAshenEnemy(ctx,e,time);else drawEnemy(ctx,e,time);
     if(e.fireBurnTicks&&e.hp>0&&!e.airborne)drawFireballBurn(ctx,e,time);
     if(graspRooted(game,e))drawGraspBind(ctx,e,game.time);
   }
-  if(graspVisible)drawGraspHands(ctx,graspField,renderQuality);
+  if(graspVisible)drawGraspVines(ctx,graspField,renderQuality);
   for(const shot of game.hostileShots){
     if(shot.x<minX||shot.x>maxX||shot.y<minY||shot.y>maxY)continue;
     if(shot.kind==='oracle_shard'){ctx.save();ctx.translate(shot.x,shot.y);ctx.rotate(shot.angle);ctx.fillStyle='#986633';ctx.beginPath();ctx.moveTo(-13,0);ctx.lineTo(-3,-5);ctx.lineTo(10,0);ctx.lineTo(-3,5);ctx.closePath();ctx.fill();ctx.fillStyle='#ffe9a4';ctx.fillRect(-6,-1,13,2);ctx.restore();continue;}

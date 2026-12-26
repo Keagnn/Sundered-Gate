@@ -64,24 +64,25 @@ export function makeSpellBuffers(ctx){
      const crack=(n-mid)*.30*Math.exp(-t*45),scatter=Math.exp(-t*11)*(.52+.48*Math.sin(t*82)**2);
      v=crack+scatter*(airSoft*.58+Math.sin(phase)*.22+Math.sin(phase2)*.16+Math.sin(phase3)*.075);
     }else if(kind==='grasp_gather'){
-     // Subterranean pressure and irregular dry earth cracks before emergence.
-     phase+=2*Math.PI*(64+42*t/.36+variant*3)/rate;
-     const swell=Math.sin(Math.PI*u)**.7;
+     // Low spectral pressure builds while the roots spread underground.
+     phase+=2*Math.PI*(70+48*u+variant*3)/rate;
+     phase2+=2*Math.PI*(155+80*u+variant*5)/rate;
      air+=airFilter*(n-air);airSoft+=airFilter*(air-airSoft);body+=bodyFilter*(airSoft-body);
-     let grit=0;for(const start of [.07,.16,.27])if(t>=start)grit+=Math.exp(-(t-start)*82);
-     v=swell*(Math.sin(phase)*.29+body*1.2+mid*.39)+grit*((n-mid)*.24+mid*.23);
+     const swell=Math.sin(Math.PI*u)**.8;
+     v=swell*(Math.sin(phase)*.30+Math.sin(phase2)*.12+body*.8+(airSoft-body)*.9);
     }else if(kind==='grasp_rise'){
-     // Bursting soil, rattling bones, and a low unearthly resonant growl.
-     phase+=2*Math.PI*(114*Math.exp(-t*8)+56+variant*3)/rate;
-     phase2+=2*Math.PI*(176+35*Math.sin(t*8)+variant*7)/rate;
-     let rattle=0;for(const start of [.025,.071,.115,.167,.23])if(t>=start){const age=t-start;rattle+=Math.exp(-age*90)*((n-mid)*.35+Math.sin(age*2*Math.PI*510)*.20+Math.sin(age*2*Math.PI*825)*.11);}
-     const burst=Math.exp(-t*14),ghost=Math.sin(Math.PI*u)**.85*Math.exp(-t*3);
-     v=burst*(Math.sin(phase)*.55+mid*.76+low*.46)+rattle+(Math.sin(phase2)*.23+low*.52)*ghost;
+     // A ghostly whip that curls into a resonant tightening sound.
+     const hz=125+160*(1-Math.exp(-t*15))+variant*4;
+     phase+=2*Math.PI*hz/rate;phase2+=2*Math.PI*(hz*1.51+6)/rate;
+     air+=airFilter*(n-air);airSoft+=airFilter*(air-airSoft);body+=bodyFilter*(airSoft-body);
+     const surge=Math.sin(Math.PI*u)**.7*Math.exp(-t*2.8),grip=(1-Math.exp(-t*32))*Math.exp(-t*13);
+     v=surge*(Math.sin(phase+.48*Math.sin(phase2))*.41+Math.sin(phase2)*.18+(airSoft-body)*.9)+grip*(mid*.44+Math.sin(phase)*.24);
     }else if(kind==='grasp_release'){
-     // Bones buckle back into the earth in one soft, dispersing collapse.
-     phase+=2*Math.PI*(120-65*u+variant*3)/rate;
-     let rattle=0;for(const start of [.025,.071,.129,.198])if(t>=start){const age=t-start;rattle+=Math.exp(-age*82)*((n-mid)*.25+Math.sin(age*2*Math.PI*480)*.18);}
-     v=rattle+Math.sin(Math.PI*u)**.75*(Math.sin(phase)*.19+mid*.24+low*.64)*(1-u);
+     // A soft descending spectral hiss rather than a bone rattle.
+     phase+=2*Math.PI*(230-135*u+variant*4)/rate;phase2+=2*Math.PI*(350-170*u+variant*6)/rate;
+     air+=airFilter*(n-air);airSoft+=airFilter*(air-airSoft);
+     const fade=Math.sin(Math.PI*u)**.7*(1-u);
+     v=fade*(Math.sin(phase)*.28+Math.sin(phase2)*.16+airSoft*.72+mid*.38);
     }else if(kind==='fire'){
      // Combustion ignition, rushing air, and a low flame roar in one bounded cue.
      const hz=140+360*Math.exp(-t*12);phase+=2*Math.PI*hz/rate;phase2+=2*Math.PI*(185+variant*17)*Math.exp(-t*3)/rate;
