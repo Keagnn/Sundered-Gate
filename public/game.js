@@ -17,7 +17,7 @@ import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {createGraveMist,advanceGraveMist,graveMistSpeed,drawGraveMist} from './grave-mist.js';
 import {createNecromancerAudio} from './necromancer-audio.js?v=graveMist1';
 import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=reanimate1';
-import {makeRaiseDead,advanceSkeletons,skeletonAggro,skeletonContact,skeletonSplash,skeletonIntercept,MAX_SKELETONS} from './necromancer-combat.js?v=ashenAggro1';
+import {makeRaiseDead,advanceSkeletons,skeletonAggro,skeletonContact,skeletonSplash,skeletonIntercept,MAX_SKELETONS} from './necromancer-combat.js?v=ashenAggro2';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 const wardenTest=new URLSearchParams(location.search).get('test')==='warden';
 const familiarTest=new URLSearchParams(location.search).get('test')==='familiar';
@@ -31,10 +31,10 @@ const requestedClass=new URLSearchParams(location.search).get('class');
 const classId=['ranger','sorcerer','necromancer'].includes(requestedClass)?requestedClass:'warrior';
 const ranger=classId==='ranger',sorcerer=classId==='sorcerer',necromancer=classId==='necromancer',ranged=ranger||sorcerer||necromancer;
 import { drawArenaBackdrop, drawArenaForeground, terrainNear as thresholdTerrainNear } from './arena-art.js?v=20261223smoothground';
-import {ashenTerrainNear,drawAshenBackdrop,drawAshenHazards,drawAshenWeather,advanceAshen,ashStormPhase} from './ashen-wastes.js?v=openTerrain1';
+import {ashenTerrainNear,drawAshenBackdrop,drawAshenHazards,drawAshenWeather,advanceAshen,ashStormPhase} from './ashen-wastes.js?v=softGeyser1';
 const terrainNear=ashenTest?ashenTerrainNear:thresholdTerrainNear;
 import { drawEnemy } from './enemy-art.js?v=20261223frost';
-import {ASHEN_ENEMY_SPECS,isAshenEnemy,chooseAshenEnemy,ashenAttackSpec,drawAshenEnemy,drawAshenTelegraph} from './ashen-enemies.js?v=ashenRoster1';
+import {ASHEN_ENEMY_SPECS,isAshenEnemy,chooseAshenEnemy,ashenAttackSpec,drawAshenEnemy,drawAshenTelegraph,drawAshenTrails} from './ashen-enemies.js?v=ashenRoster2';
 import {drawVoidArrow,drawBlackHole} from './void-art.js';
 // Gameplay rules, name, weapon graphics, and enemies can be swapped as the theme evolves.
 const $ = id => document.getElementById(id);
@@ -478,7 +478,7 @@ function resetGame() {
   const ledger=mastery(),ranks=ledger.ranks,requestedWeapon=new URLSearchParams(location.search).get('weapon')||(!developerMode?equippedWeapon(classId):null);
   game = {
     familiar:(familiarTest||familiarEquipped()||developerMode&&['ashwing','warden'].includes(new URLSearchParams(location.search).get('familiar')))?createFamiliar():null,runAbilities:new Set(),runPassiveIds:new Set(),runPassiveBase:new Map(),runSkillBase:new Map(),runBuildDirty:true,unlockedAbilities:[],gold:readProgress().gold,runGold:0,runMasteryXp:0,characterStartLevel:characterProgress(ledger,classId).level,
-    terrainSeed:Math.floor(Math.random()*100000), ashenStormAt:null,ashDeaths:[],lavaExposure:0, magmaBursts:[], time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
+    terrainSeed:Math.floor(Math.random()*100000), ashenStormAt:null,ashDeaths:[],ashTrails:[],lavaExposure:0, magmaBursts:[], time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
     player:{weaponId:necromancer?'necromancer_scepter':sorcerer?'sorcerer_staff':ranger?(requestedWeapon==='ranger_void_bow'&&(developerMode||readProgress().unlocked.includes('ranger_void_bow'))?'ranger_void_bow':'ranger_bow'):!ranged&&requestedWeapon==='warrior_maul'&&(developerMode||readProgress().unlocked.includes('warrior_maul'))?'warrior_maul':'warrior_sword',outfit:equippedCosmetic(classId),x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0,frostSlow:0},
     enemies:[], bullets:[], projectilePool:[], projectilePeak:0, projectileBlocked:0, projectileFired:0, hostileShots:[], drops:[], chests:[], pendingChestUpgrades:0, nextEliteAt:20, particles:[], floaters:[],
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
@@ -766,7 +766,7 @@ function recycleDistantEnemies(g,dt){
  let moved=0;
  for(const e of g.enemies){
    if(moved>=6+Math.floor(g.wave/4))break;
-   if(e.hp<=0||e.boss||e.elite||e.chargePhase==='windup'||e.chargePhase==='dash'||e.ashAttack||e.windup>0||e.explodeTimer>0)continue;
+   if(e.hp<=0||e.boss||e.elite||e.chargePhase==='windup'||e.chargePhase==='dash'||e.ashAttack||e.ashReviveProgress!==undefined||e.windup>0||e.explodeTimer>0)continue;
    if(Math.abs(e.x-p.x)<=viewWidth/2+160&&Math.abs(e.y-p.y)<=viewHeight/2+160)continue;
    if(d2(e.x,e.y,p.x,p.y)<retire*retire)continue;
    const angle=spawnLane(g,range,e);
@@ -794,21 +794,45 @@ function spawnEnemy(boss=false,forcedKind=null,origin=null){
 // The Ashen melee attack lands on its visible contact beat, not on body overlap.
 function advanceAshenMelee(g,e,target,dt,dist,angle){
  const spec=ashenAttackSpec(e),p=g.player;
+ if(e.ashReviveUntil>g.time){e.ashReviveProgress=clamp(1-(e.ashReviveUntil-g.time)/.65,0,1);e.steerVX=e.steerVY=e.moveVX=e.moveVY=0;e.moving=false;e.flash=Math.max(0,e.flash-dt);return true;}
+ if(e.ashReviveProgress!==undefined)delete e.ashReviveProgress;
  if(!e.ashAttack){
-   if((e.ashNextAttack||0)>g.time||dist>spec.reach+target.r)return false;
-   e.ashAttack={t:0,hit:false,angle};e.ashNextAttack=g.time+spec.interval;
+   if((e.ashNextAttack||0)>g.time||dist>spec.reach+target.r||(e.kind==='ember_spitter'&&g.hostileShots.length>=110))return false;
+   e.ashAttack={t:0,hit:false,angle,x:target.x,y:target.y,travel:0,trailAt:0};e.ashNextAttack=g.time+spec.interval;
  }
- const a=e.ashAttack;a.t+=dt;e.facing=a.angle;e.moveVX=e.moveVY=e.steerVX=e.steerVY=0;e.moving=false;
- if(!a.hit&&a.t>=spec.windup){
-   a.hit=true;const damage=scaledEnemyDamage(g,spec.damage);
-   if(e.kind==='cinder_goliath'){skeletonSplash(g,e.x,e.y,spec.reach,damage);newParticle(e.x,e.y,'#b98455',10,4);}
-   else skeletonContact(g,e,damage);
-   if(p.invulnerable<=0&&d2(e.x,e.y,p.x,p.y)<(spec.reach+p.r)**2){
-     damagePlayer(g,damage);p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=Math.max(g.screenShake,e.kind==='cinder_goliath'?7:3);newParticle(p.x,p.y,'#d67c45',6,3);
+ const a=e.ashAttack,oldT=a.t;a.t+=dt;e.facing=a.angle;e.moveVX=e.moveVY=e.steerVX=e.steerVY=0;e.moving=false;
+ const damage=scaledEnemyDamage(g,spec.damage);
+ if(e.kind==='cinder_hound'){
+   const dashTime=.43,travelTime=Math.max(0,Math.min(a.t-spec.windup,dashTime)-Math.max(0,oldT-spec.windup));
+   if(travelTime>0){
+    const dx=Math.cos(a.angle),dy=Math.sin(a.angle),step=440*travelTime,x=e.x,y=e.y;
+    const along=clamp((p.x-x)*dx+(p.y-y)*dy,0,step);
+    if(!a.hit&&d2(x+dx*along,y+dy*along,p.x,p.y)<(e.r+p.r)**2){a.hit=true;if(p.invulnerable<=0){damagePlayer(g,damage);p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=Math.max(g.screenShake,5);}}
+    e.x+=dx*step;e.y+=dy*step;e.moveVX=dx*440;e.moveVY=dy*440;e.moving=true;
+    while(a.trailAt<=a.travel+step){const d=a.trailAt-a.travel;if(g.ashTrails.length<48)g.ashTrails.push({x:x+dx*d,y:y+dy*d,until:g.time+1.6,damage:scaledEnemyDamage(g,7)});a.trailAt+=36;}
+    a.travel+=step;if(g.raiseDead)skeletonContact(g,e,damage);
+   }
+ }else if(!a.hit&&a.t>=spec.windup){
+   a.hit=true;
+   if(e.kind==='ember_spitter'){
+     if(g.hostileShots.length<110)g.hostileShots.push({x:e.x,y:e.y,vx:Math.cos(a.angle)*165,vy:Math.sin(a.angle)*165,r:8,life:2.5,kind:'ember_spit',damage:spec.damage,angle:a.angle,blockable:!e.elite});
+   }else{
+     const seraph=e.kind==='fallen_seraph',x=seraph?a.x:e.x,y=seraph?a.y:e.y,r=seraph?spec.radius:spec.reach;
+     if(seraph||e.kind==='cinder_goliath'){skeletonSplash(g,x,y,r,damage);newParticle(x,y,seraph?'#f1d18b':'#b98455',10,4);}
+     else skeletonContact(g,e,damage);
+     if(p.invulnerable<=0&&d2(x,y,p.x,p.y)<(r+p.r)**2){
+       damagePlayer(g,damage);p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=Math.max(g.screenShake,seraph||e.kind==='cinder_goliath'?7:3);newParticle(p.x,p.y,'#d67c45',6,3);
+     }
    }
  }
  if(a.t>=spec.windup+spec.recovery)e.ashAttack=null;
  e.flash=Math.max(0,e.flash-dt);e.spin+=dt;return true;
+}
+function advanceAshenStatus(g){
+ const p=g.player;
+ if(p.emberBurn&&g.time>=p.emberBurn.next){const b=p.emberBurn;b.next+=.5;damagePlayer(g,b.damage);if(--b.ticks<=0)p.emberBurn=null;}
+ if(!g.ashTrails.length)return;
+ let live=0;for(const t of g.ashTrails){if(t.until<=g.time)continue;g.ashTrails[live++]=t;if(p.invulnerable<=0&&d2(p.x,p.y,t.x,t.y)<(p.r+12)**2){damagePlayer(g,t.damage);p.invulnerable=.75;p.hurtTimer=.22;}}g.ashTrails.length=live;
 }
 const FROST_WINDUP=.85,FROST_SLOW_DURATION=2,FROST_SPEED_MULT=.65;
 function advanceFrostCaster(g,e,dt,dist){
@@ -844,6 +868,7 @@ function hitHostileShot(g,shot){
   const previousHp=p.hp;
   damagePlayer(g,scaledEnemyDamage(g,shot.damage??9));
   p.invulnerable=.7;p.hurtTimer=.28;
+  if(shot.kind==='ember_spit'&&p.hp<previousHp){const damage=scaledEnemyDamage(g,2);if(p.emberBurn){p.emberBurn.ticks=3;p.emberBurn.damage=Math.max(p.emberBurn.damage,damage);}else p.emberBurn={ticks:3,next:g.time+.5,damage};}
   if(shot.kind==='frost'){
     if(p.hp<previousHp)p.frostSlow=FROST_SLOW_DURATION;
     playFreezeHit();
@@ -1277,6 +1302,7 @@ async function pickWeapon(drop,g){
 }
 function killEnemy(enemy) {
   if(enemy.dead||enemy.guardian&&enemy.hp>0)return;
+  if(enemy.kind==='ash_revenant'&&!enemy.elite&&!enemy.ashRevived&&Math.random()<.2){enemy.ashRevived=true;enemy.hp=Math.max(1,Math.round(enemy.maxHp*.4));enemy.ashAttack=null;enemy.ashReviveUntil=game.time+.65;enemy.ashReviveProgress=0;enemy.ashNextAttack=enemy.ashReviveUntil+.3;newParticle(enemy.x,enemy.y,'#b49c82',9,4);return;}
   if(enemy.guardian&&beginGuardianPhaseTwo(enemy)){newParticle(enemy.x,enemy.y,'#ff7640',40,7);game.screenShake=15;return;}
   enemy.dead=true;enemy.hp=0;if(isAshenEnemy(enemy.kind)){if(game.ashDeaths.length>=24)game.ashDeaths.shift();game.ashDeaths.push({kind:enemy.kind,x:enemy.x,y:enemy.y,r:enemy.r,facing:enemy.facing,until:game.time+.42});}game.kills++;game.masteryPending+=enemy.boss?100:enemy.elite?5:1;
   if(enemy.guardian){game.bossKills++;game.guardianArena.defeated=true;game.megaChest={x:enemy.x,y:enemy.y,r:26,gold:150};newParticle(enemy.x,enemy.y,'#f7bc75',32,6);game.screenShake=12;playEnemyDeath(enemy);return;}
@@ -1586,6 +1612,7 @@ function tickGame(dt) {
   p.hurtTimer=Math.max(0,p.hurtTimer-dt);
   g.screenShake=Math.max(0,g.screenShake-dt*22);
   p.frostSlow=Math.max(0,(p.frostSlow||0)-dt);
+  if(ashenTest)advanceAshenStatus(g);
   const moveSpeed=p.speed*playerMoveMultiplier(g);
   let dx=0,dy=0;
   if(keys.has('KeyW')||keys.has('ArrowUp'))dy--;
@@ -1686,8 +1713,9 @@ function tickGame(dt) {
       }
     }
     // Demons rush, angels hold distance and fire readable projectiles.
-    const preferred=e.kind==='frost'?280:e.kind==='bombardier'?270:e.kind==='celestial'||e.kind==='summoner'?235:e.boss?56:decoy?Math.max(2,decoy.r+e.r*.75-13):p.r+e.r*.7;
-    const forward=e.kind==='frost'&&e.windup>0?0:dist>preferred+12?1:(e.kind==='celestial'||e.kind==='frost')&&dist<155?-.4:0;
+    const ashRanged=e.kind==='ember_spitter'||e.kind==='fallen_seraph';
+    const preferred=ashRanged?(e.kind==='ember_spitter'?215:285):e.kind==='frost'?280:e.kind==='bombardier'?270:e.kind==='celestial'||e.kind==='summoner'?235:e.boss?56:decoy?Math.max(2,decoy.r+e.r*.75-13):p.r+e.r*.7;
+    const forward=e.kind==='frost'&&e.windup>0?0:dist>preferred+12?1:(ashRanged||e.kind==='celestial'||e.kind==='frost')&&dist<155?-.4:0;
     let ax=0,ay=0;
     const cx=Math.floor(e.x/cellSize),cy=Math.floor(e.y/cellSize);
     for(let iy=cy-1;iy<=cy+1;iy++)for(let ix=cx-1;ix<=cx+1;ix++){
@@ -1706,7 +1734,7 @@ function tickGame(dt) {
     // Staggered perception and inertial steering avoid frame-perfect tracking.
     if(e.tactic===undefined){e.tactic=Math.random();e.flankSide=Math.random()<.5?-1:1;e.flankOffset=130+Math.random()*180;}
     if(e.reaction===undefined){e.reaction=random(.18,.42);e.turnRate=random(3.2,5.5);e.speedBias=random(.94,1.06);e.wanderPhase=random(0,Math.PI*2);e.thinkTimer=0;}
-    const rangedEnemy=e.kind==='celestial'||e.kind==='summoner'||e.kind==='bombardier'||e.kind==='frost';
+    const rangedEnemy=ashRanged||e.kind==='celestial'||e.kind==='summoner'||e.kind==='bombardier'||e.kind==='frost';
     e.thinkTimer-=dt;
     if(e.thinkTimer<=0||!Number.isFinite(e.goalAngle)){
       e.thinkTimer=e.reaction*random(.8,1.2);
@@ -1786,7 +1814,7 @@ function tickGame(dt) {
   // Resolve residual overlaps after steering, with bounded soft pushes.
   // Rebuild the grid each pass so dense crowds cannot collapse into one point.
   const agents=g.enemies.filter(e=>e.hp>0);
-  const locked=e=>e.boss||!!e.chargePhase||!!e.ashAttack;
+  const locked=e=>e.boss||!!e.chargePhase||!!e.ashAttack||e.ashReviveProgress!==undefined;
   for(let pass=0;pass<2;pass++){
     const grid=new Map(),size=112;
     for(let i=0;i<agents.length;i++){
@@ -2066,6 +2094,7 @@ function projectileSprite(kind){
     else if(kind==='void_basic'){rect(-21,-3,21,6,'#472369');rect(-19,-1,19,2,'#b36af5');rect(-4,-2,6,4,'#e9baff');rect(-19,-3,5,6,'#8751c8');rect(-2,-1,4,2,'#f5ddff');}
     else if(kind==='firebolt'){rect(-10,-10,20,20,'#a83320');rect(-7,-7,14,14,'#ff8735');rect(-4,-4,8,8,'#ffd36a');rect(-2,-2,4,4,'#fff4c2');}
     else if(kind==='arcane'){rect(-8,-8,16,16,'#285ba0');rect(-5,-5,10,10,'#78bfff');rect(-2,-3,4,6,'#effaff');}
+    else if(kind==='ember_spit'){rect(-15,-2,12,4,'#933b24');rect(-8,-7,14,14,'#c44c29');rect(-5,-5,9,10,'#ff9c43');rect(-2,-3,5,6,'#ffe8ae');}
     else if(kind==='frost'){rect(-19,-2,12,4,'#387baf');rect(-12,-5,15,10,'#235676');rect(-8,-7,10,14,'#5dbedb');rect(2,-5,5,10,'#9df1ff');rect(7,-3,4,6,'#d9faff');rect(-7,-3,11,5,'#c6f8ff');rect(-9,4,7,2,'#3c8fbd');}
     else if(kind==='bomb'){rect(-12,-18,24,36,'#51233b');rect(-18,-12,36,24,'#51233b');rect(-11,-15,22,30,'#b43f53');rect(-15,-11,30,22,'#b43f53');rect(-9,-12,18,24,'#f17956');rect(-12,-8,24,16,'#f17956');rect(-6,-8,12,16,'#ffd18a');rect(-3,-4,6,8,'#fff1bb');}
     else{c.shadowBlur=6;c.shadowColor='#f5dba6';c.strokeStyle='#efcc91';c.lineWidth=3.5;c.lineCap='round';c.beginPath();c.moveTo(0,0);c.lineTo(-13,0);c.stroke();c.fillStyle='#fff4cf';c.beginPath();c.arc(0,0,4,0,Math.PI*2);c.fill();}
@@ -2167,7 +2196,7 @@ function renderGame(timestamp){
   if(game.guardianArena){
     ctx.save();const S=GUARDIAN_HALF_SIZE;ctx.beginPath();ctx.rect(-S,-S,S*2,S*2);ctx.clip();
     drawGuardianTelegraphs(ctx,game.guardianArena.boss,player);ctx.restore();
-  }else if(ashenTest){drawAshenHazards(ctx,game,w,h,renderQuality);}else{drawMagma(ctx,game);drawMeteorGround(ctx,game);}
+  }else if(ashenTest){drawAshenHazards(ctx,game,w,h,renderQuality);drawAshenTrails(ctx,game,w,h);}else{drawMagma(ctx,game);drawMeteorGround(ctx,game);}
   drawGraveMist(ctx,game.player,game.graveMist);
   for(const hole of game.voidHoles){if(hole.x+hole.r<minX||hole.x-hole.r>maxX||hole.y+hole.r<minY||hole.y-hole.r>maxY)continue;drawBlackHole(ctx,hole.x,hole.y,hole.r,hole.t,hole.duration,renderQuality);}
   for(const e of game.enemies){
@@ -2213,7 +2242,7 @@ function renderGame(timestamp){
   // Danger indicators are readable even over complex ground textures.
   for(const e of game.enemies){
     if(e.x<minX-600||e.x>maxX+600||e.y<minY-600||e.y>maxY+600)continue;
-    if(isAshenEnemy(e.kind)&&Math.abs(e.x-player.x)<w/2+100&&Math.abs(e.y-player.y)<h/2+100)drawAshenTelegraph(ctx,e);
+    if(isAshenEnemy(e.kind)&&(e.kind==='fallen_seraph'||Math.abs(e.x-player.x)<w/2+230&&Math.abs(e.y-player.y)<h/2+230))drawAshenTelegraph(ctx,e);
     if(e.slamWindup>0){
       ctx.save();ctx.strokeStyle='rgba(241,100,65,'+(.5+.45*Math.sin(time*18))+')';
       ctx.fillStyle='rgba(185,54,34,.12)';ctx.lineWidth=4;
@@ -2249,7 +2278,7 @@ function renderGame(timestamp){
   }
   for(const shot of game.hostileShots){
     if(shot.x<minX||shot.x>maxX||shot.y<minY||shot.y>maxY)continue;
-    const sprite=projectileSprite(shot.kind==='frost'?'frost':shot.kind==='bombardier'?'bomb':'hostile');if(sprite){if(shot.kind==='bombardier')ctx.drawImage(sprite,Math.round(shot.x)-24,Math.round(shot.y)-24);else{ctx.save();ctx.translate(shot.x,shot.y);ctx.rotate(shot.angle??(shot.angle=Math.atan2(shot.vy,shot.vx)));ctx.drawImage(sprite,-24,-24);ctx.restore();}continue;}
+    const sprite=projectileSprite(shot.kind==='frost'?'frost':shot.kind==='bombardier'?'bomb':shot.kind==='ember_spit'?'ember_spit':'hostile');if(sprite){if(shot.kind==='bombardier')ctx.drawImage(sprite,Math.round(shot.x)-24,Math.round(shot.y)-24);else{ctx.save();ctx.translate(shot.x,shot.y);ctx.rotate(shot.angle??(shot.angle=Math.atan2(shot.vy,shot.vx)));ctx.drawImage(sprite,-24,-24);ctx.restore();}continue;}
     if(shot.kind==='frost'){
       ctx.save();ctx.translate(shot.x,shot.y);ctx.rotate(shot.angle);
       ctx.fillStyle='#5dbedb';ctx.fillRect(-10,-6,15,12);ctx.fillStyle='#c6f8ff';ctx.fillRect(-6,-3,17,6);ctx.restore();continue;
@@ -2314,6 +2343,7 @@ function renderGame(timestamp){
     ctx.fillStyle='#cbf8ff';ctx.fillRect(x-9,y-3,3,9);ctx.fillRect(x+6,y-6,3,10);
     ctx.font='bold 11px monospace';ctx.textAlign='center';ctx.strokeStyle='#152c41';ctx.lineWidth=3;ctx.strokeText('CHILLED',x,y+24);ctx.fillStyle='#b5edff';ctx.fillText('CHILLED',x,y+24);ctx.restore();
   }
+  if(player.emberBurn){const x=Math.round(player.x),y=Math.round(player.y);ctx.fillStyle='#f38a49';ctx.fillRect(x-8,y-3,4,6);ctx.fillRect(x+6,y-7,3,5);ctx.font='bold 11px monospace';ctx.textAlign='center';ctx.strokeStyle='#291b18';ctx.lineWidth=3;ctx.strokeText('BURNING',x,y+24);ctx.fillStyle='#ffc17d';ctx.fillText('BURNING',x,y+24);}
   drawFallingMeteors(ctx,game);
   drawArrowRain(ctx,game);
   for(const f of game.floaters){
@@ -2489,8 +2519,8 @@ function installDeveloperPanel(){
   const god=document.createElement('input');god.type='checkbox';god.checked=devGod;god.onchange=()=>{devGod=god.checked;if(game&&devGod)game.player.hp=game.player.maxHp;};
   const label=document.createElement('label');label.append(god,' Invincible');panel.append(label);
   if(ashenTest){
-    const help=document.createElement('p');help.textContent='Map prototype. Dodge glowing geysers; ash storms reduce edge visibility. Ashlings appear immediately; Cinder Goliaths join from wave 2. No rewards are saved.';panel.append(help);
-    for(const [label,fn] of [['Trigger ash storm',()=>{if(game)game.ashenStormAt=game.time;}],['Spawn Ashling',()=>{if(game&&mode==='playing')spawnEnemy(false,'ashling',{x:game.player.x+170,y:game.player.y});}],['Spawn Cinder Goliath',()=>{if(game&&mode==='playing')spawnEnemy(false,'cinder_goliath',{x:game.player.x+170,y:game.player.y});}],['Heal to full',()=>{if(game)game.player.hp=game.player.maxHp;}],['Restart preview',()=>{panel.open=false;void startRun();}]]){
+    const help=document.createElement('p');help.textContent='Map prototype. Dodge glowing geysers; ash storms reduce edge visibility. All six exclusive enemies enter progressively by wave 9. No rewards are saved.';panel.append(help);
+    for(const [label,fn] of [['Trigger ash storm',()=>{if(game)game.ashenStormAt=game.time;}],['Spawn Ashling',()=>{if(game&&mode==='playing')spawnEnemy(false,'ashling',{x:game.player.x+170,y:game.player.y});}],['Spawn Cinder Goliath',()=>{if(game&&mode==='playing')spawnEnemy(false,'cinder_goliath',{x:game.player.x+170,y:game.player.y});}],...['ember_spitter','cinder_hound','fallen_seraph','ash_revenant'].map(kind=>['Spawn '+kind.replaceAll('_',' '),()=>{if(game&&mode==='playing')spawnEnemy(false,kind,{x:game.player.x+170,y:game.player.y});}]),['Heal to full',()=>{if(game)game.player.hp=game.player.maxHp;}],['Restart preview',()=>{panel.open=false;void startRun();}]]){
       const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='display:block;width:100%;margin:5px 0;padding:8px;background:#39232d;color:#edc28b;border:1px solid #80523f';b.onclick=fn;panel.append(b);
     }
     panel.addEventListener('keydown',e=>e.stopPropagation());document.body.append(panel);return;

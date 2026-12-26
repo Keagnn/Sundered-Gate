@@ -57,7 +57,7 @@ export function advanceSkeletons(g,dt,hit,spawn,collapse){
 }
 // Only a subset of ordinary melee mobs are distracted, and only when a minion is nearby.
 export function skeletonAggro(g,e){
- const a=g.raiseDead;if(!a||e.boss||e.elite||!['infernal','runner','brute','armored','shield','ashling','cinder_goliath'].includes(e.kind))return null;
+ const a=g.raiseDead;if(!a||e.boss||e.elite||!['infernal','runner','brute','armored','shield','ashling','cinder_goliath','cinder_hound','ash_revenant'].includes(e.kind))return null;
  if(e.summonAggro===undefined)e.summonAggro=Math.random()<.35;
  if(!e.summonAggro)return null;
  let closest=null,best=Math.min(155**2,dist2(e,g.player)*1.35);

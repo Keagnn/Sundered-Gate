@@ -137,16 +137,16 @@ let ring=null,hot=null,scorch=null,haze=null;
 function hazardSprite(kind){
  let c=kind==='ring'?ring:kind==='hot'?hot:scorch;if(c)return c;
  c=surface(128,128);if(!c)return null;const p=c.getContext('2d');
- p.beginPath();p.arc(64,64,59,0,TAU);
- p.fillStyle=kind==='ring'?'#c77b2c25':kind==='hot'?'#e7843548':'#703a273d';p.fill();
- if(kind!=='scorch'){p.strokeStyle=kind==='ring'?'#ffc27a':'#fff0b8';p.lineWidth=3;p.stroke();}
- if(kind==='ring'){p.strokeStyle='#a75329';p.lineWidth=2;p.beginPath();p.arc(64,64,49,0,TAU);p.stroke();}
+ const glow=p.createRadialGradient(64,64,4,64,64,64);
+ glow.addColorStop(0,kind==='ring'?'#ff9a48a0':kind==='hot'?'#f8ba716c':'#703a2740');
+ glow.addColorStop(.45,kind==='ring'?'#c96f3346':kind==='hot'?'#df7a3440':'#703a2724');
+ glow.addColorStop(1,'#00000000');p.fillStyle=glow;p.fillRect(0,0,128,128);
  if(kind==='ring')ring=c;else if(kind==='hot')hot=c;else scorch=c;return c;
 }
 function disk(c,kind,o,alpha){
  const sprite=hazardSprite(kind);c.globalAlpha=alpha;
  if(sprite)c.drawImage(sprite,o.x-o.r*1.085,o.y-o.r*1.085,o.r*2.17,o.r*2.17);
- else{c.strokeStyle='#ffba6b';c.beginPath();c.arc(o.x,o.y,o.r,0,TAU);c.stroke();}
+ else rect(c,'#ffba6b24',o.x-15,o.y-10,30,20);
  c.globalAlpha=1;
 }
 export function drawAshenHazards(c,g,w,h,quality){
@@ -154,7 +154,7 @@ export function drawAshenHazards(c,g,w,h,quality){
  for(const o of ashenTerrainNear(p.x,p.y,w/2+70,h/2+80,g.terrainSeed)){
   if(!o.geyser||Math.abs(o.x-p.x)>w/2+o.r||Math.abs(o.y-p.y)>h/2+o.r+85)continue;
   const t=geyserPhase(o,g.time),x=o.x,y=o.y;
-  if(t<1.3){disk(c,'ring',o,.7+.3*t/1.3);rect(c,'#ffc479',x-4,y-4,8,5);continue;}
+  if(t<1.3){disk(c,'ring',o,.30+.70*t/1.3);rect(c,'#ffc479',x-3,y-3,6,3);continue;}
   if(t<2.35){
    disk(c,'hot',o,.9);const q=clamp(Math.min((t-1.3)*7,(2.35-t)*6),0,1);
    // Tall, pixelated steam/fire column; only a handful of primitives per visible vent.

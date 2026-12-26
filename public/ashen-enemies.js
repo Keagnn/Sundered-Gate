@@ -1,15 +1,32 @@
 // Map-exclusive Ashen Wastes enemies and original directional pixel sprites.
-export const ASHEN_ENEMY_SPECS=Object.freeze({ashling:[34,126,12],cinder_goliath:[155,53,23]});
-export const isAshenEnemy=kind=>kind==='ashling'||kind==='cinder_goliath';
+export const ASHEN_ENEMY_SPECS=Object.freeze({ashling:[34,126,12],cinder_goliath:[155,53,23],ember_spitter:[65,62,15],cinder_hound:[76,110,16],fallen_seraph:[115,56,19],ash_revenant:[92,83,15]});
+export const isAshenEnemy=kind=>Object.hasOwn(ASHEN_ENEMY_SPECS,kind);
 export function chooseAshenEnemy(wave,roll=Math.random()){
- return wave>=2&&roll<Math.min(.36,.14+wave*.018)?'cinder_goliath':'ashling';
+ if(wave>=9){if(roll<.12)return 'ash_revenant';roll-=.12;}
+ if(wave>=7){if(roll<.13)return 'fallen_seraph';roll-=.13;}
+ if(wave>=5){if(roll<.15)return 'cinder_hound';roll-=.15;}
+ if(wave>=3){if(roll<.18)return 'ember_spitter';roll-=.18;}
+ if(wave>=2&&roll<Math.min(.27,.14+wave*.018))return 'cinder_goliath';
+ return 'ashling';
 }
-const attacks={ashling:{windup:.26,recovery:.27,interval:1.05,reach:24,damage:9},ashlingElite:{windup:.26,recovery:.27,interval:1.05,reach:28,damage:14},cinder_goliath:{windup:.72,recovery:.40,interval:2.6,reach:54,damage:19},cinder_goliathElite:{windup:.72,recovery:.40,interval:2.6,reach:54,damage:25}};
-export function ashenAttackSpec(e){return e.elite?attacks[e.kind+'Elite']:attacks[e.kind];}
-const cache=new Map(),MAX_FRAMES=608,TAU=Math.PI*2,WALK_FRAMES=16,ATTACK_FRAMES=16;
+const baseAttacks={
+ ashling:{windup:.26,recovery:.27,interval:1.05,reach:24,damage:9},
+ cinder_goliath:{windup:.72,recovery:.40,interval:2.6,reach:54,damage:19},
+ ember_spitter:{windup:.65,recovery:.34,interval:2.8,reach:315,damage:9},
+ cinder_hound:{windup:.55,recovery:.82,interval:3.5,reach:205,damage:17},
+ fallen_seraph:{windup:1.05,recovery:.44,interval:4.3,reach:410,damage:20,radius:55},
+ ash_revenant:{windup:.40,recovery:.32,interval:1.35,reach:30,damage:12}
+};
+const eliteAttacks=Object.fromEntries(Object.entries(baseAttacks).map(([k,v])=>[k,{...v,damage:Math.round(v.damage*1.35),reach:k==='ashling'?28:k==='ash_revenant'?34:v.reach}]));
+export function ashenAttackSpec(e){return (e.elite?eliteAttacks:baseAttacks)[e.kind];}
+const cache=new Map(),MAX_FRAMES=768,TAU=Math.PI*2,WALK_FRAMES=16,ATTACK_FRAMES=16;
 const palettes={
  ashling:['#211c20','#383135','#615751','#8b7b6d','#ca9061','#ffca83'],
- cinder_goliath:['#1d1b20','#302d31','#514b49','#756963','#b8663c','#ffc27b']
+ cinder_goliath:['#1d1b20','#302d31','#514b49','#756963','#b8663c','#ffc27b'],
+ ember_spitter:['#231b22','#42302b','#77604d','#b18a65','#e07132','#ffe0a2'],
+ cinder_hound:['#201b20','#43312d','#69534a','#996a50','#de713c','#ffcd8b'],
+ fallen_seraph:['#212025','#454047','#77716c','#aea18a','#c9a459','#fff1c3'],
+ ash_revenant:['#201e23','#38373d','#646064','#aaa39b','#ae693b','#e7bd91']
 };
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const wrap=(v,n)=>((v%n)+n)%n;
@@ -20,7 +37,7 @@ function paint(c,kind,dir,pose,frame){
  const p=palettes[kind],large=kind==='cinder_goliath',back=dir>4,side=dir===0||dir===4,mirror=dir>=3&&dir<=5;
  const phase=frame/WALK_FRAMES*TAU,step=pose==='walk'?Math.sin(phase):0;
  const attack=pose==='attack',progress=attack?frame/(ATTACK_FRAMES-1):0;
- const wind=large?.72/(.72+.40):.26/(.26+.27);
+ const spec=baseAttacks[kind],wind=spec.windup/(spec.windup+spec.recovery);
  const windPhase=progress/wind;
  const lift=attack&&progress<wind?(windPhase<.8?Math.sin(windPhase/.8*Math.PI/2):clamp((1-windPhase)/.2,0,1)):0;
  const strike=attack?(progress<wind?clamp((windPhase-.85)/.15,0,1):Math.max(0,1-(progress-wind)/.24)):0;
@@ -29,6 +46,55 @@ function paint(c,kind,dir,pose,frame){
  const face=side?4:dir%2?2:0;
  const rect=(x,y,w,h,color)=>{x=Math.round(x);y=Math.round(y);if(w<=0||h<=0)return;c.fillStyle=color;c.fillRect(mirror?-x-w:x,y,w,h);};
  const block=(x,y,w,h,color=2)=>{rect(x,y,w,h,p[0]);rect(x+1,y+1,w-2,h-2,p[color]);rect(x+1,y+1,w-2,1,p[Math.min(color+1,4)]);rect(x+w-2,y+3,1,h-4,p[1]);};
+ if(kind==='ember_spitter'){
+  // Low, hunched ember-caster with a glowing throat and oversized mouth.
+  for(const sign of [-1,1]){const x=sign<0?-12:5,dy=Math.round(sign*step*3);block(x,1+bodyY+dy,7,11);rect(x-1,9+bodyY+dy,9,3,p[0]);}
+  block(-14,-16+bodyY,28,22,2);block(-12,-22+bodyY,24,13,3);
+  for(const sign of [-1,1]){const x=sign<0?-19:13,dy=Math.round(sign*step*3-lift*5);block(x,-13+bodyY+dy,7,16,2);rect(x,1+bodyY+dy,8,4,p[0]);}
+  block(-10+face,-31+bodyY,20,17,2);rect(-9+face,-31+bodyY,5,5,p[0]);rect(5+face,-34+bodyY,5,7,p[0]);
+  if(!back){rect(-8+face,-25+bodyY,16,8,p[0]);rect(-6+face,-22+bodyY,12,3+Math.round(lift*4),p[4]);rect(-3+face,-21+bodyY,6,2,p[5]);rect(-5+face,-27+bodyY,3,2,p[5]);if(!side)rect(4+face,-27+bodyY,3,2,p[5]);}
+  rect(-4,-11+bodyY,8,6,p[4]);rect(-2,-10+bodyY,4,3,p[5]);
+  return;
+ }
+ if(kind==='cinder_hound'){
+  // Four-legged silhouette, pointed muzzle, fiery mane and tail.
+  const broad=side||dir%2===1,bodyX=broad?-18:-12,bodyW=broad?32:24;
+  for(const [x,offset] of [[bodyX,0],[bodyX+7,1],[bodyX+bodyW-13,1],[bodyX+bodyW-6,0]]){
+   const dy=Math.round(Math.sin(phase+offset*Math.PI)*4);block(x,-1+bodyY+dy,5,13,2);rect(x-1,10+bodyY+dy,7,3,p[0]);
+  }
+  block(bodyX,-15+bodyY,bodyW,19,2);rect(bodyX+5,-14+bodyY,bodyW-10,4,p[3]);
+  for(let i=0;i<5;i++){rect(bodyX+4+i*5,-12+bodyY,3,4,p[4]);rect(bodyX+4+i*5,-11+bodyY,1,2,p[5]);}
+  const hx=broad?12:face-9,hy=-25+bodyY+Math.round(lift*3-strike*4);
+  block(hx,hy,16,15,2);rect(hx-2,hy-7,5,9,p[0]);rect(hx+9,hy-5,5,7,p[0]);
+  if(!back){block(hx+(broad?9:2),hy+8,broad?11:12,7,1);rect(hx+3,hy+5,3,2,p[5]);if(!side)rect(hx+10,hy+5,2,2,p[5]);}
+  for(let i=0;i<5;i++){rect(bodyX-3-i*3,-10+bodyY-i+Math.round(Math.sin(phase+i)*2),5,4,i%2?p[4]:p[3]);}
+  return;
+ }
+ if(kind==='fallen_seraph'){
+  // Burned feather tips surround pale armor and a broken gold halo.
+  const flap=Math.round(Math.sin(phase)*4+lift*4);
+  for(const sign of [-1,1])for(let i=0;i<6;i++){
+   const x=sign<0?-13-i*4:7+i*4,y=-28+bodyY+i*2-flap;
+   block(x,y,7,17-i,2);rect(x+1,y+1,3,8-i/2,p[3]);rect(x+1,y+11-i,4,4,p[1]);
+  }
+  rect(-10,-2+bodyY,20,17,p[0]);rect(-8,1+bodyY,16,13,p[1]);
+  for(const sign of [-1,1]){const x=sign<0?-8:2,dy=Math.round(sign*step*3);block(x,5+bodyY+dy,6,10,2);}
+  block(-11,-27+bodyY,22,28,2);rect(-8,-24+bodyY,16,4,p[3]);rect(-7,-10+bodyY,14,3,p[4]);rect(-2,-24+bodyY,4,17,p[4]);
+  for(const sign of [-1,1]){const x=sign<0?-17:10,dy=Math.round(sign*step*3-lift*10);block(x,-24+bodyY,7,7,3);block(x,-18+bodyY+dy,6,13,2);if(attack&&lift>.2){rect(x-1,-10+bodyY+dy,8,6,p[4]);rect(x+1,-9+bodyY+dy,4,4,p[5]);}}
+  block(-8+face,-41+bodyY,16,16,3);rect(-11+face,-45+bodyY,8,2,p[4]);rect(face+1,-45+bodyY,9,2,p[4]);
+  if(!back){rect(-6+face,-34+bodyY,12,3,p[0]);rect(-5+face,-33+bodyY,3,1,p[5]);rect(3+face,-33+bodyY,2,1,p[5]);}
+  return;
+ }
+ if(kind==='ash_revenant'){
+  // Bone mask, exposed ribs, ragged burial shroud and skeletal fingers.
+  for(const sign of [-1,1]){const x=sign<0?-8:2,dy=Math.round(sign*step*3);block(x,0+bodyY+dy,6,13,2);rect(x+1,2+bodyY+dy,3,8,p[3]);rect(x-1,11+bodyY+dy,8,3,p[0]);}
+  rect(-12,-25+bodyY,24,30,p[0]);rect(-10,-23+bodyY,20,26,p[1]);for(let i=0;i<5;i++)rect(-10+i*4,2+bodyY,3,7+(i%2?step*2:0),p[1]);
+  block(-8,-20+bodyY,16,19,2);for(let i=0;i<4;i++)rect(-5,-17+bodyY+i*4,10,2,p[3]);
+  for(const sign of [-1,1]){const x=sign<0?-17:11,dy=Math.round(sign*step*3-lift*8+strike*4);block(x,-22+bodyY+dy,6,19,2);rect(x+2,-17+bodyY+dy,2,11,p[3]);for(let i=0;i<3;i++)rect(x+i*2,-3+bodyY+dy,1,4,p[3]);}
+  block(-10+face,-37+bodyY,20,20,1);rect(-7+face,-33+bodyY,14,13,p[3]);rect(-5+face,-21+bodyY,10,5,p[3]);
+  if(!back){rect(-5+face,-29+bodyY,4,4,p[0]);rect(2+face,-29+bodyY,4,4,p[0]);rect(-4+face,-28+bodyY,2,1,p[4]);rect(3+face,-28+bodyY,2,1,p[4]);rect(-1+face,-25+bodyY,2,3,p[0]);for(let i=0;i<4;i++)rect(-4+face+i*2,-21+bodyY,1,3,p[1]);}
+  return;
+ }
  if(!large){
   // Loping burnt scavenger: narrow ribs, uneven spikes, long clawed hands.
   for(const sign of [-1,1]){
@@ -85,19 +151,35 @@ function ringFrame(){
  if(ring)return ring;ring=surface(128,128);if(ring){const q=ring.getContext('2d');q.fillStyle='#d8773330';q.strokeStyle='#ffc47a';q.lineWidth=3;q.beginPath();q.arc(64,64,61,0,TAU);q.fill();q.stroke();}return ring;
 }
 export function drawAshenTelegraph(c,e){
- if(e.kind!=='cinder_goliath'||!e.ashAttack||e.ashAttack.hit)return;
- const s=ashenAttackSpec(e),r=s.reach,ring=ringFrame();
- c.globalAlpha=.55+.45*clamp(e.ashAttack.t/s.windup,0,1);
- if(ring)c.drawImage(ring,e.x-r,e.y-r,r*2,r*2);
- else{c.strokeStyle='#ffc47a';c.beginPath();c.arc(e.x,e.y,r,0,TAU);c.stroke();}
+ const a=e.ashAttack;if(!a)return;
+ const s=ashenAttackSpec(e);
+ if(e.kind==='cinder_hound'&&a.t<s.windup){
+  const dx=Math.cos(a.angle),dy=Math.sin(a.angle);
+  c.globalAlpha=.35+.45*clamp(a.t/s.windup,0,1);c.strokeStyle='#e7a16a';c.lineWidth=5;c.beginPath();c.moveTo(e.x,e.y);c.lineTo(e.x+dx*190,e.y+dy*190);c.stroke();c.globalAlpha=1;return;
+ }
+ if(e.kind!=='cinder_goliath'&&e.kind!=='fallen_seraph')return;
+ const seraph=e.kind==='fallen_seraph',r=seraph?s.radius:s.reach,x=seraph?a.x:e.x,y=seraph?a.y:e.y;
+ if(a.hit){
+  if(seraph){const q=clamp(1-(a.t-s.windup)/s.recovery,0,1);c.globalAlpha=q*.8;c.fillStyle='#f0c66e';c.fillRect(x-12,y-118*q,24,118*q);c.fillStyle='#fff3cc';c.fillRect(x-4,y-108*q,8,108*q);c.globalAlpha=1;}
+  return;
+ }
+ c.globalAlpha=.55+.45*clamp(a.t/s.windup,0,1);const ring=ringFrame();
+ if(ring)c.drawImage(ring,x-r,y-r,r*2,r*2);
+ else{c.strokeStyle='#ffc47a';c.beginPath();c.arc(x,y,r,0,TAU);c.stroke();}
  c.globalAlpha=1;
+}
+export function drawAshenTrails(c,g,w,h){
+ const p=g.player;
+ for(const t of g.ashTrails){if(Math.abs(t.x-p.x)>w/2+35||Math.abs(t.y-p.y)>h/2+35)continue;
+  const a=clamp((t.until-g.time)/1.6,0,1);c.globalAlpha=a*.65;c.fillStyle='#913e28';c.fillRect(t.x-14,t.y-8,28,16);c.fillStyle='#e09a4f';c.fillRect(t.x-7,t.y-5,14,6);c.globalAlpha=1;
+ }
 }
 export function drawAshenEnemy(c,e,time,deathProgress=null){
  const large=e.kind==='cinder_goliath',dir=wrap(Math.round((e.facing??Math.PI/2)/(Math.PI/4)),8);
  const pose=e.ashAttack?'attack':deathProgress!==null?'hurt':e.moving?'walk':e.flash>0?'hurt':'idle';
  const f=pose==='attack'?Math.min(ATTACK_FRAMES-1,Math.floor(e.ashAttack.t/(ashenAttackSpec(e).windup+ashenAttackSpec(e).recovery)*ATTACK_FRAMES)):pose==='walk'?Math.floor(wrap(e.ashStride||0,WALK_FRAMES)):pose==='idle'?Math.floor(wrap((time+(e.spin||0))*4,4))*4:0;
- const scale=e.r/(large?23:12),x=Math.round(e.x),y=Math.round(e.y),sprite=spriteFor(e.kind,dir,pose,f),shade=shadowFrame();
- const fade=deathProgress===null?1:Math.max(0,1-deathProgress),collapse=deathProgress===null?1:Math.max(.12,1-deathProgress*.88);
+ const scale=e.r/ASHEN_ENEMY_SPECS[e.kind][2],x=Math.round(e.x),y=Math.round(e.y),sprite=spriteFor(e.kind,dir,pose,f),shade=shadowFrame();
+ const fade=deathProgress===null?1:Math.max(0,1-deathProgress),collapse=deathProgress===null?(e.ashReviveProgress!==undefined?.25+.75*e.ashReviveProgress:1):Math.max(.12,1-deathProgress*.88);
  c.globalAlpha=fade;
  if(shade)c.drawImage(shade,x-e.r*1.1,y+e.r*.13,e.r*2.2,e.r*.72);
  if(sprite)c.drawImage(sprite,x-40*scale,y-54*scale*collapse,80*scale,84*scale*collapse);
