@@ -1,7 +1,8 @@
 // Map-exclusive Ashen Wastes enemies and original directional pixel sprites.
-export const ASHEN_ENEMY_SPECS=Object.freeze({forsaken_seraph:[1350,65,19],ashling:[34,126,12],cinder_goliath:[155,53,23],ember_spitter:[65,62,15],cinder_hound:[76,110,16],fallen_seraph:[115,56,19],ash_revenant:[92,83,15]});
+export const ASHEN_ENEMY_SPECS=Object.freeze({hollow_priest:[90,42,16],forsaken_seraph:[1350,65,19],ashling:[34,126,12],cinder_goliath:[155,53,23],ember_spitter:[65,62,15],cinder_hound:[76,110,16],fallen_seraph:[115,56,19],ash_revenant:[92,83,15]});
 export const isAshenEnemy=kind=>Object.hasOwn(ASHEN_ENEMY_SPECS,kind);
 export function chooseAshenEnemy(wave,roll=Math.random()){
+ if(wave>=12){if(roll<.06)return 'hollow_priest';roll-=.06;}
  if(wave>=9){if(roll<.12)return 'ash_revenant';roll-=.12;}
  if(wave>=7){if(roll<.13)return 'fallen_seraph';roll-=.13;}
  if(wave>=5){if(roll<.15)return 'cinder_hound';roll-=.15;}
@@ -10,6 +11,7 @@ export function chooseAshenEnemy(wave,roll=Math.random()){
  return 'ashling';
 }
 const baseAttacks={
+ hollow_priest:{windup:1.2,recovery:.65,interval:6,reach:180,damage:0},
  forsaken_seraph:{windup:1.15,recovery:.55,interval:3.4,reach:410,damage:28,radius:78},
  ashling:{windup:.26,recovery:.27,interval:1.05,reach:24,damage:9},
  cinder_goliath:{windup:.72,recovery:.40,interval:2.6,reach:54,damage:19},
@@ -22,6 +24,7 @@ const eliteAttacks=Object.fromEntries(Object.entries(baseAttacks).map(([k,v])=>[
 export function ashenAttackSpec(e){return (e.elite?eliteAttacks:baseAttacks)[e.kind];}
 const cache=new Map(),MAX_FRAMES=768,TAU=Math.PI*2,WALK_FRAMES=16,ATTACK_FRAMES=16;
 const palettes={
+ hollow_priest:['#17151c','#302b35','#5c5359','#a69a83','#c6a35e','#fff0bc'],
  forsaken_seraph:['#15141a','#30272d','#635657','#c5b9a0','#b78a42','#fff0b5'],
  ashling:['#211c20','#383135','#615751','#8b7b6d','#ca9061','#ffca83'],
  cinder_goliath:['#1d1b20','#302d31','#514b49','#756963','#b8663c','#ffc27b'],
@@ -48,6 +51,24 @@ function paint(c,kind,dir,pose,frame){
  const face=side?4:dir%2?2:0;
  const rect=(x,y,w,h,color)=>{x=Math.round(x);y=Math.round(y);if(w<=0||h<=0)return;c.fillStyle=color;c.fillRect(mirror?-x-w:x,y,w,h);};
  const block=(x,y,w,h,color=2)=>{rect(x,y,w,h,p[0]);rect(x+1,y+1,w-2,h-2,p[color]);rect(x+1,y+1,w-2,1,p[Math.min(color+1,4)]);rect(x+w-2,y+3,1,h-4,p[1]);};
+ if(kind==='hollow_priest'){
+  const y=-9+Math.sin(phase)*2,raise=attack?Math.sin(Math.PI*clamp(progress,0,1))*12:0;
+  const poly=(pts,col)=>{c.fillStyle=col;c.beginPath();pts.forEach(([x,z],i)=>{x=Math.round(mirror?-x:x);z=Math.round(z+y);if(i)c.lineTo(x,z);else c.moveTo(x,z);});c.closePath();c.fill();};
+  poly([[-9,-26],[9,-26],[12,-8],[15,15],[8,11],[4,17],[-2,12],[-8,16],[-14,10]],p[0]);
+  poly([[-7,-24],[7,-24],[9,-7],[11,10],[4,7],[0,13],[-4,8],[-10,12]],p[1]);
+  poly([[-4,-24],[3,-24],[5,8],[0,11],[-4,6]],p[2]);
+  rect(-1,y-22,2,25,p[4]);rect(-8,y-17,16,2,p[4]);
+  for(const sign of [-1,1]){
+   const hx=sign*(16+raise*.45),hy=-9-raise;
+   poly([[sign*7,-24],[sign*12,-22],[hx+sign*3,hy+4],[hx-sign*3,hy+5]],p[0]);
+   poly([[sign*8,-22],[sign*11,-21],[hx,hy+3],[hx-sign*2,hy+2]],p[2]);
+   rect(hx-2,y+hy-2,4,4,p[4]);rect(hx-1,y+hy-1,2,2,p[5]);
+  }
+  poly([[-11,-27],[-8,-40],[0,-46],[8,-40],[11,-27],[5,-24],[-5,-24]],p[0]);
+  poly([[-8,-28],[-6,-39],[0,-43],[6,-39],[8,-28],[0,-25]],p[2]);
+  if(!back){poly([[-5,-37],[5,-37],[6,-29],[0,-27],[-6,-29]],p[0]);rect(-1,y-30,2,1,p[4]);}
+  rect(-5,y-26,10,2,p[4]);return;
+ }
  if(kind==='ember_spitter'){
   // Low, hunched ember-caster with a glowing throat and oversized mouth.
   for(const sign of [-1,1]){const x=sign<0?-12:5,dy=Math.round(sign*step*3);block(x,1+bodyY+dy,7,11);rect(x-1,9+bodyY+dy,9,3,p[0]);}
@@ -203,6 +224,10 @@ function ringFrame(){
 export function drawAshenTelegraph(c,e){
  const a=e.ashAttack;if(!a)return;
  const s=ashenAttackSpec(e);
+ if(e.kind==='hollow_priest'){
+  const t=clamp(a.t/s.windup,0,1),f=clamp((a.t-s.windup)/s.recovery,0,1);
+  c.save();c.globalAlpha=a.hit?(1-f)*.55:.15+t*.35;c.strokeStyle='#e8cf86';c.lineWidth=a.hit?3:2;c.beginPath();c.arc(e.x,e.y,a.hit?20+160*f:12+t*14,0,TAU);c.stroke();c.restore();return;
+ }
  if(e.kind==='forsaken_seraph'&&a.type){
   const progress=clamp(a.t/s.windup,0,1),fade=a.hit?clamp(1-(a.t-s.windup)/s.recovery,0,1):1;
   c.save();c.translate(e.x,e.y);c.rotate(a.angle);
@@ -236,7 +261,7 @@ export function drawAshenTrails(c,g,w,h){
 export function drawAshenEnemy(c,e,time,deathProgress=null){
  const large=e.kind==='cinder_goliath',dir=wrap(Math.round((e.facing??Math.PI/2)/(Math.PI/4)),8);
  const pose=e.ashAttack?(e.kind==='forsaken_seraph'?e.ashAttack.type||'sweep':'attack'):deathProgress!==null?'hurt':e.moving?'walk':e.flash>0?'hurt':'idle';
- const f=e.kind==='forsaken_seraph'&&e.ashAttack?Math.min(47,Math.floor(e.ashAttack.t/(ashenAttackSpec(e).windup+ashenAttackSpec(e).recovery)*48)):e.kind==='forsaken_seraph'?Math.floor(wrap(time*12,WALK_FRAMES)):pose==='attack'?Math.min(ATTACK_FRAMES-1,Math.floor(e.ashAttack.t/(ashenAttackSpec(e).windup+ashenAttackSpec(e).recovery)*ATTACK_FRAMES)):pose==='walk'?Math.floor(wrap(e.ashStride||0,WALK_FRAMES)):pose==='idle'?Math.floor(wrap((time+(e.spin||0))*4,4))*4:0;
+ const f=e.kind==='forsaken_seraph'&&e.ashAttack?Math.min(47,Math.floor(e.ashAttack.t/(ashenAttackSpec(e).windup+ashenAttackSpec(e).recovery)*48)):(e.kind==='forsaken_seraph'||e.kind==='hollow_priest'&&!e.ashAttack)?Math.floor(wrap(time*12,WALK_FRAMES)):pose==='attack'?Math.min(ATTACK_FRAMES-1,Math.floor(e.ashAttack.t/(ashenAttackSpec(e).windup+ashenAttackSpec(e).recovery)*ATTACK_FRAMES)):pose==='walk'?Math.floor(wrap(e.ashStride||0,WALK_FRAMES)):pose==='idle'?Math.floor(wrap((time+(e.spin||0))*4,4))*4:0;
  const scale=e.r/ASHEN_ENEMY_SPECS[e.kind][2],x=Math.round(e.x),y=Math.round(e.y),sprite=spriteFor(e.kind,dir,pose,f),shade=shadowFrame();
  const fade=deathProgress===null?1:Math.max(0,1-deathProgress),collapse=deathProgress===null?(e.ashReviveProgress!==undefined?.25+.75*e.ashReviveProgress:1):Math.max(.12,1-deathProgress*.88);
  c.globalAlpha=fade;
