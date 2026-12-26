@@ -200,6 +200,19 @@ function ringFrame(){
 export function drawAshenTelegraph(c,e){
  const a=e.ashAttack;if(!a)return;
  const s=ashenAttackSpec(e);
+ if(e.kind==='forsaken_seraph'&&a.type){
+  const progress=clamp(a.t/s.windup,0,1),fade=a.hit?clamp(1-(a.t-s.windup)/s.recovery,0,1):1;
+  c.save();c.translate(e.x,e.y);c.rotate(a.angle);
+  if(a.type==='sweep'){
+   if(a.hit){c.globalAlpha=fade*.85;c.strokeStyle='#ffe4a1';c.lineWidth=12;c.beginPath();c.arc(0,0,126,-1.25,1.25);c.stroke();c.strokeStyle='#fff8dc';c.lineWidth=3;c.stroke();}
+   else{c.globalAlpha=.15+progress*.23;c.fillStyle='#efbd65';c.beginPath();c.moveTo(0,0);c.arc(0,0,145,-1.25,1.25);c.closePath();c.fill();}
+  }else if(a.hit){
+   c.globalAlpha=fade*.4;c.fillStyle='#e9a942';c.fillRect(0,-25,520,50);c.globalAlpha=fade*.9;c.fillStyle='#ffe6a1';c.fillRect(0,-18,520,36);c.fillStyle='#fffdf0';c.fillRect(0,-6,520,12);
+  }else{
+   c.globalAlpha=.4+progress*.6;c.fillStyle='#ffdf8b';c.beginPath();c.arc(20,0,5+progress*10,0,TAU);c.fill();c.fillStyle='#fff8dd';c.beginPath();c.arc(20,0,3+progress*5,0,TAU);c.fill();
+  }
+  c.restore();return;
+ }
  if(e.kind!=='cinder_goliath'&&e.kind!=='fallen_seraph'&&e.kind!=='forsaken_seraph')return;
  const seraph=e.kind==='fallen_seraph'||e.kind==='forsaken_seraph',r=seraph?s.radius:s.reach,x=seraph?a.x:e.x,y=seraph?a.y:e.y;
  if(a.hit){
