@@ -34,7 +34,7 @@ import { drawArenaBackdrop, drawArenaForeground, terrainNear as thresholdTerrain
 import {ashenTerrainNear,drawAshenBackdrop,drawAshenHazards,drawAshenWeather,advanceAshen,ashStormPhase} from './ashen-wastes.js?v=detailPass1';
 const terrainNear=ashenTest?ashenTerrainNear:thresholdTerrainNear;
 import { drawEnemy } from './enemy-art.js?v=20261223frost';
-import {ASHEN_ENEMY_SPECS,isAshenEnemy,chooseAshenEnemy,ashenAttackSpec,drawAshenEnemy,drawAshenTelegraph,drawAshenTrails} from './ashen-enemies.js?v=noAimLines1';
+import {ASHEN_ENEMY_SPECS,isAshenEnemy,chooseAshenEnemy,ashenAttackSpec,drawAshenEnemy,drawAshenTelegraph,drawAshenTrails} from './ashen-enemies.js?v=forsaken1';
 import {drawVoidArrow,drawBlackHole} from './void-art.js';
 // Gameplay rules, name, weapon graphics, and enemies can be swapped as the theme evolves.
 const $ = id => document.getElementById(id);
@@ -775,7 +775,7 @@ function recycleDistantEnemies(g,dt){
  let moved=0;
  for(const e of g.enemies){
    if(moved>=6+Math.floor(g.wave/4))break;
-   if(e.hp<=0||e.boss||e.elite||e.chargePhase==='windup'||e.chargePhase==='dash'||e.ashAttack||e.ashReviveProgress!==undefined||e.windup>0||e.explodeTimer>0)continue;
+   if(e.hp<=0||e.boss||e.miniBoss||e.elite||e.chargePhase==='windup'||e.chargePhase==='dash'||e.ashAttack||e.ashReviveProgress!==undefined||e.windup>0||e.explodeTimer>0)continue;
    if(Math.abs(e.x-p.x)<=viewWidth/2+160&&Math.abs(e.y-p.y)<=viewHeight/2+160)continue;
    if(d2(e.x,e.y,p.x,p.y)<retire*retire)continue;
    const angle=spawnLane(g,range,e);
@@ -790,12 +790,13 @@ function spawnEnemy(boss=false,forcedKind=null,origin=null){
  const distance=Math.hypot(viewWidth,viewHeight)*.5+random(35,Math.max(65,180-g.wave*3));
  if(!boss&&!origin)angle=spawnLane(g,distance);
  const pool=wavePools[Math.min(15,g.wave)-1],kind=boss?'boss':ashenTest?(isAshenEnemy(forcedKind)?forcedKind:chooseAshenEnemy(g.wave)):(!isAshenEnemy(forcedKind)&&forcedKind)||(g.wave>=11&&Math.random()<.09?'frost':g.wave>=7&&Math.random()<.09?'charger':g.wave>=3&&Math.random()<Math.min(.20,.10+(g.wave-3)*.01)?'bombardier':pool[Math.floor(Math.random()*pool.length)]);
- const elite=!boss&&!origin&&g.time>=g.nextEliteAt&&!g.enemies.some(e=>e.elite&&e.hp>0)&&Math.random()<.018;
+ const miniBoss=kind==='forsaken_seraph';
+ const elite=!miniBoss&&!boss&&!origin&&g.time>=g.nextEliteAt&&!g.enemies.some(e=>e.elite&&e.hp>0)&&Math.random()<.018;
  if(elite)g.nextEliteAt=g.time+90;
  const spec=boss?null:enemySpecs[kind],b=boss?bossSpecs[g.bossSpawned-1]:null;
  const hp=Math.round((boss?b.hp:spec[0]*(elite?2.2:1))*enemyHealthScale(g.wave));
  g.enemies.push({x:origin?origin.x+Math.cos(angle)*45:p.x+Math.cos(angle)*distance,y:origin?origin.y+Math.sin(angle)*45:p.y+Math.sin(angle)*distance,
- r:boss?36:spec[2]*(elite?1.3:1),speed:boss?b.speed:spec[1]+Math.min(110,g.time*.05),kind,boss,elite,bossIndex:boss?g.bossSpawned:0,bossName:b?.name,
+ r:boss?36:spec[2]*(miniBoss?2.1:elite?1.3:1),speed:boss?b.speed:spec[1]+Math.min(110,g.time*.05),kind,boss,elite,miniBoss,bossIndex:boss?g.bossSpawned:0,bossName:miniBoss?'THE FORSAKEN SERAPH':b?.name,
  rangedCooldown:random(2,3.8),windup:0,slamCooldown:boss?3:0,slamWindup:0,summonTimer:6,explodeTimer:0,
  hp,maxHp:hp,healthWave:g.wave,spin:random(0,Math.PI*2),flash:0,contact:0});
  
@@ -807,7 +808,7 @@ function advanceAshenMelee(g,e,target,dt,dist,angle){
  if(e.ashReviveProgress!==undefined)delete e.ashReviveProgress;
  if(!e.ashAttack){
    if((e.ashNextAttack||0)>g.time||dist>spec.reach+target.r||(e.kind==='ember_spitter'&&g.hostileShots.length>=110))return false;
-   e.ashAttack={t:0,hit:false,angle,x:target.x,y:target.y,travel:0,trailAt:0};e.ashNextAttack=g.time+spec.interval;
+   e.ashAttack={t:0,hit:false,angle,x:target.x,y:target.y,travel:0,trailAt:0};e.ashNextAttack=g.time+spec.interval*(e.miniBoss&&e.hp<e.maxHp*.5?.65:1);
  }
  const a=e.ashAttack,oldT=a.t;a.t+=dt;e.facing=a.angle;e.moveVX=e.moveVY=e.steerVX=e.steerVY=0;e.moving=false;
  const damage=scaledEnemyDamage(g,spec.damage);
@@ -826,7 +827,7 @@ function advanceAshenMelee(g,e,target,dt,dist,angle){
    if(e.kind==='ember_spitter'){
      if(g.hostileShots.length<110)g.hostileShots.push({x:e.x,y:e.y,vx:Math.cos(a.angle)*165,vy:Math.sin(a.angle)*165,r:8,life:2.5,kind:'ember_spit',damage:spec.damage,angle:a.angle,blockable:!e.elite});
    }else{
-     const seraph=e.kind==='fallen_seraph',x=seraph?a.x:e.x,y=seraph?a.y:e.y,r=seraph?spec.radius:spec.reach;
+     const seraph=e.kind==='fallen_seraph'||e.miniBoss,x=seraph?a.x:e.x,y=seraph?a.y:e.y,r=seraph?spec.radius:spec.reach;
      if(seraph||e.kind==='cinder_goliath'){skeletonSplash(g,x,y,r,damage);newParticle(x,y,seraph?'#f1d18b':'#b98455',10,4);}
      else skeletonContact(g,e,damage);
      if(p.invulnerable<=0&&d2(x,y,p.x,p.y)<(r+p.r)**2){
@@ -1666,6 +1667,7 @@ function tickGame(dt) {
   if(g.spawnTimer<=0){for(let i=0;i<spawnBatch&&g.enemies.length<spawnCap;i++)spawnEnemy();g.spawnTimer=spawnInterval*random(.85,1.15);}
   g.spawnCap=spawnCap;g.spawnRate=spawnBatch/spawnInterval;
   recycleDistantEnemies(g,dt);
+  if(ashenTest&&g.time>=240&&!g.forsakenSpawned){g.forsakenSpawned=true;spawnEnemy(false,'forsaken_seraph');}
   if(!ashenTest&&g.bossSpawned<3&&g.time>=[240,540,840][g.bossSpawned]&&!g.enemies.some(e=>e.boss&&e.hp>0)){g.bossSpawned++;spawnEnemy(true);}
   if(!ashenTest)advanceEncounters(g,dt);
   }else{
@@ -1722,7 +1724,7 @@ function tickGame(dt) {
       }
     }
     // Demons rush, angels hold distance and fire readable projectiles.
-    const ashRanged=e.kind==='ember_spitter'||e.kind==='fallen_seraph';
+    const ashRanged=e.kind==='ember_spitter'||e.kind==='fallen_seraph'||e.miniBoss;
     const preferred=ashRanged?(e.kind==='ember_spitter'?215:285):e.kind==='frost'?280:e.kind==='bombardier'?270:e.kind==='celestial'||e.kind==='summoner'?235:e.boss?56:decoy?Math.max(2,decoy.r+e.r*.75-13):p.r+e.r*.7;
     const forward=e.kind==='frost'&&e.windup>0?0:dist>preferred+12?1:(ashRanged||e.kind==='celestial'||e.kind==='frost')&&dist<155?-.4:0;
     let ax=0,ay=0;
@@ -2044,7 +2046,7 @@ function updateHud(){
   if(attackCap){const visible=attackMaxed||attackThrottled;attackCap.hidden=!visible;attackCap.style.display=visible?'block':'none';const label=attackThrottled?(attackMaxed?'ATTACK SPEED · MAX (FPS LIMITED)':'ATTACK SPEED · FPS LIMITED'):'ATTACK SPEED · MAX';if(visible&&attackCap.textContent!==label)attackCap.textContent=label;}
   if(attackMaxed&&!game.attackCapNotified){game.attackCapNotified=true;showMaxNotice('ATTACK SPEED LIMIT REACHED');}
 
-  const boss=game.enemies.find(e=>e.boss);
+  const boss=game.enemies.find(e=>e.boss||e.miniBoss);
   isVisible('bossTrack',Boolean(boss));
   if(boss){$('bossTrack').querySelector('.boss-label span').textContent=boss.bossName;const percent=100*boss.hp/boss.maxHp;$('bossBar').style.width=`${percent}%`;$('bossPercent').textContent=`${Math.ceil(percent)}%`;}
   const status=$('guardianStatus');
@@ -2251,7 +2253,7 @@ function renderGame(timestamp){
   // Danger indicators are readable even over complex ground textures.
   for(const e of game.enemies){
     if(e.x<minX-600||e.x>maxX+600||e.y<minY-600||e.y>maxY+600)continue;
-    if(isAshenEnemy(e.kind)&&(e.kind==='fallen_seraph'||Math.abs(e.x-player.x)<w/2+230&&Math.abs(e.y-player.y)<h/2+230))drawAshenTelegraph(ctx,e);
+    if(isAshenEnemy(e.kind)&&(e.kind==='fallen_seraph'||e.miniBoss||Math.abs(e.x-player.x)<w/2+230&&Math.abs(e.y-player.y)<h/2+230))drawAshenTelegraph(ctx,e);
     if(e.slamWindup>0){
       ctx.save();ctx.strokeStyle='rgba(241,100,65,'+(.5+.45*Math.sin(time*18))+')';
       ctx.fillStyle='rgba(185,54,34,.12)';ctx.lineWidth=4;
@@ -2272,7 +2274,7 @@ function renderGame(timestamp){
   for(const d of game.ashDeaths){if(d.x<minX-50||d.x>maxX+50||d.y<minY-65||d.y>maxY+65)continue;drawAshenEnemy(ctx,d,time,clamp(1-(d.until-game.time)/.42,0,1));}
   let guideBoss=null;
   for(const e of game.enemies){
-    if(e.boss&&e.hp>0&&!e.dead)guideBoss=e;
+    if((e.boss||e.miniBoss)&&e.hp>0&&!e.dead)guideBoss=e;
     const margin=e.guardian?650:25;
     if(e.x<minX-margin||e.x>maxX+margin||e.y<minY-margin||e.y>maxY+margin)continue;
     if(e.elite){
@@ -2529,7 +2531,7 @@ function installDeveloperPanel(){
   const label=document.createElement('label');label.append(god,' Invincible');panel.append(label);
   if(ashenTest){
     const help=document.createElement('p');help.textContent='Map prototype. Dodge glowing geysers; ash storms reduce edge visibility. All six exclusive enemies enter progressively by wave 9. No rewards are saved.';panel.append(help);
-    for(const [label,fn] of [['Trigger ash storm',()=>{if(game)game.ashenStormAt=game.time;}],['Spawn Ashling',()=>{if(game&&mode==='playing')spawnEnemy(false,'ashling',{x:game.player.x+170,y:game.player.y});}],['Spawn Cinder Goliath',()=>{if(game&&mode==='playing')spawnEnemy(false,'cinder_goliath',{x:game.player.x+170,y:game.player.y});}],...['ember_spitter','cinder_hound','fallen_seraph','ash_revenant'].map(kind=>['Spawn '+kind.replaceAll('_',' '),()=>{if(game&&mode==='playing')spawnEnemy(false,kind,{x:game.player.x+170,y:game.player.y});}]),['Heal to full',()=>{if(game)game.player.hp=game.player.maxHp;}],['Restart preview',()=>{panel.open=false;void startRun();}]]){
+    for(const [label,fn] of [['Trigger ash storm',()=>{if(game)game.ashenStormAt=game.time;}],['Spawn Ashling',()=>{if(game&&mode==='playing')spawnEnemy(false,'ashling',{x:game.player.x+170,y:game.player.y});}],['Spawn Cinder Goliath',()=>{if(game&&mode==='playing')spawnEnemy(false,'cinder_goliath',{x:game.player.x+170,y:game.player.y});}],...['ember_spitter','cinder_hound','fallen_seraph','ash_revenant','forsaken_seraph'].map(kind=>['Spawn '+kind.replaceAll('_',' '),()=>{if(game&&mode==='playing')spawnEnemy(false,kind,{x:game.player.x+170,y:game.player.y});}]),['Heal to full',()=>{if(game)game.player.hp=game.player.maxHp;}],['Restart preview',()=>{panel.open=false;void startRun();}]]){
       const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='display:block;width:100%;margin:5px 0;padding:8px;background:#39232d;color:#edc28b;border:1px solid #80523f';b.onclick=fn;panel.append(b);
     }
     panel.addEventListener('keydown',e=>e.stopPropagation());document.body.append(panel);return;
