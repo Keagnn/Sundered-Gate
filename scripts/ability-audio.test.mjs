@@ -31,7 +31,7 @@ test('all shared spell skill previews have timed audio cues',()=>{
  for(const cues of Object.values(previewCues))for(const [t] of cues)assert.ok(t>=0&&t<3);
 });
 
-test('one and three tornadoes emit identical audio while keeping all visual flashes',()=>{
+test('one and six tornadoes emit identical audio while keeping all visual flashes',()=>{
  const source=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
  const fn=source.slice(source.indexOf('function advanceStormcaller('),source.indexOf('function drawStormcaller('));
  function simulate(count){
@@ -44,6 +44,7 @@ test('one and three tornadoes emit identical audio while keeping all visual flas
  }
  const one=simulate(1),three=simulate(3);
  assert.deepEqual(three.cues,one.cues);
+ const six=simulate(6);assert.deepEqual(six.cues,one.cues);assert.equal(six.maxFlashes,6);
  assert.ok(one.cues.some(([kind])=>kind==='wind')&&one.cues.some(([kind])=>kind==='lightning'));
  assert.equal(one.maxFlashes,1);assert.equal(three.maxFlashes,3);
 });

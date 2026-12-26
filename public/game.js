@@ -1,5 +1,5 @@
 import {baseMoveSpeed} from './player-movement.js';
-import {drawRiftWaves,drawRiftEruptions,drawRiftCharge} from './rift-art.js?v=hellfire2';
+import {drawRiftWaves,drawRiftEruptions,drawRiftCharge} from './rift-art.js?v=multiRift1';
 import {ARROW_RAIN_VFX,arrowRainImpactTime,drawArrowRainGround,drawArrowRainFlight,drawArrowRainLaunch} from './arrow-rain-art.js';
 import {KNOCKBACK_VFX,drawKnockbackGround,drawKnockbackWave} from './knockback-art.js';
 import {ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,tickArcaneOrbs} from './arcane-orbs.js';
@@ -22,7 +22,7 @@ import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGu
 import {mastery,earnMastery} from './mastery.js?v=relicDuration1';
 import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus,soulLegionBonus,legionCardChance} from './mastery-ledger.js?v=classCap20b';
 import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=sunshotAudio1';
-import {abilities,availableAbilityIds,classAttackId,classSignatureSkill} from './ability-catalog.js?v=hellfire2';
+import {abilities,availableAbilityIds,classAttackId,classSignatureSkill} from './ability-catalog.js?v=multiRift1';
 import {claimFamiliar,equippedFamiliarId,readProgress,addGold,initProgress,beginProgressRun,recordRunKills,necromancerUnlocked,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js?v=steelScout2';
@@ -388,8 +388,8 @@ const upgrades=[
   {id:'firebolt_damage',abilityId:'firebolt',symbol:'✹',name:'INTENSE FLAME',...scalarPassive('firebolt.damage',{label:'Fireball damage',cap:RUN_LIMITS.abilityDamage,step:0.08,mode:'multiply',kind:'percent',unit:''})},
   {id:'firebolt_radius',abilityId:'firebolt',symbol:'◎',name:'FIRESTORM',...scalarPassive('firebolt.radius',{label:'Fireball radius',cap:600,step:6,mode:'add',kind:'flat',unit:' px'})},
   {id:'firebolt_rate',abilityId:'firebolt',symbol:'⌛',name:'QUICK IGNITION',...scalarPassive('firebolt.interval',{label:'Fireball frequency',cap:0.75,step:0.06,mode:'cooldown',kind:'frequency',unit:''})},
-  {id:'stormcaller',ability:true,symbol:'ϟ',name:'STORMCALLER',detail:()=> 'Every 8s, summon a seeking tornado for 5s. 25 base damage per hit; pushes enemies.',eligible:g=>!g.stormcaller,apply:g=>{g.stormcaller={count:1,damage:25,interval:8,timer:0,storms:[]};}},
-  {id:'stormcaller_count',abilityId:'stormcaller',symbol:'ϟ',name:'GATHERING STORM',...fixedCount('stormcaller.count','Tornadoes',3)},
+  {id:'stormcaller',ability:true,symbol:'ϟ',name:'STORMCALLER',detail:()=> 'Every 8s, summon a seeking tornado for 5s. 25 base damage per hit; pushes enemies. Rare upgrades add up to 6 tornadoes.',eligible:g=>!g.stormcaller,apply:g=>{g.stormcaller={count:1,damage:25,interval:8,timer:0,storms:[]};}},
+  {id:'stormcaller_count',abilityId:'stormcaller',symbol:'ϟ',name:'GATHERING STORM',...fixedCount('stormcaller.count','Tornadoes',6),fixedRarity:'Rare',offerChance:.40},
   {id:'stormcaller_damage',abilityId:'stormcaller',symbol:'ϟ',name:'TEMPEST FORCE',...scalarPassive('stormcaller.damage',{label:'Tornado damage',cap:RUN_LIMITS.abilityDamage,step:0.08,mode:'multiply',kind:'percent',unit:''})},
   {id:'stormcaller_rate',abilityId:'stormcaller',symbol:'ϟ',name:'STORM FREQUENCY',...scalarPassive('stormcaller.interval',{label:'Tornado frequency',cap:5,step:0.06,mode:'cooldown',kind:'frequency',unit:''})},
   {id:'arcane_orbs',ability:true,symbol:'◉',name:'ARCANE ORBS',detail:()=> 'Two orbs deal 32 base damage on contact. Evolve at 3 and 6 Orb upgrades.',eligible:g=>!g.arcaneOrbs,apply:g=>{g.arcaneOrbs=createArcaneOrbs();}},
@@ -421,7 +421,8 @@ const upgrades=[
   {id:'arrow_range',rangerOnly:true,symbol:'⇢',name:'FARSHOT',...scalarPassive('meleeRange',{label:'Arrow range',cap:RUN_LIMITS.projectileRange,step:12,mode:'rounded',kind:'flat',unit:' px'})},
   {id:'arrow_pierce',rangerOnly:true,symbol:'✧',name:'PIERCING SHOT',...fixedCount('arrowPierce','Enemies hit per arrow',RUN_LIMITS.pierce)},
   {id:'arrow_volley',rangerOnly:true,symbol:'➶',name:'SPLIT SHOT',...fixedCount('arrowCount','Arrows per volley',RUN_LIMITS.arrowCount),fixedRarity:'Uncommon'},
-  {id:'rift',symbol:'ϟ',name:'HELLFIRE RIFT',ability:true,detail:()=> 'Every 9s, sunder the ground toward the highest-health enemy for 205 base impact damage, then burn enemies in the fissure for 12% of impact damage every half second.',eligible:g=>!g.rift,apply:g=>{g.rift={interval:9,timer:0,length:300,width:44,damage:205};}},
+  {id:'rift',symbol:'ϟ',name:'HELLFIRE RIFT',ability:true,detail:()=> 'Every 9s, sunder the ground toward the highest-health enemy for 205 base impact damage, then burn enemies in the fissure for 12% of impact damage every half second. Rare upgrades add up to 3 fissures in a fixed forward fan.',eligible:g=>!g.rift,apply:g=>{g.rift={count:1,interval:9,timer:0,length:300,width:44,damage:205};}},
+  {id:'rift_count',abilityId:'rift',symbol:'ϟ',name:'FRACTURED EARTH',...fixedCount('rift.count','Fissures per cast',3),fixedRarity:'Rare',offerChance:.40},
   {id:'rift_length',abilityId:'rift',symbol:'⇢',name:'SUNDERED EARTH',...scalarPassive('rift.length',{label:'Rift length',cap:RUN_LIMITS.riftLength,step:15,mode:'rounded',kind:'flat',unit:' px'})},
   {id:'rift_width',abilityId:'rift',symbol:'◎',name:'MOLTEN ABYSS',...scalarPassive('rift.width',{label:'Rift half-width',cap:RUN_LIMITS.riftWidth,step:3,mode:'rounded',kind:'flat',unit:' px'})},
   {id:'rift_rate',abilityId:'rift',symbol:'⟳',name:'INFERNAL SURGE',...scalarPassive('rift.interval',{label:'Rift cooldown',cap:3,step:0.05,mode:'cooldown',kind:'cooldown',unit:''})},
@@ -484,7 +485,9 @@ function eligibleUpgrades(g){
   });
 }
 function rollUpgrades(g){
-  const pool=eligibleUpgrades(g),choices=[];
+  const available=eligibleUpgrades(g),pool=available.filter(u=>!u.offerChance||Math.random()<u.offerChance),choices=[];
+  // Rare quantity cards enter the normal offer pool less often; never waste a level if only these remain.
+  if(!pool.length)pool.push(...available);
   // Signature class skills get a guaranteed offer at level 5 only and a 25% bonus offer at other levels, while eligible.
   const signatureId=classSignatureSkill(classId);
   if(necromancer){const more=pool.find(u=>u.id==='raise_dead_count');if(more){pool.splice(pool.indexOf(more),1);if(g.level===2||Math.random()<legionCardChance(g.passives.legionFortune))choices.push({upgrade:more,rarity:{name:'Rare',mult:1}});}}
@@ -1141,7 +1144,15 @@ function resolveCleave(angle){
 function advanceStormcaller(g,dt){
   const a=g.stormcaller;if(!a)return;
   a.timer-=dt;
-  if(a.timer<=0){a.timer=a.interval;for(let i=0;i<a.count;i++){const angle=Math.random()*Math.PI*2; a.storms.push({x:g.player.x+Math.cos(angle)*45,y:g.player.y+Math.sin(angle)*45,angle,age:0,tick:0,seek:0,target:null,flash:0,wind:0,lightning:.4+Math.random()});}}
+  if(a.timer<=0){
+    // At the five-second cooldown floor, retire the previous group before summoning the next.
+    a.storms=a.storms.filter(t=>t.age+dt<5);
+    if(!a.storms.length){
+      a.timer=Math.max(5,a.interval);
+      const count=Math.max(1,Math.min(6,Math.floor(a.count||1))),start=Math.random()*Math.PI*2;
+      for(let i=0;i<count;i++){const angle=start+i*Math.PI*2/count;a.storms.push({x:g.player.x+Math.cos(angle)*45,y:g.player.y+Math.sin(angle)*45,angle,age:0,tick:0,seek:0,target:null,flash:0,wind:0,lightning:.4+Math.random()});}
+    }
+  }
   // Only the lead tornado drives audio; upgrades never multiply sound frequency or gain.
   const audioStorm=a.storms[0],claimed=new Set();
   for(const t of a.storms){
@@ -1164,13 +1175,15 @@ function advanceStormcaller(g,dt){
   }
   a.storms=a.storms.filter(t=>t.age<5);
 }
-function drawStormcaller(ctx,g){
+function drawStormcaller(ctx,g,bounds,quality=2){
   if(!g.stormcaller)return;
+  const rings=quality===2?10:quality===1?8:6,sparks=quality===2?12:quality===1?8:5;
   for(const t of g.stormcaller.storms){
+    if(bounds&&(t.x<bounds.minX-50||t.x>bounds.maxX+50||t.y<bounds.minY-30||t.y>bounds.maxY+90))continue;
     ctx.save();ctx.translate(t.x,t.y);ctx.globalAlpha=Math.min(1,t.age*5,(5-t.age)*4);
     ctx.fillStyle='#53677b55';ctx.beginPath();ctx.ellipse(0,0,48,19,0,0,Math.PI*2);ctx.fill();
-    for(let i=0;i<10;i++){const f=i/9,r=9+f*38,y=-f*76;ctx.strokeStyle=i%2?'#9db5c8':'#53677b';ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(0,y,r,5+f*5,0,t.age*9+i*.7,t.age*9+i*.7+4.6);ctx.stroke();}
-    for(let i=0;i<12;i++){const f=(i*.37+t.age*.7)%1,angle=t.age*8+i*2.4;ctx.fillStyle='#c0d3df';ctx.fillRect(Math.cos(angle)*(10+f*36),-f*76+Math.sin(angle)*7,3,3);}
+    for(let i=0;i<rings;i++){const f=i/(rings-1),r=9+f*38,y=-f*76;ctx.strokeStyle=i%2?'#9db5c8':'#53677b';ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(0,y,r,5+f*5,0,t.age*9+i*.7,t.age*9+i*.7+4.6);ctx.stroke();}
+    for(let i=0;i<sparks;i++){const f=(i*.37+t.age*.7)%1,angle=t.age*8+i*2.4;ctx.fillStyle='#c0d3df';ctx.fillRect(Math.cos(angle)*(10+f*36),-f*76+Math.sin(angle)*7,3,3);}
     if(t.flash>0){ctx.strokeStyle='#a9e7ff';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-18,-68);ctx.lineTo(7,-49);ctx.lineTo(-8,-38);ctx.lineTo(14,-23);ctx.lineTo(0,-5);ctx.stroke();ctx.strokeStyle='#ffffff';ctx.lineWidth=1.5;ctx.stroke();}
     ctx.restore();
   }
@@ -1509,23 +1522,34 @@ function riftTarget(g,r){
  }
  return best;
 }
+function riftDirections(g,r,primary){
+ const p=g.player,main=Math.atan2(primary.y-p.y,primary.x-p.x);
+ const count=Math.max(1,Math.min(3,Math.floor(r.count||1)));
+ // The center line always hits toward the primary target. Added lines use
+ // fixed offsets, never independently aim or appear behind the player.
+ const offsets=[0,Math.PI/4,-Math.PI/4];
+ return offsets.slice(0,count).map(offset=>main+offset);
+}
 function advanceRift(g,dt){
  const p=g.player,r=g.rift;if(!r)return;
  r.timer=Math.max(0,r.timer-dt);
- if(!g.riftCast&&r.timer<=0&&!g.skillState){
+ if(!g.riftCast&&r.timer<=0&&!g.skillState&&g.riftWaves.length+Math.max(1,Math.min(3,r.count||1))<=6){
   const target=riftTarget(g,r);
-  if(target){g.riftCast={t:0,angle:Math.atan2(target.y-p.y,target.x-p.x),target,hit:false};playSpellSound('rift_charge');}
+  if(target){const angles=riftDirections(g,r,target);g.riftCast={t:0,angle:angles[0],angles,target,hit:false};playSpellSound('rift_charge');}
  }
  if(g.riftCast){
   const cast=g.riftCast;cast.t+=dt;
   if(!cast.hit&&cast.t>=.32){
    const target=riftTarget(g,r);
    if(!target){g.riftCast=null;return;}
-   cast.angle=Math.atan2(target.y-p.y,target.x-p.x);
-   cast.hit=true;r.timer=r.interval;
-   g.riftWaves.push({x:p.x,y:p.y,angle:cast.angle,length:r.length,width:r.width,damage:r.damage,t:0,hit:new Set(),nextBurn:1,impactParticles:0,erupted:false});
+   cast.angles=riftDirections(g,r,target);cast.angle=cast.angles[0];
+   cast.hit=true;r.timer=Math.max(3,r.interval);
+   for(let i=0;i<cast.angles.length&&g.riftWaves.length<6;i++){
+    const angle=cast.angles[i];
+    g.riftWaves.push({x:p.x,y:p.y,angle,length:r.length,width:r.width,damage:r.damage,t:0,hit:new Set(),nextBurn:1,impactParticles:0,erupted:false,eruptionCue:i===0});
+    newParticle(p.x+Math.cos(angle)*20,p.y+Math.sin(angle)*20,'#ffb052',Math.ceil(24/cast.angles.length),7);
+   }
    g.screenShake=Math.max(g.screenShake,14);
-   newParticle(p.x+Math.cos(cast.angle)*20,p.y+Math.sin(cast.angle)*20,'#ffb052',24,7);
    playSpellSound('rift_impact');
   }
   if(cast.t>=.65)g.riftCast=null;
@@ -1536,10 +1560,10 @@ function advanceRift(g,dt){
   const impact=previous<.65;
   let burns=0;
   while(w.nextBurn<=4&&w.t>=w.nextBurn){w.nextBurn+=.5;burns++;}
-  if(!w.erupted&&w.t>=.24){w.erupted=true;playSpellSound('rift_eruption');g.screenShake=Math.max(g.screenShake,6);}
+  if(!w.erupted&&w.t>=.24){w.erupted=true;if(w.eruptionCue!==false)playSpellSound('rift_eruption');g.screenShake=Math.max(g.screenShake,6);}
   if(!impact&&!burns)continue;
   for(const e of g.enemies){
-   if(e.hp<=0||e.airborne)continue;
+   if(e.hp<=0||e.airborne||(!burns&&w.hit.has(e)))continue;
    const dx=e.x-w.x,dy=e.y-w.y,along=dx*c+dy*s,side=Math.abs(-dx*s+dy*c);
    if(along<0||along>reach+e.r||side>w.width+e.r)continue;
    const struck=impact&&!w.hit.has(e);
@@ -1553,7 +1577,7 @@ function advanceRift(g,dt){
  }
  g.riftWaves=g.riftWaves.filter(w=>w.t<4.5);
 }
-function drawRifts(ctx,g){drawRiftWaves(ctx,g,renderQuality);}
+function drawRifts(ctx,g,bounds){drawRiftWaves(ctx,g,renderQuality,bounds);}
 function announceEncounter(g,title,subtitle){
   g.encounterNotice={title,subtitle,until:g.time+4};
 }
@@ -2432,6 +2456,7 @@ function renderGame(timestamp){
   if(shake>0)ctx.translate(random(-shake,shake),random(-shake,shake));
   ctx.translate(cx-player.x,cy-player.y);
   const minX=player.x-w/2-60,maxX=player.x+w/2+60,minY=player.y-h/2-60,maxY=player.y+h/2+60;
+  const effectBounds={minX,maxX,minY,maxY};
   const ice=game.encounter?.ice;
   if(ice&&ice.x+ice.r>=minX&&ice.x-ice.r<=maxX&&ice.y+ice.r>=minY&&ice.y-ice.r<=maxY){
     ctx.save();ctx.translate(ice.x,ice.y);
@@ -2453,7 +2478,7 @@ function renderGame(timestamp){
   drawGraveMist(ctx,game.player,game.graveMist);
   const graspField=game.grasp?.cast,graspVisible=graspField&&graspField.x+graspField.r+70>=minX&&graspField.x-graspField.r-70<=maxX&&graspField.y+graspField.r+70>=minY&&graspField.y-graspField.r-70<=maxY;
   if(graspVisible)drawGraspGround(ctx,graspField);
-  drawRifts(ctx,game);
+  drawRifts(ctx,game,effectBounds);
   for(const hole of game.voidHoles){if(hole.x+hole.r<minX||hole.x-hole.r>maxX||hole.y+hole.r<minY||hole.y-hole.r>maxY)continue;drawBlackHole(ctx,hole.x,hole.y,hole.r,hole.t,hole.duration,renderQuality);}
   for(const e of game.enemies){
     if(game.wave>10||e.hp<=0||e.chargePhase!=='windup')continue;
@@ -2589,7 +2614,7 @@ function renderGame(timestamp){
     }
     ctx.globalAlpha=1;ctx.fillStyle=(ashenRealm?'#ffe5a0':'#c7efff');ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText(ashenRealm?'ARCHON PORTAL':'WARDEN PORTAL',0,-42);ctx.restore();
   }
-  drawRiftEruptions(ctx,game,renderQuality);
+  drawRiftEruptions(ctx,game,renderQuality,effectBounds);
   for(const f of game.fireBursts)if(f.x>=minX-f.r&&f.x<=maxX+f.r&&f.y>=minY-f.r&&f.y<=maxY+f.r)drawFireballBurst(ctx,f);
   if(game.fireLaunch)drawFireballLaunch(ctx,game.fireLaunch);
   if(Number.isFinite(game.firebolt?.warmAngle)&&game.firebolt.timer>0)drawFireballGather(ctx,game.player,game.firebolt.warmAngle,1-game.firebolt.timer/FIREBALL_VFX.gatherDuration);
@@ -2600,7 +2625,7 @@ function renderGame(timestamp){
   drawRiftCharge(ctx,game,renderQuality);
   if(game.spawnIntro)drawSpawnArrival(ctx,game,time,h);else (necromancer?drawNecromancer:sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
   drawArcaneBeam(ctx,game);
-  drawStormcaller(ctx,game);
+  drawStormcaller(ctx,game,effectBounds,renderQuality);
   drawArcaneOrbs(ctx,game);
   drawKnockback(ctx,game);
   drawAegis(ctx,game);

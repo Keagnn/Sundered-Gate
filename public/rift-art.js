@@ -13,10 +13,11 @@ function band(c,n,reach,width,factor,color,offset=0){
 export function drawRiftCharge(c,g,quality=2){
  const cast=g.riftCast;if(!cast||cast.hit||cast.t<0||cast.t>=.32)return;
  const p=g.player,q=clamp(cast.t/.32),pull=1-q;
- c.save();c.translate(p.x,p.y);c.rotate(cast.angle);
+ for(const angle of cast.angles||[cast.angle]){
+ c.save();c.translate(p.x,p.y);c.rotate(angle);
  // Converging embers and slanted scorching strokes, not a magical circle.
  c.globalAlpha=.35+q*.65;
- const n=quality===2?12:7;
+ const n=Math.max(3,Math.ceil((quality===2?12:7)/(cast.angles?.length||1)));
  for(let i=0;i<n;i++){
   const a=i*TAU/n+.6+q*1.4,dist=13+pull*(35+rand(i)*25),x=20+Math.cos(a)*dist,y=Math.sin(a)*dist*.68;
   c.fillStyle=i%2?'#ff6a24':'#fff0a1';c.fillRect(x-2,y-2,3+q*2,3);
@@ -24,11 +25,18 @@ export function drawRiftCharge(c,g,quality=2){
  poly(c,[[7,-3],[32,-9*q-3],[42,0],[32,9*q+3],[7,3]],'#ff762a66');
  poly(c,[[18,-2],[35,-3],[42,0],[35,3],[18,2]],'#ffd579');
  c.restore();
+ }
 }
 function reachOf(w){return w.length*clamp(w.t/.48);}
-export function drawRiftWaves(c,g,quality=2){
+// The expanded bounds include foreground eruption columns and sparks.
+function riftVisible(w,bounds){
+ if(!bounds)return true;
+ const reach=reachOf(w),ex=w.x+Math.cos(w.angle)*reach,ey=w.y+Math.sin(w.angle)*reach,m=w.width+100;
+ return Math.max(w.x,ex)+m>=bounds.minX&&Math.min(w.x,ex)-m<=bounds.maxX&&Math.max(w.y,ey)+m>=bounds.minY&&Math.min(w.y,ey)-m<=bounds.maxY;
+}
+export function drawRiftWaves(c,g,quality=2,bounds){
  for(const w of g.riftWaves||[]){
-  if(w.t<0||w.t>=4.5)continue;
+  if(w.t<0||w.t>=4.5||!riftVisible(w,bounds))continue;
   const reach=reachOf(w);if(reach<=0)continue;
   const fade=clamp((4.5-w.t)/.5),n=Math.max(1,Math.min(quality===2?30:18,Math.ceil(reach/20))),wide=w.width;
   c.save();c.translate(w.x,w.y);c.rotate(w.angle);c.globalAlpha=fade;
@@ -55,9 +63,9 @@ export function drawRiftWaves(c,g,quality=2){
   c.restore();
  }
 }
-export function drawRiftEruptions(c,g,quality=2){
+export function drawRiftEruptions(c,g,quality=2,bounds){
  for(const w of g.riftWaves||[]){
-  if(w.t<0||w.t>=4.5)continue;
+  if(w.t<0||w.t>=4.5||!riftVisible(w,bounds))continue;
   const reach=reachOf(w),wide=w.width,fade=clamp((4.5-w.t)/.5);
   c.save();c.translate(w.x,w.y);c.rotate(w.angle);
   // Initial radial debris blast from the sword's impact, not a flat ring.
