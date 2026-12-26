@@ -1,5 +1,6 @@
+import {saintAttackSpec,SAINT_RING,DISCIPLE_BLAST,SAINT_HEAL_RADIUS,ringRadius} from './hollow-saint.js';
 // Map-exclusive Ashen Wastes enemies and original directional pixel sprites.
-export const ASHEN_ENEMY_SPECS=Object.freeze({hollow_priest:[90,42,16],forsaken_seraph:[1350,65,19],ashling:[34,126,12],cinder_goliath:[155,53,23],ember_spitter:[65,62,15],cinder_hound:[76,110,16],fallen_seraph:[115,56,19],ash_revenant:[92,83,15]});
+export const ASHEN_ENEMY_SPECS=Object.freeze({hollow_priest:[90,42,16],hollow_saint:[1850,54,20],golden_disciple:[92,105,14],forsaken_seraph:[1350,65,19],ashling:[34,126,12],cinder_goliath:[155,53,23],ember_spitter:[65,62,15],cinder_hound:[76,110,16],fallen_seraph:[115,56,19],ash_revenant:[92,83,15]});
 export const isAshenEnemy=kind=>Object.hasOwn(ASHEN_ENEMY_SPECS,kind);
 export function chooseAshenEnemy(wave,roll=Math.random()){
  if(wave>=12){if(roll<.06)return 'hollow_priest';roll-=.06;}
@@ -11,6 +12,8 @@ export function chooseAshenEnemy(wave,roll=Math.random()){
  return 'ashling';
 }
 const baseAttacks={
+ hollow_saint:{windup:1.18,recovery:.48,interval:3.2,reach:365,damage:0},
+ golden_disciple:{windup:.44,recovery:.35,interval:1.6,reach:28,damage:12},
  hollow_priest:{windup:1.2,recovery:.65,interval:6,reach:180,damage:0},
  forsaken_seraph:{windup:1.15,recovery:.55,interval:3.4,reach:410,damage:28,radius:78},
  ashling:{windup:.26,recovery:.27,interval:1.05,reach:24,damage:9},
@@ -21,9 +24,11 @@ const baseAttacks={
  ash_revenant:{windup:.40,recovery:.32,interval:1.35,reach:30,damage:12}
 };
 const eliteAttacks=Object.fromEntries(Object.entries(baseAttacks).map(([k,v])=>[k,{...v,damage:Math.round(v.damage*1.35),reach:k==='ashling'?28:k==='ash_revenant'?34:v.reach}]));
-export function ashenAttackSpec(e){return (e.elite?eliteAttacks:baseAttacks)[e.kind];}
+export function ashenAttackSpec(e){return e.kind==='hollow_saint'?saintAttackSpec(e):(e.elite?eliteAttacks:baseAttacks)[e.kind];}
 const cache=new Map(),MAX_FRAMES=768,TAU=Math.PI*2,WALK_FRAMES=16,ATTACK_FRAMES=16;
 const palettes={
+ hollow_saint:['#1d171f','#504047','#89776a','#d9ccb1','#c99a46','#fff1bd'],
+ golden_disciple:['#251a13','#6b411f','#a66b2d','#dfad4a','#ffda72','#fff4c3'],
  hollow_priest:['#17151c','#302b35','#5c5359','#a69a83','#c6a35e','#fff0bc'],
  forsaken_seraph:['#15141a','#30272d','#635657','#c5b9a0','#b78a42','#fff0b5'],
  ashling:['#211c20','#383135','#615751','#8b7b6d','#ca9061','#ffca83'],
@@ -41,7 +46,7 @@ function surface(w,h){
 function paint(c,kind,dir,pose,frame){
  const p=palettes[kind],large=kind==='cinder_goliath',back=dir>4,side=dir===0||dir===4,mirror=dir>=3&&dir<=5;
  const phase=frame/WALK_FRAMES*TAU,step=pose==='walk'?Math.sin(phase):0;
- const attack=pose==='attack'||pose==='sweep'||pose==='beam',progress=attack?frame/(kind==='forsaken_seraph'?47:ATTACK_FRAMES-1):0;
+ const attack=pose==='attack'||pose==='sweep'||pose==='beam',progress=attack?frame/((kind==='forsaken_seraph'||kind==='hollow_saint')?47:ATTACK_FRAMES-1):0;
  const spec=baseAttacks[kind],wind=spec.windup/(spec.windup+spec.recovery);
  const windPhase=progress/wind;
  const lift=attack&&progress<wind?(windPhase<.8?Math.sin(windPhase/.8*Math.PI/2):clamp((1-windPhase)/.2,0,1)):0;
@@ -51,6 +56,69 @@ function paint(c,kind,dir,pose,frame){
  const face=side?4:dir%2?2:0;
  const rect=(x,y,w,h,color)=>{x=Math.round(x);y=Math.round(y);if(w<=0||h<=0)return;c.fillStyle=color;c.fillRect(mirror?-x-w:x,y,w,h);};
  const block=(x,y,w,h,color=2)=>{rect(x,y,w,h,p[0]);rect(x+1,y+1,w-2,h-2,p[color]);rect(x+1,y+1,w-2,1,p[Math.min(color+1,4)]);rect(x+w-2,y+3,1,h-4,p[1]);};
+ if(kind==='hollow_saint'){
+  // A suspended reliquary-priest: segmented shattered halo, layered
+  // embroidered vestments, articulated sleeves and a faceless bone mask.
+  const ease=t=>t*t*(3-2*t),q=clamp(progress/wind,0,1),release=clamp((progress-wind)/(1-wind),0,1);
+  const charge=attack?ease(q)*(1-ease(release)):0,hover=Math.sin(phase)*2.6,y=-13+hover-charge*3;
+  const sway=Math.sin(phase-.8)*3,spread=charge*12;
+  const poly=(points,color)=>{c.fillStyle=color;c.beginPath();points.forEach(([x,z],i)=>{x=Math.round(mirror?-x:x);z=Math.round(z+y);if(i)c.lineTo(x,z);else c.moveTo(x,z);});c.closePath();c.fill();};
+  // Broken halo, independently floating behind the mitre.
+  const hx=side?3:0,haloY=-44-Math.sin(phase+.4)*1.4;
+  for(const [a,b] of [[.13,1.18],[1.42,2.82],[3.05,4.1],[4.45,5.82]]){
+   const points=[];for(let i=0;i<=6;i++){const t=a+(b-a)*i/6;points.push([hx+Math.cos(t)*22,haloY+Math.sin(t)*9]);}
+   for(let i=6;i>=0;i--){const t=a+(b-a)*i/6;points.push([hx+Math.cos(t)*18,haloY+Math.sin(t)*6]);}
+   poly(points,p[0]);for(let i=0;i<6;i++){const t=a+(b-a)*(i+.5)/6;rect(hx+Math.cos(t)*20-1,y+haloY+Math.sin(t)*7-1,3,2,i%2?p[5]:p[4]);}
+  }
+  // Long layered robe, with staggered strips moving out of phase.
+  poly([[-12,-24],[12,-24],[17,0],[21+sway,23],[12+sway,19],[7+sway,29],[0,23],[-7+sway,30],[-14+sway,22],[-21+sway,26],[-17,0]],p[0]);
+  poly([[-10,-23],[10,-23],[14,-2],[18+sway,20],[10+sway,16],[6+sway,25],[0,20],[-7+sway,26],[-17+sway,22],[-14,-2]],p[2]);
+  for(let i=0;i<5;i++){
+   const x=(i-2)*5,tail=Math.sin(phase+i*.8)*3;
+   poly([[x-3,-13],[x+3,-13],[x*1.5+tail+3,18+(i%2)*6],[x*1.5+tail-2,23+(i%2)*5]],i%2?p[3]:'#b1a491');
+   poly([[x-1,-10],[x+1,-10],[x*1.5+tail+1,19+(i%2)*5],[x*1.5+tail-1,21+(i%2)*5]],p[4]);
+  }
+  poly([[-10,-30],[10,-30],[14,-19],[7,-12],[-7,-12],[-14,-19]],p[0]);
+  poly([[-8,-29],[8,-29],[11,-20],[5,-15],[-5,-15],[-11,-20]],p[3]);
+  poly([[-7,-28],[0,-23],[7,-28],[5,-20],[0,-17],[-5,-20]],p[4]);
+  rect(-1,y-23,3,7,p[5]);rect(-7,y-14,14,2,p[4]);rect(-3,y-15,6,5,p[0]);rect(-1,y-14,2,3,p[5]);
+  // Hanging stole with gilded borders and separate hems.
+  for(const sign of [-1,1]){
+   const x=sign*6,tail=Math.sin(phase+sign)*2;
+   poly([[x-2,-25],[x+2,-25],[x+tail+sign*2,12],[x+tail,16],[x+tail-sign*2,12]],p[4]);
+   poly([[x-1,-24],[x+1,-24],[x+tail,11],[x+tail-1,12]],p[5]);
+   const handX=sign*(17+spread),handY=-9-charge*17+Math.sin(phase+sign)*1.5;
+   poly([[sign*9,-26],[sign*15,-24],[sign*18,-14],[handX+sign*5,handY+6],[handX-sign*4,handY+6],[sign*13,-13]],p[0]);
+   poly([[sign*10,-24],[sign*14,-22],[sign*16,-14],[handX+sign*3,handY+4],[handX-sign*3,handY+4],[sign*14,-15]],p[3]);
+   poly([[handX-4,handY+1],[handX+4,handY+1],[handX+3,handY+5],[handX-3,handY+5]],p[4]);
+   rect(handX-2,y+handY-4,4,5,p[0]);rect(handX-1,y+handY-4,2,4,p[5]);
+   if(charge>.08){const r=2+charge*4;rect(handX-r,y+handY-8-r,r*2,r*2,p[4]);rect(handX-r/2,y+handY-8-r/2,r,r,p[5]);}
+  }
+  // High split mitre with engraved metal and deep shadowed mask.
+  poly([[hx-10,-29],[hx-11,-39],[hx-6,-49],[hx,-45],[hx+5,-50],[hx+11,-39],[hx+10,-29],[hx+5,-25],[hx-5,-25]],p[0]);
+  poly([[hx-8,-30],[hx-9,-39],[hx-5,-46],[hx,-42],[hx+5,-47],[hx+9,-39],[hx+8,-30],[hx,-27]],p[3]);
+  poly([[hx-6,-37],[hx,-42],[hx+6,-37],[hx,-34]],p[4]);
+  if(!back){poly([[hx-6,-35],[hx+6,-35],[hx+5,-29],[hx,-26],[hx-5,-29]],p[0]);rect(hx-4,y-33,3,1,p[5]);if(!side)rect(hx+2,y-33,3,1,p[5]);rect(hx-1,y-31,2,3,p[4]);}
+  else rect(hx-1,y-42,2,12,p[4]);
+  return;
+ }
+ if(kind==='golden_disciple'){
+  const y=bodyY,reach=Math.round(lift*7-strike*4);
+  for(const sign of [-1,1]){
+   const x=sign<0?-8:2,dy=Math.round(sign*step*4);block(x,y+1+dy,6,13,2);rect(x,y+10+dy,7,3,p[4]);
+   block(sign<0?-14:8,y-18+Math.round(sign*step*2)-reach,6,16,3);
+  }
+  polyDisciple();
+  function polyDisciple(){
+   const polygon=(points,col)=>{c.fillStyle=col;c.beginPath();points.forEach(([x,z],i)=>{x=Math.round(mirror?-x:x);z=Math.round(z+y);if(i)c.lineTo(x,z);else c.moveTo(x,z);});c.closePath();c.fill();};
+   polygon([[-8,-22],[8,-22],[10,7],[3,11],[0,7],[-5,11],[-10,6]],p[0]);
+   polygon([[-6,-20],[6,-20],[8,5],[0,8],[-8,5]],p[3]);rect(-1,y-19,2,22,p[5]);rect(-7,y-12,14,2,p[4]);
+   polygon([[-8,-25],[-7,-34],[0,-39],[7,-34],[8,-25],[0,-22]],p[0]);polygon([[-6,-26],[-5,-33],[0,-36],[5,-33],[6,-26],[0,-24]],p[3]);
+   if(!back){rect(-5,y-30,10,4,p[1]);rect(-4,y-29,3,1,p[5]);if(!side)rect(2,y-29,3,1,p[5]);}
+   rect(-6,y-41,12,1,p[4]);rect(-2,y-42,4,1,p[5]);
+  }
+  return;
+ }
  if(kind==='hollow_priest'){
   const y=-9+Math.sin(phase)*2,raise=attack?Math.sin(Math.PI*clamp(progress,0,1))*12:0;
   const poly=(pts,col)=>{c.fillStyle=col;c.beginPath();pts.forEach(([x,z],i)=>{x=Math.round(mirror?-x:x);z=Math.round(z+y);if(i)c.lineTo(x,z);else c.moveTo(x,z);});c.closePath();c.fill();};
@@ -230,7 +298,7 @@ function paint(c,kind,dir,pose,frame){
 function spriteFor(kind,dir,pose,frame){
  const key=[kind,dir,pose,frame].join(':');
  if(cache.has(key)){const s=cache.get(key);cache.delete(key);cache.set(key,s);return s;}
- const airborne=kind==='forsaken_seraph',c=surface(airborne?144:80,airborne?128:84);if(!c)return null;const q=c.getContext('2d');q.translate(airborne?72:40,airborne?80:54);paint(q,kind,dir,pose,frame);
+ const airborne=kind==='forsaken_seraph'||kind==='hollow_saint',c=surface(airborne?144:80,airborne?128:84);if(!c)return null;const q=c.getContext('2d');q.translate(airborne?72:40,airborne?80:54);paint(q,kind,dir,pose,frame);
  cache.set(key,c);if(cache.size>MAX_FRAMES)cache.delete(cache.keys().next().value);return c;
 }
 let shadow=null,ring=null;
@@ -243,6 +311,13 @@ function ringFrame(){
 export function drawAshenTelegraph(c,e){
  const a=e.ashAttack;if(!a)return;
  const s=ashenAttackSpec(e);
+ if(e.kind==='hollow_saint'){
+  const t=clamp(a.t/(a.windup||s.windup),0,1);
+  if(a.hit)return;
+  const radius=a.type==='heal'?SAINT_HEAL_RADIUS:a.type==='summon'?100:SAINT_RING.start+16;
+  drawSaintCircle(c,e.x,e.y,radius,.3+.5*t,true);
+  return;
+ }
  if(e.kind==='hollow_priest'){
   const t=clamp(a.t/s.windup,0,1),f=clamp((a.t-s.windup)/s.recovery,0,1);
   c.save();c.translate(e.x,e.y);
@@ -294,13 +369,37 @@ export function drawAshenTrails(c,g,w,h){
 export function drawAshenEnemy(c,e,time,deathProgress=null){
  const large=e.kind==='cinder_goliath',dir=wrap(Math.round((e.facing??Math.PI/2)/(Math.PI/4)),8);
  const pose=e.ashAttack?(e.kind==='forsaken_seraph'?e.ashAttack.type||'sweep':'attack'):deathProgress!==null?'hurt':e.moving?'walk':e.flash>0?'hurt':'idle';
- const f=e.kind==='forsaken_seraph'&&e.ashAttack?Math.min(47,Math.floor(e.ashAttack.t/(ashenAttackSpec(e).windup+ashenAttackSpec(e).recovery)*48)):(e.kind==='forsaken_seraph'||(e.kind==='hollow_priest'||e.kind==='fallen_seraph')&&!e.ashAttack)?Math.floor(wrap(time*12,WALK_FRAMES)):pose==='attack'?Math.min(ATTACK_FRAMES-1,Math.floor(e.ashAttack.t/(ashenAttackSpec(e).windup+ashenAttackSpec(e).recovery)*ATTACK_FRAMES)):pose==='walk'?Math.floor(wrap(e.ashStride||0,WALK_FRAMES)):pose==='idle'?Math.floor(wrap((time+(e.spin||0))*4,4))*4:0;
+ const f=(e.kind==='forsaken_seraph'||e.kind==='hollow_saint')&&e.ashAttack?Math.min(47,Math.floor(e.ashAttack.t/((e.ashAttack.windup||ashenAttackSpec(e).windup)+ashenAttackSpec(e).recovery)*48)):(e.kind==='forsaken_seraph'||e.kind==='hollow_saint'||(e.kind==='hollow_priest'||e.kind==='fallen_seraph')&&!e.ashAttack)?Math.floor(wrap(time*12,WALK_FRAMES)):pose==='attack'?Math.min(ATTACK_FRAMES-1,Math.floor(e.ashAttack.t/(ashenAttackSpec(e).windup+ashenAttackSpec(e).recovery)*ATTACK_FRAMES)):pose==='walk'?Math.floor(wrap(e.ashStride||0,WALK_FRAMES)):pose==='idle'?Math.floor(wrap((time+(e.spin||0))*4,4))*4:0;
  const scale=e.r/ASHEN_ENEMY_SPECS[e.kind][2]*(e.kind==='fallen_seraph'?1.4:1),x=Math.round(e.x),y=Math.round(e.y),sprite=spriteFor(e.kind,dir,pose,f),shade=shadowFrame();
  const fade=deathProgress===null?1:Math.max(0,1-deathProgress),collapse=deathProgress===null?(e.ashReviveProgress!==undefined?.25+.75*e.ashReviveProgress:1):Math.max(.12,1-deathProgress*.88);
  c.globalAlpha=fade;
  if(shade)c.drawImage(shade,x-e.r*1.1,y+e.r*.13,e.r*2.2,e.r*.72);
- if(sprite){const airborne=e.kind==='forsaken_seraph';c.drawImage(sprite,x-(airborne?72:40)*scale,y-(airborne?80:54)*scale*collapse,sprite.width*scale,sprite.height*scale*collapse);}
+ if(sprite){const airborne=e.kind==='forsaken_seraph'||e.kind==='hollow_saint';c.drawImage(sprite,x-(airborne?72:40)*scale,y-(airborne?80:54)*scale*collapse,sprite.width*scale,sprite.height*scale*collapse);}
  else{c.save();c.translate(x,y);c.scale(scale,scale*collapse);paint(c,e.kind,dir,pose,f);c.restore();}
  c.globalAlpha=1;
  if(e.elite&&deathProgress===null){const w=e.r*2.2,yy=y-(large?49:36)*scale-7;c.fillStyle='#160f13';c.fillRect(x-w/2-1,yy-1,w+2,5);c.fillStyle='#d79a4d';c.fillRect(x-w/2,yy,w*clamp(e.hp/e.maxHp,0,1),3);}
+}
+
+let saintCircle=null,saintWarning=null;
+function drawSaintCircle(c,x,y,r,alpha,warning=false){
+ let img=warning?saintWarning:saintCircle;
+ if(!img){img=surface(256,256);if(img){const q=img.getContext('2d');q.translate(128,128);
+  if(warning){q.fillStyle='#d6a33e30';q.beginPath();q.arc(0,0,120,0,TAU);q.fill();}
+  for(const [width,color] of [[warning?3:10,'#a65d22'],[warning?2:6,'#f8b64c'],[warning?1:2,'#fff1b2']]){q.lineWidth=width;q.strokeStyle=color;q.beginPath();q.arc(0,0,120,0,TAU);q.stroke();}
+  for(let i=0;i<48;i++){const a=i*TAU/48,rr=116+(i%3)*3;q.fillStyle=i%3?'#ffcc70':'#fff8d2';q.fillRect(Math.round(Math.cos(a)*rr)-1,Math.round(Math.sin(a)*rr)-1,3,3);}
+  if(warning)saintWarning=img;else saintCircle=img;
+ }}
+ c.save();c.globalAlpha=alpha;
+ if(img){const size=r*256/120;c.drawImage(img,x-size/2,y-size/2,size,size);}
+ else{c.strokeStyle='#ffce75';c.lineWidth=3;c.beginPath();c.arc(x,y,r,0,TAU);c.stroke();}
+ c.restore();
+}
+export function drawSaintHazards(c,g,w,h){
+ for(const a of g.saintHazards){
+  const r=a.kind==='ring'?ringRadius(a.t):DISCIPLE_BLAST.radius;
+  if(Math.abs(a.x-g.player.x)>w/2+r+24||Math.abs(a.y-g.player.y)>h/2+r+24)continue;
+  if(a.kind==='ring'){drawSaintCircle(c,a.x,a.y,r,1);continue;}
+  if(!a.hit){const t=clamp(a.t/DISCIPLE_BLAST.windup,0,1);drawSaintCircle(c,a.x,a.y,r,.55+.4*t,true);drawSaintCircle(c,a.x,a.y,r*t,.8);continue;}
+  const t=clamp((a.t-DISCIPLE_BLAST.windup)/DISCIPLE_BLAST.fade,0,1);drawSaintCircle(c,a.x,a.y,r*(.65+.35*t),1-t,true);
+ }
 }
