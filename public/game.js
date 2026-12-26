@@ -34,7 +34,7 @@ import { drawArenaBackdrop, drawArenaForeground, terrainNear as thresholdTerrain
 import {ashenTerrainNear,drawAshenBackdrop,drawAshenHazards,drawAshenWeather,advanceAshen,ashStormPhase} from './ashen-wastes.js?v=detailPass1';
 const terrainNear=ashenTest?ashenTerrainNear:thresholdTerrainNear;
 import { drawEnemy } from './enemy-art.js?v=20261223frost';
-import {ASHEN_ENEMY_SPECS,isAshenEnemy,chooseAshenEnemy,ashenAttackSpec,drawAshenEnemy,drawAshenTelegraph,drawAshenTrails} from './ashen-enemies.js?v=forsaken1';
+import {ASHEN_ENEMY_SPECS,isAshenEnemy,chooseAshenEnemy,ashenAttackSpec,drawAshenEnemy,drawAshenTelegraph,drawAshenTrails} from './ashen-enemies.js?v=forsaken2';
 import {drawVoidArrow,drawBlackHole} from './void-art.js';
 // Gameplay rules, name, weapon graphics, and enemies can be swapped as the theme evolves.
 const $ = id => document.getElementById(id);
@@ -808,7 +808,7 @@ function advanceAshenMelee(g,e,target,dt,dist,angle){
  if(e.ashReviveProgress!==undefined)delete e.ashReviveProgress;
  if(!e.ashAttack){
    if((e.ashNextAttack||0)>g.time||dist>spec.reach+target.r||(e.kind==='ember_spitter'&&g.hostileShots.length>=110))return false;
-   e.ashAttack={t:0,hit:false,angle,x:target.x,y:target.y,travel:0,trailAt:0};e.ashNextAttack=g.time+spec.interval*(e.miniBoss&&e.hp<e.maxHp*.5?.65:1);
+   e.ashAttack={t:0,hit:false,angle,x:target.x,y:target.y,travel:0,trailAt:0,type:e.kind==='forsaken_seraph'?(dist<=125?'sweep':'beam'):null};e.ashNextAttack=g.time+spec.interval*(e.miniBoss&&e.hp<e.maxHp*.5?.65:1);
  }
  const a=e.ashAttack,oldT=a.t;a.t+=dt;e.facing=a.angle;e.moveVX=e.moveVY=e.steerVX=e.steerVY=0;e.moving=false;
  const damage=scaledEnemyDamage(g,spec.damage);
@@ -824,7 +824,11 @@ function advanceAshenMelee(g,e,target,dt,dist,angle){
    }
  }else if(!a.hit&&a.t>=spec.windup){
    a.hit=true;
-   if(e.kind==='ember_spitter'){
+   if(e.kind==='forsaken_seraph'){
+     const dx=p.x-e.x,dy=p.y-e.y,along=dx*Math.cos(a.angle)+dy*Math.sin(a.angle),across=Math.abs(-dx*Math.sin(a.angle)+dy*Math.cos(a.angle));
+     const hit=a.type==='sweep'?Math.hypot(dx,dy)<=145+p.r&&Math.abs(Math.atan2(Math.sin(Math.atan2(dy,dx)-a.angle),Math.cos(Math.atan2(dy,dx)-a.angle)))<=1.25:along>=-p.r&&along<=520+p.r&&across<=18+p.r;
+     if(hit&&p.invulnerable<=0){damagePlayer(g,scaledEnemyDamage(g,a.type==='sweep'?32:28));p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=Math.max(g.screenShake,6);newParticle(p.x,p.y,'#ffe5a0',8,4);}
+   }else if(e.kind==='ember_spitter'){
      if(g.hostileShots.length<110)g.hostileShots.push({x:e.x,y:e.y,vx:Math.cos(a.angle)*165,vy:Math.sin(a.angle)*165,r:8,life:2.5,kind:'ember_spit',damage:spec.damage,angle:a.angle,blockable:!e.elite});
    }else{
      const seraph=e.kind==='fallen_seraph'||e.miniBoss,x=seraph?a.x:e.x,y=seraph?a.y:e.y,r=seraph?spec.radius:spec.reach;
