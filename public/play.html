@@ -100,6 +100,7 @@
     .run-build-panel ul:last-child{margin-bottom:0}
     .run-build-panel li{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:normal;color:#ece1d4;padding:3px 0}
     .run-build-panel li strong{color:#91dfa1;text-align:right;white-space:nowrap}
+    #runBuildPermanent li strong{color:#e4c18b}
     .run-build-skill-boosts{display:flex;flex-direction:column;align-items:flex-end;gap:2px;min-width:0;text-align:right}
     .run-build-panel .run-build-skill-boosts strong{white-space:normal;overflow-wrap:anywhere}
 </style>
@@ -236,7 +237,8 @@ html body.breach-play #upgradeOptions .upgrade-card:hover,html body.breach-play 
             <div id="runBuild" class="run-build" hidden>
             <div id="runBuildPanel" class="run-build-panel" hidden>
               <h3>SKILLS <span id="runBuildSkillCount">0 / 4</span></h3><ul id="runBuildSkills"></ul>
-              <h3>PASSIVES <span id="runBuildPassiveCount">0 / 3</span></h3><ul id="runBuildPassives"></ul>
+              <h3>RUN PASSIVES <span id="runBuildPassiveCount">0 / 3</span></h3><ul id="runBuildPassives"></ul>
+              <h3>PERMANENT PASSIVES</h3><ul id="runBuildPermanent"></ul>
             </div>
             <button id="runBuildToggle" type="button" aria-expanded="false" aria-controls="runBuildPanel">✦ BUILD <span aria-hidden="true">▴</span></button>
           </div>
@@ -259,7 +261,7 @@ html body.breach-play #upgradeOptions .upgrade-card:hover,html body.breach-play 
     </main>
     <footer class="site-footer"><span>SUNDERED GATE <span class="footer-light">· THE CHRONICLE IS STILL BEING WRITTEN</span></span><span>PLAY IN YOUR BROWSER · NO INSTALLATION</span></footer>
   </div>
-  <script type="module" src="./game.js?v=woodlandHood3"></script>
+  <script type="module" src="./game.js?v=permanentBuild1"></script>
 </body>
 </html>
 

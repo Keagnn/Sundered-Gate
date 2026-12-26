@@ -492,29 +492,57 @@ function rollUpgrades(g){
   return choices;
 }
 
+// Capture permanent bonuses once from the actual starting build, before any
+// run upgrades or temporary buffs. Chance stats show the effective total.
+function permanentPassiveRows(g,base){
+  const ranks=g.passives,rows=[];
+  const add=(name,pct,total=false)=>{if(Number.isFinite(pct)&&pct>1e-8)rows.push([name,(total?'':'+')+upgradeGain(pct)+'%']);};
+  const relative=(value,normal)=>100*(value/normal-1);
+  add('Basic damage',relative(g.basicAttackDamage,base.damage));
+  add('Attack speed',relative(base.cooldown,g.attackCooldown));
+  add('Attack range',relative(g.meleeRange,base.range));
+  add('Max health',relative(g.player.maxHp,base.health));
+  add('Pickup range',relative(g.pickupRange,base.pickup));
+  add('XP gain',ranks.xp||0);
+  add('Level-up healing',100*recoveryBonus(ranks.heal)/50);
+  add('Item buff duration',2*(ranks.relicDuration||0));
+  if(!ranged){
+    add('Damage reduction',100*(1-1/(1+.02*(ranks.armor||0))),true);
+    if(ranks.projectileBlock)add('Block chance (total)',100*g.projectileBlockChance,true);
+  }
+  if(sorcerer)add('Ability damage',relative(g.abilityDamageMultiplier,1));
+  if(necromancer){
+    if(ranks.soulLegion)add('Damage / skeleton',100*soulLegionBonus(ranks.soulLegion));
+    if(ranks.legionFortune)add('Summon chance (total)',100*legionCardChance(ranks.legionFortune),true);
+  }
+  return rows;
+}
+
 function resetGame() {
   setRunBuildOpen(window.matchMedia('(min-width: 651px) and (hover: hover) and (pointer: fine)').matches);
   const ledger=mastery(),ranks=ledger.ranks;
+  const base={...(ranger?{health:110,damage:38,cooldown:1.05,range:340}:sorcerer?{...SORCERER_BASE,range:320}:necromancer?{health:105,damage:24,cooldown:1.2,range:320}:{health:150,damage:63,cooldown:.65,range:100}),pickup:90};
   game = {
     familiar:(familiarTest||equippedFamiliarId()||developerMode&&['ashwing','warden'].includes(new URLSearchParams(location.search).get('familiar')))?createFamiliar(equippedFamiliarId()||ironWardenFamiliar.id):null,runAbilities:new Set(),runPassiveIds:new Set(),runPassiveBase:new Map(),runSkillBase:new Map(),runBuildDirty:true,unlockedAbilities:[],gold:readProgress().gold,runGold:0,runMasteryXp:0,characterStartLevel:characterProgress(ledger,classId).level,
     terrainSeed:Math.floor(Math.random()*100000), ashenStormAt:null,ashDeaths:[],ashTrails:[],saintHazards:[],expansionHazards:[],lavaExposure:0, magmaBursts:[], time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
-    player:{weaponId:classAttackId(classId),outfit:equippedCosmetic(classId),x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0,frostSlow:0},
+    player:{weaponId:classAttackId(classId),outfit:equippedCosmetic(classId),x:0,y:0,r:15,speed:210,hp:base.health,maxHp:base.health,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0,frostSlow:0},
     enemies:[], bullets:[], projectilePool:[], projectilePeak:0, projectileBlocked:0, projectileFired:0, hostileShots:[], drops:[], chests:[], pendingChestUpgrades:0, nextEliteAt:20, particles:[], floaters:[],
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
-    attackCooldown:.65, performanceAttackFloor:RUN_LIMITS.attack, nextBasicAttackSound:0, nextBasicAttackShake:0, basicAttackDamage:63, abilityDamageMultiplier:1, pickupRange:90,
-    meleeRange:100,cleaveAngle:Math.PI*2/3,
+    attackCooldown:base.cooldown, performanceAttackFloor:RUN_LIMITS.attack, nextBasicAttackSound:0, nextBasicAttackShake:0, basicAttackDamage:base.damage, abilityDamageMultiplier:1, pickupRange:base.pickup,
+    meleeRange:base.range,cleaveAngle:Math.PI*2/3,
     rainZones:[],firebolt:null,fireBursts:[],fireLaunch:null,arcaneEchoUnlocked:false,arcaneCharge:0,arcaneEchoBursts:[],arcaneBeam:null,arcaneOrbs:null,stormcaller:null,knockback:null,shrapnel:null,graveMist:null,grasp:null,attackState:null,rapidAttackPose:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
     fireTimer:.27, spawnTimer:.8, wave:1,bossSpawned:0,completed:false,portal:null,guardianArena:null, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
-  game.meleeRange=Math.min(RUN_LIMITS.meleeRange,game.meleeRange+ranks.reach);game.passives=ranks;game.masteryPending=0;game.masteryRemainder=0;game.basicAttackDamage*=1+.03*ranks.damage;game.attackCooldown/=1+.02*ranks.haste;game.player.maxHp+=ranks.health;game.player.hp=game.player.maxHp;game.pickupRange=Math.min(RUN_LIMITS.pickup,game.pickupRange*(1+.02*ranks.pickup));
-  if(ranger){game.player.speed=225;game.player.maxHp=110+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=38*(1+.03*(ranks.arrowPower||0));game.attackCooldown=1.05/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(RUN_LIMITS.projectileRange,340+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
-  if(sorcerer){game.player.speed=SORCERER_BASE.speed;game.player.maxHp=SORCERER_BASE.health+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=SORCERER_BASE.damage*(1+.03*(ranks.arcaneAffinity||0));game.attackCooldown=SORCERER_BASE.cooldown/(1+.02*(ranks.spellweaver||0));game.meleeRange=Math.min(RUN_LIMITS.projectileRange,320+2*(ranks.arcaneReach||0));game.abilityDamageMultiplier=1+.01*(ranks.spellAmplification||0);game.arrowCount=1;game.arrowPierce=1;game.blastRadius=48;game.passives.armor=0;}
-  if(necromancer){game.player.speed=210;game.player.maxHp=105+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=24*(1+.03*(ranks.soulPower||0));game.attackCooldown=1.2/(1+.02*(ranks.soulHaste||0));game.meleeRange=Math.min(RUN_LIMITS.projectileRange,320+2*(ranks.soulReach||0));game.arrowCount=1;game.arrowPierce=RUN_LIMITS.pierce;game.passives.armor=0;}
+  game.passives=ranks;game.masteryPending=0;game.masteryRemainder=0;if(!ranged){game.meleeRange=Math.min(RUN_LIMITS.meleeRange,game.meleeRange+ranks.reach);game.basicAttackDamage*=1+.03*ranks.damage;game.attackCooldown/=1+.02*ranks.haste;}game.player.maxHp+=ranks.health;game.player.hp=game.player.maxHp;game.pickupRange=Math.min(RUN_LIMITS.pickup,game.pickupRange*(1+.02*ranks.pickup));
+  if(ranger){game.player.speed=225;game.player.maxHp=base.health+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=base.damage*(1+.03*(ranks.arrowPower||0));game.attackCooldown=base.cooldown/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(RUN_LIMITS.projectileRange,base.range+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
+  if(sorcerer){game.player.speed=SORCERER_BASE.speed;game.player.maxHp=SORCERER_BASE.health+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=SORCERER_BASE.damage*(1+.03*(ranks.arcaneAffinity||0));game.attackCooldown=SORCERER_BASE.cooldown/(1+.02*(ranks.spellweaver||0));game.meleeRange=Math.min(RUN_LIMITS.projectileRange,base.range+2*(ranks.arcaneReach||0));game.abilityDamageMultiplier=1+.01*(ranks.spellAmplification||0);game.arrowCount=1;game.arrowPierce=1;game.blastRadius=48;game.passives.armor=0;}
+  if(necromancer){game.player.speed=210;game.player.maxHp=base.health+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=base.damage*(1+.03*(ranks.soulPower||0));game.attackCooldown=base.cooldown/(1+.02*(ranks.soulHaste||0));game.meleeRange=Math.min(RUN_LIMITS.projectileRange,base.range+2*(ranks.soulReach||0));game.arrowCount=1;game.arrowPierce=RUN_LIMITS.pierce;game.passives.armor=0;}
   if(necromancer){game.raiseDead=makeRaiseDead();game.runAbilities.add('raise_dead');}
   game.projectileBlockChance=ranged?0:warriorBlockPercent(ranks.projectileBlock)/100;
   game.unlockedAbilities=availableAbilityIds(readProgress().unlocked,classId);
   game.attackCooldown=Math.max(RUN_LIMITS.attack,game.attackCooldown);
+  game.permanentPassiveRows=permanentPassiveRows(game,base);
   runToken = null;
   updateHud();
 }
@@ -633,9 +661,9 @@ async function startRun() {
   if(!developerMode)beginProgressRun(classId);
   prepareSwordAudio();
   stormAudio?.stop();stopGuardianAudio();resetGame();setRealmAmbience(!wardenTest);
-  if(wardenTest){prepareGuardianPlaytest(game,classId,upgrades,wardenTestPhase,wardenTestAttack);startGuardianAudio();lastMiniMap=-Infinity;updateHud();}
+  if(wardenTest){prepareGuardianPlaytest(game,classId,upgrades,wardenTestPhase,wardenTestAttack);game.permanentPassiveRows=[];game.runBuildDirty=true;startGuardianAudio();lastMiniMap=-Infinity;updateHud();}
   if(familiarTest){prepareFamiliarPlaytest(game);lastMiniMap=-Infinity;updateHud();}
-  if(ashenRealm&&developerMode&&new URLSearchParams(location.search).get('build')==='archon'){prepareArchonPlaytest(game,classId,upgrades);lastMiniMap=-Infinity;updateHud();}
+  if(ashenRealm&&developerMode&&new URLSearchParams(location.search).get('build')==='archon'){prepareArchonPlaytest(game,classId,upgrades);game.permanentPassiveRows=[];lastMiniMap=-Infinity;updateHud();}
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   game.spawnIntro=reducedMotion?null:{t:0};
   mode=reducedMotion?'playing':'entering';showOnlyOverlay(null);lastFrame=performance.now();nextRenderAt=0;
@@ -2100,7 +2128,7 @@ $('runBuild')?.addEventListener('touchstart',e=>e.stopPropagation(),{passive:tru
 function updateRunBuild(g){
   if(!g.runBuildDirty)return;
   g.runBuildDirty=false;
-  const skillRows=$('runBuildSkills'),passiveRows=$('runBuildPassives');if(!skillRows||!passiveRows)return;
+  const skillRows=$('runBuildSkills'),passiveRows=$('runBuildPassives'),permanentRows=$('runBuildPermanent');if(!skillRows||!passiveRows||!permanentRows)return;
   const makeRow=(name,value='')=>{
     const row=document.createElement('li'),label=document.createElement('span');label.textContent=name;row.append(label);
     if(value){const boost=document.createElement('strong');boost.textContent=value;row.append(boost);}return row;
@@ -2133,6 +2161,8 @@ function updateRunBuild(g){
   }));
   if(!g.runAbilities.size)skillRows.append(makeRow('None yet'));
   if(!g.runPassiveIds.size)passiveRows.append(makeRow('None yet'));
+  const permanent=g.permanentPassiveRows||[];
+  permanentRows.replaceChildren(...(permanent.length?permanent.map(([name,value])=>makeRow(name,value)):[makeRow('None yet')]));
   $('runBuildSkillCount').textContent=g.runAbilities.size+' / '+RUN_ABILITY_LIMIT;
   $('runBuildPassiveCount').textContent=g.runPassiveIds.size+' / '+RUN_PASSIVE_LIMIT;
 }
@@ -2724,6 +2754,7 @@ function seedFamiliarTestEnemies(g){
 function prepareFamiliarPlaytest(g){
  g.familiar=createFamiliar();g.gold=0;g.runGold=0;g.xp=0;g.xpRequired=100;
  g.pickupRange=30;g.passives.xp=0;g.fireTimer=Infinity;
+ g.permanentPassiveRows=(g.permanentPassiveRows||[]).filter(([name])=>name!=='Pickup range'&&name!=='XP gain');g.runBuildDirty=true;
  g.spawnTimer=Infinity;g.nextEliteAt=Infinity;g.nextEncounter=Infinity;
  seedFamiliarTestLoot(g);seedFamiliarTestEnemies(g);
 }
