@@ -310,6 +310,7 @@ function scalarPassive(path,{label,cap,step,mode='add',unit='',kind='flat',after
   };
   return {
     passiveValue:g=>target(g)?.[key],passiveKind:kind,passiveUnit:unit,passiveStep:step,
+    buildStat:({damage:'Damage',radius:'Radius',duration:'Duration',interval:kind==='cooldown'?'Cooldown':'Frequency',speed:'Rotation speed',length:'Length',width:'Width',force:'Push distance',capacity:'Capacity'})[key]||label,
     passiveGain:(m,g)=>{const old=target(g)[key],value=next(g,m);return kind==='percent'?100*(value/old-1):kind==='frequency'?100*(old/value-1):value-old;},
     passiveNominalGain:m=>mode==='rounded'?Math.round(step*m):step*m,
     eligible:g=>{const old=target(g)?.[key];return Number.isFinite(old)&&(mode==='cooldown'?old>cap:old<cap);},
@@ -327,7 +328,7 @@ function scalarPassive(path,{label,cap,step,mode='add',unit='',kind='flat',after
 }
 function fixedCount(path,label,cap,extra='',after){
   const keys=path.split('.'),key=keys.pop(),target=g=>keys.reduce((o,k)=>o?.[k],g);
-  return {fixedRarity:'Common',passiveValue:g=>target(g)?.[key],passiveKind:'count',passiveUnit:'',eligible:g=>Number.isFinite(target(g)?.[key])&&target(g)[key]<cap,
+  return {fixedRarity:'Common',passiveValue:g=>target(g)?.[key],passiveKind:'count',passiveUnit:'',buildStat:key==='count'?'Count':label,eligible:g=>Number.isFinite(target(g)?.[key])&&target(g)[key]<cap,
     detail:(m,g)=>{const old=target(g)[key];return label+': '+old+' → '+Math.min(cap,old+1)+(old+1>=cap?' · MAX':'')+'.'+(typeof extra==='function'?' '+extra(g):extra?' '+extra:'');},
     apply:g=>{const t=target(g);if(t&&t[key]<cap){t[key]++;if(after)after(g);}}};
 }
@@ -371,8 +372,8 @@ const upgrades=[
   {id:'arcane_orbs_speed',abilityId:'arcane_orbs',symbol:'⟳',name:'ARCANE REVOLUTION',...scalarPassive('arcaneOrbs.speed',{label:'Orb rotation speed',cap:7.2,step:0.1,mode:'multiply',kind:'percent',unit:'',after:recordOrbUpgrade,extra:g=>orbUpgradeText(g)})},
   {id:'arcane_beam',ability:true,symbol:'⚡',name:'ARCANE BEAM',detail:()=> 'Every 8s, channel a beam at the highest-health enemy for 1.5s, dealing 30 base damage every 0.25s.',eligible:g=>g.player.weaponId==='sorcerer_staff'&&!g.arcaneBeam,apply:g=>{g.arcaneBeam={interval:8,timer:0,duration:1.5,range:420,damage:30,target:null,remaining:0,pulse:0};}},
   {id:'arcane_beam_damage',abilityId:'arcane_beam',symbol:'✹',name:'FOCUSED ARCANA',...scalarPassive('arcaneBeam.damage',{label:'Beam damage',cap:RUN_LIMITS.abilityDamage,step:0.08,mode:'multiply',kind:'percent',unit:''})},
-  {id:'arcane_beam_duration',abilityId:'arcane_beam',symbol:'⌛',name:'SUSTAINED CHANNEL',detail:(m,g)=>{const b=g.arcaneBeam,cap=beamDurationCap(b),next=Math.min(cap,b.duration+.25*(m<1.4?1:m<2?2:m<3?3:m<4.5?4:5));return 'Beam duration +'+upgradeGain(next-b.duration)+'s'+(next===cap?(Math.abs(next-b.interval)<1e-8?' · FULL UPTIME':' · MAX'):'')+'.';},eligible:g=>!!g.arcaneBeam&&g.arcaneBeam.duration<beamDurationCap(g.arcaneBeam),apply:(g,m)=>{const b=g.arcaneBeam;if(b.duration<beamDurationCap(b))b.duration=Math.min(beamDurationCap(b),b.duration+.25*(m<1.4?1:m<2?2:m<3?3:m<4.5?4:5));}},
-  {id:'arcane_beam_rate',abilityId:'arcane_beam',symbol:'⟳',name:'RAPID CHANNEL',detail:(m,g)=>{const b=g.arcaneBeam,cap=beamCooldownCap(b),next=Math.max(cap,b.interval/(1+.06*m));return 'Beam cooldown −'+upgradeGain(b.interval-next)+'s'+(next===cap?' · MAX':'')+'.';},eligible:g=>!!g.arcaneBeam&&g.arcaneBeam.interval>beamCooldownCap(g.arcaneBeam),apply:(g,m)=>{const b=g.arcaneBeam;if(b.interval>beamCooldownCap(b))b.interval=Math.max(beamCooldownCap(b),b.interval/(1+.06*m));}},
+  {id:'arcane_beam_duration',abilityId:'arcane_beam',symbol:'⌛',name:'SUSTAINED CHANNEL',passiveValue:g=>g.arcaneBeam?.duration,passiveKind:'flat',buildStat:'Duration',detail:(m,g)=>{const b=g.arcaneBeam,cap=beamDurationCap(b),next=Math.min(cap,b.duration+.25*(m<1.4?1:m<2?2:m<3?3:m<4.5?4:5));return 'Beam duration +'+upgradeGain(next-b.duration)+'s'+(next===cap?(Math.abs(next-b.interval)<1e-8?' · FULL UPTIME':' · MAX'):'')+'.';},eligible:g=>!!g.arcaneBeam&&g.arcaneBeam.duration<beamDurationCap(g.arcaneBeam),apply:(g,m)=>{const b=g.arcaneBeam;if(b.duration<beamDurationCap(b))b.duration=Math.min(beamDurationCap(b),b.duration+.25*(m<1.4?1:m<2?2:m<3?3:m<4.5?4:5));}},
+  {id:'arcane_beam_rate',abilityId:'arcane_beam',symbol:'⟳',name:'RAPID CHANNEL',passiveValue:g=>g.arcaneBeam?.interval,passiveKind:'cooldown',buildStat:'Cooldown',detail:(m,g)=>{const b=g.arcaneBeam,cap=beamCooldownCap(b),next=Math.max(cap,b.interval/(1+.06*m));return 'Beam cooldown −'+upgradeGain(b.interval-next)+'s'+(next===cap?' · MAX':'')+'.';},eligible:g=>!!g.arcaneBeam&&g.arcaneBeam.interval>beamCooldownCap(g.arcaneBeam),apply:(g,m)=>{const b=g.arcaneBeam;if(b.interval>beamCooldownCap(b))b.interval=Math.max(beamCooldownCap(b),b.interval/(1+.06*m));}},
   {id:'arcane_power',sorcererOnly:true,symbol:'✵',name:'ARCANE POWER',...scalarPassive('basicAttackDamage',{label:'Basic bolt damage',cap:RUN_LIMITS.basicAttackDamage,step:0.08,mode:'multiply',kind:'percent',unit:''})},
   {id:'arcane_range',sorcererOnly:true,symbol:'⇢',name:'FAR REACH',...scalarPassive('meleeRange',{label:'Bolt range',cap:RUN_LIMITS.projectileRange,step:12,mode:'rounded',kind:'flat',unit:' px'})},
   {id:'arcane_pierce',sorcererOnly:true,symbol:'✧',name:'PIERCING ARCANA',...fixedCount('arrowPierce','Enemies hit per bolt',RUN_LIMITS.pierce)},
@@ -400,11 +401,11 @@ const upgrades=[
   {id:'knockback_force',abilityId:'knockback',symbol:'⇢',name:'UNSTOPPABLE FORCE',...scalarPassive('knockback.force',{label:'Push distance',cap:400,step:8,mode:'rounded',kind:'flat',unit:' px'})},
   {id:'knockback_rate',abilityId:'knockback',symbol:'⟳',name:'RELENTLESS IMPACT',...scalarPassive('knockback.interval',{label:'Knockback cooldown',cap:1.25,step:0.06,mode:'cooldown',kind:'cooldown',unit:''})},
   {id:'aegis',symbol:'◈',name:'ARCANE AEGIS',ability:true,detail:()=> 'Every 7s, gain a shield for 2s that blocks up to 35 damage.',eligible:g=>!g.aegis,apply:g=>{g.aegis={interval:7,duration:2,capacity:35,remaining:0,hp:0,timer:0,flash:0};}},
-  {id:'aegis_rate',abilityId:'aegis',symbol:'⟳',name:'RAPID WARD',detail:(m,g)=>{const a=g.aegis,old=aegisInterval(a),next=Math.max(aegisMinimum(a),a.interval/(1+.05*m));return 'Shield cooldown −'+upgradeGain(old-next)+'s'+(next===aegisMinimum(a)?' · MAX':'')+'.';},eligible:g=>!!g.aegis&&g.aegis.interval>aegisMinimum(g.aegis),apply:(g,m)=>{const a=g.aegis;if(a.interval>aegisMinimum(a))a.interval=Math.max(aegisMinimum(a),a.interval/(1+.05*m));}},
+  {id:'aegis_rate',abilityId:'aegis',symbol:'⟳',name:'RAPID WARD',passiveValue:g=>g.aegis?aegisInterval(g.aegis):undefined,passiveKind:'cooldown',buildStat:'Cooldown',detail:(m,g)=>{const a=g.aegis,old=aegisInterval(a),next=Math.max(aegisMinimum(a),a.interval/(1+.05*m));return 'Shield cooldown −'+upgradeGain(old-next)+'s'+(next===aegisMinimum(a)?' · MAX':'')+'.';},eligible:g=>!!g.aegis&&g.aegis.interval>aegisMinimum(g.aegis),apply:(g,m)=>{const a=g.aegis;if(a.interval>aegisMinimum(a))a.interval=Math.max(aegisMinimum(a),a.interval/(1+.05*m));}},
   {id:'aegis_capacity',abilityId:'aegis',symbol:'◈',name:'FORTIFIED WARD',...scalarPassive('aegis.capacity',{label:'Shield capacity',cap:RUN_LIMITS.shield,step:4,mode:'rounded',kind:'flat',unit:' HP'})},
-  {id:'aegis_duration',abilityId:'aegis',symbol:'✧',name:'ENDURING WARD',detail:(m,g)=>{const a=g.aegis,cap=aegisDurationCap(a),next=Math.min(cap,a.duration+.08*m);return 'Shield duration +'+upgradeGain(next-a.duration)+'s'+(next===cap?' · FULL UPTIME':'')+'.';},eligible:g=>!!g.aegis&&g.aegis.duration<aegisDurationCap(g.aegis),apply:(g,m)=>{const a=g.aegis;if(a.duration<aegisDurationCap(a))a.duration=Math.min(aegisDurationCap(a),a.duration+.08*m);}},
+  {id:'aegis_duration',abilityId:'aegis',symbol:'✧',name:'ENDURING WARD',passiveValue:g=>g.aegis?.duration,passiveKind:'flat',buildStat:'Duration',detail:(m,g)=>{const a=g.aegis,cap=aegisDurationCap(a),next=Math.min(cap,a.duration+.08*m);return 'Shield duration +'+upgradeGain(next-a.duration)+'s'+(next===cap?' · FULL UPTIME':'')+'.';},eligible:g=>!!g.aegis&&g.aegis.duration<aegisDurationCap(g.aegis),apply:(g,m)=>{const a=g.aegis;if(a.duration<aegisDurationCap(a))a.duration=Math.min(aegisDurationCap(a),a.duration+.08*m);}},
   {id:'whirlwind',symbol:'⟳',name:'WHIRLWIND',ability:true,detail:()=> 'While moving, spin every ~4.5s for 82.5 base damage in a 360° arc.',eligible:g=>g.player.weaponId==='warrior_sword'&&!g.whirlwind,apply:g=>{g.whirlwind={rate:1/4.5,radius:115,damage:82.5,cooldown:4.5};}},
-  {id:'whirlwind_rate',abilityId:'whirlwind',symbol:'⟳',name:'RELENTLESS SPIN',detail:(m,g)=>{const old=g.whirlwind.rate,next=Math.min(RUN_LIMITS.spinRate,old*(1+.06*m));return 'Avg. spin frequency +'+upgradeGain(100*(averageSpinInterval(old)/averageSpinInterval(next)-1))+'%'+(next===RUN_LIMITS.spinRate?' · MAX':'')+'.';},eligible:g=>!!g.whirlwind&&g.whirlwind.rate<RUN_LIMITS.spinRate,apply:(g,m)=>g.whirlwind.rate=Math.min(RUN_LIMITS.spinRate,g.whirlwind.rate*(1+.06*m))},
+  {id:'whirlwind_rate',abilityId:'whirlwind',symbol:'⟳',name:'RELENTLESS SPIN',passiveValue:g=>g.whirlwind?averageSpinInterval(g.whirlwind.rate):undefined,passiveKind:'frequency',buildStat:'Frequency',detail:(m,g)=>{const old=g.whirlwind.rate,next=Math.min(RUN_LIMITS.spinRate,old*(1+.06*m));return 'Avg. spin frequency +'+upgradeGain(100*(averageSpinInterval(old)/averageSpinInterval(next)-1))+'%'+(next===RUN_LIMITS.spinRate?' · MAX':'')+'.';},eligible:g=>!!g.whirlwind&&g.whirlwind.rate<RUN_LIMITS.spinRate,apply:(g,m)=>g.whirlwind.rate=Math.min(RUN_LIMITS.spinRate,g.whirlwind.rate*(1+.06*m))},
   {id:'whirlwind_radius',abilityId:'whirlwind',symbol:'◎',name:'EXPANDING STORM',...scalarPassive('whirlwind.radius',{label:'Whirlwind radius',cap:500,step:5,mode:'rounded',kind:'flat',unit:' px'})},
   {id:'whirlwind_power',abilityId:'whirlwind',symbol:'✸',name:'RAVAGING STORM',...scalarPassive('whirlwind.damage',{label:'Whirlwind damage',cap:RUN_LIMITS.whirlwindDamage,step:0.06,mode:'multiply',kind:'percent',unit:''})},
   {id:'haste',symbol:'⚡',name:'QUICK STRIKES',...scalarPassive('attackCooldown',{label:'Basic attack speed',cap:RUN_LIMITS.attack,step:0.05,mode:'cooldown',kind:'frequency',unit:''})},
@@ -471,7 +472,7 @@ function resetGame() {
   setRunBuildOpen(window.matchMedia('(min-width: 651px) and (hover: hover) and (pointer: fine)').matches);
   const ledger=mastery(),ranks=ledger.ranks,requestedWeapon=new URLSearchParams(location.search).get('weapon')||(!developerMode?equippedWeapon(classId):null);
   game = {
-    familiar:(familiarTest||familiarEquipped()||developerMode&&['ashwing','warden'].includes(new URLSearchParams(location.search).get('familiar')))?createFamiliar():null,runAbilities:new Set(),runPassiveIds:new Set(),runPassiveBase:new Map(),runBuildDirty:true,unlockedAbilities:[],gold:readProgress().gold,runGold:0,runMasteryXp:0,characterStartLevel:characterProgress(ledger,classId).level,
+    familiar:(familiarTest||familiarEquipped()||developerMode&&['ashwing','warden'].includes(new URLSearchParams(location.search).get('familiar')))?createFamiliar():null,runAbilities:new Set(),runPassiveIds:new Set(),runPassiveBase:new Map(),runSkillBase:new Map(),runBuildDirty:true,unlockedAbilities:[],gold:readProgress().gold,runGold:0,runMasteryXp:0,characterStartLevel:characterProgress(ledger,classId).level,
     terrainSeed:Math.floor(Math.random()*100000), lavaExposure:0, magmaBursts:[], time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
     player:{weaponId:necromancer?'necromancer_scepter':sorcerer?'sorcerer_staff':ranger?(requestedWeapon==='ranger_void_bow'&&(developerMode||readProgress().unlocked.includes('ranger_void_bow'))?'ranger_void_bow':'ranger_bow'):!ranged&&requestedWeapon==='warrior_maul'&&(developerMode||readProgress().unlocked.includes('warrior_maul'))?'warrior_maul':'warrior_sword',outfit:equippedCosmetic(classId),x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0,frostSlow:0},
     enemies:[], bullets:[], projectilePool:[], projectilePeak:0, projectileBlocked:0, projectileFired:0, hostileShots:[], drops:[], chests:[], pendingChestUpgrades:0, nextEliteAt:20, particles:[], floaters:[],
@@ -1922,7 +1923,7 @@ function triggerUpgrade(source='level'){
     const detail=document.createElement('small');detail.textContent=upgrade.detail(rarity.mult,game);
     button.append(tier,symbol,title,detail);
     if(!upgrade.ability&&(isRunPassive(upgrade)?['Rare','Epic','Legendary'].includes(rarity.name):rarity.mult>=2)){for(let i=0;i<6;i++){const spark=document.createElement('i');spark.className='rarity-spark';spark.setAttribute('aria-hidden','true');spark.style.setProperty('--sx', (8+i*16)+'%');spark.style.setProperty('--delay',(-i*.37)+'s');button.append(spark);}}
-    button.addEventListener('click',()=>{if(leavingRun||mode!=='upgrade')return;if(upgrade.ability&&(game.runAbilities.size>=RUN_ABILITY_LIMIT||game.runAbilities.has(upgrade.id)))return;if(!canSelectRunPassive(game,upgrade)||(upgrade.eligible&&!upgrade.eligible(game)))return;if(isRunPassive(upgrade)&&!game.runPassiveIds.has(upgrade.id))game.runPassiveBase.set(upgrade.id,upgrade.passiveValue?.(game));upgrade.apply(game,rarity.mult);game.runBuildDirty=true;if(upgrade.ability)game.runAbilities.add(upgrade.id);else if(isRunPassive(upgrade))game.runPassiveIds.add(upgrade.id);if(!upgrade.ability&&upgrade.eligible&&!upgrade.eligible(game)){if(upgrade.id!=='haste')showMaxNotice(upgrade.name);}mode='playing';showOnlyOverlay(null);updateHud();lastFrame=performance.now();});
+    button.addEventListener('click',()=>{if(leavingRun||mode!=='upgrade')return;if(upgrade.ability&&(game.runAbilities.size>=RUN_ABILITY_LIMIT||game.runAbilities.has(upgrade.id)))return;if(!canSelectRunPassive(game,upgrade)||(upgrade.eligible&&!upgrade.eligible(game)))return;if(isRunPassive(upgrade)&&!game.runPassiveIds.has(upgrade.id))game.runPassiveBase.set(upgrade.id,upgrade.passiveValue?.(game));if(upgrade.abilityId&&!game.runSkillBase.has(upgrade.id))game.runSkillBase.set(upgrade.id,upgrade.passiveValue?.(game));upgrade.apply(game,rarity.mult);game.runBuildDirty=true;if(upgrade.ability)game.runAbilities.add(upgrade.id);else if(isRunPassive(upgrade))game.runPassiveIds.add(upgrade.id);if(!upgrade.ability&&upgrade.eligible&&!upgrade.eligible(game)){if(upgrade.id!=='haste')showMaxNotice(upgrade.name);}mode='playing';showOnlyOverlay(null);updateHud();lastFrame=performance.now();});
     target.append(button);
   }
   showOnlyOverlay('upgradeOverlay');
@@ -1943,7 +1944,23 @@ function updateRunBuild(g){
     const row=document.createElement('li'),label=document.createElement('span');label.textContent=name;row.append(label);
     if(value){const boost=document.createElement('strong');boost.textContent=value;row.append(boost);}return row;
   };
-  skillRows.replaceChildren(...Array.from(g.runAbilities,id=>makeRow(upgrades.find(u=>u.ability&&u.id===id)?.name||id)));
+  skillRows.replaceChildren(...Array.from(g.runAbilities,id=>{
+    const row=makeRow(upgrades.find(u=>u.ability&&u.id===id)?.name||id);
+    const boosts=document.createElement('span');boosts.className='run-build-skill-boosts';
+    for(const u of upgrades){
+      if(u.abilityId!==id||!g.runSkillBase.has(u.id))continue;
+      const base=g.runSkillBase.get(u.id),value=u.passiveValue?.(g);
+      if(!Number.isFinite(base)||!Number.isFinite(value)||base<=0)continue;
+      const pct=u.passiveKind==='frequency'?(value>0?100*(base/value-1):0):100*(value/base-1);
+      const label=u.id==='raise_dead_count'?'Summons':u.buildStat||u.name;
+      const boost=document.createElement('strong');
+      boost.textContent=label+' '+(pct<0?'−':'+')+upgradeGain(Math.abs(pct))+'%';
+      if(u.passiveKind==='count')boost.textContent+=' ('+value+')';
+      boosts.append(boost);
+    }
+    if(boosts.childElementCount)row.append(boosts);
+    return row;
+  }));
   passiveRows.replaceChildren(...Array.from(g.runPassiveIds,id=>{
     const u=upgrades.find(u=>u.id===id),base=g.runPassiveBase.get(id),value=u?.passiveValue?.(g);
     let boost='';
