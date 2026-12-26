@@ -89,3 +89,17 @@ export function installArenaJoystick({shell,canvas,base,knob,topHud,bottomHud,is
  }
  return state;
 }
+
+// Reuse the same build DOM (including open state and scroll position) as the
+// device rotates or switches input type. No layout reads or per-frame work.
+export function installResponsiveBuildDock({build,desktopDock,mobileDock,media}){
+ if(!build||!desktopDock||!mobileDock||!media)return;
+ const sync=()=>{
+  const dock=media.matches?mobileDock:desktopDock;
+  if(build.parentElement===dock)return;
+  if(media.matches)dock.append(build);else dock.prepend(build);
+ };
+ sync();
+ if(media.addEventListener)media.addEventListener('change',sync);
+ else media.addListener?.(sync);
+}

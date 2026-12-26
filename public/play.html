@@ -89,6 +89,7 @@
     .breach-play .joystick-knob {background:#62616e;}
     @media(max-width:650px){.breach-play .overlay-body{padding:12px}.breach-play .hud-stat{padding:3px 6px}.breach-play .upgrade-card{padding:10px 8px}}
   
+    .hud-actions{display:flex;flex-direction:column;align-items:flex-end;justify-self:end;gap:4px;min-width:0;pointer-events:none}
     .run-build{display:flex;flex-direction:column;align-items:stretch;gap:4px;pointer-events:none;font:bold 11px/1.4 monospace;color:#edc28b}
     .run-build[hidden],.run-build-panel[hidden]{display:none!important}
     .run-build button,.run-build-panel{pointer-events:auto;color:#edc28b;background:transparent;border:0;box-shadow:none}
@@ -103,6 +104,18 @@
     #runBuildPermanent li strong{color:#e4c18b}
     .run-build-skill-boosts{display:flex;flex-direction:column;align-items:flex-end;gap:2px;min-width:0;text-align:right}
     .run-build-panel .run-build-skill-boosts strong{white-space:normal;overflow-wrap:anywhere}
+    /* Mobile build is a right-side HUD control, not part of the lower movement zone.
+       The scrolling popover is above the floating stick but below pause/upgrade overlays. */
+    @media (pointer:coarse), (max-width:650px) {
+      .breach-play .game-shell{touch-action:auto}
+      .breach-play .hud{z-index:5}
+      .hud-actions .run-build{position:relative;align-items:flex-end;gap:0}
+      .hud-actions .run-build button{box-sizing:border-box;min-width:70px;min-height:44px;padding:5px 6px;border:2px solid #bd9160;background:#39232d;color:#edc28b;box-shadow:inset 1px 1px #62404a,inset -1px -1px #21151e;font-size:11px;white-space:nowrap}
+      .hud-actions .run-build button span{display:inline-block;transform:rotate(180deg)}
+      .hud-actions .run-build button[aria-expanded="true"] span{transform:none}
+      .hud-actions .run-build-panel{position:absolute;top:calc(100% + 5px);right:0;width:min(260px,calc(100vw - max(8px,env(safe-area-inset-left)) - max(8px,env(safe-area-inset-right))));max-height:45vh;max-height:min(45dvh,calc(100dvh - 112px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));padding:9px 10px;background:#241a20f7;border:2px solid #bd9160;box-shadow:3px 3px #100d14;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+      .hud-actions .run-build-panel li{padding:4px 0}
+    }
 </style>
 <style>
 /* Shared in-game pixel interface */
@@ -229,11 +242,11 @@ html body.breach-play #upgradeOptions .upgrade-card:hover,html body.breach-play 
           <div class="hud" aria-live="off">
             <canvas id="miniMap" width="220" height="220" aria-label="Nearby terrain, enemies and exit portal"></canvas>
             <div class="hud-cluster"><div class="hud-stat"><span>SCORE</span><strong id="hudScore">000000</strong></div><div class="hud-stat"><span>ELIMINATIONS</span><strong id="hudKills">0</strong></div><div class="hud-stat"><span>GOLD</span><strong id="hudGold" style="color:#ffd34f">0</strong></div><div class="hud-stat"><span>TIME</span><strong id="hudTime">00:00</strong></div></div>
-            <button type="button" class="pause-btn" id="pauseBtn" aria-label="Pause game" title="Pause (P)" disabled>Ⅱ</button>
+            <div class="hud-actions" id="runBuildMobileDock"><button type="button" class="pause-btn" id="pauseBtn" aria-label="Pause game" title="Pause (P)" disabled>Ⅱ</button></div>
           </div>
           <canvas id="gameCanvas" aria-label="Top-down survival game arena; move with arrow keys, WASD, or touch joystick"></canvas>
           <div class="boss-track hidden" id="bossTrack"><div class="boss-label"><span>THREAT DETECTED</span><span id="bossPercent">100%</span></div><div class="boss-bar"><div id="bossBar"></div></div><div id="guardianStatus" role="status" hidden></div><button type="button" id="guardianMusicBtn" style="pointer-events:auto;background:#39232d;color:#edc28b;border:1px solid #bd9160;font:10px monospace;padding:4px 8px;margin:4px auto 0" hidden>MUSIC ON</button></div>
-          <div class="bottom-hud">
+          <div class="bottom-hud" id="runBuildDesktopDock">
             <div id="runBuild" class="run-build" hidden>
             <div id="runBuildPanel" class="run-build-panel" hidden>
               <h3>SKILLS <span id="runBuildSkillCount">0 / 4</span></h3><ul id="runBuildSkills"></ul>
@@ -261,7 +274,7 @@ html body.breach-play #upgradeOptions .upgrade-card:hover,html body.breach-play 
     </main>
     <footer class="site-footer"><span>SUNDERED GATE <span class="footer-light">· THE CHRONICLE IS STILL BEING WRITTEN</span></span><span>PLAY IN YOUR BROWSER · NO INSTALLATION</span></footer>
   </div>
-  <script type="module" src="./game.js?v=movement195"></script>
+  <script type="module" src="./game.js?v=mobileBuild2"></script>
 </body>
 </html>
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {installArenaGestureGuards,installArenaJoystick,joystickVector,floatingJoystickPosition} from '../public/arena-input.js';
+import {installArenaGestureGuards,installArenaJoystick,joystickVector,floatingJoystickPosition,installResponsiveBuildDock} from '../public/arena-input.js';
 
 test('Arena suppresses native selection and callout menus but leaves game input alone',()=>{
  const listeners=new Map();
@@ -88,4 +88,30 @@ test('Touches anywhere control the same stick, move the knob, and release safely
  assert.equal(stick.pointerId,null);
  playing=true;canvas.fire('pointerdown',{pointerType:'mouse',clientX:200,clientY:300});
  assert.equal(stick.pointerId,null);assert.equal(starts,3);
+});
+
+
+test('Mobile Build reuses the existing control in the top-right HUD and restores the desktop position on resize',()=>{
+ const build={parentElement:null,hidden:false,expanded:true};
+ const calls=[];
+ const desktopDock={prepend(el){el.parentElement=this;calls.push('desktop');}};
+ const mobileDock={append(el){el.parentElement=this;calls.push('mobile');}};
+ build.parentElement=desktopDock;
+ let change;const media={matches:true,addEventListener(type,fn){assert.equal(type,'change');change=fn;}};
+ installResponsiveBuildDock({build,desktopDock,mobileDock,media});
+ assert.equal(build.parentElement,mobileDock);assert.equal(build.expanded,true);
+ change();assert.deepEqual(calls,['mobile']);
+ media.matches=false;change();assert.equal(build.parentElement,desktopDock);
+ media.matches=true;change();assert.equal(build.parentElement,mobileDock);
+ assert.deepEqual(calls,['mobile','desktop','mobile']);
+ const html=readFileSync(new URL('../public/play.html',import.meta.url),'utf8');
+ assert.match(html,/<div class="hud-actions" id="runBuildMobileDock"><button[^>]*id="pauseBtn"/);
+ assert.match(html,/<div class="bottom-hud" id="runBuildDesktopDock">\s*<div id="runBuild"/);
+ assert.equal((html.match(/id="runBuild"/g)||[]).length,1);
+ assert.match(html,/@media \(pointer:coarse\), \(max-width:650px\) \{\s*\.breach-play \.game-shell\{touch-action:auto\}/);
+ assert.match(html,/\.breach-play \.hud\{z-index:5\}/);
+ assert.match(html,/\.hud-actions \.run-build button\{[^}]*min-height:44px/);
+ assert.match(html,/\.hud-actions \.run-build-panel\{position:absolute;top:calc\(100% \+ 5px\);right:0;[^}]*touch-action:pan-y/);
+ const game=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
+ assert.match(game,/installResponsiveBuildDock\(\{build:\$\('runBuild'\),desktopDock:\$\('runBuildDesktopDock'\),mobileDock:\$\('runBuildMobileDock'\)/);
 });

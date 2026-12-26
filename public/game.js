@@ -16,7 +16,7 @@ import {ironWardenFamiliar,archonFamiliar} from './familiar-catalog.js?v=realmFa
 import {createFamiliar,advanceFamiliar,familiarCollectsDrop} from './familiar-motion.js?v=realmFamiliars1';
 import {drawFamiliarSprite} from './familiar-art.js?v=lootOnly1';
 import {createDeathMusic} from './death-music.js?v=1';
-import {installArenaGestureGuards,installArenaJoystick} from './arena-input.js?v=20261224floatingstick';
+import {installArenaGestureGuards,installArenaJoystick,installResponsiveBuildDock} from './arena-input.js?v=mobileBuild2';
 import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic,setGuardianLevels} from './guardian-audio.js?v=archonMusic1';
 import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=archonFlight1';
 import {mastery,earnMastery} from './mastery.js?v=relicDuration1';
@@ -56,6 +56,7 @@ const canvas = $('gameCanvas');
 const ctx = canvas.getContext('2d', { alpha: false });
 const shell = $('gameShell');
 installArenaGestureGuards(shell);
+installResponsiveBuildDock({build:$('runBuild'),desktopDock:$('runBuildDesktopDock'),mobileDock:$('runBuildMobileDock'),media:window.matchMedia('(pointer:coarse), (max-width:650px)')});
 const layers = ['startOverlay', 'upgradeOverlay', 'pauseOverlay', 'endOverlay'];
 const keys = new Set();
 const mouseMove={active:false,x:0,y:0};

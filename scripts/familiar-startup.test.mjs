@@ -15,7 +15,7 @@ test('familiar demo boots with suspended audio and accepts keyboard and mobile p
   getBoundingClientRect(){return {left:0,top:0,right:480,bottom:720,width:480,height:720};}
   getContext(){return this.ctx;}
   querySelector(s){return node(s);}
-  append(){} appendChild(){} replaceChildren(){} setAttribute(){} scrollIntoView(){} insertAdjacentElement(){} setPointerCapture(){} hasPointerCapture(){return false;}
+  append(...children){for(const child of children)if(child&&typeof child==='object')child.parentElement=this;} prepend(...children){this.append(...children);} appendChild(child){this.append(child);return child;} replaceChildren(...children){this.append(...children);} setAttribute(){} scrollIntoView(){} insertAdjacentElement(){} setPointerCapture(){} hasPointerCapture(){return false;}
  }
  function node(id){if(!nodes.has(id))nodes.set(id,new Node(id));return nodes.get(id);}
  const doc=Object.assign(new EventTarget(),{hidden:false,activeElement:null,body:node('body'),getElementById:node,querySelector:node,querySelectorAll:()=>[],createElement:()=>new Node()});
@@ -27,7 +27,7 @@ test('familiar demo boots with suspended audio and accepts keyboard and mobile p
   createBuffer(ch,count){const data=Array.from({length:ch},()=>new Float32Array(count));return {getChannelData:i=>data[i]};}
   resume(){return Promise.resolve();}close(){return Promise.resolve();}
  }
- const win=Object.assign(new EventTarget(),{AudioContext,devicePixelRatio:1,matchMedia:()=>({matches:false})});
+ const win=Object.assign(new EventTarget(),{AudioContext,devicePixelRatio:1,matchMedia:query=>({matches:query==='(pointer:coarse), (max-width:650px)'})});
  const frames=[];
  try{
   set('window',win);set('document',doc);set('location',{search:'?test=familiar'});set('localStorage',{getItem:()=>null,setItem:noop,removeItem:noop});
@@ -36,6 +36,7 @@ test('familiar demo boots with suspended audio and accepts keyboard and mobile p
   const mod=await import('data:text/javascript;base64,'+Buffer.from(imports+'\nexport {game,mode,startingRun};').toString('base64'));
   assert.equal(mod.mode,'entering','startup must reach the spawn intro');assert.equal(mod.startingRun,false);
   assert.ok(mod.game?.familiar);assert.equal(mod.game.fireTimer,Infinity);
+  assert.equal(node('runBuild').parentElement,node('runBuildMobileDock'));
   let clock=performance.now();
   const runFrames=n=>{for(let i=0;i<n;i++){const f=frames.shift();assert.ok(f,'animation loop is running');clock+=20;f(clock);}};
   runFrames(65);assert.equal(mod.mode,'playing');assert.ok(mod.game.time>0);
