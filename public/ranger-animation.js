@@ -8,6 +8,8 @@ export function rangerPose(p,g){
  if(g.attackState)return {name:'attack',progress:Math.min(1,g.attackState.t/g.attackState.duration),angle:g.attackState.angle};
  if(g.skillState)return {name:'skill',progress:Math.min(1,g.skillState.t/(g.skillState.duration||.65)),angle:g.skillState.angle??p.turn};
  if(p.hurtTimer>0)return {name:'hurt',progress:1-p.hurtTimer/.28,angle:p.turn};
+ const rain=g.rainZones?.[g.rainZones.length-1];
+ if(rain&&Number.isFinite(rain.ox)&&Number.isFinite(rain.oy)&&rain.t>=0&&rain.t<.27)return {name:'skill',progress:Math.min(1,.57+rain.t/.27*.43),angle:Math.atan2(rain.y-rain.oy,rain.x-rain.ox)};
  return {name:p.moving?'run':'idle',progress:p.moving?(p.gaitPhase??p.animationClock/12):p.animationClock/8,angle:p.turn};
 }
 const cache=new Map();

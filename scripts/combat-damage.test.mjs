@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {ARROW_RAIN_VFX,arrowRainImpactTime} from '../public/arrow-rain-art.js';
 import {KNOCKBACK_VFX} from '../public/knockback-art.js';
 import {ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,tickArcaneOrbs} from '../public/arcane-orbs.js';
 import {characterProgress,warriorBlockPercent} from '../public/mastery-ledger.js';
@@ -18,7 +19,7 @@ function combat(ranger=false,rank=0,options={}){
   const sorcerer=options.classId==='sorcerer',classId=sorcerer?'sorcerer':ranger?'ranger':'warrior';
   const ranks={projectileBlock:options.projectileBlockRank||0,reach:0,arc:0,damage:rank,arrowPower:rank,haste:0,drawSpeed:0,health:0,pickup:0,arrowReach:0,armor:0};
   const noop=()=>{};
-  const ctx=vm.createContext({KNOCKBACK_VFX,ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,tickArcaneOrbs,ranger,sorcerer,ranged:ranger||sorcerer,classId,URLSearchParams,location:{search:options.weapon?'?weapon='+options.weapon:''},developerMode:false,equippedWeapon:()=>options.weapon,availableAbilityIds,abilities,characterProgress,warriorBlockPercent,
+  const ctx=vm.createContext({ARROW_RAIN_VFX,arrowRainImpactTime,KNOCKBACK_VFX,ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,tickArcaneOrbs,ranger,sorcerer,ranged:ranger||sorcerer,classId,URLSearchParams,location:{search:options.weapon?'?weapon='+options.weapon:''},developerMode:false,equippedWeapon:()=>options.weapon,availableAbilityIds,abilities,characterProgress,warriorBlockPercent,
     game:null,runToken:null,mastery:()=>({ranks}),readProgress:()=>({unlocked:options.unlocked||[],gold:0}),
     equippedCosmetic:()=> 'default',familiarEquipped:()=>false,stormAudio:null,random:(a,b)=>(a+b)/2,updateHud:noop,
     newParticle:noop,damageNumber:noop,killEnemy:noop,playSwordAttack:noop,playBowAttack:noop,playMaulImpact:noop,playSpellSound:noop,combatAudio:null,

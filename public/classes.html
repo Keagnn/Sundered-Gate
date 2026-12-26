@@ -403,11 +403,12 @@ document.getElementById('confirmClass').addEventListener('click',saveSelection);
 <script type="module">
 import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills} from './mastery.js?v=relicDuration1';
 import { drawWarrior } from './warrior-animation.js?v=maul2';
-import { drawRanger } from './ranger-animation.js?v=20261223skins';
+import { drawRanger } from './ranger-animation.js?v=arrowRainVolley1';
 import {drawGraveMist} from './grave-mist.js';
 import {GRASP} from './grasp-of-the-dead.js';
 import {drawGraspGround,drawGraspVines,drawGraspBindBack,drawGraspBind} from './grasp-art.js?v=ghastlyVines1';
 import {AEGIS_VFX,drawAegis,drawAegisGround} from './aegis-art.js';
+import {ARROW_RAIN_VFX,arrowRainImpactTime,drawArrowRainGround,drawArrowRainFlight,drawArrowRainLaunch} from './arrow-rain-art.js';
 import {drawKnockbackGround,drawKnockbackWave} from './knockback-art.js';
 import {drawEnergyPulse} from './energy-burst-art.js';
 import {createNecromancerAudio} from './necromancer-audio.js?v=graveMist1';
@@ -419,7 +420,7 @@ import {drawArchon} from './archon-arena.js?v=seraphicSweep1';
 import {drawFamiliarSprite} from './familiar-art.js?v=lootOnly1';
 import {drawFireball,drawFireballBurst,drawFireballLaunch,drawFireballGather,drawFireballBurn} from './fireball-art.js';
 import {drawArcaneOrbField,previewArcaneOrbs} from './orb-art.js';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=knockbackForce1';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=arrowRainVolley1';
 import {abilities,sharedAbilities,meetsAbilityRequirement} from './ability-catalog.js?v=classCap20';
 import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryUsefulRankCap,masteryBonus} from './mastery-ledger.js?v=classCap20';
 import { familiarEquipped,equipFamiliar,getAccount,readProgress,lifetimeKills,necromancerUnlocked,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic,equippedWeapon,equipWeapon } from './progression.js';
@@ -715,8 +716,16 @@ function paintAbility(now){
    if(t>=.4&&t<1.05)drawFireball(ctx,{x:25+(t-.4)/.65*125,y:0,angle:0},now/1000);
    if(t>=1.05&&t<1.73)drawFireballBurst(ctx,{x:150,y:10,r:95,t:t-1.05});
  }else if(previewId==='arrowrain'){
-   hero();
-   if(t>=.85&&t<2.5){ctx.save();ctx.translate(85,0);ctx.strokeStyle='#bd9160';ctx.beginPath();ctx.arc(0,0,75,0,Math.PI*2);ctx.stroke();for(let i=0;i<18;i++){const a=i*2.39996,r=70*Math.sqrt((i+.5)/18),q=((t-.85)*2+i*.17)%1;const x=Math.cos(a)*r,y=Math.sin(a)*r;ctx.fillStyle='#edc28b';ctx.fillRect(x-12*(1-q),y-100*(1-q),2,14);}ctx.restore();}
+   ctx.scale(.74,.74);ctx.translate(0,21);p.x=-100;p.y=0;p.turn=0;
+   const age=t-.5,z={x:65,y:0,ox:p.x,oy:p.y,r:105,t:age,seed:.6};
+   g.rainZones=age>=0?[z]:[];
+   drawArrowRainGround(ctx,z);
+   let pulses=0;while(pulses<ARROW_RAIN_VFX.volleys&&age>=arrowRainImpactTime(pulses))pulses++;
+   const flash=pulses>0&&age-arrowRainImpactTime(pulses-1)<.12;
+   for(const [x,y] of [[37,-38],[94,-24],[49,27],[114,35]]){
+    drawEnemy(ctx,{x,y,r:13,kind:'infernal',facing:Math.PI,moving:false,animClock:now/100,hp:Math.max(1,110-24.7*pulses),maxHp:110,flash:flash?.12:0},now/1000);
+   }
+   hero();drawArrowRainLaunch(ctx,z);drawArrowRainFlight(ctx,z);
  }else if(previewId==='grasp_of_the_dead'){
    // The same ground roots and two-layer spectral coils used during a run.
    ctx.translate(-45,5);p.turn=0;const age=t-.5,impact=.5+GRASP.windup,end=impact+GRASP.duration;

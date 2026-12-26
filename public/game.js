@@ -1,3 +1,4 @@
+import {ARROW_RAIN_VFX,arrowRainImpactTime,drawArrowRainGround,drawArrowRainFlight,drawArrowRainLaunch} from './arrow-rain-art.js';
 import {KNOCKBACK_VFX,drawKnockbackGround,drawKnockbackWave} from './knockback-art.js';
 import {ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,tickArcaneOrbs} from './arcane-orbs.js';
 import {drawArcaneOrbField} from './orb-art.js';
@@ -19,12 +20,12 @@ import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGu
 import {mastery,earnMastery} from './mastery.js?v=relicDuration1';
 import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus,soulLegionBonus,legionCardChance} from './mastery-ledger.js?v=classCap20';
 import {weapons} from './weapon-catalog.js';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=knockbackForce1';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=arrowRainVolley1';
 import {abilities,availableAbilityIds} from './ability-catalog.js?v=classCap20';
 import {claimFamiliar,equippedFamiliarId,accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,recordRunKills,necromancerUnlocked,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js?v=20261224autoaim';
-import { drawRanger } from './ranger-animation.js?v=20261223skins';
+import { drawRanger } from './ranger-animation.js?v=arrowRainVolley1';
 import {createGraveMist,advanceGraveMist,graveMistSpeed,drawGraveMist} from './grave-mist.js';
 import {createNecromancerAudio} from './necromancer-audio.js?v=graveMist1';
 import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=reanimate1';
@@ -1215,33 +1216,31 @@ function advanceArrowRain(g,dt){
    let best=null,score=-1;
    const nearby=g.enemies.filter(e=>e.hp>0&&d2(e.x,e.y,p.x,p.y)<=340**2);
    for(const e of nearby){let n=0;for(const other of nearby)if(d2(e.x,e.y,other.x,other.y)<=a.radius**2)n++;if(n>score){best=e;score=n;}}
-   if(best){g.rainZones.push({x:best.x,y:best.y,r:a.radius,t:0,pulse:0,damage:a.damage});a.timer=a.interval;playBowAttack();}
+   if(best){g.rainZones.push({x:best.x,y:best.y,ox:p.x,oy:p.y,r:a.radius,t:0,pulse:0,soundPulse:0,seed:(g.time||0)%6.283,damage:a.damage});a.timer=a.interval;playSpellSound('arrow_rain_launch');}
    else a.timer=.25;
  }
+ let fallingCue=false;
  for(const z of g.rainZones){
    z.t+=dt;
-   while(z.pulse<4&&z.t>=.55+z.pulse*.35){
+   z.soundPulse??=0;
+   while(z.soundPulse<ARROW_RAIN_VFX.volleys&&z.t>=arrowRainImpactTime(z.soundPulse)-ARROW_RAIN_VFX.soundLead){z.soundPulse++;fallingCue=true;}
+   while(z.pulse<ARROW_RAIN_VFX.volleys&&z.t>=arrowRainImpactTime(z.pulse)){
      z.pulse++;
      for(const e of g.enemies){if(e.hp<=0||e.airborne||d2(z.x,z.y,e.x,e.y)>(z.r+e.r)**2)continue;
        const damage=abilityDamage(g,z.damage)*enemyDamageFactor(e);e.hp-=damage;e.flash=.12;damageNumber(e,damage);newParticle(e.x,e.y,'#e8c98e',3,3);if(e.hp<=0)killEnemy(e);
      }
    }
  }
- g.rainZones=g.rainZones.filter(z=>z.t<1.95);
+ if(fallingCue)playSpellSound('arrow_rain_fall');
+ g.rainZones=g.rainZones.filter(z=>z.t<ARROW_RAIN_VFX.duration);
+}
+function rainVisible(z,g){
+ return Math.abs(z.x-g.player.x)<=viewWidth/2+z.r+190&&Math.abs(z.y-g.player.y)<=viewHeight/2+z.r+190;
 }
 function drawArrowRain(ctx,g){
  for(const z of g.rainZones||[]){
-   if(Math.abs(z.x-g.player.x)>viewWidth/2+z.r+160||Math.abs(z.y-g.player.y)>viewHeight/2+z.r+160)continue;
-   ctx.save();ctx.translate(z.x,z.y);
-   ctx.strokeStyle='#bd916088';ctx.fillStyle='#bd916018';ctx.beginPath();ctx.arc(0,0,z.r,0,Math.PI*2);ctx.fill();ctx.stroke();
-   const arrows=[10,18,28][renderQuality];for(let i=0;i<arrows;i++){
-     const angle=i*2.399963,r=z.r*Math.sqrt((i+.5)/arrows),x=Math.cos(angle)*r,y=Math.sin(angle)*r;
-     const q=((z.t*2.85+i*.173)%1),height=130*(1-q);
-     ctx.fillStyle='#17151e';ctx.fillRect(x-height*.16-1,y-height-1,4,17);
-     ctx.fillStyle='#c9a36a';ctx.fillRect(x-height*.16,y-height,2,12);
-     ctx.fillStyle='#f2e1b5';ctx.fillRect(x-height*.16-1,y-height+12,4,3);
-   }
-   ctx.restore();
+  if(rainVisible(z,g))drawArrowRainFlight(ctx,z,renderQuality);
+  drawArrowRainLaunch(ctx,z,renderQuality);
  }
 }
 function openVoid(g,bullet,x,y){
@@ -2479,6 +2478,7 @@ function renderGame(timestamp){
     ctx.fillStyle='#f1dbc0';ctx.beginPath();ctx.arc(bullet.x,bullet.y,3.5,0,Math.PI*2);ctx.fill();ctx.restore();
   }
   drawKnockbackGround(ctx,game.knockback?.burst,renderQuality);
+  for(const z of game.rainZones||[])if(rainVisible(z,game))drawArrowRainGround(ctx,z,renderQuality);
   // Danger indicators are readable even over complex ground textures.
   for(const e of game.enemies){
     if(e.x<minX-600||e.x>maxX+600||e.y<minY-600||e.y>maxY+600)continue;
