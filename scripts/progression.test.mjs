@@ -34,13 +34,15 @@ test('browser progression isolates account and guest data and retries cumulative
  try{
   const p=await import('../public/progression.js');
   await p.initProgress();assert.equal(p.readProgress().gold,0);
-  p.addGold(500);assert.equal(p.readProgress().gold,500);
+  p.addGold(49);assert.equal(p.readProgress().gold,49);
   assert.equal(await p.buyAbility('firebolt'),false);
   values.set('sg-mastery-v1:warrior',JSON.stringify({xp:249,ranks:{},classXp:{sorcerer:249}}));
   assert.equal(await p.buyAbility('firebolt'),false);
   values.set('sg-mastery-v1:warrior',JSON.stringify({xp:250,ranks:{},classXp:{sorcerer:250}}));
+  assert.equal(await p.buyAbility('firebolt'),false);assert.equal(p.readProgress().gold,49);
+  p.addGold(451);
   assert.equal(await p.buyAbility('firebolt'),true);
-  assert.equal(p.readProgress().gold,200);
+  assert.equal(p.readProgress().gold,450);
   await p.signIn('login','exile','test-only-password');
   assert.equal(p.readProgress().gold,500);
   assert.equal(await p.buyAbility('firebolt'),false);
@@ -52,12 +54,12 @@ test('browser progression isolates account and guest data and retries cumulative
   assert.equal(await p.buyAbility('arrowrain'),false);
   assert.equal(await p.buyAbility('firebolt'),false);
   p.earnCloudMastery(1,'ranger');
-  assert.equal(await p.buyAbility('arrowrain'),true);assert.equal(p.readProgress().gold,300);
+  assert.equal(await p.buyAbility('arrowrain'),true);assert.equal(p.readProgress().gold,500);
   assert.deepEqual(p.readProgress().unlocked,['arrowrain']);
   assert.equal(await p.buyAbility('whirlwind'),false);
   assert.equal(await p.buyAbility('arrowrain'),false);
-  await p.signOut();assert.equal(p.readProgress().gold,200);assert.deepEqual(p.readProgress().unlocked,['firebolt']);assert.equal(p.readProgress().threshold_cleared,false);
-  await p.signIn('login','exile','test-only-password');assert.equal(p.readProgress().gold,300);
+  await p.signOut();assert.equal(p.readProgress().gold,450);assert.deepEqual(p.readProgress().unlocked,['firebolt']);assert.equal(p.readProgress().threshold_cleared,false);
+  await p.signIn('login','exile','test-only-password');assert.equal(p.readProgress().gold,500);
   // A final checkpoint arriving during another upload must still reach the account.
   p.beginProgressRun('warrior');p.addGold(20);p.earnCloudMastery(100,'warrior');
   let release;holdNextCheckpoint=new Promise(resolve=>{release=resolve;});
@@ -66,12 +68,12 @@ test('browser progression isolates account and guest data and retries cumulative
   const completion=p.finishProgressRun({score:900,seconds:60,kills:30});
   release();assert.equal(await inFlight,true);assert.equal(await completion,true);
   assert.equal(user.mastery.warrior.classXp.warrior,250);
-  assert.equal(user.gold,350);
+  assert.equal(user.gold,550);
   assert.ok([...seen.values()].some(r=>r.finished&&r.xp===250&&r.gold===50));
   p.beginProgressRun('sorcerer');p.earnCloudMastery(1000,'sorcerer');
   assert.equal(await p.finishProgressRun({score:2500,seconds:300,kills:100}),true);
   assert.equal(await p.buyAbility('firebolt'),true);
-  assert.equal(p.readProgress().gold,50);
+  assert.equal(p.readProgress().gold,500);
   // Abandon a new run before death/completion. The early exit must save the
   // newest cumulative XP even while an earlier checkpoint is uploading.
   p.beginProgressRun('warrior');p.earnCloudMastery(100,'warrior');
@@ -90,7 +92,7 @@ test('browser progression isolates account and guest data and retries cumulative
   await other.initProgress();assert.equal(other.readProgress().gold,0);
   await other.signIn('login','exile','test-only-password');
   assert.deepEqual(other.readProgress().unlocked.sort(),['arrowrain','firebolt']);
-  assert.equal(other.readProgress().gold,50);assert.equal(other.readProgress().threshold_cleared,true);
+  assert.equal(other.readProgress().gold,500);assert.equal(other.readProgress().threshold_cleared,true);
   assert.equal(characterProgress(other.cloudMastery(),'warrior').level,3);
   assert.equal(characterProgress(other.cloudMastery(),'ranger').level,2);
   assert.equal(characterProgress(other.cloudMastery(),'sorcerer').level,5);
@@ -143,14 +145,14 @@ test('Shared Skills UI groups every ability by its unlock class and clearly show
  const makeNode=()=>({textContent:'',children:[],style:{},dataset:{},hidden:false,classList:{toggle(){}},append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];},setAttribute(){},addEventListener(){}});
  const nodes=new Map();
  const document={getElementById:id=>{if(!nodes.has(id))nodes.set(id,makeNode());return nodes.get(id);},createElement:makeNode};
- const options={warrior:{name:'Warrior',available:true},ranger:{name:'Ranger',available:true},sorcerer:{name:'Sorcerer',available:true}};
+ const options={warrior:{name:'Warrior',available:true},ranger:{name:'Ranger',available:true},sorcerer:{name:'Sorcerer',available:true},necromancer:{name:'Necromancer',available:true}};
  const ledger={xp:900,ranks:{},classXp:{warrior:100,ranger:300,sorcerer:500}},progress={gold:500,unlocked:['arrowrain']};
  const context=vm.createContext({document,options,mastery:()=>ledger,readProgress:()=>progress,selectedClass:()=>context.selected,selected:'warrior',characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,sharedAbilities,meetsAbilityRequirement,rarityColors:{},previewId:null,shopReady:true,purchasing:false,progressBlocked:()=>false,stopPreviewAudio(){},collapsedSkillPaths:new Set()});
  vm.runInContext(section+'\nrenderShop();',context);
  const groups=nodes.get('abilityOffers').children;
- assert.equal(groups.length,3);
+ assert.equal(groups.length,4);
  const all=groups.flatMap(group=>group.children.slice(3));
- assert.equal(all.length,7);
+ assert.equal(all.length,8);
  const card=name=>all.find(tile=>tile.children[1].textContent===name);
  assert.equal(card('Knockback').dataset.owned,'false');
  assert.equal(card('Arrow Rain').dataset.owned,'true');
@@ -160,13 +162,17 @@ test('Shared Skills UI groups every ability by its unlock class and clearly show
  assert.equal(preview('arrowrain').dataset.state,'owned');
  assert.match(nodes.get('abilityPreviewRequirement').textContent,/Unlocked for all classes/);
  assert.equal(preview('firebolt').dataset.state,'available');
+ assert.equal(nodes.get('abilityPreviewMeta').textContent,'50 GOLD');
+ progress.gold=49;assert.equal(preview('firebolt').dataset.state,'unaffordable');
+ assert.match(nodes.get('abilityPreviewGoldNote').textContent,/Need 1 more gold/);
+ progress.gold=50;assert.equal(preview('firebolt').dataset.state,'available');progress.gold=500;
  assert.equal(preview('arcane_orbs').dataset.state,'level-locked');
  assert.equal(preview('stormcaller').dataset.state,'level-locked');
  assert.equal(nodes.get('warriorLevel').textContent,'LV 1');
  assert.equal(nodes.get('sorcererLevel').textContent,'LV 3');
  context.selected='sorcerer';vm.runInContext('renderShop()',context);
  assert.equal(nodes.get('classLevelLabel').textContent,'CHARACTER LEVEL 3 / 50');
- assert.equal(nodes.get('abilityOffers').children.length,3);
+ assert.equal(nodes.get('abilityOffers').children.length,4);
 });
 
 
@@ -183,8 +189,8 @@ test('Every run exit waits for earned XP and a confirmed account checkpoint; fai
  assert.doesNotMatch(html,/href="\/maps\.html"/);
  const links=['/','/'].map(href=>({href,textContent:'Save & Return',setAttribute(){},removeAttribute(){},addEventListener(_event,fn){this.click=fn;}}));
  const buttons=new Map();
- const navigated=[],awarded=[];
- const context=vm.createContext({game:{masteryPending:10,masteryRemainder:50,runMasteryXp:0},classId:'sorcerer',developerMode:false,mode:'paused',leavingRun:false,document:{querySelectorAll:()=>links},window:{addEventListener(){}},location:{assign:href=>navigated.push(href)},getAccount:()=>({id:'player'}),earnMastery:(xp,id)=>{awarded.push([xp,id]);return true;},$:id=>{if(!buttons.has(id))buttons.set(id,{disabled:false});return buttons.get(id);},setTimeout:()=>0});
+ const navigated=[],awarded=[],killCheckpoints=[];
+ const context=vm.createContext({game:{masteryPending:10,masteryRemainder:50,runMasteryXp:0,kills:10,savedKills:0},recordRunKills:(delta,total)=>killCheckpoints.push([delta,total]),classId:'sorcerer',developerMode:false,mode:'paused',leavingRun:false,document:{querySelectorAll:()=>links},window:{addEventListener(){}},location:{assign:href=>navigated.push(href)},getAccount:()=>({id:'player'}),earnMastery:(xp,id)=>{awarded.push([xp,id]);return true;},$:id=>{if(!buttons.has(id))buttons.set(id,{disabled:false});return buttons.get(id);},setTimeout:()=>0});
  const award=source.slice(source.indexOf('function awardRunMastery('),source.indexOf('function tickGame('));
  const exit=source.slice(source.indexOf('// All explicit run exits'),source.indexOf("$('restartBtn').addEventListener"));
  vm.runInContext(award+exit,context);
@@ -199,7 +205,7 @@ test('Every run exit waits for earned XP and a confirmed account checkpoint; fai
  resolve(false);await pending;
  assert.match(links[0].textContent,/SAVE PENDING/);assert.equal(buttons.get('resumeBtn').disabled,false);
  context.flushAllProgress=async()=>true;await links[0].click(event);
- assert.deepEqual(navigated,['/']);assert.deepEqual(awarded,[[8,'sorcerer']]);
+ assert.deepEqual(navigated,['/']);assert.deepEqual(awarded,[[8,'sorcerer']]);assert.deepEqual(killCheckpoints,[[10,10]]);
 });
 
 
@@ -210,7 +216,7 @@ test('New permanent mastery awards use 80% of base XP with batching and failed-s
   let received=0,allow=true;
   const ctx=vm.createContext({classId,developerMode:false,earnMastery:(xp,id)=>{assert.equal(id,classId);if(!allow)return false;received+=xp;return true;}});
   vm.runInContext(source.slice(source.indexOf('function awardRunMastery('),source.indexOf('function tickGame(')),ctx);
-  const g={masteryPending:0,masteryRemainder:0,runMasteryXp:0};
+  const g={masteryPending:0,masteryRemainder:0,runMasteryXp:0,kills:0,savedKills:0};
   for(let i=0;i<100;i++){g.masteryPending++;assert.equal(ctx.settleRunMastery(g),true);}
   assert.equal(received,80);assert.equal(g.runMasteryXp,80);assert.equal(g.masteryRemainder,0);
   g.masteryPending=25;allow=false;assert.equal(ctx.settleRunMastery(g),false);assert.equal(g.masteryPending,25);assert.equal(received,80);
@@ -263,4 +269,14 @@ test('Death music uses one loop, honors music volume and ignores late loading af
  volume=0;music.sync();assert.equal(sources[1].stopped,1);
  volume=1;music.sync();assert.equal(sources.length,3);
  music.stop();music.sync();assert.equal(sources[2].stopped,1);assert.equal(sources.length,3);
+});
+
+test('Shared skill prices preserve early, mid and late progression without pricing weapon skills',()=>{
+ const expected={grave_mist:40,knockback:40,firebolt:50,arrowrain:50,aegis:100,energy_burst:120,arcane_orbs:140,stormcaller:250};
+ assert.deepEqual(Object.fromEntries(sharedAbilities.map(a=>[a.id,a.cost])),expected);
+ assert.equal(sharedAbilities.reduce((total,a)=>total+a.cost,0),790);
+ const early=sharedAbilities.filter(a=>a.requiredLevel===2),mid=sharedAbilities.filter(a=>a.requiredLevel===5),late=sharedAbilities.filter(a=>a.requiredLevel===12);
+ assert.equal(early.length,4);assert.equal(mid.length,3);assert.equal(late.length,1);
+ assert.ok(Math.max(...early.map(a=>a.cost))<Math.min(...mid.map(a=>a.cost)));
+ assert.ok(Math.max(...mid.map(a=>a.cost))<Math.min(...late.map(a=>a.cost)));
 });
