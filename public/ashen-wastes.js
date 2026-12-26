@@ -37,6 +37,62 @@ function ashTone(x,y,seed){
  const n1=hash(i+seed,j+1-seed)*(1-a)+hash(i+1+seed,j+1-seed)*a;
  return Math.round(50+7*(n0*(1-b)+n1*b));
 }
+// Scenery is baked into ground chunks, never added to collision or live entities.
+const DETAIL_CELL=260;
+function paintAshDune(c,x,y,k){
+ const length=55+Math.round(k*35);
+ for(let row=0;row<3;row++){
+  const span=length-row*12,base=y+row*6;
+  for(let i=0;i<Math.ceil(span/12);i++){
+   const t=(i+.5)*12/span,yy=base+Math.round(7*Math.sin(t*Math.PI)+t*4);
+   const w=Math.min(11,span-i*12);
+   rect(c,row===1?'#403c39':'#2e2c2d',x-span/2+i*12,yy,w,2);
+  }
+ }
+}
+function paintAshRemains(c,x,y,variant){
+ rect(c,'#24232666',x-14,y+4,29,6);
+ if(variant===0){
+  // A small weathered skull and scattered fragments.
+  rect(c,'#777065',x-5,y-6,11,8);rect(c,'#918677',x-3,y-8,7,3);rect(c,'#605952',x-3,y+2,7,4);
+  rect(c,'#343033',x-3,y-3,3,3);rect(c,'#343033',x+2,y-3,3,3);
+  rect(c,'#696159',x-13,y+3,7,2);rect(c,'#81776b',x+9,y-3,5,2);
+ }else if(variant===1){
+  // A half-buried broken sword, rendered with a low-contrast steel edge.
+  for(let i=0;i<6;i++){rect(c,'#68645f',x-10+i*3,y+7-i*3,5,3);rect(c,'#8c8171',x-10+i*3,y+7-i*3,3,1);}
+  rect(c,'#514843',x-11,y+2,3,9);rect(c,'#514843',x-14,y+7,7,3);rect(c,'#79634f',x-12,y+8,3,2);
+ }else{
+  // Scattered fragments of discarded armor.
+  poly(c,'#5b5655',[[x-11,y-6],[x-4,y-10],[x+5,y-7],[x+9,y+1],[x+4,y+7],[x-9,y+5]]);
+  rect(c,'#777169',x-5,y-7,8,2);rect(c,'#3e3a3a',x-6,y-2,9,2);
+  rect(c,'#625a53',x+10,y+4,5,3);rect(c,'#6d6559',x-16,y+5,4,2);
+ }
+}
+function paintCelestialScorch(c,x,y){
+ // Eroded, cold seal; deliberately not a glowing hazard telegraph.
+ for(let i=0;i<16;i++){
+  if(i%5===0)continue;
+  const a=i*Math.PI/8;rect(c,'#665343',x+Math.cos(a)*20-2,y+Math.sin(a)*15-1,4,2);
+ }
+ for(let i=0;i<5;i++){
+  rect(c,'#58483c',x-13+i*3,y-2-i*3,4,2);
+  rect(c,'#58483c',x+10-i*3,y-2-i*3,4,2);
+  rect(c,'#58483c',x-11+i*3,y+1+i*3,4,2);
+  rect(c,'#58483c',x+8-i*3,y+1+i*3,4,2);
+ }
+ rect(c,'#746049',x-2,y-3,4,6);
+}
+function paintGroundDetails(c,cx,cy,seed){
+ const ox=cx*CHUNK,oy=cy*CHUNK,d=DETAIL_CELL;
+ // Sample neighboring anchors so dunes and marks cross cached chunk seams.
+ for(let j=Math.floor((oy-60)/d);j<=Math.floor((oy+CHUNK+60)/d);j++)for(let i=Math.floor((ox-60)/d);i<=Math.floor((ox+CHUNK+60)/d);i++){
+  const k=hash(i+seed+391,j-seed-785),x=i*d+36+hash(i+seed+25,j-73)*(d-72)-ox,y=j*d+36+hash(i-128,j+seed)*(d-72)-oy;
+  if(x<-55||x>CHUNK+55||y<-25||y>CHUNK+25)continue;
+  if(k<.48)paintAshDune(c,x,y,k/.48);
+  else if(k<.69)paintAshRemains(c,x,y,Math.floor(hash(i+17,j+seed+73)*3));
+  else if(k<.75)paintCelestialScorch(c,x,y);
+ }
+}
 function paintGround(c,cx,cy,seed){
  rect(c,'#353334',0,0,CHUNK,CHUNK);
  for(let y=0;y<CHUNK;y+=16)for(let x=0;x<CHUNK;x+=16){
@@ -49,6 +105,7 @@ function paintGround(c,cx,cy,seed){
   const color=i%11===0?'#655247':i%3===0?'#41403f':'#2d2c2d';
   rect(c,color,x,y,2+Math.floor(h*9),1);
  }
+ paintGroundDetails(c,cx,cy,seed);
 }
 function groundChunk(cx,cy,seed){
  const key=seed+':'+cx+','+cy;if(chunks.has(key))return chunks.get(key);
