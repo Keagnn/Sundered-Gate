@@ -7,12 +7,12 @@ import {makeSpellBuffers,spellGain} from '../public/ability-audio.js';
 import {sorcererPose} from '../public/sorcerer-animation.js';
 const source=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
 const part=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
-test('early Sorcerer stats improve DPS without touching ability multipliers',()=>{
- assert.deepEqual(SORCERER_BASE,{health:110,damage:45,cooldown:1.05,speed:210});
- assert.ok(SORCERER_BASE.damage/SORCERER_BASE.cooldown/(44/1.15)>1.1);
- assert.ok(SORCERER_BASE.damage/SORCERER_BASE.cooldown/(44/1.15)<1.15);
+test('Sorcerer starts with a deliberate cast cadence while preserving damage and mastery scaling',()=>{
+ assert.deepEqual(SORCERER_BASE,{health:110,damage:45,cooldown:1.25,speed:210});
+ assert.equal(1/SORCERER_BASE.cooldown,.8);
+ assert.equal(SORCERER_BASE.damage/SORCERER_BASE.cooldown,36);
  assert.match(source,/game\.basicAttackDamage=SORCERER_BASE\.damage\*/);
- assert.match(source,/game\.attackCooldown=SORCERER_BASE\.cooldown\//);
+ assert.match(source,/game\.attackCooldown=SORCERER_BASE\.cooldown\/\(1\+\.02\*\(ranks\.spellweaver\|\|0\)\)/);
 });
 test('every fourth successful Sorcerer cast empowers one bolt; dropped shots do not count; pooled shots reset',()=>{
  const cues=[],context={ranged:true,ranger:false,necromancer:false,sorcerer:true,ARROW_SPEED:340,ARCANE_ECHO,advanceArcaneEcho,basicProjectileCapacity:()=>4,basicAttackSound:(g,play)=>play(),playSpellSound:k=>cues.push(k)};
