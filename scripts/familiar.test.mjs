@@ -70,7 +70,7 @@ test('dedicated familiar playtest equips the pet, seeds real rewards and enemies
  assert.equal(g.drops.filter(d=>d.type==='xp').length,3);assert.equal(g.drops.filter(d=>d.type==='gold').length,3);
  assert.equal(g.enemies.length,3);assert.ok(g.enemies.every(e=>e.hp===55));
  assert.match(source,/const developerMode=wardenTest\|\|familiarTest\|\|/);
- assert.match(source,/const ready=wardenTest\|\|familiarTest\|\|await initProgress\(\)/);
+ assert.match(source,/const ready=wardenTest\|\|familiarTest\|\|ashenTest\|\|await initProgress\(\)/);
  assert.match(source,/if\(developerMode\)\{startingRun=false;return;\}/);
 });
 
