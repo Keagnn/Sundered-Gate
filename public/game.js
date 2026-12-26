@@ -1,3 +1,5 @@
+import {createArchon,beginArchonPhaseTwo,advanceArchon,archonStatus,drawArchon,drawArchonTelegraphs,drawArchonFloor} from './archon-arena.js';
+import {BELLKEEPER,EXPANSION_KINDS,bellShouldSpawn,expansionCast,expansionRelease,advanceExpansionHazards,expansionZoneMultiplier,drawExpansionHazards} from './ashen-expansion.js';
 import {ironWardenFamiliar} from './familiar-catalog.js?v=lootOnly1';
 import {createFamiliar,advanceFamiliar,familiarCollectsDrop} from './familiar-motion.js?v=lootOnly1';
 import {drawFamiliarSprite} from './familiar-art.js?v=lootOnly1';
@@ -34,7 +36,7 @@ import { drawArenaBackdrop, drawArenaForeground, terrainNear as thresholdTerrain
 import {ashenTerrainNear,drawAshenBackdrop,drawAshenHazards,drawAshenWeather,advanceAshen,ashStormPhase} from './ashen-wastes.js?v=detailPass1';
 const terrainNear=ashenTest?ashenTerrainNear:thresholdTerrainNear;
 import { drawEnemy } from './enemy-art.js?v=20261223frost';
-import {ASHEN_ENEMY_SPECS,isAshenEnemy,chooseAshenEnemy,ashenAttackSpec,drawAshenEnemy,drawAshenTelegraph,drawAshenTrails,drawSaintHazards} from './ashen-enemies.js?v=hollowSaint4';
+import {ASHEN_ENEMY_SPECS,isAshenEnemy,chooseAshenEnemy,ashenAttackSpec,drawAshenEnemy,drawAshenTelegraph,drawAshenTrails,drawSaintHazards} from './ashen-enemies.js?v=ashenExpansion1';
 import {SAINT_KIND,DISCIPLE_KIND,SAINT_RING,DISCIPLE_BLAST,saintShouldSpawn,saintAttackSpec,saintCast,discipleSlots,healSaintAllies,addSaintRing,addDiscipleBlast,advanceSaintHazards,saintRingGap} from './hollow-saint.js?v=ring2';
 import {drawVoidArrow,drawBlackHole} from './void-art.js';
 // Gameplay rules, name, weapon graphics, and enemies can be swapped as the theme evolves.
@@ -479,7 +481,7 @@ function resetGame() {
   const ledger=mastery(),ranks=ledger.ranks,requestedWeapon=new URLSearchParams(location.search).get('weapon')||(!developerMode?equippedWeapon(classId):null);
   game = {
     familiar:(familiarTest||familiarEquipped()||developerMode&&['ashwing','warden'].includes(new URLSearchParams(location.search).get('familiar')))?createFamiliar():null,runAbilities:new Set(),runPassiveIds:new Set(),runPassiveBase:new Map(),runSkillBase:new Map(),runBuildDirty:true,unlockedAbilities:[],gold:readProgress().gold,runGold:0,runMasteryXp:0,characterStartLevel:characterProgress(ledger,classId).level,
-    terrainSeed:Math.floor(Math.random()*100000), ashenStormAt:null,ashDeaths:[],ashTrails:[],saintHazards:[],lavaExposure:0, magmaBursts:[], time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
+    terrainSeed:Math.floor(Math.random()*100000), ashenStormAt:null,ashDeaths:[],ashTrails:[],saintHazards:[],expansionHazards:[],lavaExposure:0, magmaBursts:[], time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
     player:{weaponId:necromancer?'necromancer_scepter':sorcerer?'sorcerer_staff':ranger?(requestedWeapon==='ranger_void_bow'&&(developerMode||readProgress().unlocked.includes('ranger_void_bow'))?'ranger_void_bow':'ranger_bow'):!ranged&&requestedWeapon==='warrior_maul'&&(developerMode||readProgress().unlocked.includes('warrior_maul'))?'warrior_maul':'warrior_sword',outfit:equippedCosmetic(classId),x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0,frostSlow:0},
     enemies:[], bullets:[], projectilePool:[], projectilePeak:0, projectileBlocked:0, projectileFired:0, hostileShots:[], drops:[], chests:[], pendingChestUpgrades:0, nextEliteAt:20, particles:[], floaters:[],
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
@@ -786,20 +788,20 @@ function recycleDistantEnemies(g,dt){
  }
 }
 function spawnEnemy(boss=false,forcedKind=null,origin=null){
- if(ashenTest&&boss)return;
+ if(ashenTest&&(boss||game.guardianArena))return;
  const g=game,p=g.player;let angle=random(0,Math.PI*2);
  const distance=Math.hypot(viewWidth,viewHeight)*.5+random(35,Math.max(65,180-g.wave*3));
  if(!boss&&!origin)angle=spawnLane(g,distance);
  const pool=wavePools[Math.min(15,g.wave)-1],kind=boss?'boss':ashenTest?(isAshenEnemy(forcedKind)?forcedKind:chooseAshenEnemy(g.wave)):(!isAshenEnemy(forcedKind)&&forcedKind)||(g.wave>=11&&Math.random()<.09?'frost':g.wave>=7&&Math.random()<.09?'charger':g.wave>=3&&Math.random()<Math.min(.20,.10+(g.wave-3)*.01)?'bombardier':pool[Math.floor(Math.random()*pool.length)]);
- const miniBoss=kind==='forsaken_seraph'||kind===SAINT_KIND;
- if(kind===SAINT_KIND&&g.enemies.some(e=>e.kind===SAINT_KIND&&e.hp>0))return null;
+ const miniBoss=kind==='forsaken_seraph'||kind===SAINT_KIND||kind===BELLKEEPER;
+ if(miniBoss&&g.enemies.some(e=>e.miniBoss&&e.hp>0))return null;
  if(kind===DISCIPLE_KIND&&!discipleSlots(g))return null;
  const elite=kind!=='hollow_priest'&&!miniBoss&&!boss&&!origin&&g.time>=g.nextEliteAt&&!g.enemies.some(e=>e.elite&&e.hp>0)&&Math.random()<.018;
  if(elite)g.nextEliteAt=g.time+90;
  const spec=boss?null:enemySpecs[kind],b=boss?bossSpecs[g.bossSpawned-1]:null;
  const hp=Math.round((boss?b.hp:spec[0]*(elite?2.2:1))*enemyHealthScale(g.wave));
  g.enemies.push({x:origin?origin.x+Math.cos(angle)*45:p.x+Math.cos(angle)*distance,y:origin?origin.y+Math.sin(angle)*45:p.y+Math.sin(angle)*distance,
- r:boss?36:spec[2]*(miniBoss?2.1:elite?1.3:1),speed:boss?b.speed:spec[1]+Math.min(110,g.time*.05),kind,boss,elite,miniBoss,bossIndex:boss?g.bossSpawned:0,bossName:kind===SAINT_KIND?'THE HOLLOW SAINT':miniBoss?'THE FORSAKEN SERAPH':b?.name,
+ r:boss?36:spec[2]*(miniBoss?2.1:elite?1.3:1),speed:boss?b.speed:spec[1]+Math.min(110,g.time*.05),kind,boss,elite,miniBoss,bossIndex:boss?g.bossSpawned:0,bossName:kind===BELLKEEPER?'THE BELLKEEPER':kind===SAINT_KIND?'THE HOLLOW SAINT':miniBoss?'THE FORSAKEN SERAPH':b?.name,
  rangedCooldown:random(2,3.8),windup:0,slamCooldown:boss?3:0,slamWindup:0,summonTimer:6,explodeTimer:0,
  hp,maxHp:hp,healthWave:g.wave,spin:random(0,Math.PI*2),flash:0,contact:0});
  return g.enemies.at(-1);
@@ -826,7 +828,7 @@ function playSaintCue(g,type,x,y){
  let buffers=saintCueBuffers.get(ctx);if(!buffers){buffers=new Map();saintCueBuffers.set(ctx,buffers);}
  let buffer=buffers.get(type);
  if(!buffer){
-  const [duration,lo,hi,noise]=({cast:[.65,170,430,.08],ring:[.65,580,110,.38],summon:[.55,220,760,.08],heal:[.75,440,550,.04],blast:[.4,155,55,.62],death:[.9,350,48,.25],enrage:[.75,90,360,.22]})[type];
+  const [duration,lo,hi,noise]=({cast:[.65,170,430,.08],ring:[.65,580,110,.38],summon:[.55,220,760,.08],heal:[.75,440,550,.04],blast:[.4,155,55,.62],death:[.9,350,48,.25],enrage:[.75,90,360,.22],censer:[.4,190,75,.55],shards:[.32,950,260,.22],sweep:[.52,145,55,.48],toll:[1.1,170,158,.08],silence:[.7,370,95,.15],bellcast:[.55,100,230,.1]})[type];
   const rate=22050;buffer=ctx.createBuffer(1,Math.ceil(rate*duration),rate);const data=buffer.getChannelData(0);let phase=0,seed=27,filtered=0;
   for(let i=0;i<data.length;i++){const t=i/rate,u=t/duration;phase+=Math.PI*2*(lo+(hi-lo)*u)/rate;seed=(Math.imul(seed,1664525)+1013904223)>>>0;filtered+=.24*(seed/2147483648-1-filtered);const tone=Math.sin(phase)*.6+Math.sin(phase*1.49)*.23+Math.sin(phase*2.03)*.12;data[i]=((1-noise)*tone+noise*filtered)*Math.min(1,t/.025)*(1-u)**1.7;}
   buffers.set(type,buffer);
@@ -865,6 +867,19 @@ function advanceHollowSaint(g,e,dt,dist,angle){
 }
 function advanceAshenMelee(g,e,target,dt,dist,angle){
  const spec=ashenAttackSpec(e),p=g.player;
+ if(EXPANSION_KINDS.includes(e.kind)){
+  const hit=damage=>{if(p.invulnerable<=0){damagePlayer(g,scaledEnemyDamage(g,damage));p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=Math.max(g.screenShake,5);newParticle(p.x,p.y,'#e6c28a',6,3);}};
+  if(e.kind===BELLKEEPER&&e.hp<e.maxHp*.5&&!e.bellEnraged){e.bellEnraged=true;playSaintCue(g,'enrage',e.x,e.y);newParticle(e.x,e.y,'#ffda80',12,4);}
+  if(!e.ashAttack){
+   if((e.ashNextAttack||0)>g.time||dist>spec.reach+target.r)return false;
+   e.ashAttack=expansionCast(e,target,spec);e.ashNextAttack=g.time+spec.interval*(e.bellEnraged?.77:1);
+   if(e.kind===BELLKEEPER)playSaintCue(g,'bellcast',e.x,e.y);
+  }
+  const a=e.ashAttack;a.t+=dt;e.facing=a.angle;e.moveVX=e.moveVY=e.steerVX=e.steerVY=0;e.moving=false;
+  if(!a.hit&&a.t>=a.windup){a.hit=true;expansionRelease(g,e,a,spec,hit,(cue,x,y)=>playSaintCue(g,cue,x,y));}
+  if(a.t>=a.windup+spec.recovery)e.ashAttack=null;
+  e.flash=Math.max(0,e.flash-dt);return true;
+ }
  if(e.kind===SAINT_KIND)return advanceHollowSaint(g,e,dt,Math.hypot(p.x-e.x,p.y-e.y),Math.atan2(p.y-e.y,p.x-e.x));
  if(e.kind==='hollow_priest'){
   const eligible=n=>n!==e&&n.kind!=='hollow_priest'&&!n.boss&&!n.miniBoss&&n.hp>0&&n.hp<n.maxHp&&d2(e.x,e.y,n.x,n.y)<=180**2;
@@ -949,7 +964,7 @@ function advanceFrostCaster(g,e,dt,dist){
 }
 function playerMoveMultiplier(g){
   const p=g.player,ice=g.encounter?.ice;
-  return Math.min(p.frostSlow>0?FROST_SPEED_MULT:1,ice&&d2(p.x,p.y,ice.x,ice.y)<ice.r*ice.r?.55:1);
+  return Math.min(expansionZoneMultiplier(g,'ash'),p.frostSlow>0?FROST_SPEED_MULT:1,ice&&d2(p.x,p.y,ice.x,ice.y)<ice.r*ice.r?.55:1);
 }
 function hitHostileShot(g,shot){
   const p=g.player;
@@ -992,7 +1007,7 @@ function effectiveAttackCooldown(g){
  const frenzy=(g.frenzyUntil||0)>g.time?1.75:1;
  // The normal upgrade cap is bypassed temporarily, but genuine FPS throttling remains absolute.
  const safety=g.performanceAttackFloor>RUN_LIMITS.attack?g.performanceAttackFloor:0;
- return Math.max(RUN_LIMITS.attack/frenzy,g.attackCooldown/frenzy,safety);
+ return Math.max(RUN_LIMITS.attack/frenzy,g.attackCooldown/frenzy,safety)*expansionZoneMultiplier(g,'silence');
 }
 // Relic timers are transient; never reset permanent run stats here.
 const temporaryItemBuffTimers=['frenzyUntil','hourglassUntil'];
@@ -1010,8 +1025,9 @@ function clearTemporaryItemBuffs(g){
 }
 function enterMegaBossArena(g){
  if(!enterGuardianArena(g))return false;
+ if(ashenTest){const boss=createArchon(g.guardianArena.boss.entryHealthScale);g.guardianArena.boss=boss;g.enemies=[boss];}
  clearTemporaryItemBuffs(g);
- g.saintHazards=[];
+ g.saintHazards=[];g.expansionHazards=[];g.ashTrails=[];g.ashDeaths=[];g.player.emberBurn=null;
  return true;
 }
 function basicAttackSound(g,play){if(g.time<g.nextBasicAttackSound)return;g.nextBasicAttackSound=g.time+.12;play();}
@@ -1424,10 +1440,11 @@ async function pickWeapon(drop,g){
 function killEnemy(enemy) {
   if(enemy.dead||enemy.guardian&&enemy.hp>0)return;
   if(enemy.kind==='ash_revenant'&&!enemy.elite&&!enemy.ashRevived&&Math.random()<.2){enemy.ashRevived=true;enemy.hp=Math.max(1,Math.round(enemy.maxHp*.4));enemy.ashAttack=null;enemy.ashReviveUntil=game.time+.65;enemy.ashReviveProgress=0;enemy.ashNextAttack=enemy.ashReviveUntil+.3;newParticle(enemy.x,enemy.y,'#b49c82',9,4);return;}
-  if(enemy.guardian&&beginGuardianPhaseTwo(enemy)){newParticle(enemy.x,enemy.y,'#ff7640',40,7);game.screenShake=15;return;}
+  if(enemy.guardian&&(enemy.archon?beginArchonPhaseTwo(enemy):beginGuardianPhaseTwo(enemy))){newParticle(enemy.x,enemy.y,'#ff7640',40,7);game.screenShake=15;return;}
   enemy.dead=true;enemy.hp=0;if(isAshenEnemy(enemy.kind)){if(game.ashDeaths.length>=24)game.ashDeaths.shift();game.ashDeaths.push({kind:enemy.kind,x:enemy.x,y:enemy.y,r:enemy.r,facing:enemy.facing,until:game.time+.42});}game.kills++;game.masteryPending+=enemy.kind===DISCIPLE_KIND?0:enemy.boss?100:enemy.elite?5:1;
   if(enemy.guardian){game.bossKills++;game.guardianArena.defeated=true;game.megaChest={x:enemy.x,y:enemy.y,r:26,gold:150};newParticle(enemy.x,enemy.y,'#f7bc75',32,6);game.screenShake=12;playEnemyDeath(enemy);return;}
   if(enemy.kind===DISCIPLE_KIND){/* Summons give no farmable XP, gold, or mastery. */addDiscipleBlast(game,enemy,scaledEnemyDamage(game,DISCIPLE_BLAST.damage));newParticle(enemy.x,enemy.y,'#ffd46a',7,3);return;}
+  if(enemy.kind===BELLKEEPER)game.bellkeeperDefeated=true;
   if(enemy.kind===SAINT_KIND)playSaintCue(game,'death',enemy.x,enemy.y);else playEnemyDeath(enemy);
   if(enemy.boss){void rollBossWeapon(enemy,game);game.bossKills++;if(enemy.bossIndex===3&&!game.portal){const p=game.player;game.portal={x:enemy.x,y:enemy.y,openedAt:game.time};if(Math.hypot(enemy.x-p.x,enemy.y-p.y)<100){game.portal.x=p.x+Math.cos(p.turn)*130;game.portal.y=p.y+Math.sin(p.turn)*130;}}}
   if(enemy.elite){game.chests.push({x:enemy.x,y:enemy.y,r:12,type:'chest',bob:0});newParticle(enemy.x,enemy.y,'#ffd34f',18,5);}
@@ -1773,7 +1790,7 @@ function tickGame(dt) {
   }
   if(!g.guardianArena){
   if(ashenTest&&g.saintHazards.length)advanceSaintHazards(g,dt*((g.hourglassUntil||0)>g.time?.30:1),(damage,h)=>{if(p.invulnerable<=0){damagePlayer(g,damage);p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=Math.max(g.screenShake,6);newParticle(p.x,p.y,'#fff0b5',6,3);}},h=>{skeletonSplash(g,h.x,h.y,DISCIPLE_BLAST.radius,h.damage);playSaintCue(g,'blast',h.x,h.y);if(d2(p.x,p.y,h.x,h.y)<650**2)newParticle(h.x,h.y,'#ffcc61',12,4);});
-  if(ashenTest)advanceAshen(g,damage=>damagePlayer(g,damage));else advanceMagma(g,dt);
+  if(ashenTest){advanceExpansionHazards(g,dt*((g.hourglassUntil||0)>g.time?.30:1),damage=>{if(p.invulnerable<=0){damagePlayer(g,scaledEnemyDamage(g,damage));p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=6;}},(cue,x,y)=>playSaintCue(g,cue,x,y));advanceAshen(g,damage=>damagePlayer(g,damage));}else advanceMagma(g,dt);
   const nextWave=Math.floor(g.time/60)+1;if(nextWave>g.wave)g.masteryPending+=25*(nextWave-g.wave);g.wave=nextWave;
   for(const e of g.enemies){if(e.hp<=0||e.healthWave===g.wave)continue;const ratio=e.hp/e.maxHp;e.maxHp=Math.round(e.maxHp*enemyHealthScale(g.wave)/enemyHealthScale(e.healthWave||g.wave));e.hp=e.maxHp*ratio;e.healthWave=g.wave;}
   g.spawnTimer-=dt;
@@ -1788,19 +1805,21 @@ function tickGame(dt) {
   recycleDistantEnemies(g,dt);
   if(ashenTest&&g.time>=240&&!g.forsakenSpawned&&!g.enemies.some(e=>e.miniBoss&&e.hp>0)){g.forsakenSpawned=true;spawnEnemy(false,'forsaken_seraph');}
   if(ashenTest&&saintShouldSpawn(g)){g.hollowSaintSpawned=true;spawnEnemy(false,SAINT_KIND);}
+  if(ashenTest&&bellShouldSpawn(g)){g.bellkeeperSpawned=true;spawnEnemy(false,BELLKEEPER);}
+  if(ashenTest&&g.wave>=16&&g.bellkeeperDefeated&&!g.portal){g.portal={x:p.x+Math.cos(p.turn)*150,y:p.y+Math.sin(p.turn)*150,openedAt:g.time};}
   if(!ashenTest&&g.bossSpawned<3&&g.time>=[240,540,840][g.bossSpawned]&&!g.enemies.some(e=>e.boss&&e.hp>0)){g.bossSpawned++;spawnEnemy(true);}
   if(!ashenTest)advanceEncounters(g,dt);
   }else{
     // Waves and other mobs stop inside the chamber. The guardian's attacks
     // use fixed values instead of the escalating endless-wave multiplier.
-    advanceGuardian(g.guardianArena.boss,p,dt*((g.hourglassUntil||0)>g.time?.65:1),damage=>{
+    (g.guardianArena.boss.archon?advanceArchon:advanceGuardian)(g.guardianArena.boss,p,dt*((g.hourglassUntil||0)>g.time?.65:1),damage=>{
       if(p.invulnerable>0)return;
       damagePlayer(g,damage);p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=9;
       newParticle(p.x,p.y,'#ff7952',12,4);
     });
     constrainGuardianPlayer(p,g.guardianArena.boss);
     if(g.raiseDead&&g.guardianArena.boss.hp>0)skeletonContact(g,g.guardianArena.boss,24);
-    for(const cue of drainGuardianCues(g.guardianArena.boss))playGuardianCue(cue);
+    for(const cue of drainGuardianCues(g.guardianArena.boss)){if(g.guardianArena.boss.archon)playSaintCue(g,cue,g.guardianArena.boss.x,g.guardianArena.boss.y);else playGuardianCue(cue);}
   }
   advanceGraveMist(g,dt,(e,base)=>{const damage=abilityDamage(g,base)*enemyDamageFactor(e);e.hp-=damage;e.flash=.08;damageNumber(e,damage);if(e.hp<=0)killEnemy(e);},()=>necromancerAudio?.play('aura'));
   // Snapshot nearby agents in a spatial grid: soft separation, not solid collision.
@@ -1846,9 +1865,9 @@ function tickGame(dt) {
       }
     }
     // Demons rush, angels hold distance and fire readable projectiles.
-    const ashRanged=e.kind==='hollow_priest'||e.kind==='ember_spitter'||e.kind==='fallen_seraph'||e.miniBoss;
-    const preferred=e.kind===SAINT_KIND?200:e.kind==='hollow_priest'?170:ashRanged?(e.kind==='ember_spitter'?215:285):e.kind==='frost'?280:e.kind==='bombardier'?270:e.kind==='celestial'||e.kind==='summoner'?235:e.boss?56:decoy?Math.max(2,decoy.r+e.r*.75-13):p.r+e.r*.7;
-    const forward=e.kind==='frost'&&e.windup>0?0:dist>preferred+12?1:(ashRanged||e.kind==='celestial'||e.kind==='frost')&&dist<155?-.4:0;
+    const ashRanged=e.kind==='shattered_oracle'||e.kind==='hollow_priest'||e.kind==='ember_spitter'||e.kind==='fallen_seraph'||e.miniBoss;
+    const preferred=e.kind===BELLKEEPER?115:e.kind==='shattered_oracle'?245:e.kind===SAINT_KIND?200:e.kind==='hollow_priest'?170:ashRanged?(e.kind==='ember_spitter'?215:285):e.kind==='frost'?280:e.kind==='bombardier'?270:e.kind==='celestial'||e.kind==='summoner'?235:e.boss?56:decoy?Math.max(2,decoy.r+e.r*.75-13):p.r+e.r*.7;
+    const forward=e.kind==='frost'&&e.windup>0?0:dist>preferred+12?1:(ashRanged&&e.kind!==BELLKEEPER||e.kind==='celestial'||e.kind==='frost')&&dist<155?-.4:0;
     let ax=0,ay=0;
     const cx=Math.floor(e.x/cellSize),cy=Math.floor(e.y/cellSize);
     for(let iy=cy-1;iy<=cy+1;iy++)for(let ix=cx-1;ix<=cx+1;ix++){
@@ -2026,6 +2045,12 @@ function tickGame(dt) {
   }
   g.hostileShots=g.hostileShots.filter(shot=>shot.life>0);
   advanceFamiliar(g,dt);
+  if(g.familiar?.archon&&!g.guardianArena?.defeated&&(g.familiar.nextStrike||0)<=g.time){
+    const f=g.familiar;f.nextStrike=g.time+.22;
+    let target=null,best=95**2;
+    for(const e of g.enemies){if(e.hp<=0||e.shellClosed)continue;const d=d2(f.x,f.y,e.x,e.y);if(d<best){target=e;best=d;}}
+    if(target){f.nextStrike=g.time+1.8;f.strikeUntil=g.time+.32;f.facing=Math.atan2(target.y-f.y,target.x-f.x);const damage=Math.max(10,Math.round(g.level*2.5));target.hp-=damage;target.flash=.1;damageNumber(target,damage);if(target.hp<=0)killEnemy(target);}
+  }
   g.enemies=g.enemies.filter(e=>e.hp>0);
   if(g.ashDeaths.length){let live=0;for(const d of g.ashDeaths)if(d.until>g.time)g.ashDeaths[live++]=d;g.ashDeaths.length=live;}
   let goldPickedUp=0,magnetXp=0,magnetActive=false;
@@ -2072,7 +2097,7 @@ function tickGame(dt) {
   }
   if(g.portal&&Math.hypot(p.x-g.portal.x,p.y-g.portal.y)<32){
     enterMegaBossArena(g);setRealmAmbience(false);startGuardianAudio();
-    g.encounterNotice={title:'THE IRON WARDEN',subtitle:'WAIT FOR THE SHELL TO OPEN',until:g.time+5};
+    g.encounterNotice={title:ashenTest?'THE LAST ARCHON':'THE IRON WARDEN',subtitle:ashenTest?'DIVINE JUDGMENT':'WAIT FOR THE SHELL TO OPEN',until:g.time+5};
     g.spawnIntro=window.matchMedia('(prefers-reduced-motion: reduce)').matches?null:{t:0};
     if(g.spawnIntro){mode='entering';$('pauseBtn').disabled=true;}
     mouseMove.active=false;keys.clear();joystick.reset();
@@ -2164,7 +2189,7 @@ function updateHud(){
   if(getAccount())game.gold=readProgress().gold;
   if($('hudGold'))$('hudGold').textContent=game.gold.toLocaleString();
   const ashWeather=ashenTest?ashStormPhase(game.time,game.ashenStormAt):null;
-  $('hudTime').textContent=ashenTest?timeLabel(game.time)+' · W'+game.wave+' ∞'+(ashWeather.warning?' · STORM INCOMING':ashWeather.intensity>0?' · ASH STORM':''):game.guardianArena?timeLabel(game.time)+' · WARDEN CHAMBER':timeLabel(game.time)+' · W'+game.wave+(game.wave>15?' ∞':'/15')+(game.wave>=16?' · EXTREME':'')+(game.portal?' · WARDEN PORTAL OPEN':game.wave>=16?' · DEFEAT FINAL BOSS':'');
+  $('hudTime').textContent=game.guardianArena?.boss.archon?timeLabel(game.time)+' · ARCHON SANCTUARY':ashenTest?timeLabel(game.time)+' · W'+game.wave+' ∞'+(ashWeather.warning?' · STORM INCOMING':ashWeather.intensity>0?' · ASH STORM':''):game.guardianArena?timeLabel(game.time)+' · WARDEN CHAMBER':timeLabel(game.time)+' · W'+game.wave+(game.wave>15?' ∞':'/15')+(game.wave>=16?' · EXTREME':'')+(game.portal?' · WARDEN PORTAL OPEN':game.wave>=16?' · DEFEAT FINAL BOSS':'');
   $('healthBar').style.width=`${100*game.player.hp/game.player.maxHp}%`;
   $('hpText').textContent=`${Math.ceil(game.player.hp)} / ${game.player.maxHp}`;
   $('xpBar').style.width=`${clamp(100*game.xp/game.xpRequired,0,100)}%`;
@@ -2180,9 +2205,9 @@ function updateHud(){
 
   const boss=game.enemies.find(e=>e.boss||e.miniBoss);
   isVisible('bossTrack',Boolean(boss));
-  if(boss){$('bossTrack').querySelector('.boss-label span').textContent=boss.bossName+(boss.saintEnraged?' · ENRAGED':'');const percent=100*boss.hp/boss.maxHp;$('bossBar').style.width=`${percent}%`;$('bossPercent').textContent=`${Math.ceil(percent)}%`;}
+  if(boss){$('bossTrack').querySelector('.boss-label span').textContent=boss.bossName+(boss.saintEnraged||boss.bellEnraged?' · ENRAGED':'');const percent=100*boss.hp/boss.maxHp;$('bossBar').style.width=`${percent}%`;$('bossPercent').textContent=`${Math.ceil(percent)}%`;}
   const status=$('guardianStatus');
-  if(status){status.hidden=!boss?.guardian;if(boss?.guardian){const label=guardianStatus(boss)+(boss.enraged?' · ENRAGED':'');if(status.textContent!==label)status.textContent=label;}}
+  if(status){status.hidden=!boss?.guardian;if(boss?.guardian){const label=(boss.archon?archonStatus(boss):guardianStatus(boss))+(boss.enraged?' · ENRAGED':'');if(status.textContent!==label)status.textContent=label;}}
   $('bossTrack').classList.toggle('guardian-sealed',Boolean(boss?.guardian&&boss.shellClosed));
 }
 
@@ -2296,7 +2321,7 @@ function drawPortalGuide(ctx,g,w,h){
   ctx.beginPath();ctx.moveTo(17,0);ctx.lineTo(-10,-12);ctx.lineTo(-5,0);ctx.lineTo(-10,12);ctx.closePath();
   ctx.fillStyle=ashenTest?'#ffd05a':urgent?'#ffd18a':'#c4a1ff';ctx.strokeStyle='#241537';ctx.lineWidth=4;ctx.stroke();ctx.fill();ctx.restore();
   ctx.save();ctx.font='bold 11px monospace';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#21151e';ctx.fillStyle=ashenTest?'#ffe5a0':urgent?'#ffd18a':'#e1caff';
-  const label=urgent?'WARDEN PORTAL':'WARDEN';
+  const label=ashenTest?(urgent?'ARCHON PORTAL':'ARCHON'):(urgent?'WARDEN PORTAL':'WARDEN');
   ctx.strokeText(label,x,y+25);ctx.fillText(label,x,y+25);ctx.restore();
 }
 // The living boss is picked up during the existing enemy draw pass, before culling.
@@ -2383,7 +2408,7 @@ function renderGame(timestamp){
   const cx=w/2,cy=h/2;
   const player=game?.player||{x:0,y:0};
   const time=timestamp/1000;
-  if(game?.guardianArena)drawGuardianFloor(ctx,{w,h},player);else if(ashenTest)drawAshenBackdrop(ctx,{w,h},player,time,game?.terrainSeed||0,renderQuality);else drawArenaBackdrop(ctx,{w,h},player,time,game?.terrainSeed||0,renderQuality);
+  if(game?.guardianArena?.boss.archon)drawArchonFloor(ctx,{w,h},player);else if(game?.guardianArena)drawGuardianFloor(ctx,{w,h},player);else if(ashenTest)drawAshenBackdrop(ctx,{w,h},player,time,game?.terrainSeed||0,renderQuality);else drawArenaBackdrop(ctx,{w,h},player,time,game?.terrainSeed||0,renderQuality);
   if(!game)return;
   ctx.save();
   const introImpact=game.spawnIntro?game.spawnIntro.t-SPAWN_FALL:-1;
@@ -2407,8 +2432,8 @@ function renderGame(timestamp){
   }
   if(game.guardianArena){
     ctx.save();const S=GUARDIAN_HALF_SIZE;ctx.beginPath();ctx.rect(-S,-S,S*2,S*2);ctx.clip();
-    drawGuardianTelegraphs(ctx,game.guardianArena.boss,player);ctx.restore();
-  }else if(ashenTest){drawAshenHazards(ctx,game,w,h,renderQuality);drawAshenTrails(ctx,game,w,h);drawSaintHazards(ctx,game,w,h);}else{drawMagma(ctx,game);drawMeteorGround(ctx,game);}
+    if(game.guardianArena.boss.archon)drawArchonTelegraphs(ctx,game.guardianArena.boss);else drawGuardianTelegraphs(ctx,game.guardianArena.boss,player);ctx.restore();
+  }else if(ashenTest){drawAshenHazards(ctx,game,w,h,renderQuality);drawAshenTrails(ctx,game,w,h);drawSaintHazards(ctx,game,w,h);drawExpansionHazards(ctx,game,w,h);}else{drawMagma(ctx,game);drawMeteorGround(ctx,game);}
   drawGraveMist(ctx,game.player,game.graveMist);
   for(const hole of game.voidHoles){if(hole.x+hole.r<minX||hole.x-hole.r>maxX||hole.y+hole.r<minY||hole.y-hole.r>maxY)continue;drawBlackHole(ctx,hole.x,hole.y,hole.r,hole.t,hole.duration,renderQuality);}
   for(const e of game.enemies){
@@ -2485,11 +2510,12 @@ function renderGame(timestamp){
       ctx.strokeStyle='#ffd34f';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,4,r-4,(r-4)*.58,0,0,Math.PI*2);ctx.stroke();
       for(let i=0;i<6;i++){const a=time*2+i*Math.PI/3;ctx.fillStyle=i%2?'#ffcd4b':'#f34e37';ctx.globalAlpha=.6+.4*pulse;ctx.fillRect(Math.round(Math.cos(a)*r),Math.round(Math.sin(a)*r-10),3,3);}ctx.restore();
     }
-    if(e.guardian)drawGuardian(ctx,e);else if(isAshenEnemy(e.kind))drawAshenEnemy(ctx,e,time);else drawEnemy(ctx,e,time);
+    if(e.archon)drawArchon(ctx,e);else if(e.guardian)drawGuardian(ctx,e);else if(isAshenEnemy(e.kind))drawAshenEnemy(ctx,e,time);else drawEnemy(ctx,e,time);
     if(e.fireBurnTicks&&e.hp>0){const phase=(time*2+e.x*.013)%1,y=Math.round(e.y-e.r*.4-Math.abs(phase)*14),x=Math.round(e.x);ctx.fillStyle='#e95724';ctx.fillRect(x-6,y,4,5);ctx.fillRect(x+5,y-6,3,4);ctx.fillStyle='#ffc35a';ctx.fillRect(x-5,y+1,2,3);}
   }
   for(const shot of game.hostileShots){
     if(shot.x<minX||shot.x>maxX||shot.y<minY||shot.y>maxY)continue;
+    if(shot.kind==='oracle_shard'){ctx.save();ctx.translate(shot.x,shot.y);ctx.rotate(shot.angle);ctx.fillStyle='#986633';ctx.beginPath();ctx.moveTo(-13,0);ctx.lineTo(-3,-5);ctx.lineTo(10,0);ctx.lineTo(-3,5);ctx.closePath();ctx.fill();ctx.fillStyle='#ffe9a4';ctx.fillRect(-6,-1,13,2);ctx.restore();continue;}
     const sprite=projectileSprite(shot.kind==='frost'?'frost':shot.kind==='bombardier'?'bomb':shot.kind==='ember_spit'?'ember_spit':'hostile');if(sprite){if(shot.kind==='bombardier')ctx.drawImage(sprite,Math.round(shot.x)-24,Math.round(shot.y)-24);else{ctx.save();ctx.translate(shot.x,shot.y);ctx.rotate(shot.angle??(shot.angle=Math.atan2(shot.vy,shot.vx)));ctx.drawImage(sprite,-24,-24);ctx.restore();}continue;}
     if(shot.kind==='frost'){
       ctx.save();ctx.translate(shot.x,shot.y);ctx.rotate(shot.angle);
@@ -2536,11 +2562,11 @@ function renderGame(timestamp){
       ctx.globalAlpha=.35+.65*(.5+.5*Math.sin(time*5+i*1.7));
       ctx.fillStyle=i%3?(ashenTest?'#ffd05a':'#74cfff'):(ashenTest?'#fff9d9':'#e7faff');ctx.fillRect(Math.round(Math.cos(a)*r)-1,Math.round(Math.sin(a)*r)-1,2,2);
     }
-    ctx.globalAlpha=1;ctx.fillStyle=(ashenTest?'#ffe5a0':'#c7efff');ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText('WARDEN PORTAL',0,-42);ctx.restore();
+    ctx.globalAlpha=1;ctx.fillStyle=(ashenTest?'#ffe5a0':'#c7efff');ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText(ashenTest?'ARCHON PORTAL':'WARDEN PORTAL',0,-42);ctx.restore();
   }
   drawRifts(ctx,game);
   for(const f of game.fireBursts){ctx.save();ctx.globalAlpha=1-f.t/.4;ctx.strokeStyle='#ff9b42';ctx.lineWidth=5;ctx.fillStyle='#ff60252a';ctx.beginPath();ctx.arc(f.x,f.y,f.r*Math.min(1,f.t/.14),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
-  drawMegaChest(ctx,game);if(game.raiseDead)for(const m of game.raiseDead.minions)if(m.hp>0&&m.x>=minX&&m.x<=maxX&&m.y>=minY&&m.y<=maxY)drawSkeleton(ctx,m);if(game.familiar&&game.familiar.arena===(game.guardianArena||null))drawFamiliarSprite(ctx,game.familiar);
+  drawMegaChest(ctx,game);if(game.raiseDead)for(const m of game.raiseDead.minions)if(m.hp>0&&m.x>=minX&&m.x<=maxX&&m.y>=minY&&m.y<=maxY)drawSkeleton(ctx,m);if(game.familiar&&game.familiar.arena===(game.guardianArena||null))(game.familiar.archon?drawMiniArchon:drawFamiliarSprite)(ctx,game.familiar);
   drawPlayerBuffAuras(ctx,game);
   if(game.spawnIntro)drawSpawnArrival(ctx,game,time,h);else (necromancer?drawNecromancer:sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
   drawArcaneBeam(ctx,game);
@@ -2734,8 +2760,8 @@ function installDeveloperPanel(){
   const god=document.createElement('input');god.type='checkbox';god.checked=devGod;god.onchange=()=>{devGod=god.checked;if(game&&devGod)game.player.hp=game.player.maxHp;};
   const label=document.createElement('label');label.append(god,' Invincible');panel.append(label);
   if(ashenTest){
-    const help=document.createElement('p');help.textContent='Map prototype. Dodge glowing geysers; ash storms reduce edge visibility. Exclusive enemies enter progressively; mini-bosses appear at 4 and 9 minutes. No rewards are saved.';panel.append(help);
-    for(const [label,fn] of [['Spawn Hourglass',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'hourglass',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Bloodstone',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'bloodstone',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Frenzy Rune',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'frenzy',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Magnet',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'magnet',x:p.x+65,y:p.y,r:12,bob:0});}}],['Add gold & XP',()=>{if(game&&mode==='playing')seedFamiliarTestLoot(game);}],['Trigger ash storm',()=>{if(game)game.ashenStormAt=game.time;}],['Spawn Hollow Saint',()=>{if(game&&mode==='playing')spawnEnemy(false,SAINT_KIND,{x:game.player.x+170,y:game.player.y});}],['Hollow Saint: enrage',()=>{const e=game?.enemies.find(e=>e.kind===SAINT_KIND&&e.hp>0);if(e)e.hp=Math.min(e.hp,e.maxHp*.49);}],['Clear enemies & hazards',()=>{if(game&&mode==='playing'){game.enemies=[];game.saintHazards=[];game.hostileShots=[];game.ashTrails=[];game.ashDeaths=[];}}],['Spawn Ashling',()=>{if(game&&mode==='playing')spawnEnemy(false,'ashling',{x:game.player.x+170,y:game.player.y});}],['Spawn Cinder Goliath',()=>{if(game&&mode==='playing')spawnEnemy(false,'cinder_goliath',{x:game.player.x+170,y:game.player.y});}],...['ember_spitter','cinder_hound','fallen_seraph','ash_revenant','forsaken_seraph','hollow_priest'].map(kind=>['Spawn '+kind.replaceAll('_',' '),()=>{if(game&&mode==='playing')spawnEnemy(false,kind,{x:game.player.x+170,y:game.player.y});}]),['Heal to full',()=>{if(game)game.player.hp=game.player.maxHp;}],['Restart preview',()=>{panel.open=false;void startRun();}]]){
+    const help=document.createElement('p');help.textContent='Map prototype. Dodge glowing geysers; ash storms reduce edge visibility. Exclusive enemies enter progressively; mini-bosses appear at 4, 9 and 14 minutes. No rewards are saved.';panel.append(help);
+    for(const [label,fn] of [['Spawn Hourglass',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'hourglass',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Bloodstone',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'bloodstone',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Frenzy Rune',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'frenzy',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Magnet',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'magnet',x:p.x+65,y:p.y,r:12,bob:0});}}],['Add gold & XP',()=>{if(game&&mode==='playing')seedFamiliarTestLoot(game);}],['Trigger ash storm',()=>{if(game)game.ashenStormAt=game.time;}],['Spawn Hollow Saint',()=>{if(game&&mode==='playing')spawnEnemy(false,SAINT_KIND,{x:game.player.x+170,y:game.player.y});}],['Preview Mini Archon',()=>{if(game&&mode==='playing'){game.familiar=createFamiliar();game.familiar.archon=true;}}],['Spawn Archon Portal',()=>{if(game&&mode==='playing'&&!game.guardianArena){const p=game.player;game.portal={x:p.x+130,y:p.y,openedAt:game.time};}}],['Archon: phase II',()=>{const b=game?.guardianArena?.boss;if(b?.archon&&b.form===1){b.hp=0;beginArchonPhaseTwo(b);}}],['Bellkeeper: enrage',()=>{const e=game?.enemies.find(e=>e.kind===BELLKEEPER&&e.hp>0);if(e)e.hp=Math.min(e.hp,e.maxHp*.49);}],['Hollow Saint: enrage',()=>{const e=game?.enemies.find(e=>e.kind===SAINT_KIND&&e.hp>0);if(e)e.hp=Math.min(e.hp,e.maxHp*.49);}],['Clear enemies & hazards',()=>{if(game&&mode==='playing'&&!game.guardianArena){game.enemies=[];game.saintHazards=[];game.expansionHazards=[];game.hostileShots=[];game.ashTrails=[];game.ashDeaths=[];}}],['Spawn Ashling',()=>{if(game&&mode==='playing')spawnEnemy(false,'ashling',{x:game.player.x+170,y:game.player.y});}],['Spawn Cinder Goliath',()=>{if(game&&mode==='playing')spawnEnemy(false,'cinder_goliath',{x:game.player.x+170,y:game.player.y});}],...['ember_spitter','cinder_hound','fallen_seraph','ash_revenant','forsaken_seraph','hollow_priest','ashbound_penitent','shattered_oracle','bellkeeper'].map(kind=>['Spawn '+kind.replaceAll('_',' '),()=>{if(game&&mode==='playing')spawnEnemy(false,kind,{x:game.player.x+170,y:game.player.y});}]),['Heal to full',()=>{if(game)game.player.hp=game.player.maxHp;}],['Restart preview',()=>{panel.open=false;void startRun();}]]){
       const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='display:block;width:100%;margin:5px 0;padding:8px;background:#39232d;color:#edc28b;border:1px solid #80523f';b.onclick=fn;panel.append(b);
     }
     panel.addEventListener('keydown',e=>e.stopPropagation());document.body.append(panel);return;
@@ -2783,7 +2809,12 @@ for(const k of Object.keys(audioLevels)){const el=document.getElementById('audio
 document.getElementById('audio-reset').addEventListener('click',()=>{for(const k of Object.keys(audioLevels)){audioLevels[k]=audioDefaults[k];document.getElementById('audio-'+k).value=100;document.getElementById('audio-'+k+'-value').textContent='100%';}applyAudioLevels();});applyAudioLevels();
 
 async function openMegaChest(g,chest){
- try{if(!developerMode&&runToken&&getAccount()&&!readProgress().unlocked.includes(ironWardenFamiliar.id)){const found=await claimFamiliar(runToken,'guardian',1);chest.found=found;}if(game!==g)return;const before=g.gold;if(developerMode)g.gold+=chest.gold;else g.gold=addGold(chest.gold).gold;const awarded=Math.max(0,g.gold-before);g.runGold+=awarded;chest.opened=true;playLevelUp();if(game===g){const n=document.createElement('div');n.textContent='MEGA BOSS CHEST · +'+awarded+' GOLD'+(chest.found?' · FAMILIAR DISCOVERED: '+ironWardenFamiliar.name.toUpperCase():'');n.style.cssText='position:fixed;top:22%;left:50%;transform:translateX(-50%);z-index:9999;background:#21151e;color:#ffd34f;border:2px solid #b88938;padding:16px;font:bold 16px monospace;pointer-events:none';document.body.append(n);setTimeout(()=>n.remove(),4500);}}catch(e){chest.opening=false;console.warn('Chest claim failed',e.message);}
+ try{if(!developerMode&&runToken&&getAccount()&&!readProgress().unlocked.includes(ironWardenFamiliar.id)){const found=await claimFamiliar(runToken,'guardian',1);chest.found=found;}if(game!==g)return;if(g.guardianArena?.boss.archon&&developerMode&&Math.random()<.03){g.familiar=createFamiliar();g.familiar.archon=true;chest.found=true;}const before=g.gold;if(developerMode)g.gold+=chest.gold;else g.gold=addGold(chest.gold).gold;const awarded=Math.max(0,g.gold-before);g.runGold+=awarded;chest.opened=true;playLevelUp();if(game===g){const n=document.createElement('div');n.textContent='MEGA BOSS CHEST · +'+awarded+' GOLD'+(chest.found?' · FAMILIAR DISCOVERED: '+(g.guardianArena?.boss.archon?'MINI ARCHON':ironWardenFamiliar.name.toUpperCase()):'');n.style.cssText='position:fixed;top:22%;left:50%;transform:translateX(-50%);z-index:9999;background:#21151e;color:#ffd34f;border:2px solid #b88938;padding:16px;font:bold 16px monospace;pointer-events:none';document.body.append(n);setTimeout(()=>n.remove(),4500);}}catch(e){chest.opening=false;console.warn('Chest claim failed',e.message);}
+}
+function drawMiniArchon(c,f){
+ c.save();c.translate(f.x,f.y);c.scale(.25,.25);
+ drawArchon(c,{x:0,y:0,form:1,clock:f.clock,facing:f.facing,tell:f.strikeUntil>game.time?{type:'blade',age:.32-(f.strikeUntil-game.time),duration:.32}:null});
+ c.restore();
 }
 function drawMegaChest(c,g){
  const t=g.megaChest;if(!t||t.opened)return;
