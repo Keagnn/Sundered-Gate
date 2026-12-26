@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SAINT_KIND,DISCIPLE_KIND,SAINT_APPEAR_AT,MAX_DISCIPLES,MAX_SAINT_RINGS,DISCIPLE_BLAST,SAINT_RING,saintShouldSpawn,saintAttackSpec,saintCast,discipleSlots,healSaintAllies,addSaintRing,addDiscipleBlast,advanceSaintHazards} from '../public/hollow-saint.js';
+import {SAINT_KIND,DISCIPLE_KIND,SAINT_APPEAR_AT,MAX_DISCIPLES,MAX_SAINT_RINGS,DISCIPLE_BLAST,SAINT_RING,saintShouldSpawn,saintAttackSpec,saintCast,discipleSlots,healSaintAllies,addSaintRing,addDiscipleBlast,advanceSaintHazards,saintRingGap,inSaintRingGap,ringRadius} from '../public/hollow-saint.js';
 import {chooseAshenEnemy,isAshenEnemy,drawAshenEnemy,drawAshenTelegraph,drawSaintHazards} from '../public/ashen-enemies.js';
 const state=(x=100,y=0)=>({player:{x,y,r:12},enemies:[],saintHazards:[],time:0});
 const saint=()=>({kind:SAINT_KIND,x:0,y:0,hp:1000,maxHp:1000,r:42,miniBoss:true});
@@ -26,12 +26,37 @@ test('Disciples and their pending blast count against the encounter cap',()=>{
  const e=saint();e.saintCastIndex=1;g.enemies[0].hp=1;assert.equal(saintCast(g,e),'ring');
 });
 test('Ring sweeps outward, hits once, and expires; capped number of rings',()=>{
- const g=state(200),e=saint();assert.ok(addSaintRing(g,e,24));
+ const g=state(200),e=saint();assert.ok(addSaintRing(g,e,18,Math.PI));
  let hits=0;advanceSaintHazards(g,.2,()=>hits++,()=>{});assert.equal(hits,0);
- advanceSaintHazards(g,1,()=>hits++,()=>{});assert.equal(hits,1);
+ advanceSaintHazards(g,1.15,()=>hits++,()=>{});assert.equal(hits,1);
  advanceSaintHazards(g,.2,()=>hits++,()=>{});assert.equal(hits,1);
  advanceSaintHazards(g,SAINT_RING.duration,()=>hits++,()=>{});assert.equal(g.saintHazards.length,0);
  for(let i=0;i<MAX_SAINT_RINGS;i++)assert.ok(addSaintRing(g,e,24));assert.equal(addSaintRing(g,e,24),false);
+});
+test('The wide fixed opening is safe at every bearing, including wraparound and the edge',()=>{
+ for(const gap of [-Math.PI,0,Math.PI/2,Math.PI*1.95]){
+  for(const offset of [0,SAINT_RING.gapHalfAngle-.01,-SAINT_RING.gapHalfAngle,SAINT_RING.gapHalfAngle+.1,Math.PI]){
+   const angle=gap+offset,g=state(180*Math.cos(angle),180*Math.sin(angle));
+   assert.ok(addSaintRing(g,saint(),18,gap));let hits=0;
+   advanceSaintHazards(g,SAINT_RING.duration,()=>hits++,()=>{});
+   assert.equal(hits,Math.abs(offset)<=SAINT_RING.gapHalfAngle?0:1);
+   assert.equal(inSaintRingGap(g.player.x,g.player.y,gap),Math.abs(offset)<=SAINT_RING.gapHalfAngle);
+  }
+ }
+});
+test('Ring is avoidable at base player speed and hits only the visible burning arc',()=>{
+ // At 180 units a player running away at base speed can outrun the ring.
+ const g=state(180),e=saint();addSaintRing(g,e,18,Math.PI);let hits=0;
+ for(let t=0;t<SAINT_RING.duration;t+=1/60){g.player.x+=210/60;advanceSaintHazards(g,1/60,()=>hits++,()=>{});}
+ assert.equal(hits,0);
+ assert.ok((SAINT_RING.end-SAINT_RING.start)/SAINT_RING.duration<210);
+ assert.ok(SAINT_RING.damage<24&&SAINT_RING.end<390);
+});
+test('Warning aims its opening near the player, varies sides, and lasts in enrage',()=>{
+ assert.ok(Math.abs(saintRingGap(0,1))<SAINT_RING.gapHalfAngle);
+ assert.equal(saintRingGap(0,1),-saintRingGap(0,3));
+ assert.ok(SAINT_RING.enragedWindup>=1);
+ assert.equal(ringRadius(SAINT_RING.duration),SAINT_RING.end);
 });
 test('Disciple blast telegraphs before damage and allows player to escape',()=>{
  const g=state(0),e=saint();let hits=0,blasts=0;addDiscipleBlast(g,e,20);
@@ -63,13 +88,18 @@ test('Game wiring casts, creates actual golden enemies, schedules death blast an
  const extract=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
  const g=state(175);Object.assign(g,{wave:10,nextEliteAt:Infinity,ashDeaths:[],kills:0,masteryPending:0,drops:[],floaters:[],chests:[],screenShake:0,player:{x:175,y:0,r:12}});
  const cues=[];
- const ctx=vm.createContext({game:g,ashenTest:true,viewWidth:800,viewHeight:550,SAINT_KIND,DISCIPLE_KIND,SAINT_RING,DISCIPLE_BLAST,saintAttackSpec,saintCast,discipleSlots,healSaintAllies,addSaintRing,addDiscipleBlast,isAshenEnemy,chooseAshenEnemy,enemySpecs:ASHEN_ENEMY_SPECS,enemyHealthScale:()=>1,scaledEnemyDamage:(_g,d)=>d,random:(a,b)=>(a+b)/2,wavePools:Array.from({length:15},()=>['ashling']),spawnLane:()=>0,newParticle:()=>{},playSaintCue:(_g,t)=>cues.push(t),playEnemyDeath:()=>{},dropLoot:()=>{},renderQuality:2,Math});
+ const ctx=vm.createContext({game:g,ashenTest:true,viewWidth:800,viewHeight:550,SAINT_KIND,DISCIPLE_KIND,SAINT_RING,DISCIPLE_BLAST,saintAttackSpec,saintCast,discipleSlots,healSaintAllies,addSaintRing,addDiscipleBlast,saintRingGap,isAshenEnemy,chooseAshenEnemy,enemySpecs:ASHEN_ENEMY_SPECS,enemyHealthScale:()=>1,scaledEnemyDamage:(_g,d)=>d,random:(a,b)=>(a+b)/2,wavePools:Array.from({length:15},()=>['ashling']),spawnLane:()=>0,newParticle:()=>{},playSaintCue:(_g,t)=>cues.push(t),playEnemyDeath:()=>{},dropLoot:()=>{},renderQuality:2,Math});
  vm.runInContext(extract('function spawnEnemy(', '// The Ashen melee')+extract('function advanceHollowSaint(', 'function advanceAshenMelee(')+extract('function killEnemy(', 'function advanceAegis('),ctx);
  const e=ctx.spawnEnemy(false,SAINT_KIND,{x:0,y:0});assert.equal(e.bossName,'THE HOLLOW SAINT');assert.equal(e.miniBoss,true);
  assert.equal(ctx.spawnEnemy(false,SAINT_KIND,{x:0,y:0}),null);
- ctx.advanceHollowSaint(g,e,1.2,100,0);assert.equal(g.saintHazards[0].kind,'ring');assert.ok(cues.includes('ring'));
+ ctx.advanceHollowSaint(g,e,.5,100,0);const gap=e.ashAttack.gapAngle;
+ assert.equal(g.saintHazards.length,0);assert.ok(e.ashAttack.windup>=1.3);
+ ctx.advanceHollowSaint(g,e,.85,100,Math.PI);assert.equal(g.saintHazards[0].kind,'ring');assert.equal(g.saintHazards[0].gapAngle,gap);assert.equal(g.saintHazards[0].damage,18);assert.ok(cues.includes('ring'));
  ctx.advanceHollowSaint(g,e,.5,100,0);g.time=4;ctx.advanceHollowSaint(g,e,1.2,100,0);
  assert.equal(g.enemies.filter(n=>n.kind===DISCIPLE_KIND).length,3);assert.ok(cues.includes('summon'));
+ // A second ring must wait until the previous arc has disappeared.
+ ctx.advanceHollowSaint(g,e,.5,100,0);g.time=8;assert.equal(ctx.advanceHollowSaint(g,e,.1,100,0),false);assert.equal(e.ashAttack,null);assert.equal(e.saintCastIndex,2);
+ advanceSaintHazards(g,SAINT_RING.duration,()=>{},()=>{});g.time=9;ctx.advanceHollowSaint(g,e,.1,100,0);assert.equal(e.ashAttack.type,'ring');
  const disciple=g.enemies.find(n=>n.kind===DISCIPLE_KIND);ctx.killEnemy(disciple);ctx.killEnemy(disciple);
  assert.equal(g.saintHazards.filter(h=>h.kind==='blast').length,1);assert.equal(g.drops.length,0);
  assert.equal(g.masteryPending,0);

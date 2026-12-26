@@ -1,4 +1,4 @@
-import {saintAttackSpec,SAINT_RING,DISCIPLE_BLAST,SAINT_HEAL_RADIUS,ringRadius} from './hollow-saint.js';
+import {saintAttackSpec,SAINT_RING,DISCIPLE_BLAST,SAINT_HEAL_RADIUS,ringRadius} from './hollow-saint.js?v=ring2';
 // Map-exclusive Ashen Wastes enemies and original directional pixel sprites.
 export const ASHEN_ENEMY_SPECS=Object.freeze({hollow_priest:[90,42,16],hollow_saint:[1850,54,20],golden_disciple:[92,105,14],forsaken_seraph:[1350,65,19],ashling:[34,126,12],cinder_goliath:[155,53,23],ember_spitter:[65,62,15],cinder_hound:[76,110,16],fallen_seraph:[115,56,19],ash_revenant:[92,83,15]});
 export const isAshenEnemy=kind=>Object.hasOwn(ASHEN_ENEMY_SPECS,kind);
@@ -314,7 +314,11 @@ export function drawAshenTelegraph(c,e){
  if(e.kind==='hollow_saint'){
   const t=clamp(a.t/(a.windup||s.windup),0,1);
   if(a.hit)return;
-  const radius=a.type==='heal'?SAINT_HEAL_RADIUS:a.type==='summon'?100:SAINT_RING.start+16;
+  if(a.type==='ring'){
+   drawSaintOpenRing(c,e.x,e.y,SAINT_RING.end,a.gapAngle??a.angle??0,.52+.43*t,true);
+   return;
+  }
+  const radius=a.type==='heal'?SAINT_HEAL_RADIUS:100;
   drawSaintCircle(c,e.x,e.y,radius,.3+.5*t,true);
   return;
  }
@@ -394,11 +398,47 @@ function drawSaintCircle(c,x,y,r,alpha,warning=false){
  else{c.strokeStyle='#ffce75';c.lineWidth=3;c.beginPath();c.arc(x,y,r,0,TAU);c.stroke();}
  c.restore();
 }
+// One cached warning sprite and one cached fire arc, rotated to the exact
+// fixed gap used by collision. The existing disciple blast stays circular.
+let saintOpenRing=null,saintOpenWarning=null;
+function drawSaintOpenRing(c,x,y,r,angle,alpha,warning=false){
+ let img=warning?saintOpenWarning:saintOpenRing;
+ const gap=SAINT_RING.gapHalfAngle;
+ if(!img){
+  img=surface(256,256);
+  if(img){
+   const q=img.getContext('2d');q.translate(128,128);
+   if(warning){
+    // Pale safe-lane wedge with dashed boundaries and outward chevrons.
+    q.fillStyle='#b2e9bf24';q.beginPath();q.moveTo(0,0);q.arc(0,0,120,-gap,gap);q.closePath();q.fill();
+    q.strokeStyle='#d3f2ba';q.lineWidth=1;q.setLineDash([3,4]);
+    for(const edge of [-gap,gap]){q.beginPath();q.moveTo(0,0);q.lineTo(Math.cos(edge)*120,Math.sin(edge)*120);q.stroke();}
+    q.setLineDash([]);
+    q.strokeStyle='#d3f2ba';q.lineWidth=2;
+    for(const pos of [37,65,93]){q.beginPath();q.moveTo(pos-5,-5);q.lineTo(pos,0);q.lineTo(pos-5,5);q.stroke();}
+    q.fillStyle='#d6a33e12';q.beginPath();q.moveTo(0,0);q.arc(0,0,120,gap,TAU-gap);q.closePath();q.fill();
+   }
+   const width=2*SAINT_RING.width*120/SAINT_RING.end;
+   for(const [w,color] of [[warning?2:width,'#a65d22'],[warning?1.4:width*.6,'#f8b64c'],[warning?.75:width*.22,'#fff1b2']]){
+    q.strokeStyle=color;q.lineWidth=w;q.beginPath();q.arc(0,0,120,gap,TAU-gap);q.stroke();
+   }
+   for(let i=0;i<36;i++){const a=gap+(TAU-2*gap)*i/35,rr=118+(i%3)*1.5;q.fillStyle=i%3?'#ffcc70':'#fff8d2';q.fillRect(Math.round(Math.cos(a)*rr)-1,Math.round(Math.sin(a)*rr)-1,2,2);}
+   if(warning)saintOpenWarning=img;else saintOpenRing=img;
+  }
+ }
+ c.save();c.translate(x,y);c.rotate(angle);c.globalAlpha=alpha;
+ if(img){const size=r*256/120;c.drawImage(img,-size/2,-size/2,size,size);}
+ else{
+  if(warning){c.fillStyle='#b2e9bf24';c.beginPath();c.moveTo(0,0);c.arc(0,0,r,-gap,gap);c.closePath();c.fill();}
+  c.strokeStyle='#ffce75';c.lineWidth=warning?2:2*SAINT_RING.width*r/SAINT_RING.end;c.beginPath();c.arc(0,0,r,gap,TAU-gap);c.stroke();
+ }
+ c.restore();
+}
 export function drawSaintHazards(c,g,w,h){
  for(const a of g.saintHazards){
   const r=a.kind==='ring'?ringRadius(a.t):DISCIPLE_BLAST.radius;
   if(Math.abs(a.x-g.player.x)>w/2+r+24||Math.abs(a.y-g.player.y)>h/2+r+24)continue;
-  if(a.kind==='ring'){drawSaintCircle(c,a.x,a.y,r,1);continue;}
+  if(a.kind==='ring'){drawSaintOpenRing(c,a.x,a.y,r,a.gapAngle,1);continue;}
   if(!a.hit){const t=clamp(a.t/DISCIPLE_BLAST.windup,0,1);drawSaintCircle(c,a.x,a.y,r,.55+.4*t,true);drawSaintCircle(c,a.x,a.y,r*t,.8);continue;}
   const t=clamp((a.t-DISCIPLE_BLAST.windup)/DISCIPLE_BLAST.fade,0,1);drawSaintCircle(c,a.x,a.y,r*(.65+.35*t),1-t,true);
  }

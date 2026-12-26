@@ -34,8 +34,8 @@ import { drawArenaBackdrop, drawArenaForeground, terrainNear as thresholdTerrain
 import {ashenTerrainNear,drawAshenBackdrop,drawAshenHazards,drawAshenWeather,advanceAshen,ashStormPhase} from './ashen-wastes.js?v=detailPass1';
 const terrainNear=ashenTest?ashenTerrainNear:thresholdTerrainNear;
 import { drawEnemy } from './enemy-art.js?v=20261223frost';
-import {ASHEN_ENEMY_SPECS,isAshenEnemy,chooseAshenEnemy,ashenAttackSpec,drawAshenEnemy,drawAshenTelegraph,drawAshenTrails,drawSaintHazards} from './ashen-enemies.js?v=hollowSaint1';
-import {SAINT_KIND,DISCIPLE_KIND,SAINT_RING,DISCIPLE_BLAST,saintShouldSpawn,saintAttackSpec,saintCast,discipleSlots,healSaintAllies,addSaintRing,addDiscipleBlast,advanceSaintHazards} from './hollow-saint.js';
+import {ASHEN_ENEMY_SPECS,isAshenEnemy,chooseAshenEnemy,ashenAttackSpec,drawAshenEnemy,drawAshenTelegraph,drawAshenTrails,drawSaintHazards} from './ashen-enemies.js?v=hollowSaint2';
+import {SAINT_KIND,DISCIPLE_KIND,SAINT_RING,DISCIPLE_BLAST,saintShouldSpawn,saintAttackSpec,saintCast,discipleSlots,healSaintAllies,addSaintRing,addDiscipleBlast,advanceSaintHazards,saintRingGap} from './hollow-saint.js?v=ring2';
 import {drawVoidArrow,drawBlackHole} from './void-art.js';
 // Gameplay rules, name, weapon graphics, and enemies can be swapped as the theme evolves.
 const $ = id => document.getElementById(id);
@@ -839,14 +839,17 @@ function advanceHollowSaint(g,e,dt,dist,angle){
  if(!e.ashAttack){
   if((e.ashNextAttack||0)>g.time||dist>spec.reach+g.player.r)return false;
   const type=saintCast(g,e);
-  e.ashAttack={t:0,hit:false,angle,type,windup:spec.windup};e.ashNextAttack=g.time+spec.interval;
+  // Never overlap expanding rings; postpone only a ring cast, not healing or summons.
+  if(type==='ring'&&g.saintHazards.some(h=>h.kind==='ring')){e.saintCastIndex--;e.ashNextAttack=g.time+.12;return false;}
+  const windup=type==='ring'?Math.max(spec.windup,e.hp<e.maxHp*.5?SAINT_RING.enragedWindup:SAINT_RING.windup):spec.windup;
+  e.ashAttack={t:0,hit:false,angle,type,windup,gapAngle:type==='ring'?saintRingGap(angle,e.saintCastIndex):null};e.ashNextAttack=g.time+spec.interval;
   playSaintCue(g,'cast',e.x,e.y);
  }
  const a=e.ashAttack;a.t+=dt;e.facing=a.angle;e.moveVX=e.moveVY=e.steerVX=e.steerVY=0;e.moving=false;
  if(!a.hit&&a.t>=a.windup){
   a.hit=true;
   if(a.type==='ring'){
-   if(addSaintRing(g,e,scaledEnemyDamage(g,SAINT_RING.damage)))playSaintCue(g,'ring',e.x,e.y);
+   if(addSaintRing(g,e,scaledEnemyDamage(g,SAINT_RING.damage),a.gapAngle))playSaintCue(g,'ring',e.x,e.y);
   }else if(a.type==='summon'){
    const count=Math.min(3,discipleSlots(g));
    for(let i=0;i<count;i++){const theta=a.angle+i*Math.PI*2/count;const x=e.x+Math.cos(theta)*94,y=e.y+Math.sin(theta)*94;const n=spawnEnemy(false,DISCIPLE_KIND,{x,y});if(n){n.x=x;n.y=y;n.ashNextAttack=g.time+.7;newParticle(x,y,'#ffdf86',7,3);}}
