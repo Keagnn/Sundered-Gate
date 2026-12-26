@@ -4,7 +4,7 @@ export function makeSpellBuffers(ctx){
 
 
  spellBuffers={};
- for(const [kind,duration] of [['arcane',.18],['arcane_blast',.23],['fire',.38],['fire_impact',.62],['impact',.46],['echo_cast',.27],['echo_impact',.34]]){
+ for(const [kind,duration] of [['arcane',.18],['arcane_blast',.25],['fire',.38],['fire_impact',.62],['impact',.46],['echo_cast',.29],['echo_impact',.34]]){
   spellBuffers[kind]=Array.from({length:3},(_,variant)=>{
    const rate=ctx.sampleRate,b=ctx.createBuffer(1,Math.ceil(rate*duration),rate),data=b.getChannelData(0);
    let phase=0,phase2=0,phase3=0,low=0,mid=0,air=0,airSoft=0,body=0;
@@ -18,16 +18,20 @@ export function makeSpellBuffers(ctx){
      const hz=(920+variant*65)*Math.exp(-t*9)+210;phase+=2*Math.PI*hz/rate;phase2+=2*Math.PI*hz*1.51/rate;
      v=(Math.sin(phase)*.55+Math.sin(phase2)*.19+(n-mid)*.10)*Math.exp(-t*20);
     }else if(kind==='arcane_blast'||kind==='echo_cast'){
-     // Soft, rounded pressure pulse with a descending resonant body and
-     // band-limited airy release. No sharp beep or high-pitched chirp.
-     const echo=kind==='echo_cast',hz=(echo?246:224)+variant*10;
-     phase+=2*Math.PI*(hz*Math.exp(-t*9)+92)/rate;
-     phase2+=2*Math.PI*((echo?390:340)*Math.exp(-t*5)+55+variant*8)/rate;
-     phase3+=2*Math.PI*((echo?115:102)+variant*4)*Math.exp(-t*3)/rate;
+     // A clear staff release: a rounded arcane snap and a resonant
+     // descending energy sweep. Mid-register partials convey the launch
+     // without the old piercing whistle or a drum-like sub-bass hit.
+     const echo=kind==='echo_cast',hz=335+(echo?345:290)*Math.exp(-t*11)+variant*8;
+     phase+=2*Math.PI*hz/rate;
+     phase2+=2*Math.PI*(hz*1.48+18)/rate;
+     phase3+=2*Math.PI*(570+240*Math.exp(-t*20)+variant*13)/rate;
      air+=airFilter*(n-air);airSoft+=airFilter*(air-airSoft);body+=bodyFilter*(airSoft-body);
-     const swell=Math.min(1,t/.028),pulse=swell*Math.exp(-t*15),wash=Math.sin(Math.PI*Math.min(.999,u))**1.1*Math.exp(-t*6);
-     v=(Math.sin(phase)*.39+Math.sin(phase2)*.13+Math.sin(phase3)*.24)*pulse
-       +(airSoft-body)*(echo?.62:.48)*wash+body*.25*wash;
+     const snap=Math.exp(-t*36),sweep=Math.exp(-t*11),shimmer=Math.exp(-t*15);
+     // A brief phase-modulated onset becomes a smooth, hollow magic tone.
+     const tone=Math.sin(phase+(.72*snap+.13)*Math.sin(phase2));
+     const release=Math.min(1,t/.012);
+     v=release*(tone*.53*sweep+Math.sin(phase2)*.19*shimmer+Math.sin(phase3)*.15*snap
+       +(airSoft-body)*.23*Math.exp(-t*9));
     }else if(kind==='echo_impact'){
      // A slightly weightier magical pop, not a second bright bell.
      phase+=2*Math.PI*(140*Math.exp(-t*10)+54)/rate;
@@ -89,7 +93,7 @@ export function rewardTone(ctx,output,frequency,start,duration,volume){
   oscillator.start(start);oscillator.stop(start+duration+.01);return oscillator;
 }
 
-export const spellGain=kind=>kind==='arcane'?.15:kind==='arcane_blast'?.12:kind==='echo_cast'?.145:kind==='echo_impact'?.17:kind==='fire'?.25:kind==='fire_impact'?.30:.36;
+export const spellGain=kind=>kind==='arcane'?.15:kind==='arcane_blast'?.19:kind==='echo_cast'?.22:kind==='echo_impact'?.19:kind==='fire'?.25:kind==='fire_impact'?.30:.36;
 export function createStormAudio(ctx,output){
  const buffers={},loading={},active={wind:new Set(),lightning:new Set()},last={wind:-Infinity,lightning:-Infinity};
  const assets={wind:'/audio/storm-wind.mp3',lightning:'/audio/storm-lightning.mp3'};
