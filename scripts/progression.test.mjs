@@ -36,9 +36,9 @@ test('browser progression isolates account and guest data and retries cumulative
   await p.initProgress();assert.equal(p.readProgress().gold,0);
   p.addGold(149);assert.equal(p.readProgress().gold,149);
   assert.equal(await p.buyAbility('firebolt'),false);
-  values.set('sg-mastery-v1:warrior',JSON.stringify({xp:499,ranks:{},classXp:{sorcerer:499}}));
+  values.set('sg-mastery-v1:warrior',JSON.stringify({xp:749,ranks:{},classXp:{sorcerer:749}}));
   assert.equal(await p.buyAbility('firebolt'),false);
-  values.set('sg-mastery-v1:warrior',JSON.stringify({xp:500,ranks:{},classXp:{sorcerer:500}}));
+  values.set('sg-mastery-v1:warrior',JSON.stringify({xp:750,ranks:{},classXp:{sorcerer:750}}));
   assert.equal(await p.buyAbility('firebolt'),false);assert.equal(p.readProgress().gold,149);
   p.addGold(351);
   assert.equal(await p.buyAbility('firebolt'),true);
@@ -46,7 +46,7 @@ test('browser progression isolates account and guest data and retries cumulative
   await p.signIn('login','exile','test-only-password');
   assert.equal(p.readProgress().gold,500);
   assert.equal(await p.buyAbility('firebolt'),false);
-  p.beginProgressRun('ranger');p.addGold(50);p.earnCloudMastery(499,'ranger');dropResponse=true;
+  p.beginProgressRun('ranger');p.addGold(50);p.earnCloudMastery(749,'ranger');dropResponse=true;
   assert.equal(await p.flushProgress(),false);assert.equal(p.readProgress().gold,550);
   assert.equal(await p.flushProgress(),true);assert.equal(p.readProgress().gold,550);
   p.markThresholdCleared();await p.flushProgress();
@@ -94,7 +94,7 @@ test('browser progression isolates account and guest data and retries cumulative
   assert.deepEqual(other.readProgress().unlocked.sort(),['arrowrain','firebolt']);
   assert.equal(other.readProgress().gold,300);assert.equal(other.readProgress().threshold_cleared,true);
   assert.equal(characterProgress(other.cloudMastery(),'warrior').level,3);
-  assert.equal(characterProgress(other.cloudMastery(),'ranger').level,3);
+  assert.equal(characterProgress(other.cloudMastery(),'ranger').level,4);
   assert.equal(characterProgress(other.cloudMastery(),'sorcerer').level,5);
   assert.equal(other.progressStatus(),'exile · CLOUD SAVED');
   // Existing discoveries survive the legacy ID and equipping is saved to the account.
@@ -120,6 +120,7 @@ test('Character levels are independent, capped at twenty-five, and do not consum
  assert.equal(characterProgress(ledger,'warrior').level,2);
  const knockback=sharedAbilities.find(a=>a.id==='knockback'),fireball=sharedAbilities.find(a=>a.id==='firebolt');
  assert.equal(meetsAbilityRequirement(knockback,ledger),false);
+ addMastery(ledger,250,'warrior');assert.equal(meetsAbilityRequirement(knockback,ledger),false);
  addMastery(ledger,250,'warrior');assert.equal(meetsAbilityRequirement(knockback,ledger),false);
  addMastery(ledger,250,'warrior');assert.equal(meetsAbilityRequirement(knockback,ledger),true);
  assert.equal(meetsAbilityRequirement(fireball,ledger),false);
@@ -162,12 +163,12 @@ test('Shared Skills UI groups every ability by its unlock class and clearly show
  assert.equal(card('Arrow Rain').dataset.owned,'true');
  const preview=id=>{context.previewId=id;vm.runInContext('renderShop()',context);return nodes.get('abilityPreviewPurchase');};
  assert.equal(preview('knockback').dataset.state,'level-locked');
- assert.match(nodes.get('abilityPreviewRequirement').textContent,/WARRIOR LEVEL 4 REQUIRED/);
+ assert.match(nodes.get('abilityPreviewRequirement').textContent,/WARRIOR LEVEL 5 REQUIRED/);
  assert.equal(preview('arrowrain').dataset.state,'owned');
  assert.match(nodes.get('abilityPreviewRequirement').textContent,/Unlocked for all classes/);
- ledger.classXp.sorcerer=499;assert.equal(preview('firebolt').dataset.state,'level-locked');
- assert.match(nodes.get('abilityPreviewRequirement').textContent,/SORCERER LEVEL 3 REQUIRED/);
- ledger.classXp.sorcerer=500;assert.equal(preview('firebolt').dataset.state,'available');
+ ledger.classXp.sorcerer=749;assert.equal(preview('firebolt').dataset.state,'level-locked');
+ assert.match(nodes.get('abilityPreviewRequirement').textContent,/SORCERER LEVEL 4 REQUIRED/);
+ ledger.classXp.sorcerer=750;assert.equal(preview('firebolt').dataset.state,'available');
  assert.equal(nodes.get('abilityPreviewMeta').textContent,'150 GOLD');
  progress.gold=149;assert.equal(preview('firebolt').dataset.state,'unaffordable');
  assert.match(nodes.get('abilityPreviewGoldNote').textContent,/Need 1 more gold/);
@@ -175,11 +176,11 @@ test('Shared Skills UI groups every ability by its unlock class and clearly show
  assert.equal(preview('arcane_orbs').dataset.state,'level-locked');
  assert.equal(preview('stormcaller').dataset.state,'level-locked');
  assert.equal(preview('grasp_of_the_dead').dataset.state,'level-locked');
- ledger.classXp.necromancer=1750;assert.equal(preview('grasp_of_the_dead').dataset.state,'available');assert.equal(nodes.get('abilityPreviewMeta').textContent,'275 GOLD');
+ ledger.classXp.necromancer=3750;assert.equal(preview('grasp_of_the_dead').dataset.state,'available');assert.equal(nodes.get('abilityPreviewMeta').textContent,'275 GOLD');
  assert.equal(nodes.get('warriorLevel').textContent,'LV 1');
- assert.equal(nodes.get('sorcererLevel').textContent,'LV 3');
+ assert.equal(nodes.get('sorcererLevel').textContent,'LV 4');
  context.selected='sorcerer';vm.runInContext('renderShop()',context);
- assert.equal(nodes.get('classLevelLabel').textContent,'CHARACTER LEVEL 3 / 25');
+ assert.equal(nodes.get('classLevelLabel').textContent,'CHARACTER LEVEL 4 / 25');
  assert.equal(nodes.get('abilityOffers').children.length,4);
 });
 
@@ -283,10 +284,10 @@ test('Shared skill prices preserve early, mid and late progression without prici
  const expected={grave_mist:125,grasp_of_the_dead:275,knockback:125,firebolt:150,arrowrain:150,aegis:250,energy_burst:275,arcane_orbs:300,stormcaller:500};
  assert.deepEqual(Object.fromEntries(sharedAbilities.map(a=>[a.id,a.cost])),expected);
  assert.equal(sharedAbilities.reduce((total,a)=>total+a.cost,0),2150);
- const expectedGates={grave_mist:3,grasp_of_the_dead:8,knockback:4,firebolt:3,arrowrain:3,aegis:7,energy_burst:6,arcane_orbs:10,stormcaller:17};
+ const expectedGates={grave_mist:4,grasp_of_the_dead:16,knockback:5,firebolt:4,arrowrain:4,aegis:18,energy_burst:15,arcane_orbs:10,stormcaller:22};
  assert.deepEqual(Object.fromEntries(sharedAbilities.map(a=>[a.id,a.requiredLevel])),expectedGates);
- const early=sharedAbilities.filter(a=>a.requiredLevel<=4),mid=sharedAbilities.filter(a=>a.requiredLevel>=6&&a.requiredLevel<=8),late=sharedAbilities.filter(a=>a.requiredLevel>=10);
- assert.equal(early.length,4);assert.equal(mid.length,3);assert.equal(late.length,2);
+ const early=sharedAbilities.filter(a=>a.requiredLevel<=5),mid=sharedAbilities.filter(a=>a.requiredLevel>=10&&a.requiredLevel<=18),late=sharedAbilities.filter(a=>a.requiredLevel>=22);
+ assert.equal(early.length,4);assert.equal(mid.length,4);assert.equal(late.length,1);
  assert.ok(Math.max(...early.map(a=>a.cost))<Math.min(...mid.map(a=>a.cost)));
  assert.ok(Math.max(...mid.map(a=>a.cost))<Math.min(...late.map(a=>a.cost)));
  for(const skill of sharedAbilities){

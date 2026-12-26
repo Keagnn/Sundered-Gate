@@ -79,9 +79,9 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   // Neither enough gold nor selecting a different class satisfies the source-class gate.
   assert.equal((await post(purchase,session)).body.purchased,false);
   assert.equal((await get(session)).body.account.gold,620);
-  await post({...checkpoint,gold:120,masteryXp:499,classId:'ranger'},session);
+  await post({...checkpoint,gold:120,masteryXp:749,classId:'ranger'},session);
   assert.equal((await post(purchase,session)).body.purchased,false);
-  await post({...checkpoint,gold:120,masteryXp:500,classId:'ranger'},session);
+  await post({...checkpoint,gold:120,masteryXp:750,classId:'ranger'},session);
   assert.equal((await post({...purchase,ability:'firebolt'},session)).body.purchased,false);
   assert.equal((await post({...purchase,ability:'energy_burst'},session)).body.purchased,false);
   const results=await Promise.all([post(purchase,session),post(purchase,session)]);
@@ -92,19 +92,19 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   assert.equal((await post({...purchase,ability:'__proto__'},session)).status,400);
   const equip={action:'equipSkin',accountId:a,classId:'ranger',skinId:'ranger_crystal_elf'};
   assert.equal((await post(equip,session)).body.equipped,false);
-  await post({...checkpoint,gold:4120,masteryXp:500,classId:'ranger'},session);
+  await post({...checkpoint,gold:4120,masteryXp:750,classId:'ranger'},session);
   assert.equal((await post({...purchase,ability:'ranger_crystal_elf'},session)).body.purchased,true);
   assert.equal((await post(equip,session)).body.equipped,true);
   assert.equal((await post({action:'masterySpend',accountId:a,skill:'health'},session)).body.purchased,true);
   assert.equal((await post({action:'masterySpend',accountId:a,skill:'damage'},session)).body.purchased,false);
   assert.equal((await post({action:'masterySpend',accountId:a,skill:'arrowPower'},session)).body.purchased,true);
-  await post({...checkpoint,gold:4120,masteryXp:500,classId:'ranger'},session);
-  assert.equal((await post({...checkpoint,gold:4120,masteryXp:750,classId:'warrior'},session)).status,400);
+  await post({...checkpoint,gold:4120,masteryXp:750,classId:'ranger'},session);
+  assert.equal((await post({...checkpoint,gold:4120,masteryXp:1000,classId:'warrior'},session)).status,400);
   assert.equal((await post({...equip,skinId:'default',onlyIfUnset:true},session)).body.account.mastery.equippedSkins.ranger,'ranger_crystal_elf');
   const signIn=await post({action:'login',username:'WARRIOR1',password:pw},'','device-2');
   assert.equal(signIn.body.account.gold,470);assert.deepEqual(signIn.body.account.unlocked,['arrowrain','ranger_crystal_elf']);
   assert.equal(signIn.body.account.mastery.equippedSkins.ranger,'ranger_crystal_elf');
-  assert.deepEqual(signIn.body.account.mastery.warrior,{xp:500,ranks:{health:1,arrowPower:1},classXp:{ranger:500}});
+  assert.deepEqual(signIn.body.account.mastery.warrior,{xp:750,ranks:{health:1,arrowPower:1},classXp:{ranger:750}});
   assert.equal(signIn.body.account.best_score,4000);
   const device2=cookie(signIn);
   await post({...checkpoint,runId:randomUUID(),gold:0,masteryXp:12250,classId:'warrior'},device2);
@@ -115,7 +115,7 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   assert.deepEqual(persisted.unlocked,['arrowrain','ranger_crystal_elf','firebolt']);
   const ledger=persisted.mastery.warrior;
   assert.equal(characterProgress(ledger,'warrior').level,25);
-  assert.equal(characterProgress(ledger,'ranger').level,3);
+  assert.equal(characterProgress(ledger,'ranger').level,4);
   assert.equal(characterProgress(ledger,'sorcerer').level,5);
   assert.ok(availableAbilityIds(persisted.unlocked,'warrior_sword').includes('firebolt'));
   assert.equal(persisted.mastery.equippedSkins.ranger,'ranger_crystal_elf');
@@ -135,7 +135,7 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   assert.equal((await post(abandoned,device2)).status,200);
   assert.equal((await post(abandoned,device2)).status,200);
   const afterExit=(await get(session)).body.account;
-  assert.equal(characterProgress(afterExit.mastery.warrior,'ranger').level,4);
+  assert.equal(characterProgress(afterExit.mastery.warrior,'ranger').level,5);
   assert.equal(afterExit.runs_finished,persisted.runs_finished);
   assert.equal(afterExit.best_score,persisted.best_score);
 
@@ -164,14 +164,14 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   assert.equal((await get(session)).body.account.mastery.equippedFamiliar,null);
   assert.equal((await post({...familiarEquip,onlyIfUnset:true},session)).body.equipped,true);
   assert.equal((await get(session)).body.account.mastery.equippedFamiliar,null);
-  // Necromancer's shared level-eight skill uses the same authoritative account debit.
+  // Necromancer's shared level-sixteen skill uses the same authoritative account debit.
   const graspPurchase={action:'purchase',accountId:a,ability:'grasp_of_the_dead'};
   assert.equal((await post(graspPurchase,session)).body.purchased,false);
   await post({...checkpoint,runId:randomUUID(),gold:0,masteryXp:0,kills:5000,finished:false,cleared:false,classId:'warrior'},session);
-  const necroRun={...checkpoint,runId:randomUUID(),gold:0,masteryXp:1749,kills:0,finished:false,cleared:false,classId:'necromancer'};
+  const necroRun={...checkpoint,runId:randomUUID(),gold:0,masteryXp:3749,kills:0,finished:false,cleared:false,classId:'necromancer'};
   assert.equal((await post(necroRun,session)).status,200);
   assert.equal((await post(graspPurchase,session)).body.purchased,false);
-  assert.equal((await post({...necroRun,masteryXp:1750},session)).status,200);
+  assert.equal((await post({...necroRun,masteryXp:3750},session)).status,200);
   const graspResult=await post(graspPurchase,session);
   assert.equal(graspResult.body.purchased,true);assert.equal(graspResult.body.account.gold,45);
   assert.ok(availableAbilityIds(graspResult.body.account.unlocked,'warrior_sword').includes('grasp_of_the_dead'));
