@@ -31,7 +31,7 @@ const requestedClass=new URLSearchParams(location.search).get('class');
 const classId=['ranger','sorcerer','necromancer'].includes(requestedClass)?requestedClass:'warrior';
 const ranger=classId==='ranger',sorcerer=classId==='sorcerer',necromancer=classId==='necromancer',ranged=ranger||sorcerer||necromancer;
 import { drawArenaBackdrop, drawArenaForeground, terrainNear as thresholdTerrainNear } from './arena-art.js?v=20261223smoothground';
-import {ashenTerrainNear,drawAshenBackdrop,drawAshenHazards,drawAshenWeather,advanceAshen,ashStormPhase} from './ashen-wastes.js?v=smoothAsh1';
+import {ashenTerrainNear,drawAshenBackdrop,drawAshenHazards,drawAshenWeather,advanceAshen,ashStormPhase} from './ashen-wastes.js?v=openTerrain1';
 const terrainNear=ashenTest?ashenTerrainNear:thresholdTerrainNear;
 import { drawEnemy } from './enemy-art.js?v=20261223frost';
 import {drawVoidArrow,drawBlackHole} from './void-art.js';
@@ -1580,14 +1580,9 @@ function tickGame(dt) {
   }
   if(!Number.isFinite(dx)||!Number.isFinite(dy)){dx=0;dy=0;}
   const oldX=p.x,oldY=p.y;p.lastValidX=oldX;p.lastValidY=oldY;const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*2;if(p.moving){p.x+=dx/Math.max(1,mag)*moveSpeed*dt;p.y+=dy/Math.max(1,mag)*moveSpeed*dt;p.turn=Math.atan2(dy,dx);}
-  // Sparse rubble blocks movement with sliding; lava only burns after a short grace period.
-  const terrain=g.guardianArena?[]:terrainNear(p.x,p.y,100,100,g.terrainSeed);
+  // Open realms have no solid cover. Boss chamber boundaries and ground hazards remain.
+  const terrain=g.guardianArena||ashenTest?[]:terrainNear(p.x,p.y,100,100,g.terrainSeed);
   if(g.guardianArena)constrainGuardianPlayer(p,g.guardianArena.boss);
-  for(const o of terrain){
-    if(o.lava||o.geyser||o.solid===false)continue;
-    const dx=p.x-o.x,dy=p.y-o.y,d=Math.hypot(dx,dy),limit=o.r+p.r;
-    if(d<limit){p.x=o.x+(d>0?dx/d:1)*limit;p.y=o.y+(d>0?dy/d:0)*limit;}
-  }
   if(!Number.isFinite(p.x)||!Number.isFinite(p.y)){p.x=oldX;p.y=oldY;}
   
   p.moveVX=dt>0?(p.x-oldX)/dt:0;p.moveVY=dt>0?(p.y-oldY)/dt:0;
@@ -1718,18 +1713,6 @@ function tickGame(dt) {
     e.steerVY=(e.steerVY||0)+(vy-(e.steerVY||0))*ease;
     e.x+=e.steerVX*dt;e.y+=e.steerVY*dt;
     e.facing=Math.hypot(e.steerVX,e.steerVY)>5?Math.atan2(e.steerVY,e.steerVX):e.steerAngle;
-    // Enemies slide around rubble too; lava does not affect their movement.
-    for(const o of terrainNear(e.x,e.y,55,55,g.terrainSeed)){
-      if(o.lava||o.geyser||o.solid===false)continue;
-      const ox=e.x-o.x,oy=e.y-o.y,d=Math.hypot(ox,oy),limit=o.r+e.r*.65;
-      if(d<limit){
-        const a=d>0?Math.atan2(oy,ox):angle+Math.PI/2;
-        const turn=Math.sin(angle-a)>=0?1:-1;
-        const next=a+turn*e.speed*graveMistSpeed(g,e)*dt/limit;
-        e.x=o.x+Math.cos(next)*limit;e.y=o.y+Math.sin(next)*limit;
-      }
-    }
-    
     e.moveVX=dt>0?(e.x-prevX)/dt:0;e.moveVY=dt>0?(e.y-prevY)/dt:0;
     e.moving=Math.hypot(e.moveVX,e.moveVY)>3;
     e.animClock=(e.animClock||0)+dt*(e.moving?(e.boss?6:10):3);

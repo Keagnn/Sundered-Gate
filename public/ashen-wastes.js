@@ -12,7 +12,7 @@ function groundCell(i,j,seed){
  if(i===0&&j===0)item={x:274,y:62,r:51,k:.46,geyser:true,solid:false,type:'geyser'};
  else if(x*x+y*y>245**2){
   if(k<.26)item={x,y,r:45+hash(i+17,j+4)*14,k,geyser:true,solid:false,type:'geyser'};
-  else if(k<.68){const type=k<.40?'tree':k<.54?'ruin':k<.62?'statue':'rubble';item={x,y,r:type==='tree'?18:type==='ruin'?34:type==='statue'?24:20,k,type,solid:type!=='rubble'};}
+  else if(k<.49)item={x,y,r:20,k,type:'rubble',solid:false};
  }
  return put(cells,key,item,768);
 }
