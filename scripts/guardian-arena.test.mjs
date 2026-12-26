@@ -1,3 +1,4 @@
+import {BASE_MOVE_SPEED} from '../public/player-movement.js';
 import {gameDependencies} from './game-test-context.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -182,7 +183,7 @@ test('Missiles and both overload stages are avoidable with continuous base-speed
   // A circular route within the safe ring outruns the targeted missiles
   // at realistic movement speed. No teleporting between missile snapshots.
   let angle=0;p.x=b.x+100;p.y=b.y;
-  const move=dt=>{angle+=210*dt/100;p.x=b.x+Math.cos(angle)*100;p.y=b.y+Math.sin(angle)*100;constrainGuardianPlayer(p,b);};
+  const move=dt=>{angle+=BASE_MOVE_SPEED*dt/100;p.x=b.x+Math.cos(angle)*100;p.y=b.y+Math.sin(angle)*100;constrainGuardianPlayer(p,b);};
   until(b,p,()=>b.tell?.type==='chargedSlam',hit,move,4.1);
   assert.deepEqual(hits,[]);
   const t=b.tell,spot={...t.safeSpot};
@@ -191,7 +192,7 @@ test('Missiles and both overload stages are avoidable with continuous base-speed
   assert.equal(guardianAttackHits(t,{...p,x:spot.x,y:spot.y}),false);
   assert.equal(guardianAttackHits(t,{...p,x:spot.x+spot.radius,y:spot.y}),true);
   assert.equal(guardianAttackHits(t,{...p,x:b.x+300,y:b.y}),false);
-  const walk=dt=>{const dx=spot.x-p.x,dy=spot.y-p.y,d=Math.hypot(dx,dy),step=Math.min(d,210*dt);if(d>0){p.x+=dx/d*step;p.y+=dy/d*step;}constrainGuardianPlayer(p,b);};
+  const walk=dt=>{const dx=spot.x-p.x,dy=spot.y-p.y,d=Math.hypot(dx,dy),step=Math.min(d,BASE_MOVE_SPEED*dt);if(d>0){p.x+=dx/d*step;p.y+=dy/d*step;}constrainGuardianPlayer(p,b);};
   until(b,p,()=>!guardianAttackHits(t,p),hit,walk,t.remaining-.02);
   assert.deepEqual(t.safeSpot,spot);
   until(b,p,()=>b.phase==='recover',hit,walk,t.remaining+.05);
@@ -218,7 +219,7 @@ test('Small slam refuge is reachable at base Sorcerer speed from every direction
   until(b,p,()=>b.tell?.type==='chargedSlam',()=>{},()=>{},4.1);
   const t=b.tell;let elapsed=0;
   while(elapsed<t.remaining&&guardianAttackHits(t,p)){
-   const dx=t.safeSpot.x-p.x,dy=t.safeSpot.y-p.y,d=Math.hypot(dx,dy),step=Math.min(d,210*.02);
+   const dx=t.safeSpot.x-p.x,dy=t.safeSpot.y-p.y,d=Math.hypot(dx,dy),step=Math.min(d,BASE_MOVE_SPEED*.02);
    if(d>0){p.x+=dx/d*step;p.y+=dy/d*step;}
    constrainGuardianPlayer(p,b);elapsed+=.02;
   }

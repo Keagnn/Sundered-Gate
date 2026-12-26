@@ -1,3 +1,4 @@
+import {BASE_MOVE_SPEED} from '../public/player-movement.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {SAINT_KIND,DISCIPLE_KIND,SAINT_APPEAR_AT,MAX_DISCIPLES,MAX_SAINT_RINGS,DISCIPLE_BLAST,SAINT_RING,saintShouldSpawn,saintAttackSpec,saintCast,discipleSlots,healSaintAllies,addSaintRing,addDiscipleBlast,advanceSaintHazards,saintRingGap,inSaintRingGap,ringRadius} from '../public/hollow-saint.js';
@@ -47,9 +48,9 @@ test('The wide fixed opening is safe at every bearing, including wraparound and 
 test('Ring is avoidable at base player speed and hits only the visible burning arc',()=>{
  // At 180 units a player running away at base speed can outrun the ring.
  const g=state(180),e=saint();addSaintRing(g,e,18,Math.PI);let hits=0;
- for(let t=0;t<SAINT_RING.duration;t+=1/60){g.player.x+=210/60;advanceSaintHazards(g,1/60,()=>hits++,()=>{});}
+ for(let t=0;t<SAINT_RING.duration;t+=1/60){g.player.x+=BASE_MOVE_SPEED/60;advanceSaintHazards(g,1/60,()=>hits++,()=>{});}
  assert.equal(hits,0);
- assert.ok((SAINT_RING.end-SAINT_RING.start)/SAINT_RING.duration<210);
+ assert.ok((SAINT_RING.end-SAINT_RING.start)/SAINT_RING.duration<BASE_MOVE_SPEED);
  assert.ok(SAINT_RING.damage<24&&SAINT_RING.end<390);
 });
 test('Warning aims its opening near the player, varies sides, and lasts in enrage',()=>{

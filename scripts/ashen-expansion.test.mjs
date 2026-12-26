@@ -1,3 +1,4 @@
+import {BASE_MOVE_SPEED} from '../public/player-movement.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {chooseAshenEnemy,ashenAttackSpec} from '../public/ashen-enemies.js';
@@ -50,7 +51,7 @@ test('Archon balance remains fixed at entry with a fair escalating two-phase dam
 });
 test('All Archon attacks have an escape route at unupgraded Sorcerer speed, including corners',async()=>{
  const {constrainGuardianPlayer}=await import('../public/guardian-arena.js');
- const speed=205,reaction=.25;
+ const speed=BASE_MOVE_SPEED,reaction=.25;
  let tested=0,threatened=0;
  for(const form of [1,2]){
   const boss=createArchon();if(form===2){boss.hp=0;beginArchonPhaseTwo(boss);boss.phase='ready';}
@@ -58,7 +59,7 @@ test('All Archon attacks have an escape route at unupgraded Sorcerer speed, incl
    boss.moveTo(bx,by);
    for(let px=-345;px<=345;px+=57.5)for(let py=-345;py<=345;py+=57.5){
     const heading=(Math.abs(Math.round(px/57.5))+Math.abs(Math.round(py/57.5)))%8*Math.PI/4;
-    const p={x:px,y:py,r:15,moveVX:Math.cos(heading)*205,moveVY:Math.sin(heading)*205};if(Math.hypot(px-bx,py-by)<boss.r+p.r-1e-6)continue;
+    const p={x:px,y:py,r:15,moveVX:Math.cos(heading)*speed,moveVY:Math.sin(heading)*speed};if(Math.hypot(px-bx,py-by)<boss.r+p.r-1e-6)continue;
     for(const type of form===1?['blade','judgment','swords','wings']:['blade','judgment','swords','wings','beam','cross','sanctuary']){
      const t=makeArchonTell(boss,p,type);tested++;
      if(type==='sanctuary'){assert.ok(Math.abs(t.safe.x)+t.safe.r<=360&&Math.abs(t.safe.y)+t.safe.r<=360);assert.ok(Math.hypot(p.x-t.safe.x,p.y-t.safe.y)<=245.01);}
@@ -126,10 +127,10 @@ test('Downpour columns leave an accessible dodge endpoint even near arena corner
  const {makeFlightVolley,flightBeamHits,ARCHON_FLIGHT}=await import('../public/archon-flight.js');
  let cases=0,totalMarks=0;
  for(let x=-345;x<=345;x+=57.5)for(let y=-345;y<=345;y+=57.5)for(let d=0;d<8;d++){
-  const angle=d*Math.PI/4,p={x,y,r:15,moveVX:Math.cos(angle)*205,moveVY:Math.sin(angle)*205};
+  const angle=d*Math.PI/4,p={x,y,r:15,moveVX:Math.cos(angle)*BASE_MOVE_SPEED,moveVY:Math.sin(angle)*BASE_MOVE_SPEED};
   const v=makeFlightVolley(p,d,cases+1);
   assert.ok(v.marks.length<=ARCHON_FLIGHT.maxMarks);assert.ok(v.marks.every(m=>Math.abs(m.x)+m.r<=360&&Math.abs(m.y)+m.r<=360));
-  assert.ok(Math.hypot(v.escape.x-x,v.escape.y-y)<=205*(ARCHON_FLIGHT.warning-.25));
+  assert.ok(Math.hypot(v.escape.x-x,v.escape.y-y)<=BASE_MOVE_SPEED*(ARCHON_FLIGHT.warning-.25));
   assert.ok(!v.marks.some(m=>flightBeamHits(m,{...v.escape,r:p.r})));
   totalMarks+=v.marks.length;cases++;
  }
@@ -164,8 +165,8 @@ test('Seraphic sweep uses two locked perpendicular passes, each with one damage 
 test('Seraphic sweep always leaves reachable side-step at base movement speed',async()=>{
  const {makeArchonSweepLane,sweepSegmentHits,ARCHON_SWEEP}=await import('../public/archon-sweep.js');
  let cases=0;
- for(const r of [10,15,22])for(const axis of ['x','y'])for(const sign of [-1,1])for(let x=-360+r;x<=360-r;x+=28)for(let y=-360+r;y<=360-r;y+=28)for(const v of [-205,0,205]){
-  const p={x,y,r,moveVX:v,moveVY:-v},l=makeArchonSweepLane(p,axis,sign),travel=205*(ARCHON_SWEEP.warning-.25);
+ for(const r of [10,15,22])for(const axis of ['x','y'])for(const sign of [-1,1])for(let x=-360+r;x<=360-r;x+=28)for(let y=-360+r;y<=360-r;y+=28)for(const v of [-BASE_MOVE_SPEED,0,BASE_MOVE_SPEED]){
+  const p={x,y,r,moveVX:v,moveVY:-v},l=makeArchonSweepLane(p,axis,sign),travel=BASE_MOVE_SPEED*(ARCHON_SWEEP.warning-.25);
   if(!sweepSegmentHits(l,-430,430,p))continue;
   const left={...p,[l.cross]:Math.max(-360+r,p[l.cross]-travel)},right={...p,[l.cross]:Math.min(360-r,p[l.cross]+travel)};
   assert.ok(!sweepSegmentHits(l,-430,430,left)||!sweepSegmentHits(l,-430,430,right));cases++;

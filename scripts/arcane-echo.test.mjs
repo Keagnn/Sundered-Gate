@@ -8,7 +8,7 @@ import {sorcererPose} from '../public/sorcerer-animation.js';
 const source=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
 const part=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
 test('Sorcerer starts with a deliberate cast cadence while preserving damage and mastery scaling',()=>{
- assert.deepEqual(SORCERER_BASE,{health:110,damage:45,cooldown:1.25,speed:210});
+ assert.deepEqual(SORCERER_BASE,{health:110,damage:45,cooldown:1.25,speed:195});
  assert.equal(1/SORCERER_BASE.cooldown,.8);
  assert.equal(SORCERER_BASE.damage/SORCERER_BASE.cooldown,36);
  assert.match(source,/game\.basicAttackDamage=SORCERER_BASE\.damage\*/);

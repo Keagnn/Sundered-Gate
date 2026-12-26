@@ -1,3 +1,4 @@
+import {baseMoveSpeed} from './player-movement.js';
 import {drawRiftWaves,drawRiftEruptions,drawRiftCharge} from './rift-art.js?v=hellfire2';
 import {ARROW_RAIN_VFX,arrowRainImpactTime,drawArrowRainGround,drawArrowRainFlight,drawArrowRainLaunch} from './arrow-rain-art.js';
 import {KNOCKBACK_VFX,drawKnockbackGround,drawKnockbackWave} from './knockback-art.js';
@@ -8,7 +9,7 @@ import {drawGraspGround,drawGraspVines,drawGraspBindBack,drawGraspBind} from './
 import {createShrapnel,advanceShrapnel,drawShrapnelTrap} from './shrapnel-trap.js';
 import {AEGIS_VFX,drawAegis,drawAegisGround} from './aegis-art.js';
 import {FIREBALL_VFX,drawFireball,drawFireballBurst,drawFireballLaunch,drawFireballGather,drawFireballBurn,addFireballBurst} from './fireball-art.js';
-import {SORCERER_BASE,ARCANE_ECHO,ARCANE_ECHO_UPGRADE,advanceArcaneEcho,arcaneImpactSpec,addArcaneEchoBurst,drawArcaneEchoBurst} from './arcane-echo.js?v=castCadence2';
+import {SORCERER_BASE,ARCANE_ECHO,ARCANE_ECHO_UPGRADE,advanceArcaneEcho,arcaneImpactSpec,addArcaneEchoBurst,drawArcaneEchoBurst} from './arcane-echo.js?v=movement195';
 import {createArchon,prepareArchonPlaytest,beginArchonFlight,beginArchonSweep,beginArchonPhaseTwo,advanceArchon,archonStatus,drawArchon,drawArchonTelegraphs,drawArchonFloor} from './archon-arena.js?v=seraphicSweep1';
 import {BELLKEEPER,EXPANSION_KINDS,bellShouldSpawn,expansionCast,expansionRelease,advanceExpansionHazards,expansionZoneMultiplier,drawExpansionHazards} from './ashen-expansion.js';
 import {ironWardenFamiliar,archonFamiliar} from './familiar-catalog.js?v=realmFamiliars1';
@@ -525,7 +526,7 @@ function resetGame() {
   game = {
     familiar:(familiarTest||equippedFamiliarId()||developerMode&&['ashwing','warden'].includes(new URLSearchParams(location.search).get('familiar')))?createFamiliar(equippedFamiliarId()||ironWardenFamiliar.id):null,runAbilities:new Set(),runPassiveIds:new Set(),runPassiveBase:new Map(),runSkillBase:new Map(),runBuildDirty:true,unlockedAbilities:[],gold:readProgress().gold,runGold:0,runMasteryXp:0,characterStartLevel:characterProgress(ledger,classId).level,
     terrainSeed:Math.floor(Math.random()*100000), ashenStormAt:null,ashDeaths:[],ashTrails:[],saintHazards:[],expansionHazards:[],lavaExposure:0, magmaBursts:[], time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
-    player:{weaponId:classAttackId(classId),outfit:equippedCosmetic(classId),x:0,y:0,r:15,speed:210,hp:base.health,maxHp:base.health,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0,frostSlow:0},
+    player:{weaponId:classAttackId(classId),outfit:equippedCosmetic(classId),x:0,y:0,r:15,speed:baseMoveSpeed(classId),hp:base.health,maxHp:base.health,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0,frostSlow:0},
     enemies:[], bullets:[], projectilePool:[], projectilePeak:0, projectileBlocked:0, projectileFired:0, hostileShots:[], drops:[], chests:[], pendingChestUpgrades:0, nextEliteAt:20, particles:[], floaters:[],
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
     attackCooldown:base.cooldown, performanceAttackFloor:RUN_LIMITS.attack, nextBasicAttackSound:0, nextBasicAttackShake:0, basicAttackDamage:base.damage, abilityDamageMultiplier:1, pickupRange:base.pickup,
@@ -535,9 +536,9 @@ function resetGame() {
     lastUiRefresh:0, screenShake:0
   };
   game.passives=ranks;game.masteryPending=0;game.masteryRemainder=0;if(!ranged){game.meleeRange=Math.min(RUN_LIMITS.meleeRange,game.meleeRange+ranks.reach);game.basicAttackDamage*=1+.03*ranks.damage;game.attackCooldown/=1+.02*ranks.haste;}game.player.maxHp+=ranks.health;game.player.hp=game.player.maxHp;game.pickupRange=Math.min(RUN_LIMITS.pickup,game.pickupRange*(1+.02*ranks.pickup));
-  if(ranger){game.player.speed=225;game.player.maxHp=base.health+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=base.damage*(1+.03*(ranks.arrowPower||0));game.attackCooldown=base.cooldown/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(RUN_LIMITS.projectileRange,base.range+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
-  if(sorcerer){game.player.speed=SORCERER_BASE.speed;game.player.maxHp=SORCERER_BASE.health+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=SORCERER_BASE.damage*(1+.03*(ranks.arcaneAffinity||0));game.attackCooldown=SORCERER_BASE.cooldown/(1+.02*(ranks.spellweaver||0));game.meleeRange=Math.min(RUN_LIMITS.projectileRange,base.range+2*(ranks.arcaneReach||0));game.abilityDamageMultiplier=1+.01*(ranks.spellAmplification||0);game.arrowCount=1;game.arrowPierce=1;game.blastRadius=48;game.passives.armor=0;}
-  if(necromancer){game.player.speed=210;game.player.maxHp=base.health+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=base.damage*(1+.03*(ranks.soulPower||0));game.attackCooldown=base.cooldown/(1+.02*(ranks.soulHaste||0));game.meleeRange=Math.min(RUN_LIMITS.projectileRange,base.range+2*(ranks.soulReach||0));game.arrowCount=1;game.arrowPierce=RUN_LIMITS.pierce;game.passives.armor=0;}
+  if(ranger){game.player.maxHp=base.health+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=base.damage*(1+.03*(ranks.arrowPower||0));game.attackCooldown=base.cooldown/(1+.02*(ranks.drawSpeed||0));game.meleeRange=Math.min(RUN_LIMITS.projectileRange,base.range+2*(ranks.arrowReach||0));game.arrowPierce=1;game.arrowCount=1;game.passives.armor=0;}
+  if(sorcerer){game.player.maxHp=SORCERER_BASE.health+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=SORCERER_BASE.damage*(1+.03*(ranks.arcaneAffinity||0));game.attackCooldown=SORCERER_BASE.cooldown/(1+.02*(ranks.spellweaver||0));game.meleeRange=Math.min(RUN_LIMITS.projectileRange,base.range+2*(ranks.arcaneReach||0));game.abilityDamageMultiplier=1+.01*(ranks.spellAmplification||0);game.arrowCount=1;game.arrowPierce=1;game.blastRadius=48;game.passives.armor=0;}
+  if(necromancer){game.player.maxHp=base.health+ranks.health;game.player.hp=game.player.maxHp;game.basicAttackDamage=base.damage*(1+.03*(ranks.soulPower||0));game.attackCooldown=base.cooldown/(1+.02*(ranks.soulHaste||0));game.meleeRange=Math.min(RUN_LIMITS.projectileRange,base.range+2*(ranks.soulReach||0));game.arrowCount=1;game.arrowPierce=RUN_LIMITS.pierce;game.passives.armor=0;}
   if(necromancer){game.raiseDead=makeRaiseDead();game.runAbilities.add('raise_dead');}
   game.projectileBlockChance=ranged?0:warriorBlockPercent(ranks.projectileBlock)/100;
   game.unlockedAbilities=availableAbilityIds(readProgress().unlocked,classId);
@@ -1720,7 +1721,7 @@ function tickGame(dt) {
   const g=game,p=g.player;
   g.time+=dt;
   g.damageVignette=Math.max(0,(g.damageVignette||0)-dt);
-  p.speed=Number.isFinite(p.speed)?Math.min(650,p.speed):(ranger?225:210);
+  p.speed=Number.isFinite(p.speed)?Math.min(650,p.speed):baseMoveSpeed(classId);
   if(!Number.isFinite(p.x)||!Number.isFinite(p.y)){p.x=Number.isFinite(p.lastValidX)?p.lastValidX:0;p.y=Number.isFinite(p.lastValidY)?p.lastValidY:0;}g.pickupRange=Math.min(RUN_LIMITS.pickup,g.pickupRange);g.attackCooldown=Math.max(RUN_LIMITS.attack,g.attackCooldown);
   advanceAegis(g,dt);
   if(p.invulnerable>0)p.invulnerable-=dt;

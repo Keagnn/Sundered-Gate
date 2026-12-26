@@ -1,6 +1,7 @@
 // Run-unlocked basic-attack mechanic. No ability damage multiplier, additional
 // projectile, or unbounded state is introduced.
-export const SORCERER_BASE=Object.freeze({health:110,damage:45,cooldown:1.25,speed:210});
+import {BASE_MOVE_SPEED} from './player-movement.js';
+export const SORCERER_BASE=Object.freeze({health:110,damage:45,cooldown:1.25,speed:BASE_MOVE_SPEED});
 export const ARCANE_ECHO=Object.freeze({every:4,damageMultiplier:1.5,splashMultiplier:.5,radiusMultiplier:1.45,burstCap:18});
 export const ARCANE_ECHO_UPGRADE=Object.freeze({
  id:'arcane_echo',name:'ARCANE ECHO',symbol:'✵',sorcererOnly:true,fixedRarity:'Rare',unlockOnly:true,

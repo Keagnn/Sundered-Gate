@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {gameDependencies} from './game-test-context.mjs';
+import {BASE_MOVE_SPEED,RANGER_MOVE_SPEED,baseMoveSpeed} from '../public/player-movement.js';
 import {globalSkills,classGroups} from '../public/mastery-ledger.js';
 const source=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
 const html=readFileSync(new URL('../public/play.html',import.meta.url),'utf8');
@@ -68,4 +69,16 @@ test('Build UI shows the permanent rows separately, without increasing the in-ru
  const blank=fresh('warrior').g;render(blank);assert.deepEqual(entries('runBuildPermanent'),[['None yet']]);
  assert.match(html,/<h3>PERMANENT PASSIVES<\/h3><ul id="runBuildPermanent">/);
  assert.match(html,/max-height:35vh;overflow:auto/);
+});
+
+test('All classes use the slower base movement speed and retain the existing Swift Step scaling',()=>{
+ assert.equal(BASE_MOVE_SPEED,195);assert.equal(RANGER_MOVE_SPEED,210);
+ for(const classId of Object.keys(classGroups)){
+  const {g,upgrades}=fresh(classId);
+  const initial=baseMoveSpeed(classId);assert.equal(g.player.speed,initial);
+  const swift=upgrades.find(u=>u.id==='speed');swift.apply(g,1);
+  assert.ok(Math.abs(g.player.speed-initial*1.025)<1e-9);
+  g.player.speed=649;swift.apply(g,4.5);assert.equal(g.player.speed,650);assert.equal(swift.eligible(g),false);
+ }
+ assert.match(source,/p\.speed=Number\.isFinite\(p\.speed\)\?Math\.min\(650,p\.speed\):baseMoveSpeed\(classId\)/);
 });
