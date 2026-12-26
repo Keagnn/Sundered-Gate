@@ -2157,10 +2157,11 @@ function playBloodstoneCue(){
 }
 function playFrenzyCue(){
  const ctx=combatAudio;if(!ctx||ctx.state!=='running')return;
- const t=ctx.currentTime,out=ctx.createGain();out.gain.value=.065;out.connect(effectOutput(ctx));
- for(const [delay,hz] of [[0,110],[.075,165],[.15,220],[.225,330]]){
-  const at=t+delay,o=ctx.createOscillator(),v=ctx.createGain(),f=ctx.createBiquadFilter();o.type='sawtooth';o.frequency.setValueAtTime(hz,at);o.frequency.exponentialRampToValueAtTime(hz*1.8,at+.14);f.type='lowpass';f.frequency.value=1400;v.gain.setValueAtTime(.001,at);v.gain.exponentialRampToValueAtTime(.45,at+.012);v.gain.exponentialRampToValueAtTime(.001,at+.19);o.connect(f);f.connect(v);v.connect(out);o.start(at);o.stop(at+.2);
- }
+ const t=ctx.currentTime,d=.85,out=ctx.createGain(),filter=ctx.createBiquadFilter();
+ out.gain.setValueAtTime(.001,t);out.gain.exponentialRampToValueAtTime(.085,t+.68);out.gain.exponentialRampToValueAtTime(.001,t+d);
+ filter.type='lowpass';filter.frequency.setValueAtTime(240,t);filter.frequency.exponentialRampToValueAtTime(3400,t+.7);filter.Q.value=.8;filter.connect(out);out.connect(effectOutput(ctx));
+ for(const ratio of [1,1.5,2]){const o=ctx.createOscillator(),v=ctx.createGain();o.type=ratio===1?'sawtooth':'triangle';o.frequency.setValueAtTime(65*ratio,t);o.frequency.exponentialRampToValueAtTime(620*ratio,t+.72);v.gain.value=.28;o.connect(v);v.connect(filter);o.start(t);o.stop(t+d);}
+ const pulse=ctx.createOscillator(),depth=ctx.createGain();pulse.frequency.setValueAtTime(5,t);pulse.frequency.exponentialRampToValueAtTime(35,t+.72);depth.gain.value=120;pulse.connect(depth);depth.connect(filter.frequency);pulse.start(t);pulse.stop(t+d);
 }
 function playMagnetCue(){
  const ctx=combatAudio;if(!ctx||ctx.state!=='running')return;
