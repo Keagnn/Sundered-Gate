@@ -46,7 +46,7 @@ test('browser progression isolates account and guest data and retries cumulative
   await p.signIn('login','exile','test-only-password');
   assert.equal(p.readProgress().gold,500);
   assert.equal(await p.buyAbility('firebolt'),false);
-  p.beginProgressRun('ranger');p.addGold(50);p.earnCloudMastery(749,'ranger');dropResponse=true;
+  p.beginProgressRun('ranger');p.addGold(50);p.earnCloudMastery(999,'ranger');dropResponse=true;
   assert.equal(await p.flushProgress(),false);assert.equal(p.readProgress().gold,550);
   assert.equal(await p.flushProgress(),true);assert.equal(p.readProgress().gold,550);
   p.markThresholdCleared();await p.flushProgress();
@@ -94,7 +94,7 @@ test('browser progression isolates account and guest data and retries cumulative
   assert.deepEqual(other.readProgress().unlocked.sort(),['arrowrain','firebolt']);
   assert.equal(other.readProgress().gold,300);assert.equal(other.readProgress().threshold_cleared,true);
   assert.equal(characterProgress(other.cloudMastery(),'warrior').level,3);
-  assert.equal(characterProgress(other.cloudMastery(),'ranger').level,4);
+  assert.equal(characterProgress(other.cloudMastery(),'ranger').level,5);
   assert.equal(characterProgress(other.cloudMastery(),'sorcerer').level,5);
   assert.equal(other.progressStatus(),'exile · CLOUD SAVED');
   // Existing discoveries survive the legacy ID and equipping is saved to the account.
@@ -161,6 +161,7 @@ test('Shared Skills UI groups every ability by its unlock class and clearly show
  const card=name=>all.find(tile=>tile.children[1].textContent===name);
  assert.equal(card('Knockback').dataset.owned,'false');
  assert.equal(card('Arrow Rain').dataset.owned,'true');
+ assert.equal(card('Arrow Rain').children[2].textContent,'LV 5');
  assert.equal(card('Arcane Aegis').children[2].textContent,'LV 10');
  assert.equal(card('Shrapnel Trap').children[2].textContent,'LV 12');
  assert.equal(card('Void Arrow').children[2].textContent,'LV 18');
@@ -293,7 +294,7 @@ test('Shared skill prices preserve early, mid and late progression without prici
  const expected={grave_mist:125,grasp_of_the_dead:275,knockback:125,firebolt:150,arrowrain:150,aegis:250,shrapnel_trap:275,arcane_orbs:300,stormcaller:500,void_arrow:1000,rift:1000};
  assert.deepEqual(Object.fromEntries(sharedAbilities.map(a=>[a.id,a.cost])),expected);
  assert.equal(sharedAbilities.reduce((total,a)=>total+a.cost,0),4150);
- const expectedGates={grave_mist:4,grasp_of_the_dead:13,knockback:5,firebolt:4,arrowrain:4,aegis:10,shrapnel_trap:12,arcane_orbs:10,stormcaller:18,void_arrow:18,rift:19};
+ const expectedGates={grave_mist:4,grasp_of_the_dead:13,knockback:5,firebolt:4,arrowrain:5,aegis:10,shrapnel_trap:12,arcane_orbs:10,stormcaller:18,void_arrow:18,rift:19};
  assert.deepEqual(Object.fromEntries(sharedAbilities.map(a=>[a.id,a.requiredLevel])),expectedGates);
  const early=sharedAbilities.filter(a=>a.requiredLevel<=5),mid=sharedAbilities.filter(a=>a.requiredLevel>=10&&a.requiredLevel<=15),late=sharedAbilities.filter(a=>a.requiredLevel>=18);
  assert.equal(early.length,4);assert.equal(mid.length,4);assert.equal(late.length,3);
