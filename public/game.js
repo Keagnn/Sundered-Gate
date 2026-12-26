@@ -357,7 +357,7 @@ const upgrades=[
  {id:'energy_burst_damage',abilityId:'energy_burst',symbol:'✺',name:'SURGING ENERGY',...scalarPassive('energyBurst.damage',{label:'Energy Burst damage',cap:RUN_LIMITS.abilityDamage,step:0.08,mode:'multiply',kind:'percent',unit:''})},
  {id:'energy_burst_radius',abilityId:'energy_burst',symbol:'◎',name:'EXPANDING PULSE',...scalarPassive('energyBurst.radius',{label:'Energy Burst radius',cap:600,step:6,mode:'add',kind:'flat',unit:' px'})},
  {id:'energy_burst_rate',abilityId:'energy_burst',symbol:'⟳',name:'RAPID SURGE',...scalarPassive('energyBurst.interval',{label:'Energy Burst frequency',cap:0.75,step:0.06,mode:'cooldown',kind:'frequency',unit:''})},
-  {id:'firebolt',ability:true,symbol:'✹',name:'FIREBALL',detail:()=> 'Every 6s, launch a fireball that explodes for up to 85 base damage in a 95 px radius.',eligible:g=>!g.firebolt,apply:g=>{g.firebolt={interval:6,timer:0,radius:95,damage:85};}},
+  {id:'firebolt',ability:true,symbol:'✹',name:'FIREBALL',detail:()=> 'Every 6s, launch a fireball that explodes for up to 85 base damage in a 95 px radius and burns survivors for 30% extra damage over 3s.',eligible:g=>!g.firebolt,apply:g=>{g.firebolt={interval:6,timer:0,radius:95,damage:85};}},
   {id:'firebolt_damage',abilityId:'firebolt',symbol:'✹',name:'INTENSE FLAME',...scalarPassive('firebolt.damage',{label:'Fireball damage',cap:RUN_LIMITS.abilityDamage,step:0.08,mode:'multiply',kind:'percent',unit:''})},
   {id:'firebolt_radius',abilityId:'firebolt',symbol:'◎',name:'FIRESTORM',...scalarPassive('firebolt.radius',{label:'Fireball radius',cap:600,step:6,mode:'add',kind:'flat',unit:' px'})},
   {id:'firebolt_rate',abilityId:'firebolt',symbol:'⌛',name:'QUICK IGNITION',...scalarPassive('firebolt.interval',{label:'Fireball frequency',cap:0.75,step:0.06,mode:'cooldown',kind:'frequency',unit:''})},
@@ -1152,6 +1152,21 @@ function advanceFireball(g,dt){
   Object.assign(b,{fireShot:true,fireRadius:f.radius,voidShot:false,x:p.x+dx*18,y:p.y+dy*18,vx:dx*340,vy:dy*340,angle,r:7,life:320/340,damage:abilityDamage(g,f.damage),remaining:1});
   g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);f.timer=f.interval;playSpellSound('fire');
 }
+// Six half-second ticks, based on the actual fireball hit. Reapplications refresh, never stack.
+function igniteEnemy(g,e,damage){
+  if(e.hp<=0||(e.guardian&&e.shellClosed))return;
+  if(!e.fireBurnTicks){e.fireBurnAt=g.time+.5;e.fireBurnDamage=damage*.05;}
+  else e.fireBurnDamage=Math.max(e.fireBurnDamage,damage*.05);
+  e.fireBurnTicks=6;
+}
+function advanceFireBurn(g,e){
+  if(!e.fireBurnTicks||g.time<e.fireBurnAt)return;
+  e.fireBurnAt+=.5;e.fireBurnTicks--;
+  if(e.guardian&&e.shellClosed)return;
+  const damage=e.fireBurnDamage;
+  e.hp-=damage;e.flash=.08;damageNumber(e,damage);
+  if(e.hp<=0){e.fireBurnTicks=0;killEnemy(e);}
+}
 function beamTarget(g,b){
   let best=null;const p=g.player,reach=b.range*b.range;
   for(const e of g.enemies){if(e.hp>0&&(!best||e.hp>best.hp)&&d2(p.x,p.y,e.x,e.y)<=reach)best=e;}
@@ -1613,6 +1628,7 @@ function tickGame(dt) {
   const crowdIndex=new Map();
   for(let i=0;i<g.enemies.length;i++){
     const e=g.enemies[i];if(e.hp<=0)continue;
+    if(e.fireBurnTicks)advanceFireBurn(g,e);if(e.hp<=0)continue;
     const cx=Math.floor(e.x/cellSize),cy=Math.floor(e.y/cellSize),key=cx+','+cy;
     if(!crowd.has(key))crowd.set(key,[]);
     crowd.get(key).push({e,x:e.x,y:e.y,r:e.r,i});crowdIndex.set(e,i);
@@ -1815,7 +1831,7 @@ function tickGame(dt) {
     hits.sort((a,b)=>a.t-b.t||a.i-b.i);
     for(const {e,t} of hits){
       if(e.hp<=0)continue;
-      if(bullet.fireShot){playSpellSound('impact');g.fireBursts.push({x:e.x,y:e.y,r:bullet.fireRadius,t:0});newParticle(e.x,e.y,'#ff8735',16,5);for(const other of g.enemies){if(other.hp<=0||d2(other.x,other.y,e.x,e.y)>bullet.fireRadius**2)continue;const distance=Math.hypot(other.x-e.x,other.y-e.y);const falloff=1-.65*Math.min(1,distance/bullet.fireRadius);const damage=bullet.damage*falloff*(other.kind==='shield'?.55:other.kind==='armored'?.75:1);other.hp-=damage;other.flash=.12;damageNumber(other,damage);if(other.hp<=0)killEnemy(other);}bullet.life=0;break;}
+      if(bullet.fireShot){playSpellSound('impact');g.fireBursts.push({x:e.x,y:e.y,r:bullet.fireRadius,t:0});newParticle(e.x,e.y,'#ff8735',16,5);for(const other of g.enemies){if(other.hp<=0||d2(other.x,other.y,e.x,e.y)>bullet.fireRadius**2)continue;const distance=Math.hypot(other.x-e.x,other.y-e.y);const falloff=1-.65*Math.min(1,distance/bullet.fireRadius);const damage=bullet.damage*falloff*(other.kind==='shield'?.55:other.kind==='armored'?.75:1);other.hp-=damage;other.flash=.12;damageNumber(other,damage);if(other.hp<=0)killEnemy(other);else igniteEnemy(g,other,damage);}bullet.life=0;break;}
       if(bullet.voidShot)openVoid(g,bullet,ox+t*sx,oy+t*sy);
       bullet.hit.add(e);bullet.remaining--;
       const damage=bullet.damage*enemyDamageFactor(e);e.hp-=damage;e.flash=.10;damageNumber(e,damage);
@@ -2200,6 +2216,7 @@ function renderGame(timestamp){
       for(let i=0;i<6;i++){const a=time*2+i*Math.PI/3;ctx.fillStyle=i%2?'#ffcd4b':'#f34e37';ctx.globalAlpha=.6+.4*pulse;ctx.fillRect(Math.round(Math.cos(a)*r),Math.round(Math.sin(a)*r-10),3,3);}ctx.restore();
     }
     if(e.guardian)drawGuardian(ctx,e);else drawEnemy(ctx,e,time);
+    if(e.fireBurnTicks&&e.hp>0){const phase=(time*2+e.x*.013)%1,y=Math.round(e.y-e.r*.4-Math.abs(phase)*14),x=Math.round(e.x);ctx.fillStyle='#e95724';ctx.fillRect(x-6,y,4,5);ctx.fillRect(x+5,y-6,3,4);ctx.fillStyle='#ffc35a';ctx.fillRect(x-5,y+1,2,3);}
   }
   for(const shot of game.hostileShots){
     if(shot.x<minX||shot.x>maxX||shot.y<minY||shot.y>maxY)continue;
