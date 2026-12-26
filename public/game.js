@@ -1355,7 +1355,7 @@ function killEnemy(enemy) {
   if(enemy.elite){game.chests.push({x:enemy.x,y:enemy.y,r:12,type:'chest',bob:0});newParticle(enemy.x,enemy.y,'#ffd34f',18,5);}
   if(enemy.boss||enemy.miniBoss){
     // Exactly one consumable per miniboss; weights sum to 100.
-    const table=[['magnet',55],['bloodstone',35],['frenzy',10]];let roll=Math.random()*100,type=table[table.length-1][0];
+    const table=[['magnet',45],['bloodstone',30],['hourglass',15],['frenzy',10]];let roll=Math.random()*100,type=table[table.length-1][0];
     for(const [id,weight] of table){roll-=weight;if(roll<0){type=id;break;}}
     game.drops.push({type,x:enemy.x+22,y:enemy.y,r:12,bob:0});
   }
@@ -1713,7 +1713,7 @@ function tickGame(dt) {
   }else{
     // Waves and other mobs stop inside the chamber. The guardian's attacks
     // use fixed values instead of the escalating endless-wave multiplier.
-    advanceGuardian(g.guardianArena.boss,p,dt,damage=>{
+    advanceGuardian(g.guardianArena.boss,p,dt*((g.hourglassUntil||0)>g.time?.65:1),damage=>{
       if(p.invulnerable>0)return;
       damagePlayer(g,damage);p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=9;
       newParticle(p.x,p.y,'#ff7952',12,4);
@@ -1733,8 +1733,10 @@ function tickGame(dt) {
     if(!crowd.has(key))crowd.set(key,[]);
     crowd.get(key).push({e,x:e.x,y:e.y,r:e.r,i});crowdIndex.set(e,i);
   }
+  const enemyFrameDt=dt;
   for(const e of g.enemies){
     if(e.hp<=0||e.guardian)continue;
+    const dt=enemyFrameDt*((g.hourglassUntil||0)>g.time?.30:1);
     const prevX=e.x,prevY=e.y;
     const decoy=skeletonAggro(g,e),target=decoy||p;
     const angle=Math.atan2(target.y-e.y,target.x-e.x),dist=Math.hypot(target.x-e.x,target.y-e.y),ashen=isAshenEnemy(e.kind);
@@ -1955,6 +1957,7 @@ function tickGame(dt) {
     const dist=Math.hypot(drop.x-p.x,drop.y-p.y);
     if(drop.type==='magnet')continue;
     if(drop.type==='bloodstone'){if(dist<p.r+drop.r+5&&p.hp<p.maxHp){const healed=Math.min(p.maxHp-p.hp,p.maxHp*.2);p.hp+=healed;drop.collected=true;newParticle(p.x,p.y,'#91e8a0',12,4);if(g.floaters.length>=[20,40,65][renderQuality])g.floaters.shift();g.floaters.push({kind:'healed',x:p.x,y:p.y-p.r-30,amount:'+'+Math.round(healed)+' HP',life:1,maxLife:1});playBloodstoneCue();}continue;}
+    if(drop.type==='hourglass'){if(dist<p.r+drop.r+5){drop.collected=true;g.hourglassUntil=g.time+15;playHourglassCue();newParticle(p.x,p.y,'#91dfff',12,4);}continue;}
     if(drop.type==='frenzy'){if(dist<p.r+drop.r+5){drop.collected=true;g.frenzyUntil=g.time+12;g.fireTimer=Math.min(g.fireTimer,effectiveAttackCooldown(g));playFrenzyCue();newParticle(p.x,p.y,'#ff7766',12,4);}continue;}
     if(drop.type==='weapon'){if(dist<p.r+drop.r+5&&performance.now()>=(drop.retryAt||0))void pickWeapon(drop,g);continue;}
     if(drop.magnetized&&dist>1){const step=Math.min(dist,Math.max(520,dist*2.5)*dt);drop.x+=(p.x-drop.x)/dist*step;drop.y+=(p.y-drop.y)/dist*step;}
@@ -2087,6 +2090,7 @@ function updateHud(){
   $('xpBar').style.width=`${clamp(100*game.xp/game.xpRequired,0,100)}%`;
   $('levelText').textContent=`LVL ${game.level}`;
   const minionCount=$('minionCount');if(minionCount){const visible=necromancer&&!!game.raiseDead;minionCount.hidden=!visible;if(visible){let active=0;for(const m of game.raiseDead.minions)if(m.hp>0)active++;const value=active+' / '+game.raiseDead.count,el=$('minionCountValue');if(el.textContent!==value)el.textContent=value;}}
+  let hourglass=$('hourglassStatus');const slowRemaining=Math.max(0,(game.hourglassUntil||0)-game.time);if(!hourglass&&slowRemaining){hourglass=document.createElement('span');hourglass.id='hourglassStatus';hourglass.style.cssText='display:block;color:#91dfff;font:bold 11px monospace;text-align:center';$('levelText').insertAdjacentElement('afterend',hourglass);}if(hourglass){hourglass.style.display=slowRemaining?'block':'none';const label='TIME SLOW · '+Math.ceil(slowRemaining)+'s';if(hourglass.textContent!==label)hourglass.textContent=label;}
   let frenzy=$('frenzyStatus');const remaining=Math.max(0,(game.frenzyUntil||0)-game.time);if(!frenzy&&remaining){frenzy=document.createElement('span');frenzy.id='frenzyStatus';frenzy.style.cssText='display:block;color:#ff9b80;font:bold 11px monospace;text-align:center';$('levelText').insertAdjacentElement('afterend',frenzy);}if(frenzy){frenzy.style.display=remaining?'block':'none';const label='FRENZY · +75% SPEED · '+Math.ceil(remaining)+'s';if(frenzy.textContent!==label)frenzy.textContent=label;}
   const attackMaxed=game.attackCooldown<=RUN_LIMITS.attack,attackThrottled=game.performanceAttackFloor>game.attackCooldown;
   let attackCap=$('attackCapStatus');
@@ -2155,6 +2159,11 @@ function playBloodstoneCue(){
   const o=ctx.createOscillator(),v=ctx.createGain(),at=t+delay;o.type='sine';o.frequency.value=hz;v.gain.setValueAtTime(.001,at);v.gain.exponentialRampToValueAtTime(.32,at+.045);v.gain.exponentialRampToValueAtTime(.001,at+.42);o.connect(v);v.connect(out);o.start(at);o.stop(at+.43);
  }
 }
+function playHourglassCue(){
+ const ctx=combatAudio;if(!ctx||ctx.state!=='running')return;
+ const t=ctx.currentTime,out=ctx.createGain();out.gain.value=.065;out.connect(effectOutput(ctx));
+ for(const [delay,hz] of [[0,880],[.12,660],[.28,440],[.48,220]]){const at=t+delay,o=ctx.createOscillator(),v=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(hz,at);o.frequency.exponentialRampToValueAtTime(hz*.75,at+.4);v.gain.setValueAtTime(.001,at);v.gain.exponentialRampToValueAtTime(.45,at+.02);v.gain.exponentialRampToValueAtTime(.001,at+.45);o.connect(v);v.connect(out);o.start(at);o.stop(at+.46);}
+}
 function playFrenzyCue(){
  const ctx=combatAudio;if(!ctx||ctx.state!=='running')return;
  const t=ctx.currentTime,d=.85,out=ctx.createGain(),filter=ctx.createBiquadFilter();
@@ -2171,7 +2180,8 @@ function playMagnetCue(){
 function lootSprite(kind){
   return effectSprite('loot:'+kind,36,c=>{
     c.shadowBlur=6;c.shadowColor=kind==='xp'?'#ca9950':'#ffc83c';
-    if(kind==='bloodstone'){c.shadowColor='#ff4658';c.shadowBlur=7;c.fillStyle='#6b172d';c.beginPath();c.moveTo(0,-13);c.lineTo(11,-5);c.lineTo(8,8);c.lineTo(0,13);c.lineTo(-9,7);c.lineTo(-11,-5);c.closePath();c.fill();c.shadowBlur=0;c.fillStyle='#d94b60';c.beginPath();c.moveTo(0,-10);c.lineTo(7,-4);c.lineTo(4,7);c.lineTo(-6,3);c.lineTo(-7,-4);c.closePath();c.fill();c.fillStyle='#ffd1d0';c.fillRect(-2,-6,4,12);c.fillRect(-6,-2,12,4);}
+    if(kind==='hourglass'){c.shadowColor='#8bdfff';c.shadowBlur=7;c.fillStyle='#6b4c32';c.fillRect(-10,-13,20,4);c.fillRect(-10,9,20,4);c.shadowBlur=0;c.fillStyle='#416b83';c.beginPath();c.moveTo(-8,-9);c.lineTo(8,-9);c.lineTo(2,0);c.lineTo(8,9);c.lineTo(-8,9);c.lineTo(-2,0);c.closePath();c.fill();c.fillStyle='#c5edff';c.fillRect(-7,-8,14,2);c.fillRect(-5,6,10,3);c.fillRect(-1,-3,2,9);c.fillStyle='#e8c17a';c.fillRect(-10,-13,20,2);c.fillRect(-10,11,20,2);}
+    else if(kind==='bloodstone'){c.shadowColor='#ff4658';c.shadowBlur=7;c.fillStyle='#6b172d';c.beginPath();c.moveTo(0,-13);c.lineTo(11,-5);c.lineTo(8,8);c.lineTo(0,13);c.lineTo(-9,7);c.lineTo(-11,-5);c.closePath();c.fill();c.shadowBlur=0;c.fillStyle='#d94b60';c.beginPath();c.moveTo(0,-10);c.lineTo(7,-4);c.lineTo(4,7);c.lineTo(-6,3);c.lineTo(-7,-4);c.closePath();c.fill();c.fillStyle='#ffd1d0';c.fillRect(-2,-6,4,12);c.fillRect(-6,-2,12,4);}
     else if(kind==='frenzy'){c.shadowColor='#ff513c';c.shadowBlur=7;c.fillStyle='#56212a';c.fillRect(-10,-12,20,24);c.shadowBlur=0;c.fillStyle='#ad4544';c.fillRect(-8,-10,16,20);c.fillStyle='#ffe0a0';c.beginPath();c.moveTo(2,-10);c.lineTo(-6,2);c.lineTo(0,2);c.lineTo(-3,10);c.lineTo(7,-3);c.lineTo(1,-3);c.closePath();c.fill();}
     else if(kind==='magnet'){c.shadowColor='#ffdc80';c.shadowBlur=7;c.strokeStyle='#17151e';c.lineWidth=9;c.beginPath();c.moveTo(-9,-10);c.lineTo(-9,2);c.arc(0,2,9,Math.PI,0,true);c.lineTo(9,-10);c.stroke();c.shadowBlur=0;c.strokeStyle='#77717e';c.lineWidth=6;c.stroke();c.fillStyle='#e9b94d';c.fillRect(-12,-12,6,8);c.fillRect(6,-12,6,8);c.fillStyle='#fff1b3';c.fillRect(-11,-12,4,2);c.fillRect(7,-12,4,2);}
     else if(kind==='xp'){c.fillStyle='#cba56f';c.beginPath();c.moveTo(0,-9);c.lineTo(6,0);c.lineTo(0,9);c.lineTo(-6,0);c.fill();c.shadowBlur=0;c.fillStyle='#f6deb0';c.fillRect(-1,-4,2,7);}
@@ -2225,7 +2235,7 @@ function bossGuidePosition(boss,p,w,h){
   const f=Math.min(fx,fy);
   return {x:w/2+dx*f,y:h/2+dy*f,angle:Math.atan2(dy,dx)};
 }
-const itemGuideStyles={magnet:['MAGNET','#ffd36b'],frenzy:['FRENZY RUNE','#ff927e'],bloodstone:['BLOODSTONE','#a8e6a0'],weapon:['WEAPON','#d4b0ff']};
+const itemGuideStyles={hourglass:['HOURGLASS','#91dfff'],magnet:['MAGNET','#ffd36b'],frenzy:['FRENZY RUNE','#ff927e'],bloodstone:['BLOODSTONE','#a8e6a0'],weapon:['WEAPON','#d4b0ff']};
 function drawItemGuides(ctx,g,p,w,h){
  const markers=[];
  for(const d of g.drops){
@@ -2273,6 +2283,8 @@ function drawSpawnArrival(ctx,g,time,h){
   drawHero(ctx,p,g,warriorImage,time);ctx.restore();
 }
 function drawPlayerBuffAuras(ctx,g){
+ const slowRemaining=(g.hourglassUntil||0)-g.time;
+ if(slowRemaining>0){const p=g.player,t=g.time;ctx.save();ctx.translate(p.x,p.y+5);ctx.scale(1,.43);ctx.globalAlpha=Math.min(1,slowRemaining/.5)*.75;ctx.strokeStyle='#91dfff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,34,0,Math.PI*2);ctx.stroke();for(let i=0;i<8;i++){const a=i*Math.PI/4-t*.7;ctx.fillStyle='#c6efff';ctx.fillRect(Math.cos(a)*34-2,Math.sin(a)*34-2,4,4);}ctx.restore();}
  const remaining=(g.frenzyUntil||0)-g.time;if(remaining<=0)return;
  const p=g.player,t=g.time,fade=Math.min(1,remaining/.5),pulse=.85+.15*Math.sin(t*9);
  const sprite=effectSprite('buff:frenzy',80,c=>{
@@ -2643,7 +2655,7 @@ function installDeveloperPanel(){
   const label=document.createElement('label');label.append(god,' Invincible');panel.append(label);
   if(ashenTest){
     const help=document.createElement('p');help.textContent='Map prototype. Dodge glowing geysers; ash storms reduce edge visibility. All six exclusive enemies enter progressively by wave 9. No rewards are saved.';panel.append(help);
-    for(const [label,fn] of [['Spawn Bloodstone',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'bloodstone',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Frenzy Rune',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'frenzy',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Magnet',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'magnet',x:p.x+65,y:p.y,r:12,bob:0});}}],['Add gold & XP',()=>{if(game&&mode==='playing')seedFamiliarTestLoot(game);}],['Trigger ash storm',()=>{if(game)game.ashenStormAt=game.time;}],['Spawn Ashling',()=>{if(game&&mode==='playing')spawnEnemy(false,'ashling',{x:game.player.x+170,y:game.player.y});}],['Spawn Cinder Goliath',()=>{if(game&&mode==='playing')spawnEnemy(false,'cinder_goliath',{x:game.player.x+170,y:game.player.y});}],...['ember_spitter','cinder_hound','fallen_seraph','ash_revenant','forsaken_seraph','hollow_priest'].map(kind=>['Spawn '+kind.replaceAll('_',' '),()=>{if(game&&mode==='playing')spawnEnemy(false,kind,{x:game.player.x+170,y:game.player.y});}]),['Heal to full',()=>{if(game)game.player.hp=game.player.maxHp;}],['Restart preview',()=>{panel.open=false;void startRun();}]]){
+    for(const [label,fn] of [['Spawn Hourglass',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'hourglass',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Bloodstone',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'bloodstone',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Frenzy Rune',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'frenzy',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Magnet',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'magnet',x:p.x+65,y:p.y,r:12,bob:0});}}],['Add gold & XP',()=>{if(game&&mode==='playing')seedFamiliarTestLoot(game);}],['Trigger ash storm',()=>{if(game)game.ashenStormAt=game.time;}],['Spawn Ashling',()=>{if(game&&mode==='playing')spawnEnemy(false,'ashling',{x:game.player.x+170,y:game.player.y});}],['Spawn Cinder Goliath',()=>{if(game&&mode==='playing')spawnEnemy(false,'cinder_goliath',{x:game.player.x+170,y:game.player.y});}],...['ember_spitter','cinder_hound','fallen_seraph','ash_revenant','forsaken_seraph','hollow_priest'].map(kind=>['Spawn '+kind.replaceAll('_',' '),()=>{if(game&&mode==='playing')spawnEnemy(false,kind,{x:game.player.x+170,y:game.player.y});}]),['Heal to full',()=>{if(game)game.player.hp=game.player.maxHp;}],['Restart preview',()=>{panel.open=false;void startRun();}]]){
       const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='display:block;width:100%;margin:5px 0;padding:8px;background:#39232d;color:#edc28b;border:1px solid #80523f';b.onclick=fn;panel.append(b);
     }
     panel.addEventListener('keydown',e=>e.stopPropagation());document.body.append(panel);return;
@@ -2669,6 +2681,7 @@ function installDeveloperPanel(){
   action('Jump to wave',g=>{const n=Math.max(1,Math.min(100,Math.floor(Number(wave.value)||1)));wave.value=n;g.wave=n;g.time=(n-1)*60;g.player.frostSlow=0;g.enemies=[];g.bullets=[];g.hostileShots=[];g.drops=[];g.chests=[];g.encounter=null;g.meteors=[];g.magmaBursts=[];g.portal=null;g.guardianArena=null;stopGuardianAudio();g.bossSpawned=[240,540,840].filter(t=>t<g.time).length;g.nextEncounter=g.time+30;g.nextEliteAt=g.time+20;g.spawnTimer=0;});
   action('Max ranger attack stats',g=>{if(ranger){g.attackCooldown=RUN_LIMITS.attack;g.arrowCount=RUN_LIMITS.arrowCount;g.meleeRange=RUN_LIMITS.projectileRange;g.arrowPierce=RUN_LIMITS.pierce;g.fireTimer=0;}});
   action('Heal to full',g=>{g.player.hp=g.player.maxHp;});
+  action('Spawn Hourglass',g=>{const p=g.player;g.drops.push({type:'hourglass',x:p.x+65,y:p.y,r:12,bob:0});});
   action('Spawn Bloodstone',g=>{const p=g.player;g.drops.push({type:'bloodstone',x:p.x+65,y:p.y,r:12,bob:0});});
   action('Spawn Frenzy Rune',g=>{const p=g.player;g.drops.push({type:'frenzy',x:p.x+65,y:p.y,r:12,bob:0});});
   action('Spawn Magnet',g=>{const p=g.player;g.drops.push({type:'magnet',x:p.x+65,y:p.y,r:12,bob:0});});
