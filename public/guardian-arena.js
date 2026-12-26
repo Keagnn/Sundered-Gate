@@ -88,7 +88,7 @@ export function jumpToGuardianPhaseTwo(b){
 export function constrainGuardianPlayer(p,boss){
  const limit=GUARDIAN_HALF_SIZE-p.r;
  p.x=clamp(p.x,-limit,limit);p.y=clamp(p.y,-limit,limit);
- if(boss.hp<=0)return;
+ if(boss.hp<=0||boss.airborne)return;
  const dx=p.x-boss.x,dy=p.y-boss.y,d=Math.hypot(dx,dy),min=boss.r+p.r;
  if(d<min){const a=d>0?Math.atan2(dy,dx):Math.PI/2;p.x=clamp(boss.x+Math.cos(a)*min,-limit,limit);p.y=clamp(boss.y+Math.sin(a)*min,-limit,limit);}
 }

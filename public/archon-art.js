@@ -2,7 +2,7 @@
 // frames. Separate phases and cast poses preserve the silhouette at game scale.
 const TAU=Math.PI*2,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),smooth=t=>t*t*(3-2*t);
 const INK='#17131c',VOID='#2d202c',DARK='#4a3944',STEEL='#76696b',ASH='#a49387',IVORY='#d8c6aa',PALE='#fff0cd',GOLD='#b68b43',BRONZE='#77512f',LIGHT='#f6ca71',FIRE='#f18d41',HOT='#fff2ad';
-export const ARCHON_SIZE={w:320,h:220,x:160,y:150};
+export const ARCHON_SIZE={w:340,h:242,x:170,y:170};
 export function paintArchon(c,form,dir,frame,action,stage,pct){
  if(action==='cross')action='beam';
  const corrupted=form===2,mirror=dir>=3&&dir<=5,back=dir>=5,side=dir===0||dir===4,phase=frame/32*TAU;
@@ -14,42 +14,53 @@ export function paintArchon(c,form,dir,frame,action,stage,pct){
  const L=(a,b,w,col)=>{const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1,x=-dy/d*w/2,z=dx/d*w/2;P([[a[0]+x,a[1]+z],[b[0]+x,b[1]+z],[b[0]-x,b[1]-z],[a[0]-x,a[1]-z]],col);};
  const diamond=(x,z,r,col)=>{P([[x,z-r],[x+r,z],[x,z+r],[x-r,z]],INK);P([[x,z-r+1],[x+r-1,z],[x,z+r-1],[x-r+1,z]],col);R(x-1,z-r+2,2,2,PALE);};
  const plate=(a,b,w,col=IVORY)=>{L(a,b,w+3,INK);L(a,b,w,col);let dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1;L([a[0]-dy/d*w*.25,a[1]+dx/d*w*.25],[b[0]-dy/d*w*.25,b[1]+dx/d*w*.25],2,PALE);L([a[0]+dy/d*w*.27,a[1]-dx/d*w*.27],[b[0]+dy/d*w*.27,b[1]-dx/d*w*.27],2,GOLD);};
- // One connected wing per shoulder: articulated upper arm, elbow, wrist,
- // long overlapping primaries and layered coverts form a broad silhouette.
- const feather=(root,tip,width,shade,light,torn)=>{
-  const dx=tip[0]-root[0],dy=tip[1]-root[1],d=Math.hypot(dx,dy)||1,nx=-dy/d*width,nz=dx/d*width;
-  const A=[root[0]+nx*.5,root[1]+nz*.5],B=[root[0]-nx*.5,root[1]-nz*.5],mid=[root[0]+dx*.52,root[1]+dy*.52];
-  P([A,[mid[0]+nx,mid[1]+nz],torn?[tip[0]-dx*.09,tip[1]-dy*.09]:tip,[mid[0]-nx*.8,mid[1]-nz*.8],B],INK);
-  P([[A[0]+dx*.08,A[1]+dy*.08],[mid[0]+nx*.7,mid[1]+nz*.7],[tip[0]-dx*.1,tip[1]-dy*.1],[mid[0]-nx*.55,mid[1]-nz*.55],[B[0]+dx*.08,B[1]+dy*.08]],shade);
-  L([root[0]+dx*.15,root[1]+dy*.15],[tip[0]-dx*.13,tip[1]-dy*.13],1,light);
-  if(torn){L([mid[0],mid[1]],[mid[0]+nx*.75,mid[1]+nz*.75],2,VOID);R(tip[0]-dx*.2,tip[1]-dy*.2,2,2,FIRE);}
+ // Two organic swept wings. Each feather has a rounded shoulder, gently
+ // tapered tip and asymmetric light/shadow facets. No rigid gold leading rail.
+ const plume=(a,b,width,shade,light,torn=false,bend=0)=>{
+  const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1,nx=-dy/d,nz=dx/d;
+  const q=(t,w)=>[a[0]+dx*t+nx*(w+Math.sin(Math.PI*t)*bend),a[1]+dy*t+nz*(w+Math.sin(Math.PI*t)*bend)];
+  const tip=torn?q(.91,0):b;
+  P([q(0,-width*.25),q(.25,-width*.78),q(.55,-width*.68),q(.83,-width*.42),tip,q(.88,width*.23),q(.66,width*.72),q(.30,width*.70),q(0,width*.22)],INK);
+  P([q(.07,-width*.20),q(.27,-width*.58),q(.57,-width*.48),q(.82,-width*.27),q(torn?.85:.96,0),q(.85,width*.13),q(.65,width*.53),q(.31,width*.51),q(.08,width*.15)],shade);
+  P([q(.12,-width*.1),q(.33,-width*.43),q(.63,-width*.29),q(torn?.82:.91,0),q(.57,-width*.02),q(.31,width*.10)],light);
+  if(torn){L(q(.61,.4),q(.69,width*.52),1,VOID);R(...q(.78,.1),2,1,FIRE);}
  };
  for(const s of [-1,1]){
-  const lag=phase+s*.30,flap=Math.sin(lag)*9,compress=side?.74:dir%2?.91:1,spread=(corrupted?7:0)+flare;
-  const isBurst=action==='wings',fold=isBurst&&stage==='charge'?charge*26:0,stretch=spread*.48-fold+(isBurst?release*9:0),lift=isBurst?(-charge*21+release*19):-charge*5;
-  const root=[s*13,-57],elbow=[s*(39+spread*.22)*compress,-87+flap*.8+lift*.55],wrist=[s*(79+stretch+flap)*compress,-99+flap*.9+lift*.8],tip=[s*(117+stretch+flap*.7)*compress,-107+flap*1.15+lift];
-  const point=(x,z)=>[s*x*compress,z+flap*.65+lift*Math.min(1,x/118)],mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
-  // The wing is a single contiguous shape, not rows of independent appendages.
-  P([root,elbow,[wrist[0],wrist[1]-4],tip,point(119+stretch,-84),point(109+stretch,-54),point(88+stretch*.7,-24),point(62+stretch*.4,-5),point(37,8),point(20,-9),[root[0],root[1]+12]],INK);
-  P([[root[0],root[1]+2],[elbow[0],elbow[1]+3],[wrist[0],wrist[1]+1],[tip[0]-s*4,tip[1]+4],point(111+stretch,-75),point(103+stretch,-56),point(83+stretch*.7,-29),point(60+stretch*.4,-12),point(37,1),point(23,-14),[root[0],root[1]+10]],corrupted?VOID:ASH);
-  // Outer primaries grow from the one upper wrist; the staggered trailing
-  // edge forms a broad angel-wing fan, with jagged burnt tips in phase II.
-  for(let i=10;i>=0;i--){
-   const t=i/10,a=mix(elbow,tip,t),x=34+85*t+stretch*(.24+.76*t),
-    z=8-83*Math.pow(t,1.32)+Math.sin(lag+i*.22)*3;
-   const end=point(x,z),shade=corrupted?(i%3===0?STEEL:i%2?DARK:VOID):(i%3===0?ASH:i%2?IVORY:'#e2d3b9');
-   feather([a[0],a[1]+8],end,9.2-3.2*t,shade,corrupted?BRONZE:PALE,corrupted&&i%3!==0);
+  // Wings are offset by a fraction of a beat; a side view foreshortens
+  // their far wing rather than giving the body two identical panels.
+  const far=side&&s===-1,compress=far?.58:side?.82:dir%2?.88:1,fly=action==='flight';
+  const lag=phase+s*.28,flap=Math.sin(lag)*(fly?22:8),burst=action==='wings';
+  const spread=(corrupted?5:0)+(burst?-charge*15+release*15:0)+(fly?6:0);
+  const lift=(burst?-charge*19+release*15:0)+(fly?-12:0),X=(x,z)=>[s*(x+spread*(x/115))*compress,z+flap*(x/115)+lift*(x/115)];
+  const tint=corrupted?DARK:IVORY,shade=corrupted?VOID:ASH,highlight=corrupted?STEEL:PALE,light=corrupted?ASH:'#f8e9d0';
+  // A sinuous shoulder-to-wrist mantle with a curved leading edge. The
+  // outer primary tips sweep upward and outward, not vertically like a fan.
+  const root=X(14,-54),elbow=X(37,-76),wrist=X(66,-88),tip=X(111,-112);
+  P([root,X(22,-68),X(32,-78),X(45,-83),X(58,-85),X(76,-94),X(92,-105),tip,X(107,-94),X(91,-78),X(74,-52),X(51,-34),X(30,-30),X(19,-39)],INK);
+  P([X(17,-54),X(24,-67),X(34,-75),X(46,-80),X(60,-82),X(76,-91),X(92,-102),X(107,-109),X(103,-94),X(89,-78),X(72,-55),X(50,-36),X(31,-33),X(21,-41)],shade);
+  // Long outer primaries: each feather has its own direction and curvature.
+  // The outer feathers stretch past the wrist while the inner ones point
+  // downward toward the body. Their tips make a separated scalloped outline.
+  const primaries=[
+   [76,-91,126,-117,7.5],[75,-86,132,-98,8.4],[70,-81,131,-79,9.4],
+   [65,-77,124,-60,10.2],[59,-73,113,-44,10.4],[53,-69,100,-29,10.6],
+   [47,-63,86,-17,10.3],[42,-59,71,-10,9.8],[37,-57,57,-7,9.0],
+   [32,-56,43,-9,8.3],[26,-55,30,-16,7.2]
+  ];
+  for(let i=primaries.length-1;i>=0;i--){
+   const [x,z,xx,zz,w]=primaries[i],c=corrupted?(i%3===0?STEEL:i%2?DARK:'#453640'):(i%3===0?'#c0af98':i%2?IVORY:'#e4d3b7');
+   plume(X(x,z),X(xx,zz),w*compress,c,corrupted?(i%3===0?ASH:STEEL):light,corrupted&&i%4===1,s*(2+Math.sin(lag+i*.4)*1.4));
   }
-  // Inner secondaries overlap the long primaries without adding another wing.
-  for(let i=6;i>=0;i--){const t=i/6,a=mix(root,elbow,t),end=point(23+28*t+stretch*.14,1-24*t+Math.sin(lag+i)*2);
-   feather(a,end,7.6,corrupted?(i%2?DARK:STEEL):(i%2?IVORY:ASH),corrupted?BRONZE:PALE,corrupted&&i%2===0);}
-  // Two rows of overlapping protective coverts hug the same wing bone.
-  for(let row=1;row>=0;row--)for(let i=9;i>=0;i--){const t=i/9,a=mix(elbow,tip,t),down=row?15:4;
-   const start=[a[0]-s*down*.22,a[1]+down],end=[a[0]+s*(5+row*3),a[1]+26+row*17-t*13+Math.sin(lag+i)*2];
-   feather(start,end,5.6-row,corrupted?(i%3?DARK:STEEL):(row?IVORY:STEEL),corrupted?GOLD:row?PALE:GOLD,corrupted&&i%4===0);}
-  L(root,elbow,4,BRONZE);L(elbow,wrist,3,GOLD);L(wrist,tip,2,GOLD);
-  diamond(elbow[0],elbow[1],5,corrupted?FIRE:LIGHT);diamond(wrist[0],wrist[1],3,corrupted?FIRE:LIGHT);
-  if(corrupted)for(let i=0;i<6;i++){const a=mix(elbow,tip,i/6),zz=a[1]+20+i%3*9;R(a[0]+s*5,zz,2,3,FIRE);R(a[0]+s*6,zz+3,1,4,HOT);}
+  // Secondary feathers lie over the primary roots in two curved shingled
+  // rows; their shapes are broad and small, and never form a second wing.
+  for(let row=1;row>=0;row--)for(let i=8;i>=0;i--){
+   const t=i/8,x=19+68*t,z=-62-36*t*t+row*6,
+   ex=x+5+14*t,ez=z+18+row*10-t*6;
+   plume(X(x,z),X(ex,ez), (row?5.7:6.5)*compress,corrupted?(i%3?DARK:STEEL):row?IVORY:'#baa78f',corrupted?STEEL:PALE,false,s*1.6);
+  }
+  // Soft clavicle coverts fill the seam behind the shoulder pauldron.
+  for(let i=0;i<5;i++){const x=16+i*5,z=-57-i*4;plume(X(x,z),X(x+8,z+14),6*compress,tint,highlight,false,s);}
+  if(corrupted)for(let i=0;i<5;i++){const a=X(50+i*12,-69-i*5),z=a[1]+13+Math.sin(lag+i)*4;R(a[0],z,2,3,FIRE);R(a[0]+1,z+3,1,3,HOT);}
  }
  // Broken elliptical halo, staggered crown segments with gold facets.
  for(let k=0;k<(corrupted?2:1);k++)for(let i=0;i<14;i++){
@@ -92,7 +103,7 @@ export function paintArchon(c,form,dir,frame,action,stage,pct){
  plate([-25,-54],elbowL,10,corrupted?STEEL:IVORY);plate(elbowL,handL,8,corrupted?STEEL:ASH);diamond(handL[0],handL[1],5,GOLD);
  if(off>.2){diamond(handL[0],handL[1]-8-off*4,3+off*4,PALE);for(let i=0;i<4;i++){const a=i*TAU/4+phase;R(handL[0]+Math.cos(a)*10,handL[1]-8+Math.sin(a)*7,2,2,LIGHT);}}
  const snap=stage==='charge'?smooth(clamp((pct-.8)/.2,0,1)):stage==='release'?1:0,follow=stage==='release'?1-smooth(pct):1;
- const swing=action==='blade'?(-1.8*charge*(1-snap)+1.6*snap)*follow:action==='beam'?-1.05*charge:action==='sanctuary'?-1.2*charge:-.35*charge;
+ const swing=action==='flight'?.35+Math.sin(phase)*.12:action==='blade'?(-1.8*charge*(1-snap)+1.6*snap)*follow:action==='beam'?-1.05*charge:action==='sanctuary'?-1.2*charge:-.35*charge;
  const elbowR=[26+Math.cos(.8+swing*.55)*17,-54+Math.sin(.8+swing*.55)*17],hand=[elbowR[0]+Math.cos(.8+swing)*12,elbowR[1]+Math.sin(.8+swing)*12];
  plate([24,-54],elbowR,11,corrupted?STEEL:IVORY);plate(elbowR,hand,9,corrupted?STEEL:ASH);diamond(hand[0],hand[1],5,GOLD);
  const swordAngle=-.55+swing*1.18,dx=Math.cos(swordAngle),dy=Math.sin(swordAngle),nx=-dy,ny=dx,S=(a,b)=>[hand[0]+dx*a+nx*b,hand[1]+dy*a+ny*b];

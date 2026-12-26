@@ -1,4 +1,4 @@
-import {createArchon,prepareArchonPlaytest,beginArchonPhaseTwo,advanceArchon,archonStatus,drawArchon,drawArchonTelegraphs,drawArchonFloor} from './archon-arena.js?v=twoWingsCombos1';
+import {createArchon,prepareArchonPlaytest,beginArchonFlight,beginArchonPhaseTwo,advanceArchon,archonStatus,drawArchon,drawArchonTelegraphs,drawArchonFloor} from './archon-arena.js?v=celestialDownpour1';
 import {BELLKEEPER,EXPANSION_KINDS,bellShouldSpawn,expansionCast,expansionRelease,advanceExpansionHazards,expansionZoneMultiplier,drawExpansionHazards} from './ashen-expansion.js';
 import {ironWardenFamiliar} from './familiar-catalog.js?v=lootOnly1';
 import {createFamiliar,advanceFamiliar,familiarCollectsDrop} from './familiar-motion.js?v=lootOnly1';
@@ -6,7 +6,7 @@ import {drawFamiliarSprite} from './familiar-art.js?v=lootOnly1';
 import {createDeathMusic} from './death-music.js?v=1';
 import {installArenaGestureGuards,installArenaJoystick} from './arena-input.js?v=20261224floatingstick';
 import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic,setGuardianLevels} from './guardian-audio.js?v=archonMusic1';
-import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=20261224entryscale';
+import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=archonFlight1';
 import {mastery,earnMastery} from './mastery.js?v=relicDuration1';
 import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus,soulLegionBonus,legionCardChance} from './mastery-ledger.js?v=relicDuration1';
 import {weapons} from './weapon-catalog.js';
@@ -829,7 +829,7 @@ function playSaintCue(g,type,x,y){
  let buffers=saintCueBuffers.get(ctx);if(!buffers){buffers=new Map();saintCueBuffers.set(ctx,buffers);}
  let buffer=buffers.get(type);
  if(!buffer){
-  const [duration,lo,hi,noise]=({cast:[.65,170,430,.08],ring:[.65,580,110,.38],summon:[.55,220,760,.08],heal:[.75,440,550,.04],blast:[.4,155,55,.62],death:[.9,350,48,.25],enrage:[.75,90,360,.22],censer:[.4,190,75,.55],shards:[.32,950,260,.22],sweep:[.52,145,55,.48],toll:[1.1,170,158,.08],silence:[.7,370,95,.15],bellcast:[.55,100,230,.1]})[type];
+  const [duration,lo,hi,noise]=({cast:[.65,170,430,.08],ring:[.65,580,110,.38],summon:[.55,220,760,.08],heal:[.75,440,550,.04],blast:[.4,155,55,.62],death:[.9,350,48,.25],enrage:[.75,90,360,.22],censer:[.4,190,75,.55],shards:[.32,950,260,.22],sweep:[.52,145,55,.48],toll:[1.1,170,158,.08],silence:[.7,370,95,.15],bellcast:[.55,100,230,.1],ascend:[.85,130,780,.09],lightfall:[.37,880,220,.24],land:[.65,180,55,.38]})[type];
   const rate=22050;buffer=ctx.createBuffer(1,Math.ceil(rate*duration),rate);const data=buffer.getChannelData(0);let phase=0,seed=27,filtered=0;
   for(let i=0;i<data.length;i++){const t=i/rate,u=t/duration;phase+=Math.PI*2*(lo+(hi-lo)*u)/rate;seed=(Math.imul(seed,1664525)+1013904223)>>>0;filtered+=.24*(seed/2147483648-1-filtered);const tone=Math.sin(phase)*.6+Math.sin(phase*1.49)*.23+Math.sin(phase*2.03)*.12;data[i]=((1-noise)*tone+noise*filtered)*Math.min(1,t/.025)*(1-u)**1.7;}
   buffers.set(type,buffer);
@@ -1035,7 +1035,7 @@ function basicAttackSound(g,play){if(g.time<g.nextBasicAttackSound)return;g.next
 // Melee acquisition uses the same edge-inclusive range as the actual
 // cleave. The nearest eligible center wins regardless of travel direction.
 function meleeTargetInRange(g,e){
-  if(!e||e.hp<=0)return false;
+  if(!e||e.hp<=0||e.airborne)return false;
   const reach=g.meleeRange+e.r;
   return d2(g.player.x,g.player.y,e.x,e.y)<=reach*reach;
 }
@@ -1043,7 +1043,7 @@ function nearestBasicTarget(g){
   const p=g.player;let closest=null,shortest=ranged?g.meleeRange*g.meleeRange:Infinity;
   for(const e of g.enemies){
     const d=d2(p.x,p.y,e.x,e.y);
-    if(e.hp>0&&d<shortest&&(ranged||meleeTargetInRange(g,e))){shortest=d;closest=e;}
+    if(e.hp>0&&!e.airborne&&d<shortest&&(ranged||meleeTargetInRange(g,e))){shortest=d;closest=e;}
   }
   return closest;
 }
@@ -1075,7 +1075,7 @@ function resolveCleave(angle){
   const g=game,p=g.player,half=g.cleaveAngle/2;
   if(p.weaponId==='warrior_maul')basicAttackSound(g,playMaulImpact);
   for(const e of g.enemies){
-    if(e.hp<=0)continue;
+    if(e.hp<=0||e.airborne)continue;
     const distance=Math.hypot(e.x-p.x,e.y-p.y);
     if(distance>g.meleeRange+e.r)continue;
     const bearing=Math.atan2(e.y-p.y,e.x-p.x);
@@ -1106,11 +1106,11 @@ function advanceStormcaller(g,dt){
     const audible=isAudioStorm?Math.max(0,1-Math.hypot(t.x-g.player.x,t.y-g.player.y)/850):0;
     if(isAudioStorm){t.wind-=dt;if(t.wind<=0){t.wind=1.9;stormAudio?.play('wind',audible);}}
     if(t.lightning<=0){t.flash=.12;t.lightning=.5+Math.random()*1.2;if(isAudioStorm)stormAudio?.play('lightning',audible);}
-    if(t.seek<=0||!t.target||t.target.hp<=0){t.seek=.25;let best=650*650;t.target=null;for(const e of g.enemies){if(e.hp<=0)continue;const d=d2(t.x,t.y,e.x,e.y)*(claimed.has(e)?4:1);if(d<best){best=d;t.target=e;}}}
+    if(t.seek<=0||!t.target||t.target.hp<=0||t.target.airborne){t.seek=.25;let best=650*650;t.target=null;for(const e of g.enemies){if(e.hp<=0||e.airborne)continue;const d=d2(t.x,t.y,e.x,e.y)*(claimed.has(e)?4:1);if(d<best){best=d;t.target=e;}}}
     if(t.target){claimed.add(t.target);const dx=t.target.x-t.x,dy=t.target.y-t.y;if(Math.hypot(dx,dy)>12){const goal=Math.atan2(dy,dx);t.angle+=Math.atan2(Math.sin(goal-t.angle),Math.cos(goal-t.angle))*Math.min(1,dt*5);t.x+=Math.cos(t.angle)*105*dt;t.y+=Math.sin(t.angle)*105*dt;}}
     else{t.x+=Math.cos(t.angle)*65*dt;t.y+=Math.sin(t.angle)*65*dt;}
     t.tick-=dt;if(t.tick>0)continue;t.tick+=.5;
-    for(const e of g.enemies){if(e.hp<=0||d2(t.x,t.y,e.x,e.y)>(48+e.r)**2)continue;
+    for(const e of g.enemies){if(e.hp<=0||e.airborne||d2(t.x,t.y,e.x,e.y)>(48+e.r)**2)continue;
       const hit=abilityDamage(g,a.damage)*enemyDamageFactor(e);
       e.hp-=hit;e.flash=.12;damageNumber(e,hit);
       if(e.hp<=0){killEnemy(e);continue;}
@@ -1140,7 +1140,7 @@ function advanceArcaneOrbs(g,dt){
     if(o.recharge[i]>g.time)continue;
     const a=o.angle+i*Math.PI*2/o.count,x=p.x+Math.cos(a)*o.radius,y=p.y+Math.sin(a)*o.radius;
     for(const e of g.enemies){
-      if(e.hp<=0||(e.orbHitAt||0)>g.time||d2(x,y,e.x,e.y)>(e.r+12)**2)continue;
+      if(e.hp<=0||e.airborne||(e.orbHitAt||0)>g.time||d2(x,y,e.x,e.y)>(e.r+12)**2)continue;
       e.orbHitAt=g.time+.5;
       const hit=damage*(e.kind==='shield'?.55:e.kind==='armored'?.75:1);
       e.hp-=hit;e.flash=.12;damageNumber(e,hit);if(e.hp<=0)killEnemy(e);
@@ -1180,7 +1180,7 @@ function advanceKnockback(g,dt){
   k.timer=Math.max(0,k.timer-dt);if(k.timer>0)return;
   const p=g.player,damage=abilityDamage(g,k.damage);let hit=false;
   for(const e of g.enemies){
-    if(e.hp<=0)continue;
+    if(e.hp<=0||e.airborne)continue;
     const dx=e.x-p.x,dy=e.y-p.y,reach=k.radius+e.r,d2v=dx*dx+dy*dy;
     if(d2v>reach*reach)continue;
     hit=true;const amount=damage*(e.kind==='shield'?.55:e.kind==='armored'?.75:1);
@@ -1209,7 +1209,7 @@ function advanceEnergyBurst(g,dt){
  g.energyPulses=g.energyPulses.filter(p=>p.t<.45);
  b.timer-=dt;if(b.timer>0)return;b.timer=b.interval;
  const p=g.player;g.energyPulses.push({x:p.x,y:p.y,r:b.radius,t:0});
- for(const e of g.enemies){if(e.hp<=0||Math.hypot(e.x-p.x,e.y-p.y)>b.radius+e.r)continue;const damage=abilityDamage(g,b.damage)*enemyDamageFactor(e);e.hp-=damage;e.flash=.12;damageNumber(e,damage);newParticle(e.x,e.y,'#91dfff',4,3);if(e.hp<=0)killEnemy(e);}
+ for(const e of g.enemies){if(e.hp<=0||e.airborne||Math.hypot(e.x-p.x,e.y-p.y)>b.radius+e.r)continue;const damage=abilityDamage(g,b.damage)*enemyDamageFactor(e);e.hp-=damage;e.flash=.12;damageNumber(e,damage);newParticle(e.x,e.y,'#91dfff',4,3);if(e.hp<=0)killEnemy(e);}
  if(combatAudio?.state==='running'){try{const now=combatAudio.currentTime;rewardTone(130,now,.18,.07);rewardTone(260,now,.12,.025);}catch{}}
 }
 function drawEnergyBurst(ctx,g){
@@ -1224,7 +1224,7 @@ function advanceWhirlwind(dt){
     if(!skill.resolved&&skill.t>=.24){
       skill.resolved=true;
       for(const e of g.enemies){
-        if(e.hp<=0||Math.hypot(e.x-p.x,e.y-p.y)>w.radius+e.r)continue;
+        if(e.hp<=0||e.airborne||Math.hypot(e.x-p.x,e.y-p.y)>w.radius+e.r)continue;
         const damage=abilityDamage(g,w.damage)*enemyDamageFactor(e);
         e.hp-=damage;e.flash=.12;damageNumber(e,damage);
         newParticle(e.x,e.y,'#e9c18a',5,4);
@@ -1255,7 +1255,7 @@ function advanceArrowRain(g,dt){
    z.t+=dt;
    while(z.pulse<4&&z.t>=.55+z.pulse*.35){
      z.pulse++;
-     for(const e of g.enemies){if(e.hp<=0||d2(z.x,z.y,e.x,e.y)>(z.r+e.r)**2)continue;
+     for(const e of g.enemies){if(e.hp<=0||e.airborne||d2(z.x,z.y,e.x,e.y)>(z.r+e.r)**2)continue;
        const damage=abilityDamage(g,z.damage)*enemyDamageFactor(e);e.hp-=damage;e.flash=.12;damageNumber(e,damage);newParticle(e.x,e.y,'#e8c98e',3,3);if(e.hp<=0)killEnemy(e);
      }
    }
@@ -1289,7 +1289,7 @@ function advanceVoid(g,dt){
  a.timer=Math.max(0,a.timer-dt);
  if(a.timer<=0&&g.bullets.length<512){
    const p=g.player;let target=null,best=g.meleeRange**2;
-   for(const e of g.enemies){if(e.hp<=0)continue;const d=d2(p.x,p.y,e.x,e.y);if(d<best){best=d;target=e;}}
+   for(const e of g.enemies){if(e.hp<=0||e.airborne)continue;const d=d2(p.x,p.y,e.x,e.y);if(d<best){best=d;target=e;}}
    if(target){
      const angle=rangerAim(p,target),dx=Math.cos(angle),dy=Math.sin(angle),b=acquireProjectile(g);
      Object.assign(b,{fireShot:false,fireRadius:0,voidShot:true,x:p.x+dx*18,y:p.y+dy*18,vx:dx*ARROW_SPEED,vy:dy*ARROW_SPEED,angle,r:4,life:g.meleeRange/ARROW_SPEED,damage:abilityDamage(g,a.impactDamage),remaining:1});
@@ -1301,7 +1301,7 @@ function advanceVoid(g,dt){
    const pulse=hole.t>=hole.nextPulse&&hole.nextPulse<=hole.duration+.0001;
    if(pulse)hole.nextPulse+=.4;
    for(const e of g.enemies){
-     if(e.hp<=0)continue;
+     if(e.hp<=0||e.airborne)continue;
      const dx=hole.x-e.x,dy=hole.y-e.y,squared=dx*dx+dy*dy;
      if(squared>reach)continue;
      if(squared>4&&!e.guardian&&e.chargePhase!=='dash'){
@@ -1336,7 +1336,7 @@ function advanceFireball(g,dt){
   const f=g.firebolt;if(!f)return;
   f.timer=Math.max(0,f.timer-dt);if(f.timer>0||g.bullets.length>=512)return;
   const p=g.player;let target=null,best=320**2;
-  for(const e of g.enemies){if(e.hp<=0)continue;const d=d2(p.x,p.y,e.x,e.y);if(d<best){best=d;target=e;}}
+  for(const e of g.enemies){if(e.hp<=0||e.airborne)continue;const d=d2(p.x,p.y,e.x,e.y);if(d<best){best=d;target=e;}}
   if(!target)return;
   const angle=rangerAim(p,target,340,320),dx=Math.cos(angle),dy=Math.sin(angle),b=acquireProjectile(g);
   Object.assign(b,{fireShot:true,fireRadius:f.radius,voidShot:false,x:p.x+dx*18,y:p.y+dy*18,vx:dx*340,vy:dy*340,angle,r:7,life:320/340,damage:abilityDamage(g,f.damage),remaining:1});
@@ -1359,7 +1359,7 @@ function advanceFireBurn(g,e){
 }
 function beamTarget(g,b){
   let best=null;const p=g.player,reach=b.range*b.range;
-  for(const e of g.enemies){if(e.hp>0&&(!best||e.hp>best.hp)&&d2(p.x,p.y,e.x,e.y)<=reach)best=e;}
+  for(const e of g.enemies){if(e.hp>0&&!e.airborne&&(!best||e.hp>best.hp)&&d2(p.x,p.y,e.x,e.y)<=reach)best=e;}
   return best;
 }
 function advanceArcaneBeam(g,dt){
@@ -1371,7 +1371,7 @@ function advanceArcaneBeam(g,dt){
     b.remaining=b.duration;b.totalDuration=b.duration;b.pulse=.25;b.timer=b.interval;playSpellSound('arcane');
   }
   const p=g.player;
-  if(!b.target||b.target.hp<=0||d2(p.x,p.y,b.target.x,b.target.y)>b.range*b.range)b.target=beamTarget(g,b);
+  if(!b.target||b.target.hp<=0||b.target.airborne||d2(p.x,p.y,b.target.x,b.target.y)>b.range*b.range)b.target=beamTarget(g,b);
   if(!b.target){b.remaining=0;return;}
   const step=Math.min(dt,b.remaining);b.pulse-=step;b.remaining=Math.max(0,b.remaining-step);
   if(b.pulse<=1e-7){
@@ -1419,6 +1419,7 @@ function dropLoot(enemy) {
   if(enemy.boss||enemy.elite||Math.random()<.025)addBoundedDrop({x:enemy.x+12,y:enemy.y,r:7,type:'gold',value:enemy.boss?10*enemy.bossIndex:enemy.elite?2:1,bob:random(0,6)});
 }
 function damageNumber(e,amount,critical=false){
+  if(e.airborne)return;
   const g=game;
   if(e.guardian&&e.shellClosed){
     if((e.nextBlockNotice||0)>g.time)return;
@@ -1819,8 +1820,8 @@ function tickGame(dt) {
       newParticle(p.x,p.y,'#ff7952',12,4);
     });
     constrainGuardianPlayer(p,g.guardianArena.boss);
-    if(g.raiseDead&&g.guardianArena.boss.hp>0)skeletonContact(g,g.guardianArena.boss,24);
-    for(const cue of drainGuardianCues(g.guardianArena.boss)){if(g.guardianArena.boss.archon)playSaintCue(g,cue,g.guardianArena.boss.x,g.guardianArena.boss.y);else playGuardianCue(cue);}
+    if(g.raiseDead&&g.guardianArena.boss.hp>0&&!g.guardianArena.boss.airborne)skeletonContact(g,g.guardianArena.boss,24);
+    for(const cue of drainGuardianCues(g.guardianArena.boss)){if(g.guardianArena.boss.archon)playSaintCue(g,cue,cue==='lightfall'?p.x:g.guardianArena.boss.x,cue==='lightfall'?p.y:g.guardianArena.boss.y);else playGuardianCue(cue);}
   }
   advanceGraveMist(g,dt,(e,base)=>{const damage=abilityDamage(g,base)*enemyDamageFactor(e);e.hp-=damage;e.flash=.08;damageNumber(e,damage);if(e.hp<=0)killEnemy(e);},()=>necromancerAudio?.play('aura'));
   // Snapshot nearby agents in a spatial grid: soft separation, not solid collision.
@@ -2014,13 +2015,13 @@ function tickGame(dt) {
   g.fireTimer=Math.max(0,g.fireTimer);
   for(const f of g.fireBursts)f.t+=dt;g.fireBursts=g.fireBursts.filter(f=>f.t<.4);
   const bulletGrid=new Map(),bulletCell=96;let largestEnemy=0;
-  if(g.bullets.length)for(let i=0;i<g.enemies.length;i++){const e=g.enemies[i];if(e.hp<=0)continue;largestEnemy=Math.max(largestEnemy,e.r);const key=Math.floor(e.x/bulletCell)+','+Math.floor(e.y/bulletCell);if(!bulletGrid.has(key))bulletGrid.set(key,[]);bulletGrid.get(key).push({e,i});}
+  if(g.bullets.length)for(let i=0;i<g.enemies.length;i++){const e=g.enemies[i];if(e.hp<=0||e.airborne)continue;largestEnemy=Math.max(largestEnemy,e.r);const key=Math.floor(e.x/bulletCell)+','+Math.floor(e.y/bulletCell);if(!bulletGrid.has(key))bulletGrid.set(key,[]);bulletGrid.get(key).push({e,i});}
   for(const bullet of g.bullets){
     const ox=bullet.x,oy=bullet.y,step=Math.min(dt,Math.max(0,bullet.life));bullet.x+=bullet.vx*step;bullet.y+=bullet.vy*step;bullet.life-=dt;
     const sx=bullet.x-ox,sy=bullet.y-oy,len=sx*sx+sy*sy;
     const hits=[];
     const margin=bullet.r+largestEnemy,minBX=Math.min(ox,bullet.x),maxBX=Math.max(ox,bullet.x),minBY=Math.min(oy,bullet.y),maxBY=Math.max(oy,bullet.y);
-    for(let cy=Math.floor((minBY-margin)/bulletCell);cy<=Math.floor((maxBY+margin)/bulletCell);cy++)for(let cx=Math.floor((minBX-margin)/bulletCell);cx<=Math.floor((maxBX+margin)/bulletCell);cx++)for(const {e,i} of bulletGrid.get(cx+','+cy)||[]){if(e.hp<=0||bullet.hit.has(e))continue;const radius=bullet.r+e.r;if(e.x<minBX-radius||e.x>maxBX+radius||e.y<minBY-radius||e.y>maxBY+radius)continue;const t=len?Math.max(0,Math.min(1,((e.x-ox)*sx+(e.y-oy)*sy)/len)):0;if(d2(ox+t*sx,oy+t*sy,e.x,e.y)<=radius*radius)hits.push({e,t,i});}
+    for(let cy=Math.floor((minBY-margin)/bulletCell);cy<=Math.floor((maxBY+margin)/bulletCell);cy++)for(let cx=Math.floor((minBX-margin)/bulletCell);cx<=Math.floor((maxBX+margin)/bulletCell);cx++)for(const {e,i} of bulletGrid.get(cx+','+cy)||[]){if(e.hp<=0||e.airborne||bullet.hit.has(e))continue;const radius=bullet.r+e.r;if(e.x<minBX-radius||e.x>maxBX+radius||e.y<minBY-radius||e.y>maxBY+radius)continue;const t=len?Math.max(0,Math.min(1,((e.x-ox)*sx+(e.y-oy)*sy)/len)):0;if(d2(ox+t*sx,oy+t*sy,e.x,e.y)<=radius*radius)hits.push({e,t,i});}
     hits.sort((a,b)=>a.t-b.t||a.i-b.i);
     for(const {e,t} of hits){
       if(e.hp<=0)continue;
@@ -2236,7 +2237,7 @@ function renderMiniMap(timestamp){
   c.strokeStyle='#80523f';c.strokeRect(half-viewWidth*scale/2,half-viewHeight*scale/2,viewWidth*scale,viewHeight*scale);
   for(const d of game.drops){if(d.collected||itemGuideStyles[d.type])continue;const [x,y]=point(d);if(x<0||x>=size||y<0||y>=size)continue;c.fillStyle=d.type==='gold'?'#d6ac4d':'#769a91';c.fillRect(x,y,d.type==='gold'?2:1,d.type==='gold'?2:1);}
   for(const chest of game.chests){const [x,y]=point(chest);if(x<0||x>=size||y<0||y>=size)continue;c.fillStyle='#ffce51';c.fillRect(x-2,y-2,5,5);c.strokeStyle='#a83d31';c.strokeRect(x-2,y-2,5,5);}
-  for(const e of game.enemies){if(e.hp<=0)continue;const [x,y]=point(e);if(x<0||x>=size||y<0||y>=size)continue;c.fillStyle=e.boss?'#ffd083':e.elite?'#e59b62':e.kind==='frost'?'#7edfff':'#b94b50';const n=e.boss?6:e.elite?4:2;c.fillRect(x-Math.floor(n/2),y-Math.floor(n/2),n,n);if(e.boss){c.strokeStyle='#ffd083';c.strokeRect(x-5,y-5,10,10);}}
+  for(const e of game.enemies){if(e.hp<=0||e.airborne)continue;const [x,y]=point(e);if(x<0||x>=size||y<0||y>=size)continue;c.fillStyle=e.boss?'#ffd083':e.elite?'#e59b62':e.kind==='frost'?'#7edfff':'#b94b50';const n=e.boss?6:e.elite?4:2;c.fillRect(x-Math.floor(n/2),y-Math.floor(n/2),n,n);if(e.boss){c.strokeStyle='#ffd083';c.strokeRect(x-5,y-5,10,10);}}
   if(game.portal){let [x,y]=point(game.portal);const factor=Math.min(1,(half-8)/Math.max(1,Math.abs(x-half),Math.abs(y-half)));x=half+(x-half)*factor;y=half+(y-half)*factor;c.fillStyle=ashenTest?'#ffd05a':'#77cfff';c.fillRect(Math.round(x)-3,Math.round(y)-3,7,7);c.fillStyle=ashenTest?'#805315':'#174d86';c.fillRect(Math.round(x)-1,Math.round(y)-1,3,3);}
   // Special loot is drawn above enemy dots; distant loot stays on the map edge.
   for(const d of game.drops){
@@ -2328,7 +2329,7 @@ function drawPortalGuide(ctx,g,w,h){
 // The living boss is picked up during the existing enemy draw pass, before culling.
 // Use the collision body, not attack telegraphs or the minimap range, for visibility.
 function bossGuidePosition(boss,p,w,h){
-  if(!boss||boss.dead||boss.hp<=0)return null;
+  if(!boss||boss.dead||boss.hp<=0||boss.airborne)return null;
   const dx=boss.x-p.x,dy=boss.y-p.y;
   const beyondX=Math.max(0,Math.abs(dx)-w/2),beyondY=Math.max(0,Math.abs(dy)-h/2);
   if(beyondX*beyondX+beyondY*beyondY<=boss.r*boss.r)return null;
@@ -2512,7 +2513,7 @@ function renderGame(timestamp){
       for(let i=0;i<6;i++){const a=time*2+i*Math.PI/3;ctx.fillStyle=i%2?'#ffcd4b':'#f34e37';ctx.globalAlpha=.6+.4*pulse;ctx.fillRect(Math.round(Math.cos(a)*r),Math.round(Math.sin(a)*r-10),3,3);}ctx.restore();
     }
     if(e.archon)drawArchon(ctx,e);else if(e.guardian)drawGuardian(ctx,e);else if(isAshenEnemy(e.kind))drawAshenEnemy(ctx,e,time);else drawEnemy(ctx,e,time);
-    if(e.fireBurnTicks&&e.hp>0){const phase=(time*2+e.x*.013)%1,y=Math.round(e.y-e.r*.4-Math.abs(phase)*14),x=Math.round(e.x);ctx.fillStyle='#e95724';ctx.fillRect(x-6,y,4,5);ctx.fillRect(x+5,y-6,3,4);ctx.fillStyle='#ffc35a';ctx.fillRect(x-5,y+1,2,3);}
+    if(e.fireBurnTicks&&e.hp>0&&!e.airborne){const phase=(time*2+e.x*.013)%1,y=Math.round(e.y-e.r*.4-Math.abs(phase)*14),x=Math.round(e.x);ctx.fillStyle='#e95724';ctx.fillRect(x-6,y,4,5);ctx.fillRect(x+5,y-6,3,4);ctx.fillStyle='#ffc35a';ctx.fillRect(x-5,y+1,2,3);}
   }
   for(const shot of game.hostileShots){
     if(shot.x<minX||shot.x>maxX||shot.y<minY||shot.y>maxY)continue;
@@ -2762,7 +2763,7 @@ function installDeveloperPanel(){
   const label=document.createElement('label');label.append(god,' Invincible');panel.append(label);
   if(ashenTest){
     const help=document.createElement('p');help.textContent='Map prototype. Dodge glowing geysers; ash storms reduce edge visibility. Exclusive enemies enter progressively; mini-bosses appear at 4, 9 and 14 minutes. No rewards are saved.';panel.append(help);
-    for(const [label,fn] of [['Spawn Hourglass',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'hourglass',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Bloodstone',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'bloodstone',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Frenzy Rune',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'frenzy',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Magnet',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'magnet',x:p.x+65,y:p.y,r:12,bob:0});}}],['Add gold & XP',()=>{if(game&&mode==='playing')seedFamiliarTestLoot(game);}],['Trigger ash storm',()=>{if(game)game.ashenStormAt=game.time;}],['Spawn Hollow Saint',()=>{if(game&&mode==='playing')spawnEnemy(false,SAINT_KIND,{x:game.player.x+170,y:game.player.y});}],['Preview Mini Archon',()=>{if(game&&mode==='playing'){game.familiar=createFamiliar();game.familiar.archon=true;}}],['Archon: level 28 test build',()=>{const url=new URL(location.href);url.searchParams.set('build','archon');location.href=url.href;}],['Spawn Archon Portal',()=>{if(game&&mode==='playing'&&!game.guardianArena){const p=game.player;game.portal={x:p.x+130,y:p.y,openedAt:game.time};}}],['Archon: phase II',()=>{const b=game?.guardianArena?.boss;if(b?.archon&&b.form===1){b.hp=0;beginArchonPhaseTwo(b);}}],['Bellkeeper: enrage',()=>{const e=game?.enemies.find(e=>e.kind===BELLKEEPER&&e.hp>0);if(e)e.hp=Math.min(e.hp,e.maxHp*.49);}],['Hollow Saint: enrage',()=>{const e=game?.enemies.find(e=>e.kind===SAINT_KIND&&e.hp>0);if(e)e.hp=Math.min(e.hp,e.maxHp*.49);}],['Clear enemies & hazards',()=>{if(game&&mode==='playing'&&!game.guardianArena){game.enemies=[];game.saintHazards=[];game.expansionHazards=[];game.hostileShots=[];game.ashTrails=[];game.ashDeaths=[];}}],['Spawn Ashling',()=>{if(game&&mode==='playing')spawnEnemy(false,'ashling',{x:game.player.x+170,y:game.player.y});}],['Spawn Cinder Goliath',()=>{if(game&&mode==='playing')spawnEnemy(false,'cinder_goliath',{x:game.player.x+170,y:game.player.y});}],...['ember_spitter','cinder_hound','fallen_seraph','ash_revenant','forsaken_seraph','hollow_priest','ashbound_penitent','shattered_oracle','bellkeeper'].map(kind=>['Spawn '+kind.replaceAll('_',' '),()=>{if(game&&mode==='playing')spawnEnemy(false,kind,{x:game.player.x+170,y:game.player.y});}]),['Heal to full',()=>{if(game)game.player.hp=game.player.maxHp;}],['Restart preview',()=>{panel.open=false;void startRun();}]]){
+    for(const [label,fn] of [['Spawn Hourglass',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'hourglass',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Bloodstone',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'bloodstone',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Frenzy Rune',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'frenzy',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Magnet',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'magnet',x:p.x+65,y:p.y,r:12,bob:0});}}],['Add gold & XP',()=>{if(game&&mode==='playing')seedFamiliarTestLoot(game);}],['Trigger ash storm',()=>{if(game)game.ashenStormAt=game.time;}],['Spawn Hollow Saint',()=>{if(game&&mode==='playing')spawnEnemy(false,SAINT_KIND,{x:game.player.x+170,y:game.player.y});}],['Preview Mini Archon',()=>{if(game&&mode==='playing'){game.familiar=createFamiliar();game.familiar.archon=true;}}],['Archon: level 28 test build',()=>{const url=new URL(location.href);url.searchParams.set('build','archon');location.href=url.href;}],['Spawn Archon Portal',()=>{if(game&&mode==='playing'&&!game.guardianArena){const p=game.player;game.portal={x:p.x+130,y:p.y,openedAt:game.time};}}],['Archon: celestial downpour',()=>{const b=game?.guardianArena?.boss;if(b?.archon)beginArchonFlight(b);}],['Archon: phase II',()=>{const b=game?.guardianArena?.boss;if(b?.archon&&b.form===1){b.hp=0;beginArchonPhaseTwo(b);}}],['Bellkeeper: enrage',()=>{const e=game?.enemies.find(e=>e.kind===BELLKEEPER&&e.hp>0);if(e)e.hp=Math.min(e.hp,e.maxHp*.49);}],['Hollow Saint: enrage',()=>{const e=game?.enemies.find(e=>e.kind===SAINT_KIND&&e.hp>0);if(e)e.hp=Math.min(e.hp,e.maxHp*.49);}],['Clear enemies & hazards',()=>{if(game&&mode==='playing'&&!game.guardianArena){game.enemies=[];game.saintHazards=[];game.expansionHazards=[];game.hostileShots=[];game.ashTrails=[];game.ashDeaths=[];}}],['Spawn Ashling',()=>{if(game&&mode==='playing')spawnEnemy(false,'ashling',{x:game.player.x+170,y:game.player.y});}],['Spawn Cinder Goliath',()=>{if(game&&mode==='playing')spawnEnemy(false,'cinder_goliath',{x:game.player.x+170,y:game.player.y});}],...['ember_spitter','cinder_hound','fallen_seraph','ash_revenant','forsaken_seraph','hollow_priest','ashbound_penitent','shattered_oracle','bellkeeper'].map(kind=>['Spawn '+kind.replaceAll('_',' '),()=>{if(game&&mode==='playing')spawnEnemy(false,kind,{x:game.player.x+170,y:game.player.y});}]),['Heal to full',()=>{if(game)game.player.hp=game.player.maxHp;}],['Restart preview',()=>{panel.open=false;void startRun();}]]){
       const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='display:block;width:100%;margin:5px 0;padding:8px;background:#39232d;color:#edc28b;border:1px solid #80523f';b.onclick=fn;panel.append(b);
     }
     panel.addEventListener('keydown',e=>e.stopPropagation());document.body.append(panel);return;

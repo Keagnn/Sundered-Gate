@@ -93,7 +93,45 @@ test('Archon combos lock aim separately, resolve once per strike, and reset at p
  const firstForm=createArchon();firstForm.comboLeft=2;firstForm.hp=0;beginArchonPhaseTwo(firstForm);assert.equal(firstForm.comboLeft,0);assert.equal(firstForm.tell,null);
 });
 test('Judgment barrage predicts motion but locks its ground markers at cast start',()=>{
- const b=createArchon(),p={x:0,y:160,r:15,moveVX:205,moveVY:0};b.hp=0;beginArchonPhaseTwo(b);b.phase='ready';b.elapsed=2;b.attackStep=4;
+ const b=createArchon(),p={x:0,y:160,r:15,moveVX:205,moveVY:0};b.hp=0;beginArchonPhaseTwo(b);b.phase='ready';b.elapsed=2;b.attackStep=5;
  advanceArchon(b,p,0,()=>{});const a=b.tell;assert.equal(a.type,'judgment');assert.equal(b.comboLeft,2);assert.ok(a.marks[1].x>a.marks[0].x+90);
  const old=structuredClone(a.marks);p.moveVX=-205;p.x=40;advanceArchon(b,p,.2,()=>{});assert.deepEqual(a.marks,old);
+});
+
+test('Celestial downpour is phase-two-only, locks marks, caps waves, and restores vulnerability',async()=>{
+ const {beginArchonFlight,ARCHON_FLIGHT,drawArchonFlight}=await import('../public/archon-flight.js');
+ const {constrainGuardianPlayer}=await import('../public/guardian-arena.js');
+ const b=createArchon(),p={x:0,y:0,r:15};
+ assert.equal(beginArchonFlight(b),false);b.hp=0;beginArchonPhaseTwo(b);assert.equal(beginArchonFlight(b),false);
+ b.phase='ready';b.elapsed=2;b.attackStep=2;advanceArchon(b,p,0,()=>{});assert.ok(b.flight);assert.equal(b.shellClosed,true);
+ const startHp=b.hp;b.hp-=1000;assert.equal(b.hp,startHp);b.moveTo(0,0);constrainGuardianPlayer(p,b);assert.equal(p.x,0);assert.equal(p.y,0);
+ const ctx=new Proxy({}, {get(){return ()=>{};},set(){return true;}});
+ let hits=[],emissions=0,last=[],stages=new Set();
+ for(let i=0;i<700&&b.flight;i++){
+  const f=b.flight;stages.add(f.stage);
+  advanceArchon(b,p,.02,d=>hits.push(d));
+  if(b.flight){
+   assert.ok(b.flight.volleys.length<=2);assert.ok(b.flight.volleys.every(v=>v.marks.length<=ARCHON_FLIGHT.maxMarks));
+   if(b.flight.emitted>emissions){emissions=b.flight.emitted;last=structuredClone(b.flight.volleys.at(-1).marks);}
+   if(b.flight.volleys.length&&b.flight.volleys.at(-1).index===emissions-1)assert.deepEqual(b.flight.volleys.at(-1).marks,last);
+   assert.equal(b.shellClosed,true);assert.equal(b.tell,null);if(i%20===0)drawArchonFlight(ctx,b);
+  }
+ }
+ assert.deepEqual([...stages],['takeoff','barrage','landing']);assert.equal(emissions,8);
+ assert.deepEqual(hits,[...Array(8).fill(26),30]);assert.equal(b.flight,null);assert.equal(b.shellClosed,false);
+ assert.equal(b.hp,startHp);b.hp-=100;assert.equal(b.hp,startHp-100);assert.equal(b.phase,'recover');
+});
+
+test('Downpour columns leave an accessible dodge endpoint even near arena corners',async()=>{
+ const {makeFlightVolley,flightBeamHits,ARCHON_FLIGHT}=await import('../public/archon-flight.js');
+ let cases=0,totalMarks=0;
+ for(let x=-345;x<=345;x+=57.5)for(let y=-345;y<=345;y+=57.5)for(let d=0;d<8;d++){
+  const angle=d*Math.PI/4,p={x,y,r:15,moveVX:Math.cos(angle)*205,moveVY:Math.sin(angle)*205};
+  const v=makeFlightVolley(p,d,cases+1);
+  assert.ok(v.marks.length<=ARCHON_FLIGHT.maxMarks);assert.ok(v.marks.every(m=>Math.abs(m.x)+m.r<=360&&Math.abs(m.y)+m.r<=360));
+  assert.ok(Math.hypot(v.escape.x-x,v.escape.y-y)<=205*(ARCHON_FLIGHT.warning-.25));
+  assert.ok(!v.marks.some(m=>flightBeamHits(m,{...v.escape,r:p.r})));
+  totalMarks+=v.marks.length;cases++;
+ }
+ assert.ok(cases>1300);assert.ok(totalMarks/cases>=7);
 });
