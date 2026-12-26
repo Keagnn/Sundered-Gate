@@ -1,4 +1,4 @@
-export const NECROMANCER_KILLS=10000;
+export const NECROMANCER_KILLS=5000;
 export const MAX_SKELETONS=20;
 export function makeRaiseDead(){return {count:1,damage:18,maxHp:65,level:1,minions:[],interval:7,timer:0,castRemaining:0,arena:null};}
 const dist2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;

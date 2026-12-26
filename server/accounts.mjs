@@ -23,7 +23,7 @@ const usernamePattern=/^[a-z0-9_-]{3,18}$/;
 
 
 const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const KILL_GOAL=10000;
+const KILL_GOAL=5000;
 const killTotal=a=>Math.min(KILL_GOAL,Number(a.mastery?.killMilestone?.total??a.best_kills??0));
 function applyExtraProgress(a,b){
  const mastery={...a.mastery};let changed=false;
@@ -249,7 +249,7 @@ function initialAccount(username,password_hash,guest){
   const equippedSkins={};
   for(const classId of new Set(skins.map(s=>s.classId))){const skinId=guest?.mastery?.equippedSkins?.[classId];if(canEquip({unlocked},classId,skinId))equippedSkins[classId]=skinId;}
   return {id:randomUUID(),username,password_hash,gold:integer(guest?.gold,1000000)?guest.gold:0,
-    unlocked,threshold_cleared:guest?.threshold_cleared===true,mastery:{warrior:ledger,equippedSkins,killMilestone:{total:integer(guest?.lifetimeKills,KILL_GOAL)?guest.lifetimeKills:0,runs:{}}},
+    unlocked,threshold_cleared:guest?.threshold_cleared===true,mastery:{warrior:ledger,equippedSkins,killMilestone:{total:integer(guest?.lifetimeKills,10000)?Math.min(KILL_GOAL,guest.lifetimeKills):0,runs:{}}},
     best_score:0,best_seconds:0,best_kills:0,runs_finished:0,revision:0};
 }
 
@@ -347,7 +347,7 @@ export async function accountHandler(method,body,headers={},ip='unknown'){
     }
     if(action==='masterySpend'){if(!skills.includes(body.skill))throw fail(400,'Unknown passive skill.');const amount=body.amount??1;if(!Number.isSafeInteger(amount)||amount<1||amount>masteryUsefulRankCap(body.skill))throw fail(400,'Invalid point amount.');const result=await db.spend(a.id,body.skill,amount);return jsonResponse(200,{purchased:result.purchased,account:cleanAccount(result.account)});}
     if(action==='checkpoint'){
-      if(body.classId==='necromancer'&&killTotal(a)<KILL_GOAL)throw fail(403,'Necromancer requires 10,000 enemy kills.');
+      if(body.classId==='necromancer'&&killTotal(a)<KILL_GOAL)throw fail(403,'Necromancer requires 5,000 enemy kills.');
       if(body.classId!==undefined&&!Object.hasOwn(classGroups,body.classId))throw fail(400,'Invalid run class.');
       if(!integer(body.masteryXp??0,100000000))throw fail(400,'Invalid mastery XP.');
       if(typeof body.runId!=='string'||!uuidPattern.test(body.runId)||!integer(body.gold,100000000)||!integer(body.score,10000000000)||!integer(body.seconds,604800)||!integer(body.kills,10000000)||typeof body.cleared!=='boolean'||typeof body.finished!=='boolean')

@@ -131,7 +131,7 @@ export async function startHandler(method, headers = {}, body = {}) {
   if (!account) return jsonResponse(401, { error: 'Sign in to submit leaderboard scores.' });
   const classId=body?.classId??'warrior';
   if(!['warrior','ranger','sorcerer','necromancer'].includes(classId))return jsonResponse(400,{error:'Invalid character class'});
-  if(classId==='necromancer'&&Number(account.mastery?.killMilestone?.total??account.best_kills??0)<10000)return jsonResponse(403,{error:'Necromancer requires 10,000 enemy kills.'});
+  if(classId==='necromancer'&&Number(account.mastery?.killMilestone?.total??account.best_kills??0)<5000)return jsonResponse(403,{error:'Necromancer requires 5,000 enemy kills.'});
   return jsonResponse(200, { token: issueToken(account.id,classId) });
 }
 

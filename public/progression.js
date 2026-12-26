@@ -1,6 +1,6 @@
 import {familiars,ironWardenFamiliar} from './familiar-catalog.js';
 import {solveAuthChallenge} from './auth-challenge.js';
-import {NECROMANCER_KILLS} from './necromancer-combat.js';
+import {NECROMANCER_KILLS} from './necromancer-combat.js?v=killGoal5k';
 import {classXp} from './mastery-ledger.js';
 import {skins,purchasableSkins,legacyCosmeticIds} from './cosmetics.js';
 import {weapons,defaultWeapon} from './weapon-catalog.js';
@@ -23,7 +23,7 @@ function writeGuest(p){return set(guestKey,JSON.stringify({gold:p.gold,unlocked:
 export async function collectWeapon(token,bossIndex,weaponId){const id=account?.id;if(!id||blocked)return false;const data=await accountRequest({action:'weaponCollect',accountId:id,token,bossIndex,weaponId});if(account?.id!==id||!data.account)return false;accept(data.account);notify();return readProgress().unlocked.includes(weaponId);}
 export function lifetimeKills(){
  if(blocked)return 0;
- if(!account)return Math.max(0,Number(get('sg-lifetime-kills'))||0);
+ if(!account)return Math.min(NECROMANCER_KILLS,Math.max(0,Number(get('sg-lifetime-kills'))||0));
  return Math.min(NECROMANCER_KILLS,Number(account.mastery?.killMilestone?.total??account.best_kills??0)+Math.max(0,(activeRun?.kills||0)-ackKills));
 }
 export const necromancerUnlocked=()=>lifetimeKills()>=NECROMANCER_KILLS;
