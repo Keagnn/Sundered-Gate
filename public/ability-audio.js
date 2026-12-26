@@ -4,7 +4,7 @@ export function makeSpellBuffers(ctx){
 
 
  spellBuffers={};
- for(const [kind,duration] of [['arcane',.18],['arcane_blast',.25],['fire',.38],['fire_impact',.62],['impact',.46],['echo_cast',.29],['echo_impact',.34],['aegis_cast',.65],['aegis_hit',.22],['aegis_break',.38],['grasp_gather',.36],['grasp_rise',.55],['grasp_release',.38],['orb_contact',.16],['orb_nova',.32],['orb_singularity',.5],['knockback_wave',.58],['arrow_rain_launch',.36],['arrow_rain_fall',.33],['void_launch',.34],['void_open',.64],['void_collapse',.38],['trap_throw',.26],['trap_arm',.18],['trap_blast',.48],['rift_charge',.32],['rift_impact',.66],['rift_eruption',.78]]){
+ for(const [kind,duration] of [['arcane',.18],['arcane_blast',.25],['fire',.38],['fire_impact',.62],['impact',.46],['echo_cast',.29],['echo_impact',.34],['sunshot_release',.24],['sunshot_impact',.29],['aegis_cast',.65],['aegis_hit',.22],['aegis_break',.38],['grasp_gather',.36],['grasp_rise',.55],['grasp_release',.38],['orb_contact',.16],['orb_nova',.32],['orb_singularity',.5],['knockback_wave',.58],['arrow_rain_launch',.36],['arrow_rain_fall',.33],['void_launch',.34],['void_open',.64],['void_collapse',.38],['trap_throw',.26],['trap_arm',.18],['trap_blast',.48],['rift_charge',.32],['rift_impact',.66],['rift_eruption',.78]]){
   spellBuffers[kind]=Array.from({length:3},(_,variant)=>{
    const rate=ctx.sampleRate,b=ctx.createBuffer(1,Math.ceil(rate*duration),rate),data=b.getChannelData(0);
    let phase=0,phase2=0,phase3=0,low=0,mid=0,air=0,airSoft=0,body=0;
@@ -39,6 +39,28 @@ export function makeSpellBuffers(ctx){
      air+=airFilter*(n-air);airSoft+=airFilter*(air-airSoft);body+=bodyFilter*(airSoft-body);
      const swell=Math.min(1,t/.018);
      v=swell*(Math.sin(phase)*.43*Math.exp(-t*12)+Math.sin(phase2)*.13*Math.exp(-t*11)+body*.39*Math.exp(-t*8)+(airSoft-body)*.22*Math.exp(-t*10));
+    }else if(kind==='sunshot_release'){
+     // The string snaps first; a bright, ascending enchanted shaft rush follows.
+     // Shape the air with the shared filters rather than layering extra voices.
+     const hz=182+variant*8+58*Math.exp(-t*34);
+     phase+=2*Math.PI*hz/rate;phase2+=2*Math.PI*(hz*2.07+11)/rate;
+     phase3+=2*Math.PI*(420+360*(1-Math.exp(-t*19))+variant*14)/rate;
+     air+=airFilter*(n-air);airSoft+=airFilter*(air-airSoft);
+     const twang=(Math.sin(phase)*.48+Math.sin(phase2)*.20)*Math.exp(-t*35);
+     const snap=(n-mid)*.26*Math.exp(-t*85);
+     const flight=(1-Math.exp(-t*47))*Math.exp(-t*12);
+     const shimmer=Math.sin(phase3+.20*Math.sin(phase2))*.37;
+     v=twang+snap+flight*(shimmer+(air-airSoft)*1.15+mid*.22);
+    }else if(kind==='sunshot_impact'){
+     // A compact physical hit followed by two glassy, rapidly fading partials.
+     // No bass explosion or repeated ringing on subsequent pierces.
+     phase+=2*Math.PI*(125+85*Math.exp(-t*28)+variant*5)/rate;
+     phase2+=2*Math.PI*(625+variant*18)/rate;
+     phase3+=2*Math.PI*(997+variant*23)/rate;
+     air+=airFilter*(n-air);airSoft+=airFilter*(air-airSoft);
+     const strike=(Math.sin(phase)*.43+(n-mid)*.32)*Math.exp(-t*43);
+     const crystal=(1-Math.exp(-t*105))*Math.exp(-t*15);
+     v=strike+crystal*(Math.sin(phase2)*.47+Math.sin(phase3)*.20+(air-airSoft)*.23);
     }else if(kind==='aegis_cast'){
      // Rising magical pressure gathers into a crystalline seal. A rounded
      // sustained resonance (rather than a descending projectile chirp).
@@ -212,7 +234,7 @@ export function rewardTone(ctx,output,frequency,start,duration,volume){
   oscillator.start(start);oscillator.stop(start+duration+.01);return oscillator;
 }
 
-export const spellGain=kind=>kind==='rift_charge'?.19:kind==='rift_impact'?.38:kind==='rift_eruption'?.28:kind==='void_launch'?.22:kind==='void_open'?.29:kind==='void_collapse'?.20:kind==='trap_throw'?.18:kind==='trap_arm'?.15:kind==='trap_blast'?.29:kind==='arcane'?.15:kind==='arcane_blast'?.19:kind==='echo_cast'?.22:kind==='echo_impact'?.19:kind==='aegis_cast'?.22:kind==='aegis_hit'?.11:kind==='aegis_break'?.16:kind==='grasp_gather'?.18:kind==='grasp_rise'?.25:kind==='grasp_release'?.14:kind==='orb_contact'?.10:kind==='orb_nova'?.18:kind==='orb_singularity'?.25:kind==='knockback_wave'?.29:kind==='arrow_rain_launch'?.18:kind==='arrow_rain_fall'?.22:kind==='fire'?.25:kind==='fire_impact'?.30:.36;
+export const spellGain=kind=>kind==='rift_charge'?.19:kind==='rift_impact'?.38:kind==='rift_eruption'?.28:kind==='void_launch'?.22:kind==='void_open'?.29:kind==='void_collapse'?.20:kind==='trap_throw'?.18:kind==='trap_arm'?.15:kind==='trap_blast'?.29:kind==='arcane'?.15:kind==='arcane_blast'?.19:kind==='echo_cast'?.22:kind==='echo_impact'?.19:kind==='sunshot_release'?.18:kind==='sunshot_impact'?.15:kind==='aegis_cast'?.22:kind==='aegis_hit'?.11:kind==='aegis_break'?.16:kind==='grasp_gather'?.18:kind==='grasp_rise'?.25:kind==='grasp_release'?.14:kind==='orb_contact'?.10:kind==='orb_nova'?.18:kind==='orb_singularity'?.25:kind==='knockback_wave'?.29:kind==='arrow_rain_launch'?.18:kind==='arrow_rain_fall'?.22:kind==='fire'?.25:kind==='fire_impact'?.30:.36;
 export function createStormAudio(ctx,output){
  const buffers={},loading={},active={wind:new Set(),lightning:new Set()},last={wind:-Infinity,lightning:-Infinity};
  const assets={wind:'/audio/storm-wind.mp3',lightning:'/audio/storm-lightning.mp3'};

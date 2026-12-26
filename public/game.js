@@ -21,7 +21,7 @@ import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAu
 import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=archonFlight1';
 import {mastery,earnMastery} from './mastery.js?v=relicDuration1';
 import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus,soulLegionBonus,legionCardChance} from './mastery-ledger.js?v=classCap20b';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=hellfire2';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=sunshotAudio1';
 import {abilities,availableAbilityIds,classAttackId,classSignatureSkill} from './ability-catalog.js?v=hellfire2';
 import {claimFamiliar,equippedFamiliarId,readProgress,addGold,initProgress,beginProgressRun,recordRunKills,necromancerUnlocked,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
@@ -260,21 +260,24 @@ function playLevelUp(){
     source.start();
   }catch{}
 }
-function playBowAttack(empowered=false){
+function playBowAttack(){
   if(!bowBuffer||!combatAudio||combatAudio.state!=='running')return;
   try{
     const source=combatAudio.createBufferSource(),gain=combatAudio.createGain();
-    source.buffer=bowBuffer;source.playbackRate.value=empowered?1.22:1;gain.gain.value=empowered?.14:.12;
+    source.buffer=bowBuffer;gain.gain.value=.12;
     source.connect(gain);gain.connect(effectOutput(combatAudio));
     source.onended=()=>{source.disconnect();gain.disconnect();};
     source.start();
   }catch{}
 }
 let spellBuffers=null,spellVoices=0;
+// At maximum firing speed, each Sunshot cue has its own non-overlapping audio window.
+const sunshotCueSpacing={sunshot_release:.27,sunshot_impact:.32},sunshotCueNext={sunshot_release:-Infinity,sunshot_impact:-Infinity};
 function prepareSpellAudio(ctx){if(!spellBuffers)spellBuffers=makeSpellBuffers(ctx);}
 function playSpellSound(kind){
  const ctx=combatAudio;if(!ctx||ctx.state!=='running'||!spellBuffers?.[kind]||spellVoices>=5)return;
- try{const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=spellBuffers[kind][Math.floor(Math.random()*3)];gain.gain.value=spellGain(kind);source.connect(gain);gain.connect(effectOutput(ctx));source.onended=()=>{spellVoices=Math.max(0,spellVoices-1);source.disconnect();gain.disconnect();};source.start();spellVoices++;}catch{}
+ const spacing=sunshotCueSpacing[kind];if(spacing&&ctx.currentTime<sunshotCueNext[kind])return;
+ try{const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=spellBuffers[kind][Math.floor(Math.random()*3)];gain.gain.value=spellGain(kind);source.connect(gain);gain.connect(effectOutput(ctx));source.onended=()=>{spellVoices=Math.max(0,spellVoices-1);source.disconnect();gain.disconnect();};source.start();spellVoices++;if(spacing)sunshotCueNext[kind]=ctx.currentTime+spacing;}catch{}
 }
 let maulBuffers=null;
 function prepareMaulAudio(ctx){if(!maulBuffers)maulBuffers=makeMaulBuffers(ctx);}
@@ -1333,7 +1336,10 @@ function resolveBasicAttack(g,angle){
  const echo=sorcerer&&advanceArcaneEcho(g);
  // Count released volleys, not individual split arrows or blocked attacks.
  const sunshot=ranger&&g.sunshotUnlocked&&((g.sunshotCharge=((g.sunshotCharge||0)+1)%4)===0);
- if(ranger)basicAttackSound(g,sunshot?()=>playBowAttack(true):playBowAttack);
+ if(ranger){
+  if(sunshot){playSpellSound('sunshot_release');g.nextBasicAttackSound=Math.max(g.nextBasicAttackSound||0,(g.time||0)+.12);}
+  else basicAttackSound(g,playBowAttack);
+ }
  else if(necromancer)basicAttackSound(g,()=>necromancerAudio?.play('bolt'));
  else if(sorcerer)basicAttackSound(g,()=>playSpellSound(echo?'echo_cast':'arcane_blast'),.20);
  for(let i=0;i<count;i++){
@@ -2009,7 +2015,7 @@ function tickGame(dt) {
       if(bullet.voidShot)openVoid(g,bullet,ox+t*sx,oy+t*sy);
       bullet.hit.add(e);bullet.remaining--;
       const damage=bullet.damage*enemyDamageFactor(e);e.hp-=damage;e.flash=.10;damageNumber(e,damage);
-      if(bullet.sunshot)newParticle(e.x,e.y,'#ffe997',7,4);
+      if(bullet.sunshot){newParticle(e.x,e.y,'#ffe997',7,4);if(bullet.hit.size===1)playSpellSound('sunshot_impact');}
       else newParticle(bullet.x,bullet.y,necromancer?'#80eca8':sorcerer?'#9ad9ff':'#f7dca7',3,3);
       if(necromancer&&!bullet.voidShot)necromancerAudio?.play('impact');
       if(e.hp<=0)killEnemy(e);

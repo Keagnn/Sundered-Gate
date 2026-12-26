@@ -96,3 +96,36 @@ test('Arcane Aegis uses a sustained shield-forming sound and quieter hit and bre
  assert.match(game,/a\.hitSoundCooldown=\.24;playSpellSound\('aegis_hit'\)/);
  assert.match(game,/b\.timer=b\.interval;playSpellSound\('arcane'\)/,'Arcane Beam keeps its old cue');
 });
+
+test('Sunshot has two original, short, distinct sound banks with safe output levels',async()=>{
+ const {makeSpellBuffers,spellGain}=await import('../public/ability-audio.js');
+ const rate=24000,buffers=makeSpellBuffers({sampleRate:rate,createBuffer(_channels,len){const data=new Float32Array(len);return {getChannelData:()=>data};}});
+ for(const [kind,duration] of [['sunshot_release',.24],['sunshot_impact',.29]]){
+  assert.equal(buffers[kind].length,3);
+  for(const b of buffers[kind]){
+   const d=b.getChannelData(0);assert.equal(d.length,Math.ceil(rate*duration));
+   assert.ok(d.every(x=>Number.isFinite(x)&&Math.abs(x)<=1));
+   assert.equal(Math.abs(d[0]),0);assert.ok(Math.abs(d.at(-1))<.001);
+   const rms=Math.sqrt(d.reduce((sum,x)=>sum+x*x,0)/d.length)*spellGain(kind);
+   assert.ok(rms>.012&&rms<.07,'audible but not overpowering: '+rms);
+   assert.ok(d.reduce((peak,x)=>Math.max(peak,Math.abs(x)),0)*spellGain(kind)<.19);
+  }
+ }
+ assert.notDeepEqual(buffers.sunshot_release[0].getChannelData(0).slice(0,100),buffers.sunshot_impact[0].getChannelData(0).slice(0,100));
+ assert.ok(spellGain('sunshot_impact')<spellGain('sunshot_release'));
+});
+test('Sunshot release and impact audio have independent non-stacking limits and share the spell voice budget',()=>{
+ const source=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
+ const code=source.slice(source.indexOf('let spellBuffers=null'),source.indexOf('let maulBuffers=null'));
+ const played=[],nodes=[],ctx={state:'running',currentTime:0,createBufferSource(){return {connect(){},disconnect(){},start(){nodes.push(this);played.push(this.buffer);}};},createGain(){return {gain:{},connect(){},disconnect(){}};}};
+ const bank=Object.fromEntries(['sunshot_release','sunshot_impact','arcane'].map(k=>[k,[k,k,k]]));
+ const play=runInNewContext(code+';prepareSpellAudio(combatAudio);playSpellSound',{combatAudio:ctx,makeSpellBuffers:()=>bank,spellGain:()=>.15,effectOutput:()=>({})});
+ for(let i=0;i<50;i++){ctx.currentTime=i*.005;play('sunshot_release');play('sunshot_impact');}
+ assert.deepEqual(played,['sunshot_release','sunshot_impact']);
+ nodes[0].onended();nodes[1].onended();
+ ctx.currentTime=.28;play('sunshot_release');play('sunshot_impact');
+ assert.deepEqual(played,['sunshot_release','sunshot_impact','sunshot_release']);
+ ctx.currentTime=.33;play('sunshot_impact');assert.equal(played.at(-1),'sunshot_impact');
+ for(let i=0;i<10;i++)play('arcane');
+ assert.equal(played.filter(k=>k==='arcane').length,3,'the existing five-voice cap still applies');
+});

@@ -11,7 +11,7 @@ const state=()=>({player:{x:0,y:0},passives:{},basicAttackDamage:38,arrowCount:1
 const card=catalog('ranger').upgrades.find(u=>u.id==='sunshot');
 function runtime(){
  const cues=[];
- const context={ranged:true,ranger:true,necromancer:false,sorcerer:false,ARROW_SPEED:460,basicProjectileCapacity:()=>16,basicAttackSound:(g,play)=>play(),playBowAttack:(empowered=false)=>cues.push(empowered)};
+ const context={ranged:true,ranger:true,necromancer:false,sorcerer:false,ARROW_SPEED:460,basicProjectileCapacity:()=>16,basicAttackSound:(g,play)=>play(),playBowAttack:()=>cues.push('bow'),playSpellSound:k=>cues.push(k)};
  return {...runInNewContext(part('function acquireProjectile(','function advanceFireball(')+';({resolveBasicAttack,recycleProjectile,acquireProjectile})',context),context,cues};
 }
 test('Sunshot is a rare, single-purchase Ranger-only run passive',()=>{
@@ -34,17 +34,18 @@ test('every fourth released basic volley empowers only the center arrow and pres
  g.bullets=[];g.arrowCount=5;g.basicAttackDamage=100;g.arrowPierce=16;
  assert.deepEqual(volley(),[[true,200,16],...Array(4).fill([false,100,16])]);
  assert.deepEqual(volley(),Array(5).fill([false,100,16]));
- assert.equal(r.cues.filter(Boolean).length,1);
+ assert.equal(r.cues.filter(k=>k==='sunshot_release').length,1);
+ assert.equal(r.cues.filter(k=>k==='bow').length,9);
  const pooled=r.acquireProjectile(g);assert.equal(pooled.sunshot,false);
 });
 test('Sunshot damage remains basic-attack damage, respects hit order, and does not create splash',()=>{
  const first={x:20,y:0,r:8,hp:500},second={x:40,y:0,r:8,hp:500},near={x:20,y:40,r:8,hp:500};
  const g={enemies:[first,second,near],bullets:[{x:0,y:0,vx:460,vy:0,r:4,life:1,remaining:2,hit:new Set(),damage:200,sunshot:true}]};
- const particles=[];
+ const particles=[],cues=[];
  const step=runInNewContext('function step(g,dt){'+part('  const bulletGrid=new Map()','  for(const shot of g.hostileShots)')+'};step',{
-  sorcerer:false,necromancer:false,d2:(x,y,a,b)=>(x-a)**2+(y-b)**2,enemyDamageFactor:()=>.75,damageNumber(){},newParticle:(...args)=>particles.push(args),killEnemy(){},recycleProjectile(){}
+  sorcerer:false,necromancer:false,d2:(x,y,a,b)=>(x-a)**2+(y-b)**2,enemyDamageFactor:()=>.75,damageNumber(){},newParticle:(...args)=>particles.push(args),killEnemy(){},recycleProjectile(){},playSpellSound:k=>cues.push(k)
  });
- step(g,.1);assert.equal(first.hp,350);assert.equal(second.hp,350);assert.equal(near.hp,500);assert.equal(g.bullets.length,0);assert.equal(particles.length,2);
+ step(g,.1);assert.equal(first.hp,350);assert.equal(second.hp,350);assert.equal(near.hp,500);assert.equal(g.bullets.length,0);assert.equal(particles.length,2);assert.deepEqual(cues,['sunshot_impact']);
 });
 test('glowing arrow uses a single cached pixel sprite, and its pool flag cannot carry to abilities',()=>{
  const fills=[];
