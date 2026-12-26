@@ -22,7 +22,7 @@ test('Retired gear becomes shared skills without altering fixed class attacks or
   for(const id of ['rift','void_arrow']){
    const skill=cards.find(c=>c.id===id);assert.ok(skill.eligible(state));skill.apply(state);assert.equal(skill.eligible(state),false);
   }
-  assert.equal(state.rift.damage,205);assert.equal(state.voidArrow.impactDamage,38);assert.equal(state.voidArrow.range,340);
+  assert.equal(state.rift.damage,300);assert.equal(state.voidArrow.impactDamage,38);assert.equal(state.voidArrow.range,340);
  }
  assert.match(source,/player:\{weaponId:classAttackId\(classId\)/);
  assert.doesNotMatch(source,/warrior_maul|ranger_void_bow|collectWeapon|weaponReward/);

@@ -1,5 +1,5 @@
 import {baseMoveSpeed} from './player-movement.js';
-import {drawRiftWaves,drawRiftEruptions,drawRiftCharge} from './rift-art.js?v=multiRift1';
+import {TITAN_TIMING,titanProgress,drawTitanTrail,drawTitanBlade,drawTitanCharge} from './titan-art.js?v=titan1';
 import {ARROW_RAIN_VFX,arrowRainImpactTime,drawArrowRainGround,drawArrowRainFlight,drawArrowRainLaunch} from './arrow-rain-art.js';
 import {KNOCKBACK_VFX,drawKnockbackGround,drawKnockbackWave} from './knockback-art.js';
 import {ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,tickArcaneOrbs} from './arcane-orbs.js';
@@ -21,17 +21,17 @@ import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAu
 import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=archonFlight1';
 import {mastery,earnMastery} from './mastery.js?v=relicDuration1';
 import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus,soulLegionBonus,legionCardChance} from './mastery-ledger.js?v=classCap20b';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=sunshotAudio1';
-import {abilities,availableAbilityIds,classAttackId,classSignatureSkill} from './ability-catalog.js?v=multiRift1';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=titan1';
+import {abilities,availableAbilityIds,classAttackId,classSignatureSkill} from './ability-catalog.js?v=titan1';
 import {claimFamiliar,equippedFamiliarId,readProgress,addGold,initProgress,beginProgressRun,recordRunKills,necromancerUnlocked,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
-import { drawWarrior } from './warrior-animation.js?v=steelScout2';
-import { drawRanger } from './ranger-animation.js?v=woodlandHood3';
+import { drawWarrior } from './warrior-animation.js?v=titan1';
+import { drawRanger } from './ranger-animation.js?v=titan1';
 import {createGraveMist,advanceGraveMist,graveMistSpeed,drawGraveMist} from './grave-mist.js';
 import {createNecromancerAudio} from './necromancer-audio.js?v=graveMist1';
-import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=hellfire2';
+import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=titan1';
 import {makeRaiseDead,advanceSkeletons,skeletonAggro,skeletonContact,skeletonSplash,skeletonIntercept,MAX_SKELETONS} from './necromancer-combat.js?v=ashenAggro2';
-import {drawSorcerer} from './sorcerer-animation.js?v=hellfire2';
+import {drawSorcerer} from './sorcerer-animation.js?v=titan1';
 const wardenTest=new URLSearchParams(location.search).get('test')==='warden';
 const familiarTest=new URLSearchParams(location.search).get('test')==='familiar';
 const wardenTestPhase=wardenTest&&new URLSearchParams(location.search).get('phase')==='2'?2:1;
@@ -315,7 +315,7 @@ function nextCleaveAngle(g,m){
   const next=Math.min(CLEAVE_ANGLE_CAP,g.cleaveAngle+Math.PI/45*m);
   return CLEAVE_ANGLE_CAP-next<=CLEAVE_CAP_EPSILON?CLEAVE_ANGLE_CAP:next;
 }
-const RUN_LIMITS=Object.freeze({riftLength:1200,riftWidth:180,riftDamage:1e9,whirlwindDamage:1e9,abilityDamage:1e9,shield:1e9,basicAttackDamage:1e9,health:1e9,speed:650,pickup:1200,meleeRange:500,projectileRange:1500,arrowCount:12,pierce:16,attack:.025,spinRate:2});
+const RUN_LIMITS=Object.freeze({titanReach:1000,titanArc:360,titanDamage:1e9,whirlwindDamage:1e9,abilityDamage:1e9,shield:1e9,basicAttackDamage:1e9,health:1e9,speed:650,pickup:1200,meleeRange:500,projectileRange:1500,arrowCount:12,pierce:16,attack:.025,spinRate:2});
 // Passive cards and their actual stat mutations share the same capped calculation.
 // Precision is only for display; the underlying combat value retains full precision.
 function upgradeNumber(n){return Number(n.toFixed(2));}
@@ -421,12 +421,13 @@ const upgrades=[
   {id:'arrow_range',rangerOnly:true,symbol:'⇢',name:'FARSHOT',...scalarPassive('meleeRange',{label:'Arrow range',cap:RUN_LIMITS.projectileRange,step:12,mode:'rounded',kind:'flat',unit:' px'})},
   {id:'arrow_pierce',rangerOnly:true,symbol:'✧',name:'PIERCING SHOT',...fixedCount('arrowPierce','Enemies hit per arrow',RUN_LIMITS.pierce)},
   {id:'arrow_volley',rangerOnly:true,symbol:'➶',name:'SPLIT SHOT',...fixedCount('arrowCount','Arrows per volley',RUN_LIMITS.arrowCount),fixedRarity:'Uncommon'},
-  {id:'rift',symbol:'ϟ',name:'HELLFIRE RIFT',ability:true,detail:()=> 'Every 9s, sunder the ground toward the highest-health enemy for 205 base impact damage, then burn enemies in the fissure for 12% of impact damage every half second. Rare upgrades add up to 3 fissures in a fixed forward fan.',eligible:g=>!g.rift,apply:g=>{g.rift={count:1,interval:9,timer:0,length:300,width:44,damage:205};}},
-  {id:'rift_count',abilityId:'rift',symbol:'ϟ',name:'FRACTURED EARTH',...fixedCount('rift.count','Fissures per cast',3),fixedRarity:'Rare',offerChance:.40},
-  {id:'rift_length',abilityId:'rift',symbol:'⇢',name:'SUNDERED EARTH',...scalarPassive('rift.length',{label:'Rift length',cap:RUN_LIMITS.riftLength,step:15,mode:'rounded',kind:'flat',unit:' px'})},
-  {id:'rift_width',abilityId:'rift',symbol:'◎',name:'MOLTEN ABYSS',...scalarPassive('rift.width',{label:'Rift half-width',cap:RUN_LIMITS.riftWidth,step:3,mode:'rounded',kind:'flat',unit:' px'})},
-  {id:'rift_rate',abilityId:'rift',symbol:'⟳',name:'INFERNAL SURGE',...scalarPassive('rift.interval',{label:'Rift cooldown',cap:3,step:0.05,mode:'cooldown',kind:'cooldown',unit:''})},
-  {id:'rift_power',abilityId:'rift',symbol:'✸',name:'WORLD BREAKER',...scalarPassive('rift.damage',{label:'Rift damage',cap:RUN_LIMITS.riftDamage,step:0.06,mode:'multiply',kind:'percent',unit:''})},
+  // Keep the original account unlock ID so existing owners retain the replacement.
+  {id:'rift',symbol:'⚔',name:"TITAN'S WRATH",ability:true,detail:()=> 'Every 9s, manifest a colossal spectral greatsword and sweep a 200° arc for 300 base damage. Rare upgrades unlock up to 3 alternating strikes.',eligible:g=>!g.rift,apply:g=>{g.rift={count:1,interval:9,timer:0,reach:280,arc:200,damage:300};}},
+  {id:'rift_count',abilityId:'rift',symbol:'⚔',name:'TITAN COMBO',...fixedCount('rift.count','Sweeps per cast',3),fixedRarity:'Rare',offerChance:.40},
+  {id:'rift_length',abilityId:'rift',symbol:'⇢',name:'COLOSSAL EDGE',...scalarPassive('rift.reach',{label:'Sword reach',cap:RUN_LIMITS.titanReach,step:15,mode:'rounded',kind:'flat',unit:' px'})},
+  {id:'rift_width',abilityId:'rift',symbol:'◔',name:'SWEEPING WRATH',...scalarPassive('rift.arc',{label:'Sweep angle',cap:RUN_LIMITS.titanArc,step:8,mode:'rounded',kind:'flat',unit:'°'})},
+  {id:'rift_rate',abilityId:'rift',symbol:'⟳',name:'RELENTLESS TITAN',...scalarPassive('rift.interval',{label:'Wrath cooldown',cap:3,step:0.05,mode:'cooldown',kind:'cooldown',unit:''})},
+  {id:'rift_power',abilityId:'rift',symbol:'✸',name:'TITAN STRENGTH',...scalarPassive('rift.damage',{label:'Sword damage',cap:RUN_LIMITS.titanDamage,step:0.06,mode:'multiply',kind:'percent',unit:''})},
   {id:'knockback',ability:true,symbol:'✹',name:'KNOCKBACK',detail:()=> 'Every 5s, release a shockwave, dealing 70 base damage and pushing nearby enemies away.',eligible:g=>!g.knockback,apply:g=>{g.knockback={interval:5,timer:0,radius:115,force:85,damage:70,burst:null};}},
   {id:'knockback_damage',abilityId:'knockback',symbol:'✸',name:'CRUSHING IMPACT',...scalarPassive('knockback.damage',{label:'Knockback damage',cap:RUN_LIMITS.abilityDamage,step:0.08,mode:'multiply',kind:'percent',unit:''})},
   {id:'knockback_radius',abilityId:'knockback',symbol:'◎',name:'WIDENING IMPACT',...scalarPassive('knockback.radius',{label:'Knockback radius',cap:500,step:6,mode:'rounded',kind:'flat',unit:' px'})},
@@ -541,7 +542,7 @@ function resetGame() {
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
     attackCooldown:base.cooldown, performanceAttackFloor:RUN_LIMITS.attack, nextBasicAttackSound:0, nextBasicAttackShake:0, basicAttackDamage:base.damage, abilityDamageMultiplier:1, pickupRange:base.pickup,
     meleeRange:base.range,cleaveAngle:Math.PI*2/3,
-    rainZones:[],firebolt:null,fireBursts:[],fireLaunch:null,arcaneEchoUnlocked:false,arcaneCharge:0,arcaneEchoBursts:[],sunshotUnlocked:false,sunshotCharge:0,arcaneBeam:null,arcaneOrbs:null,stormcaller:null,knockback:null,shrapnel:null,graveMist:null,grasp:null,attackState:null,rapidAttackPose:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
+    rainZones:[],firebolt:null,fireBursts:[],fireLaunch:null,arcaneEchoUnlocked:false,arcaneCharge:0,arcaneEchoBursts:[],sunshotUnlocked:false,sunshotCharge:0,arcaneBeam:null,arcaneOrbs:null,stormcaller:null,knockback:null,shrapnel:null,graveMist:null,grasp:null,attackState:null,rapidAttackPose:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,titanSweeps:[],voidArrow:null,voidHoles:[],modeIsOver:false,
     fireTimer:.27, spawnTimer:.8, wave:1,bossSpawned:0,completed:false,portal:null,guardianArena:null, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
@@ -1081,7 +1082,7 @@ function enterMegaBossArena(g){
  if(!enterGuardianArena(g))return false;
  if(ashenRealm){const boss=createArchon(g.guardianArena.boss.entryHealthScale);g.guardianArena.boss=boss;g.enemies=[boss];}
  clearTemporaryItemBuffs(g);
- g.saintHazards=[];g.expansionHazards=[];if(g.grasp)g.grasp.cast=null;g.arcaneEchoBursts=[];g.fireLaunch=null;if(g.firebolt){g.firebolt.warmAngle=null;g.firebolt.warmChecked=false;}g.ashTrails=[];g.ashDeaths=[];g.player.emberBurn=null;
+ g.saintHazards=[];g.expansionHazards=[];g.riftCast=null;g.titanSweeps=[];if(g.grasp)g.grasp.cast=null;g.arcaneEchoBursts=[];g.fireLaunch=null;if(g.firebolt){g.firebolt.warmAngle=null;g.firebolt.warmChecked=false;}g.ashTrails=[];g.ashDeaths=[];g.player.emberBurn=null;
  return true;
 }
 function basicAttackSound(g,play,minInterval=.12){if(g.time<g.nextBasicAttackSound)return;g.nextBasicAttackSound=g.time+minInterval;play();}
@@ -1512,72 +1513,79 @@ function damagePlayer(g,amount){
   if(g.player.hp<previousHp){g.damageVignette=1;playPlayerHurt();}
   return amount;
 }
+// Internal rift ID is retained for the account-backed replacement, Titan's Wrath.
 function riftTarget(g,r){
  const p=g.player;let best=null,bestDistance=Infinity;
  for(const e of g.enemies){
   if(e.hp<=0||e.airborne)continue;
   const distance=d2(p.x,p.y,e.x,e.y);
-  if(distance>(r.length+e.r)**2)continue;
+  if(distance>(r.reach+e.r)**2)continue;
   if(!best||e.hp>best.hp||(e.hp===best.hp&&distance<bestDistance)){best=e;bestDistance=distance;}
  }
  return best;
 }
-function riftDirections(g,r,primary){
- const p=g.player,main=Math.atan2(primary.y-p.y,primary.x-p.x);
- const count=Math.max(1,Math.min(3,Math.floor(r.count||1)));
- // The center line always hits toward the primary target. Added lines use
- // fixed offsets, never independently aim or appear behind the player.
- const offsets=[0,Math.PI/4,-Math.PI/4];
- return offsets.slice(0,count).map(offset=>main+offset);
+function titanSweepHit(s,e,from,to){
+ const dx=e.x-s.x,dy=e.y-s.y,rr=s.reach+e.r,dd=dx*dx+dy*dy;
+ if(dd>rr*rr)return false;
+ if(dd<=e.r*e.r)return true;
+ const tau=Math.PI*2,total=s.arc*Math.PI/180,start=s.angle-s.dir*total/2;
+ const relative=(Math.atan2(dy,dx)-start)*s.dir;
+ const delta=((relative%tau)+tau)%tau,pad=Math.asin(Math.min(1,e.r/Math.sqrt(dd)));
+ const lo=from*total-pad,hi=to*total+pad;
+ return (delta>=lo&&delta<=hi)||(delta-tau>=lo&&delta-tau<=hi)||(delta+tau>=lo&&delta+tau<=hi);
 }
 function advanceRift(g,dt){
  const p=g.player,r=g.rift;if(!r)return;
+ const timing=TITAN_TIMING;
  r.timer=Math.max(0,r.timer-dt);
- if(!g.riftCast&&r.timer<=0&&!g.skillState&&g.riftWaves.length+Math.max(1,Math.min(3,r.count||1))<=6){
+ g.titanSweeps??=[];
+ if(!g.riftCast&&r.timer<=0&&!g.skillState&&!g.attackState){
   const target=riftTarget(g,r);
-  if(target){const angles=riftDirections(g,r,target);g.riftCast={t:0,angle:angles[0],angles,target,hit:false};playSpellSound('rift_charge');}
+  if(target){
+   const count=Math.max(1,Math.min(3,Math.floor(r.count||1)));
+   g.riftCast={t:0,angle:Math.atan2(target.y-p.y,target.x-p.x),count,nextStrike:0,duration:timing.windup+(count-1)*timing.spacing+timing.swing+timing.recovery,poseProgress:0};
+   playSpellSound('titan_charge');
+  }
  }
- if(g.riftCast){
-  const cast=g.riftCast;cast.t+=dt;
-  if(!cast.hit&&cast.t>=.32){
-   const target=riftTarget(g,r);
-   if(!target){g.riftCast=null;return;}
-   cast.angles=riftDirections(g,r,target);cast.angle=cast.angles[0];
-   cast.hit=true;r.timer=Math.max(3,r.interval);
-   for(let i=0;i<cast.angles.length&&g.riftWaves.length<6;i++){
-    const angle=cast.angles[i];
-    g.riftWaves.push({x:p.x,y:p.y,angle,length:r.length,width:r.width,damage:r.damage,t:0,hit:new Set(),nextBurn:1,impactParticles:0,erupted:false,eruptionCue:i===0});
-    newParticle(p.x+Math.cos(angle)*20,p.y+Math.sin(angle)*20,'#ffb052',Math.ceil(24/cast.angles.length),7);
+ const cast=g.riftCast;
+ if(cast){
+  const before=cast.t;cast.t+=dt;
+  if(cast.t<timing.windup)cast.poseProgress=.45*cast.t/timing.windup;
+  else{
+   const index=Math.min(cast.count-1,Math.floor((cast.t-timing.windup)/timing.spacing));
+   const phase=Math.min(1,(cast.t-timing.windup-index*timing.spacing)/timing.swing);
+   cast.poseProgress=index%2?1-.55*phase:.45+.55*phase;
+  }
+  while(cast.nextStrike<cast.count&&cast.t+1e-9>=timing.windup+cast.nextStrike*timing.spacing){
+   const index=cast.nextStrike++,release=timing.windup+index*timing.spacing;
+   if(index===0)r.timer=Math.max(3,r.interval);
+   // Each strike snapshots current upgrades and location, preserving a fixed alternating arc.
+   g.titanSweeps.push({x:p.x,y:p.y,angle:cast.angle,dir:index%2?-1:1,reach:r.reach,arc:r.arc,damage:r.damage,age:Math.min(0,before-release),hit:new Set(),impactParticles:0,impactCue:false});
+   playSpellSound('titan_sweep');g.screenShake=Math.max(g.screenShake,9);
+   newParticle(p.x,p.y,'#e75b4b',12,5);
+  }
+  if(cast.t>=cast.duration)g.riftCast=null;
+ }
+ let live=0;
+ for(const s of g.titanSweeps){
+  const previous=s.age;s.age+=dt;
+  if(previous<timing.swing&&s.age>=0){
+   const from=titanProgress(previous),to=titanProgress(s.age);
+   for(const e of g.enemies){
+    if(e.hp<=0||e.airborne||s.hit.has(e)||!titanSweepHit(s,e,from,to))continue;
+    s.hit.add(e);
+    if(e.shellClosed){damageNumber(e,0);continue;}
+    const damage=abilityDamage(g,s.damage)*enemyDamageFactor(e);e.hp-=damage;e.flash=.18;damageNumber(e,damage);
+    if(!s.impactCue){s.impactCue=true;playSpellSound('titan_impact');g.screenShake=Math.max(g.screenShake,15);}
+    if(s.impactParticles<12){s.impactParticles++;newParticle(e.x,e.y,'#ffc38a',7,5);}
+    if(e.hp<=0)killEnemy(e);
    }
-   g.screenShake=Math.max(g.screenShake,14);
-   playSpellSound('rift_impact');
   }
-  if(cast.t>=.65)g.riftCast=null;
+  if(s.age<timing.trail)g.titanSweeps[live++]=s;
  }
- for(const w of g.riftWaves){
-  const previous=w.t;w.t+=dt;
-  const reach=w.length*Math.min(1,w.t/.48),c=Math.cos(w.angle),s=Math.sin(w.angle);
-  const impact=previous<.65;
-  let burns=0;
-  while(w.nextBurn<=4&&w.t>=w.nextBurn){w.nextBurn+=.5;burns++;}
-  if(!w.erupted&&w.t>=.24){w.erupted=true;if(w.eruptionCue!==false)playSpellSound('rift_eruption');g.screenShake=Math.max(g.screenShake,6);}
-  if(!impact&&!burns)continue;
-  for(const e of g.enemies){
-   if(e.hp<=0||e.airborne||(!burns&&w.hit.has(e)))continue;
-   const dx=e.x-w.x,dy=e.y-w.y,along=dx*c+dy*s,side=Math.abs(-dx*s+dy*c);
-   if(along<0||along>reach+e.r||side>w.width+e.r)continue;
-   const struck=impact&&!w.hit.has(e);
-   if(!struck&&!burns)continue;
-   if(struck)w.hit.add(e);
-   const damage=abilityDamage(g,w.damage)*((struck?1:0)+burns*.12)*enemyDamageFactor(e);
-   e.hp-=damage;e.flash=struck?.22:.12;damageNumber(e,damage);
-   if(struck&&(w.impactParticles||0)<12){w.impactParticles=(w.impactParticles||0)+1;newParticle(e.x,e.y,'#ff9b39',7,5);}
-   if(e.hp<=0)killEnemy(e);
-  }
- }
- g.riftWaves=g.riftWaves.filter(w=>w.t<4.5);
+ g.titanSweeps.length=live;
 }
-function drawRifts(ctx,g,bounds){drawRiftWaves(ctx,g,renderQuality,bounds);}
+function drawRifts(ctx,g,bounds){drawTitanTrail(ctx,g,renderQuality,bounds);}
 function announceEncounter(g,title,subtitle){
   g.encounterNotice={title,subtitle,until:g.time+4};
 }
@@ -2614,7 +2622,7 @@ function renderGame(timestamp){
     }
     ctx.globalAlpha=1;ctx.fillStyle=(ashenRealm?'#ffe5a0':'#c7efff');ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText(ashenRealm?'ARCHON PORTAL':'WARDEN PORTAL',0,-42);ctx.restore();
   }
-  drawRiftEruptions(ctx,game,renderQuality,effectBounds);
+  drawTitanBlade(ctx,game,renderQuality,effectBounds);
   for(const f of game.fireBursts)if(f.x>=minX-f.r&&f.x<=maxX+f.r&&f.y>=minY-f.r&&f.y<=maxY+f.r)drawFireballBurst(ctx,f);
   if(game.fireLaunch)drawFireballLaunch(ctx,game.fireLaunch);
   if(Number.isFinite(game.firebolt?.warmAngle)&&game.firebolt.timer>0)drawFireballGather(ctx,game.player,game.firebolt.warmAngle,1-game.firebolt.timer/FIREBALL_VFX.gatherDuration);
@@ -2622,7 +2630,7 @@ function renderGame(timestamp){
   drawShrapnelSkill(ctx,game);
   drawPlayerBuffAuras(ctx,game);
   drawAegisGround(ctx,game);
-  drawRiftCharge(ctx,game,renderQuality);
+  drawTitanCharge(ctx,game,renderQuality);
   if(game.spawnIntro)drawSpawnArrival(ctx,game,time,h);else (necromancer?drawNecromancer:sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
   drawArcaneBeam(ctx,game);
   drawStormcaller(ctx,game,effectBounds,renderQuality);
@@ -2809,6 +2817,13 @@ function prepareFamiliarPlaytest(g){
  g.spawnTimer=Infinity;g.nextEliteAt=Infinity;g.nextEncounter=Infinity;
  seedFamiliarTestLoot(g);seedFamiliarTestEnemies(g);
 }
+function enableTitanTest(g){
+ if(!developerMode)return;
+ if(!g.rift)upgrades.find(u=>u.id==='rift').apply(g);
+ if(!g.runSkillBase.has('rift_count'))g.runSkillBase.set('rift_count',1);
+ g.rift.count=3;g.rift.timer=0;g.riftCast=null;g.titanSweeps=[];
+ g.runAbilities.add('rift');g.runBuildDirty=true;
+}
 function installDeveloperPanel(){
   const panel=document.createElement('details');panel.style.cssText='position:fixed;right:12px;bottom:12px;z-index:10000;background:#21151ef5;color:#edc28b;border:1px solid #80523f;padding:10px;max-width: min(280px,85vw);font:12px monospace;max-height:65vh;overflow:auto';
   const summary=document.createElement('summary');summary.textContent=ashenRealm?'ASHEN WASTES · NO SAVES':familiarTest?'FAMILIAR TEST · NO SAVES':wardenTest?'WARDEN PLAYTEST · NO SAVES':'DEV SANDBOX · NO SAVES';panel.append(summary);
@@ -2816,7 +2831,7 @@ function installDeveloperPanel(){
   const label=document.createElement('label');label.append(god,' Invincible');panel.append(label);
   if(ashenRealm){
     const help=document.createElement('p');help.textContent='Map prototype. Dodge glowing geysers; ash storms reduce edge visibility. Exclusive enemies enter progressively; mini-bosses appear at 6, 9 and 14 minutes. No rewards are saved.';panel.append(help);
-    for(const [label,fn] of [['Spawn Hourglass',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'hourglass',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Bloodstone',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'bloodstone',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Frenzy Rune',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'frenzy',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Magnet',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'magnet',x:p.x+65,y:p.y,r:12,bob:0});}}],['Add gold & XP',()=>{if(game&&mode==='playing')seedFamiliarTestLoot(game);}],['Test Grasp of the Dead',()=>{if(game&&mode==='playing'){game.grasp=createGrasp();game.runAbilities.add('grasp_of_the_dead');game.runBuildDirty=true;}}],['Trigger ash storm',()=>{if(game)game.ashenStormAt=game.time;}],['Spawn Hollow Saint',()=>{if(game&&mode==='playing')spawnEnemy(false,SAINT_KIND,{x:game.player.x+170,y:game.player.y});}],['Preview Mini Archon',()=>{if(game&&mode==='playing'){game.familiar=createFamiliar();game.familiar.archon=true;}}],['Archon: level 28 test build',()=>{const url=new URL(location.href);url.searchParams.set('build','archon');location.href=url.href;}],['Spawn Archon Portal',()=>{if(game&&mode==='playing'&&!game.guardianArena){const p=game.player;game.portal={x:p.x+130,y:p.y,openedAt:game.time};}}],['Archon: seraphic sweep',()=>{const b=game?.guardianArena?.boss;if(b?.archon)beginArchonSweep(b,game.player);}],['Archon: celestial downpour',()=>{const b=game?.guardianArena?.boss;if(b?.archon)beginArchonFlight(b);}],['Archon: phase II',()=>{const b=game?.guardianArena?.boss;if(b?.archon&&b.form===1){b.hp=0;beginArchonPhaseTwo(b);}}],['Bellkeeper: enrage',()=>{const e=game?.enemies.find(e=>e.kind===BELLKEEPER&&e.hp>0);if(e)e.hp=Math.min(e.hp,e.maxHp*.49);}],['Hollow Saint: enrage',()=>{const e=game?.enemies.find(e=>e.kind===SAINT_KIND&&e.hp>0);if(e)e.hp=Math.min(e.hp,e.maxHp*.49);}],['Clear enemies & hazards',()=>{if(game&&mode==='playing'&&!game.guardianArena){game.enemies=[];game.saintHazards=[];game.expansionHazards=[];game.hostileShots=[];game.ashTrails=[];game.ashDeaths=[];}}],['Spawn Ashling',()=>{if(game&&mode==='playing')spawnEnemy(false,'ashling',{x:game.player.x+170,y:game.player.y});}],['Spawn Cinder Goliath',()=>{if(game&&mode==='playing')spawnEnemy(false,'cinder_goliath',{x:game.player.x+170,y:game.player.y});}],...['ember_spitter','cinder_hound','fallen_seraph','ash_revenant','forsaken_seraph','hollow_priest','ashbound_penitent','shattered_oracle','bellkeeper'].map(kind=>['Spawn '+kind.replaceAll('_',' '),()=>{if(game&&mode==='playing')spawnEnemy(false,kind,{x:game.player.x+170,y:game.player.y});}]),['Heal to full',()=>{if(game)game.player.hp=game.player.maxHp;}],['Restart preview',()=>{panel.open=false;void startRun();}]]){
+    for(const [label,fn] of [['Spawn Hourglass',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'hourglass',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Bloodstone',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'bloodstone',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Frenzy Rune',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'frenzy',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Magnet',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'magnet',x:p.x+65,y:p.y,r:12,bob:0});}}],['Add gold & XP',()=>{if(game&&mode==='playing')seedFamiliarTestLoot(game);}],['Test Grasp of the Dead',()=>{if(game&&mode==='playing'){game.grasp=createGrasp();game.runAbilities.add('grasp_of_the_dead');game.runBuildDirty=true;}}],["Test Titan's Wrath (3 sweeps)",()=>{if(game&&mode==='playing')enableTitanTest(game);}],['Trigger ash storm',()=>{if(game)game.ashenStormAt=game.time;}],['Spawn Hollow Saint',()=>{if(game&&mode==='playing')spawnEnemy(false,SAINT_KIND,{x:game.player.x+170,y:game.player.y});}],['Preview Mini Archon',()=>{if(game&&mode==='playing'){game.familiar=createFamiliar();game.familiar.archon=true;}}],['Archon: level 28 test build',()=>{const url=new URL(location.href);url.searchParams.set('build','archon');location.href=url.href;}],['Spawn Archon Portal',()=>{if(game&&mode==='playing'&&!game.guardianArena){const p=game.player;game.portal={x:p.x+130,y:p.y,openedAt:game.time};}}],['Archon: seraphic sweep',()=>{const b=game?.guardianArena?.boss;if(b?.archon)beginArchonSweep(b,game.player);}],['Archon: celestial downpour',()=>{const b=game?.guardianArena?.boss;if(b?.archon)beginArchonFlight(b);}],['Archon: phase II',()=>{const b=game?.guardianArena?.boss;if(b?.archon&&b.form===1){b.hp=0;beginArchonPhaseTwo(b);}}],['Bellkeeper: enrage',()=>{const e=game?.enemies.find(e=>e.kind===BELLKEEPER&&e.hp>0);if(e)e.hp=Math.min(e.hp,e.maxHp*.49);}],['Hollow Saint: enrage',()=>{const e=game?.enemies.find(e=>e.kind===SAINT_KIND&&e.hp>0);if(e)e.hp=Math.min(e.hp,e.maxHp*.49);}],['Clear enemies & hazards',()=>{if(game&&mode==='playing'&&!game.guardianArena){game.enemies=[];game.saintHazards=[];game.expansionHazards=[];game.hostileShots=[];game.ashTrails=[];game.ashDeaths=[];}}],['Spawn Ashling',()=>{if(game&&mode==='playing')spawnEnemy(false,'ashling',{x:game.player.x+170,y:game.player.y});}],['Spawn Cinder Goliath',()=>{if(game&&mode==='playing')spawnEnemy(false,'cinder_goliath',{x:game.player.x+170,y:game.player.y});}],...['ember_spitter','cinder_hound','fallen_seraph','ash_revenant','forsaken_seraph','hollow_priest','ashbound_penitent','shattered_oracle','bellkeeper'].map(kind=>['Spawn '+kind.replaceAll('_',' '),()=>{if(game&&mode==='playing')spawnEnemy(false,kind,{x:game.player.x+170,y:game.player.y});}]),['Heal to full',()=>{if(game)game.player.hp=game.player.maxHp;}],['Restart preview',()=>{panel.open=false;void startRun();}]]){
       const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='display:block;width:100%;margin:5px 0;padding:8px;background:#39232d;color:#edc28b;border:1px solid #80523f';b.onclick=fn;panel.append(b);
     }
     panel.addEventListener('keydown',e=>e.stopPropagation());document.body.append(panel);return;
@@ -2854,6 +2869,7 @@ function installDeveloperPanel(){
   action('Trigger encounter',g=>{if(g.wave>=6&&!g.encounter){g.nextEncounter=g.time;advanceEncounters(g,0);}});
   action('Test magma eruption',g=>{const p=g.player;for(let i=0;i<5;i++){const a=i*Math.PI*2/5;g.magmaBursts.push({sx:p.x+80,sy:p.y,x:p.x+80+Math.cos(a)*65,y:p.y+Math.sin(a)*65,r:25,t:0,hit:false});}});
   action('Test Grasp of the Dead',g=>{g.grasp=createGrasp();g.runAbilities.add('grasp_of_the_dead');g.runBuildDirty=true;});
+  action("Test Titan's Wrath (3 sweeps)",enableTitanTest);
   action('Unlock ability cards',g=>{g.unlockedAbilities=availableAbilityIds(abilities.map(a=>a.id),classId);});
   panel.addEventListener('keydown',e=>e.stopPropagation());document.body.append(panel);
 }

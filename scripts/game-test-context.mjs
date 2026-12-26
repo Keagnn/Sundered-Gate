@@ -1,5 +1,6 @@
 // Real pure game modules shared by test sandboxes. Browser APIs are mocked
 // only at the boundary; rules, skill definitions and numeric specs stay real.
+import * as titan from '../public/titan-art.js';
 import * as movement from '../public/player-movement.js';
 import * as grasp from '../public/grasp-of-the-dead.js';
 import * as orbs from '../public/arcane-orbs.js';
@@ -19,6 +20,6 @@ import * as saint from '../public/hollow-saint.js';
 import * as guardian from '../public/guardian-arena.js';
 import * as archon from '../public/archon-arena.js';
 export function gameDependencies(classId='warrior'){
- return {...movement,...grasp,...orbs,...echo,...necromancerCombat,...graveMist,...trap,...rain,...knockback,...aegis,...fireball,...catalog,...mastery,...ashen,...expansion,...saint,...guardian,...archon,
+ return {...titan,...movement,...grasp,...orbs,...echo,...necromancerCombat,...graveMist,...trap,...rain,...knockback,...aegis,...fireball,...catalog,...mastery,...ashen,...expansion,...saint,...guardian,...archon,
  classId,ranger:classId==='ranger',sorcerer:classId==='sorcerer',necromancer:classId==='necromancer',ranged:classId!=='warrior',ashenRealm:false};
 }

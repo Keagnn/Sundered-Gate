@@ -41,27 +41,27 @@ function combat(ranger=false,rank=0,options={}){
 const enemy=()=>({x:30,y:0,r:10,hp:10000});
 function near(actual,expected){assert.ok(Math.abs(actual-expected)<1e-8,`${actual} != ${expected}`);}
 
-test('Warrior mastery and sword damage cards cannot increase Whirlwind or Hellfire Rift damage',()=>{
+test('Warrior mastery and sword damage cards cannot increase Whirlwind or Titan’s Wrath damage',()=>{
   const c=combat(false,100),g=c.state;
   assert.equal(g.basicAttackDamage,252);
   c.upgrade('damage',4.5);
   const basic=g.basicAttackDamage;
   c.upgrade('whirlwind');c.upgrade('rift');
   assert.equal(g.whirlwind.damage,82.5);
-  assert.equal(g.rift.damage,205);
+  assert.equal(g.rift.damage,300);
   c.upgrade('damage',4.5);
   assert.ok(g.basicAttackDamage>basic);
   const e=enemy();g.enemies=[e];g.skillState={t:0,resolved:false};c.advanceWhirlwind(.24);
   near(10000-e.hp,82.5);
-  g.skillState=null;g.riftCast={t:0,angle:0,hit:false};c.advanceRift(g,.32);
-  near(10000-e.hp,82.5+205);
+  g.skillState=null;g.rift.timer=0;g.riftCast=null;c.advanceRift(g,.42);c.advanceRift(g,.28);
+  near(10000-e.hp,82.5+300);
   const before=g.basicAttackDamage;
   c.upgrade('whirlwind_power',2);c.upgrade('rift_power',2);
-  near(g.whirlwind.damage,82.5*1.12);near(g.rift.damage,205*1.12);
+  near(g.whirlwind.damage,82.5*1.12);near(g.rift.damage,300*1.12);
   assert.equal(g.basicAttackDamage,before);
-  const e2=enemy();g.enemies=[e2];g.riftWaves=[];g.riftCast=null;g.skillState={t:0,resolved:false};
-  c.advanceWhirlwind(.24);g.skillState=null;g.riftCast={t:0,angle:0,hit:false};c.advanceRift(g,.32);
-  near(10000-e2.hp,(82.5+205)*1.12);
+  const e2=enemy();g.enemies=[e2];g.titanSweeps=[];g.riftCast=null;g.skillState={t:0,resolved:false};
+  c.advanceWhirlwind(.24);g.skillState=null;g.rift.timer=0;g.riftCast=null;c.advanceRift(g,.42);c.advanceRift(g,.28);
+  near(10000-e2.hp,(82.5+300)*1.12);
   g.enemies=[enemy()];c.resolveCleave(0);near(10000-g.enemies[0].hp,before);
 });
 
@@ -253,13 +253,13 @@ test('A successful block prevents health damage, frost slow and hurt effects, bu
 });
 
 
-test('Whirlwind, Rift, and shared skills use level scaling and enemy resistance independently of basic damage',()=>{
+test('Whirlwind, Titan’s Wrath, and shared skills use level scaling and enemy resistance independently of basic damage',()=>{
  const c=combat(false,100),g=c.state;g.level=21;g.abilityDamageMultiplier=1.1;
  const factor=1.4*1.1;
  g.enemies=[{...enemy(),kind:'shield'}];c.upgrade('whirlwind');g.skillState={t:0,resolved:false};c.advanceWhirlwind(.24);
  near(10000-g.enemies[0].hp,82.5*factor*.55);
- g.skillState=null;g.enemies=[{...enemy(),kind:'armored'}];c.upgrade('rift');g.riftCast={t:0,angle:0,hit:false};c.advanceRift(g,.32);
- near(10000-g.enemies[0].hp,205*factor*.75);
+ g.skillState=null;g.enemies=[{...enemy(),kind:'armored'}];c.upgrade('rift');g.rift.timer=0;g.riftCast=null;c.advanceRift(g,.42);c.advanceRift(g,.28);
+ near(10000-g.enemies[0].hp,300*factor*.75);
  g.enemies=[enemy()];c.upgrade('knockback');c.advanceKnockback(g,.1);near(10000-g.enemies[0].hp,70*factor);
  g.enemies=[{...enemy(),kind:'shield'}];c.upgrade('shrapnel_trap');g.shrapnel.timer=0;c.advanceShrapnelSkill(g,.7);near(10000-g.enemies[0].hp,80*factor*.55);
  g.enemies=[enemy()];c.upgrade('arrowrain');g.arrowrain.timer=0;c.advanceArrowRain(g,.55);near(10000-g.enemies[0].hp,24.7*factor);

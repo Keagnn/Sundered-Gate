@@ -16,7 +16,7 @@ export const abilities=[
  {id:'whirlwind',classId:'warrior',innate:true,name:'Whirlwind',icon:'⟳',cost:0,description:'Automatic circular sword strikes.'},
  {id:'knockback',unlockClass:'warrior',requiredLevel:5,name:'Knockback',icon:'↔',cost:125,description:'Release a damaging circular shockwave every 5 seconds, pushing enemies away. Bosses resist most of the push.'},
  {id:'aegis',unlockClass:'warrior',requiredLevel:10,name:'Arcane Aegis',icon:'⛨',cost:250,description:'Periodic protective shield.'},
- {id:'rift',unlockClass:'warrior',requiredLevel:19,name:'Hellfire Rift',icon:'♨',cost:1000,description:'Every 9s, tear open a 300 px molten fissure toward the highest-health enemy for 205 base impact damage, followed by lava burns for 12% of impact damage every half second. Upgrade damage, length, width, and cooldown. Rare count upgrades open up to three fissures in a fixed forward fan.'}
+ {id:'rift',unlockClass:'warrior',requiredLevel:19,name:"Titan's Wrath",icon:'⚔',cost:1000,description:'Manifest a colossal crimson spectral greatsword every 9s. Sweep a 200° arc out to 280 px for 300 base damage per enemy. Upgrade damage, reach, arc and cooldown; rare Titan Combo upgrades add up to three alternating sweeps.'}
 ];
 
 // Fixed class attacks replace selectable equipment. Keeping stable art IDs

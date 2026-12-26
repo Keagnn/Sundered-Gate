@@ -5,7 +5,7 @@ const counts={idle:8,run:24,attack:12,skill:16,hurt:6,death:12};
 export function sorcererView(angle){return ((Math.round(angle/(Math.PI/4))%8)+8)%8;}
 export function sorcererPose(p,g){
  if(p.hp<=0)return {name:'death',progress:Math.min(1,p.deathTimer??1),angle:p.turn};
- if(g.riftCast)return {name:'skill',progress:Math.min(1,g.riftCast.t/.65),angle:g.riftCast.angle};
+ if(g.riftCast)return {name:'skill',progress:Math.min(1,g.riftCast.poseProgress??g.riftCast.t/(g.riftCast.duration||.82)),angle:g.riftCast.angle};
  if(g.attackState)return {name:'attack',progress:Math.min(1,g.attackState.t/g.attackState.duration),angle:g.attackState.angle};
  if(g.skillState)return {name:'skill',progress:Math.min(1,g.skillState.t/(g.skillState.duration||.65)),angle:g.skillState.angle??p.turn};
  const rapid=g.rapidAttackPose;if(rapid&&Number.isFinite(g.time)&&g.time-rapid.startedAt<rapid.duration)return {name:'attack',progress:Math.max(0,(g.time-rapid.startedAt)/rapid.duration),angle:rapid.angle};

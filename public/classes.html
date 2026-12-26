@@ -405,28 +405,28 @@ document.getElementById('confirmClass').addEventListener('click',saveSelection);
 </script>
 <script type="module">
 import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills} from './mastery.js?v=relicDuration1';
-import { drawWarrior } from './warrior-animation.js?v=steelScout2';
-import { drawRanger } from './ranger-animation.js?v=woodlandHood3';
+import { drawWarrior } from './warrior-animation.js?v=titan1';
+import { drawRanger } from './ranger-animation.js?v=titan1';
 import {drawGraveMist} from './grave-mist.js';
 import {GRASP} from './grasp-of-the-dead.js';
 import {drawGraspGround,drawGraspVines,drawGraspBindBack,drawGraspBind} from './grasp-art.js?v=ghastlyVines1';
 import {AEGIS_VFX,drawAegis,drawAegisGround} from './aegis-art.js';
 import {drawVoidArrow,drawBlackHole} from './void-art.js?v=singularity2';
-import {drawRiftWaves,drawRiftEruptions,drawRiftCharge} from './rift-art.js?v=multiRift1';
+import {TITAN_TIMING,titanProgress,drawTitanTrail,drawTitanBlade,drawTitanCharge} from './titan-art.js?v=titan1';
 import {ARROW_RAIN_VFX,arrowRainImpactTime,drawArrowRainGround,drawArrowRainFlight,drawArrowRainLaunch} from './arrow-rain-art.js';
 import {drawKnockbackGround,drawKnockbackWave} from './knockback-art.js';
 import {SHRAPNEL,drawShrapnelTrap} from './shrapnel-trap.js';
 import {createNecromancerAudio} from './necromancer-audio.js?v=graveMist1';
-import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=hellfire2';
-import {drawSorcerer} from './sorcerer-animation.js?v=hellfire2';
+import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=titan1';
+import {drawSorcerer} from './sorcerer-animation.js?v=titan1';
 import {drawEnemy} from './enemy-art.js';
 import {familiars,archonFamiliar} from './familiar-catalog.js?v=realmFamiliars1';
 import {drawArchon} from './archon-arena.js?v=seraphicSweep1';
 import {drawFamiliarSprite} from './familiar-art.js?v=lootOnly1';
 import {drawFireball,drawFireballBurst,drawFireballLaunch,drawFireballGather,drawFireballBurn} from './fireball-art.js';
 import {drawArcaneOrbField,previewArcaneOrbs} from './orb-art.js';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=hellfire2';
-import {sharedAbilities,meetsAbilityRequirement,classAttackId} from './ability-catalog.js?v=multiRift1';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=titan1';
+import {sharedAbilities,meetsAbilityRequirement,classAttackId} from './ability-catalog.js?v=titan1';
 import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryUsefulRankCap,masteryBonus} from './mastery-ledger.js?v=classCap20b';
 import { familiarEquipped,equipFamiliar,getAccount,readProgress,lifetimeKills,necromancerUnlocked,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic } from './progression.js';
 import {skins,skinTiers} from './cosmetics.js';
@@ -699,16 +699,20 @@ function paintAbility(now){
    hero();
    if(t>=.34&&t<.78)drawVoidArrow(ctx,p.x+18+(t-.34)/.44*185,0,0,t);
  }else if(previewId==='rift'){
-   ctx.scale(.68,.68);p.x=-145;p.turn=0;const age=t-.48,waveAge=age-.32;
-   if(age>=0&&age<.65)g.riftCast={t:age,angle:0,hit:age>=.32};
-   const wave={x:p.x,y:0,angle:0,length:300,width:44,t:waveAge};
-   g.riftWaves=waveAge>=0?[wave]:[];
-   drawRiftWaves(ctx,g);
-   for(const [x,y] of [[5,-22],[68,25],[115,-12]]){
-    const hitAt=.32+.48*(x-p.x)/wave.length,hit=age>=hitAt;
-    drawEnemy(ctx,{x,y,r:13,kind:'infernal',facing:Math.PI,moving:false,animClock:now/100,hp:hit?Math.max(1,300-205-Math.floor(Math.max(0,waveAge-.5)/.5)*24.6):300,maxHp:300,flash:hit&&age<hitAt+.22?.22:0},now/1000);
+   ctx.scale(.49,.49);p.x=-65;p.y=0;p.turn=0;
+   const age=t-.48,sweepAge=age-TITAN_TIMING.windup,duration=TITAN_TIMING.windup+TITAN_TIMING.swing+TITAN_TIMING.recovery;
+   g.rift={reach:280,arc:200};
+   if(age>=0&&age<duration)g.riftCast={t:age,angle:0,duration,poseProgress:age<TITAN_TIMING.windup?.45*age/TITAN_TIMING.windup:.45+.55*titanProgress(sweepAge)};
+   const sweep={x:p.x,y:p.y,angle:0,dir:1,reach:280,arc:200,age:sweepAge};
+   g.titanSweeps=sweepAge>=0?[sweep]:[];
+   drawTitanTrail(ctx,g);
+   for(const [angle,dist] of [[-1.15,205],[-.48,235],[.30,195],[1.10,230]]){
+    const x=p.x+Math.cos(angle)*dist,y=p.y+Math.sin(angle)*dist;
+    const hitAt=TITAN_TIMING.windup+TITAN_TIMING.swing*(angle+100*Math.PI/180)/(200*Math.PI/180);
+    const hit=age>=hitAt;
+    drawEnemy(ctx,{x,y,r:17,kind:'infernal',facing:Math.PI,moving:false,animClock:now/100,hp:hit?60:360,maxHp:360,flash:hit&&age<hitAt+.16?.18:0},now/1000);
    }
-   drawRiftEruptions(ctx,g);drawRiftCharge(ctx,g);hero();
+   hero();drawTitanCharge(ctx,g);drawTitanBlade(ctx,g);
  }else if(previewId==='grasp_of_the_dead'){
    // The same ground roots and two-layer spectral coils used during a run.
    ctx.translate(-45,5);p.turn=0;const age=t-.5,impact=.5+GRASP.windup,end=impact+GRASP.duration;

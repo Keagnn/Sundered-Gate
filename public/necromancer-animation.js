@@ -6,7 +6,7 @@ export function drawNecromancer(c,p,g={},img,time=0){
  const turn=g.riftCast?.angle??p.turn??Math.PI/2,back=Math.sin(turn)<-.5,side=Math.cos(turn)<-.35?-1:1;
  const profile=Math.abs(Math.cos(turn))>.75,blend=p.necroMotion??(p.moving?1:0),phase=(p.gaitPhase??time*2)*TAU;
  const walk=Math.sin(phase)*blend,step=walk*4,bob=-Math.abs(walk)*1.5+Math.sin(time*2.4)*.45*(1-blend);
- const attack=g.riftCast?{t:g.riftCast.t,duration:.65,angle:g.riftCast.angle}:g.attackState,progress=attack?Math.min(1,attack.t/attack.duration):0;
+ const attack=g.riftCast?{t:g.riftCast.t,duration:g.riftCast.duration||.82,angle:g.riftCast.angle}:g.attackState,progress=attack?Math.min(1,attack.t/attack.duration):0;
  const summon=Math.max(0,g.raiseDead?.castRemaining??0),ritualPhase=summon>0?Math.min(1,1-summon/.72):0;
  const ritual=summon>0?Math.sin(ritualPhase*Math.PI):0;
  const cast=summon>0?0:attack?Math.sin(progress*Math.PI):0,aim=attack?.angle??turn;

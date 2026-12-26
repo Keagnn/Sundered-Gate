@@ -1,7 +1,7 @@
 // Shared pixel-art rig. Rasterized once per pose/direction, not per render.
 const TAU=Math.PI*2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const counts={idle:8,run:24,attack:12,skill:16,smash:16,hurt:6,death:12};
+const counts={idle:8,run:24,attack:12,skill:16,titan:20,smash:16,hurt:6,death:12};
 const cache=new Map();
 export function warriorView(angle){
  const d=Math.round(angle/(Math.PI/4));
@@ -9,7 +9,7 @@ export function warriorView(angle){
 }
 export function warriorPose(p,g){
  if(g.modeIsOver||p.hp<=0)return {name:'death',progress:1,angle:p.turn};
- if(g.riftCast)return {name:'smash',progress:clamp(g.riftCast.t/.65,0,1),angle:g.riftCast.angle};
+ if(g.riftCast)return {name:'titan',progress:clamp(g.riftCast.poseProgress??g.riftCast.t/(g.riftCast.duration||.82),0,1),angle:g.riftCast.angle};
  if(g.skillState)return {name:'skill',progress:clamp(g.skillState.t/.53,0,1),angle:(g.skillState.angle??p.turn)+TAU*clamp(g.skillState.t/.53,0,1)};
  if(g.attackState)return {name:p.weaponId==='warrior_maul'?'smash':'attack',progress:clamp(g.attackState.t/g.attackState.duration,0,1),angle:g.attackState.angle};
  const rapid=g.rapidAttackPose;
@@ -23,7 +23,7 @@ function sprite(dir,name,frame,demon,hammer){
  const c=typeof OffscreenCanvas==='function'?new OffscreenCanvas(112,112):document.createElement('canvas');c.width=112;c.height=112;
  const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.translate(32,32);
  const t=frame/(counts[name]-(name==='idle'||name==='run'?0:1));
- const wave=Math.sin(t*TAU),run=name==='run',attack=name==='attack',skill=name==='skill',smash=name==='smash';
+ const wave=Math.sin(t*TAU),run=name==='run',attack=name==='attack',skill=name==='skill',titan=name==='titan',smash=name==='smash';
  const back=dir===5||dir===6||dir===7,side=dir===0||dir===4,diagonal=dir%2===1;
  const step=run?Math.round(wave*4):0;
  const bob=run?(demon?0:Math.round(Math.abs(wave)*1.5)):name==='idle'?Math.round(Math.sin(t*TAU)*.85):0;
@@ -99,9 +99,9 @@ function sprite(dir,name,frame,demon,hammer){
  }
  // Weapon and gauntlet share a single articulated grip. Rasterize the blade
  // by sampling pixel centers, keeping the same hard pixel edges as the armor.
- const swing=attack||skill||smash;
+ const swing=attack||skill||smash||titan;
  const ease=q=>q*q*(3-2*q);
- const progress=swing?(t<.18?-.95-.5*ease(t/.18):t<.32?-1.45+2.85*ease((t-.18)/.14):1.4*(1-ease((t-.32)/.68))):run&&!demon?wave*.11:!demon?wave*.045:0;
+ const progress=titan?(t<.45?-.8-1.1*ease(t/.45):-1.9+3.85*ease((t-.45)/.55)):swing?(t<.18?-.95-.5*ease(t/.18):t<.32?-1.45+2.85*ease((t-.18)/.14):1.4*(1-ease((t-.32)/.68))):run&&!demon?wave*.11:!demon?wave*.045:0;
  const base=side?-.52:diagonal?(back?-.8:.42):back?-1.12:.9;
  const angle=smash?(t<.28?-Math.PI/2:t<.5?-Math.PI/2+Math.PI*(t-.28)/.22:Math.PI/2-(Math.PI/2-base)*Math.max(0,(t-.7)/.3)):base+progress;
  const shoulderX=side?26:diagonal?31:34,shoulderY=19;
