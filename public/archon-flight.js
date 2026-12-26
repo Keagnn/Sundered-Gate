@@ -43,7 +43,7 @@ export function makeFlightVolley(p,index,seed=1){
  return {marks,escape,index,age:0,fired:false};
 }
 export function beginArchonFlight(b){
- if(!b?.archon||b.form!==2||b.hp<=0||b.phase==='transforming'||b.flight)return false;
+ if(!b?.archon||b.form!==2||b.hp<=0||b.phase==='transforming'||b.flight||b.sweep)return false;
  b.flight={stage:'takeoff',age:0,height:0,emitted:0,nextAt:0,volleys:[],seed:(Math.floor(b.clock*100)+b.attackStep*977)>>>0};
  b.airborne=true;b.phase='airborne';b.tell=null;b.impact=null;b.comboLeft=0;b.comboIndex=0;b.elapsed=0;b.audioCues.push('ascend');
  return true;

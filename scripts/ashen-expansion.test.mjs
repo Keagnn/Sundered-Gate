@@ -135,3 +135,40 @@ test('Downpour columns leave an accessible dodge endpoint even near arena corner
  }
  assert.ok(cases>1300);assert.ok(totalMarks/cases>=7);
 });
+
+test('Seraphic sweep uses two locked perpendicular passes, each with one damage window',async()=>{
+ const {beginArchonSweep,makeArchonSweepLane,ARCHON_SWEEP,sweepSegmentHits,drawArchonSweep}=await import('../public/archon-sweep.js');
+ const {beginArchonFlight}=await import('../public/archon-flight.js');
+ const {drawArchon}=await import('../public/archon-arena.js');
+ const b=createArchon(),p={x:0,y:0,r:15};
+ assert.equal(beginArchonSweep(b,p),false);b.hp=0;beginArchonPhaseTwo(b);
+ assert.equal(beginArchonSweep(b,p),false);b.phase='ready';b.elapsed=2;b.attackStep=6;
+ advanceArchon(b,p,0,()=>{});assert.ok(b.sweep);assert.equal(beginArchonFlight(b),false);
+ const s=b.sweep,lane=structuredClone(s.lane),originalHp=b.hp;
+ assert.equal(b.shellClosed,true);b.hp-=100;assert.equal(b.hp,originalHp);
+ let hits=[];const hit=d=>hits.push(d);
+ p[s.lane.cross]=20;advanceArchon(b,p,.4,hit);assert.deepEqual(s.lane,lane);assert.equal(hits.length,0);
+ p.x=0;p.y=0;advanceArchon(b,p,.53,hit);assert.equal(s.stage,'charge');assert.equal(hits.length,0);
+ const ctx=new Proxy({}, {get(){return ()=>{};},set(){return true;}});
+ drawArchonSweep(ctx,b);drawArchon(ctx,b);
+ advanceArchon(b,p,.38,hit);assert.equal(hits.length,0);advanceArchon(b,p,.05,hit);assert.deepEqual(hits,[40]);
+ advanceArchon(b,p,.40,hit);assert.equal(s.stage,'warning');assert.equal(s.pass,2);assert.notEqual(s.lane.axis,lane.axis);
+ const expected=structuredClone(s.lane);advanceArchon(b,p,ARCHON_SWEEP.warning,hit);assert.deepEqual(s.lane,expected);assert.equal(hits.length,1);
+ advanceArchon(b,p,ARCHON_SWEEP.travel,hit);assert.deepEqual(hits,[40,40]);assert.equal(s.stage,'return');
+ advanceArchon(b,p,ARCHON_SWEEP.recover,hit);assert.equal(b.sweep,null);assert.equal(b.shellClosed,false);assert.equal(b.phase,'recover');
+ assert.ok(Math.abs(b.x)<=220&&Math.abs(b.y)<=220);b.hp-=100;assert.equal(b.hp,originalHp-100);
+ const l=makeArchonSweepLane(p,'x',1);assert.equal(sweepSegmentHits(l,-200,-100,p),false);assert.equal(sweepSegmentHits(l,-200,200,p),true);
+ assert.equal(sweepSegmentHits(l,-200,200,{x:0,y:90,r:15}),false);
+});
+
+test('Seraphic sweep always leaves reachable side-step at base movement speed',async()=>{
+ const {makeArchonSweepLane,sweepSegmentHits,ARCHON_SWEEP}=await import('../public/archon-sweep.js');
+ let cases=0;
+ for(const r of [10,15,22])for(const axis of ['x','y'])for(const sign of [-1,1])for(let x=-360+r;x<=360-r;x+=28)for(let y=-360+r;y<=360-r;y+=28)for(const v of [-205,0,205]){
+  const p={x,y,r,moveVX:v,moveVY:-v},l=makeArchonSweepLane(p,axis,sign),travel=205*(ARCHON_SWEEP.warning-.25);
+  if(!sweepSegmentHits(l,-430,430,p))continue;
+  const left={...p,[l.cross]:Math.max(-360+r,p[l.cross]-travel)},right={...p,[l.cross]:Math.min(360-r,p[l.cross]+travel)};
+  assert.ok(!sweepSegmentHits(l,-430,430,left)||!sweepSegmentHits(l,-430,430,right));cases++;
+ }
+ assert.ok(cases>1000);
+});

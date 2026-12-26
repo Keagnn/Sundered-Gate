@@ -3,7 +3,7 @@
 const TAU=Math.PI*2,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),smooth=t=>t*t*(3-2*t);
 const INK='#17131c',VOID='#2d202c',DARK='#4a3944',STEEL='#76696b',ASH='#a49387',IVORY='#d8c6aa',PALE='#fff0cd',GOLD='#b68b43',BRONZE='#77512f',LIGHT='#f6ca71',FIRE='#f18d41',HOT='#fff2ad';
 export const ARCHON_SIZE={w:340,h:242,x:170,y:170};
-export function paintArchon(c,form,dir,frame,action,stage,pct){
+export function paintArchon(c,form,dir,frame,action,stage,pct,fold=1){
  if(action==='cross')action='beam';
  const corrupted=form===2,mirror=dir>=3&&dir<=5,back=dir>=5,side=dir===0||dir===4,phase=frame/32*TAU;
  const charge=stage==='charge'?smooth(pct):stage==='release'?1-smooth(pct):0,release=stage==='release'?Math.sin(Math.PI*clamp(pct*1.6,0,1)):0,transform=stage==='transform'?Math.sin(Math.PI*pct):0;
@@ -28,10 +28,10 @@ export function paintArchon(c,form,dir,frame,action,stage,pct){
  for(const s of [-1,1]){
   // Wings are offset by a fraction of a beat; a side view foreshortens
   // their far wing rather than giving the body two identical panels.
-  const far=side&&s===-1,compress=far?.58:side?.82:dir%2?.88:1,fly=action==='flight';
-  const lag=phase+s*.28,flap=Math.sin(lag)*(fly?22:8),burst=action==='wings';
+  const dash=action==='sweepflight',far=side&&s===-1,compress=(far?.58:side?.82:dir%2?.88:1)*(dash?1-.57*fold:1),fly=action==='flight'||dash;
+  const lag=phase+s*.28,flap=Math.sin(lag)*(dash?22-15*fold:fly?22:8),burst=action==='wings';
   const spread=(corrupted?5:0)+(burst?-charge*15+release*15:0)+(fly?6:0);
-  const lift=(burst?-charge*19+release*15:0)+(fly?-12:0),X=(x,z)=>[s*(x+spread*(x/115))*compress,z+flap*(x/115)+lift*(x/115)];
+  const lift=(burst?-charge*19+release*15:0)+(dash?-12+21*fold:fly?-12:0),X=(x,z)=>[s*(x+spread*(x/115))*compress,z+flap*(x/115)+lift*(x/115)];
   const tint=corrupted?DARK:IVORY,shade=corrupted?VOID:ASH,highlight=corrupted?STEEL:PALE,light=corrupted?ASH:'#f8e9d0';
   // A sinuous shoulder-to-wrist mantle with a curved leading edge. The
   // outer primary tips sweep upward and outward, not vertically like a fan.
@@ -103,7 +103,7 @@ export function paintArchon(c,form,dir,frame,action,stage,pct){
  plate([-25,-54],elbowL,10,corrupted?STEEL:IVORY);plate(elbowL,handL,8,corrupted?STEEL:ASH);diamond(handL[0],handL[1],5,GOLD);
  if(off>.2){diamond(handL[0],handL[1]-8-off*4,3+off*4,PALE);for(let i=0;i<4;i++){const a=i*TAU/4+phase;R(handL[0]+Math.cos(a)*10,handL[1]-8+Math.sin(a)*7,2,2,LIGHT);}}
  const snap=stage==='charge'?smooth(clamp((pct-.8)/.2,0,1)):stage==='release'?1:0,follow=stage==='release'?1-smooth(pct):1;
- const swing=action==='flight'?.35+Math.sin(phase)*.12:action==='blade'?(-1.8*charge*(1-snap)+1.6*snap)*follow:action==='beam'?-1.05*charge:action==='sanctuary'?-1.2*charge:-.35*charge;
+ const swing=action==='sweepflight'?.35-.97*fold+Math.sin(phase)*.12*(1-fold):action==='flight'?.35+Math.sin(phase)*.12:action==='blade'?(-1.8*charge*(1-snap)+1.6*snap)*follow:action==='beam'?-1.05*charge:action==='sanctuary'?-1.2*charge:-.35*charge;
  const elbowR=[26+Math.cos(.8+swing*.55)*17,-54+Math.sin(.8+swing*.55)*17],hand=[elbowR[0]+Math.cos(.8+swing)*12,elbowR[1]+Math.sin(.8+swing)*12];
  plate([24,-54],elbowR,11,corrupted?STEEL:IVORY);plate(elbowR,hand,9,corrupted?STEEL:ASH);diamond(hand[0],hand[1],5,GOLD);
  const swordAngle=-.55+swing*1.18,dx=Math.cos(swordAngle),dy=Math.sin(swordAngle),nx=-dy,ny=dx,S=(a,b)=>[hand[0]+dx*a+nx*b,hand[1]+dy*a+ny*b];
