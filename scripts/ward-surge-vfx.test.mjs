@@ -38,12 +38,12 @@ test('Aegis keeps its original capacity, cooldown, expiry and damage absorption;
   {AEGIS_VFX,aegisInterval:a=>a.interval,developerMode:false,devGod:false,playSpellSound:k=>cues.push(k),newParticle(){},playPlayerHurt(){}});
  const g={player:{x:0,y:0,hp:100},passives:{armor:0},aegis:{interval:7,duration:2,capacity:35,remaining:0,hp:0,timer:0,flash:0}};
  ctx.advanceAegis(g,.01);assert.equal(g.aegis.hp,35);assert.equal(g.aegis.remaining,2);assert.equal(g.aegis.timer,7);assert.equal(g.aegis.visualAge,0);
- ctx.damagePlayer(g,19);assert.equal(g.player.hp,100);assert.equal(g.aegis.hp,16);assert.equal(g.aegis.flash,.18);
+ ctx.damagePlayer(g,12);ctx.damagePlayer(g,7);assert.equal(g.player.hp,100);assert.equal(g.aegis.hp,16);assert.equal(g.aegis.flash,.18);
  ctx.damagePlayer(g,20);assert.equal(g.player.hp,96);assert.equal(g.aegis.hp,0);assert.equal(g.aegis.visualBreak,AEGIS_VFX.shatter);
  ctx.damagePlayer(g,5);assert.equal(g.player.hp,91,'shattering shield cannot block more damage');
  ctx.advanceAegis(g,.30);assert.equal(g.aegis.remaining,0);assert.ok(g.aegis.visualBreak>0);
  ctx.advanceAegis(g,.10);assert.equal(g.aegis.visualBreak,0);
- ctx.advanceAegis(g,7);assert.equal(g.aegis.hp,35);assert.equal(g.aegis.visualBreak,0);assert.deepEqual(cues,['arcane','arcane']);
+ ctx.advanceAegis(g,7);assert.equal(g.aegis.hp,35);assert.equal(g.aegis.visualBreak,0);assert.deepEqual(cues,['aegis_cast','aegis_hit','aegis_break','aegis_cast']);
  ctx.advanceAegis(g,2);assert.equal(g.aegis.hp,0);assert.equal(g.aegis.remaining,0);
 });
 test('Energy Burst deals immediate unchanged damage and respects range and airborne immunity',()=>{

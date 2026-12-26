@@ -14,7 +14,7 @@ import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGu
 import {mastery,earnMastery} from './mastery.js?v=relicDuration1';
 import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus,soulLegionBonus,legionCardChance} from './mastery-ledger.js?v=relicDuration1';
 import {weapons} from './weapon-catalog.js';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=staffShotV3';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=aegisSealV1';
 import {abilities,availableAbilityIds} from './ability-catalog.js';
 import {claimFamiliar,equippedFamiliarId,accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,recordRunKills,necromancerUnlocked,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
@@ -1487,13 +1487,13 @@ function killEnemy(enemy) {
 function advanceAegis(g,dt){
   const a=g.aegis;if(!a)return;
   a.flash=Math.max(0,a.flash-dt);
-  a.visualAge=(a.visualAge??0)+dt;a.visualBreak=Math.max(0,(a.visualBreak??0)-dt);
+  a.visualAge=(a.visualAge??0)+dt;a.visualBreak=Math.max(0,(a.visualBreak??0)-dt);a.hitSoundCooldown=Math.max(0,(a.hitSoundCooldown??0)-dt);
   a.remaining=Math.max(0,a.remaining-dt);
   if(a.remaining===0)a.hp=0;
   a.timer-=dt;
   if(a.timer<=0){
     a.timer=aegisInterval(a);
-    a.remaining=a.duration;a.hp=a.capacity;a.visualAge=0;a.visualBreak=0;playSpellSound('arcane');
+    a.remaining=a.duration;a.hp=a.capacity;a.visualAge=0;a.visualBreak=0;a.hitSoundCooldown=0;playSpellSound('aegis_cast');
   }
 }
 function damagePlayer(g,amount){
@@ -1503,7 +1503,8 @@ function damagePlayer(g,amount){
     const blocked=Math.min(a.hp,amount);
     a.hp-=blocked;amount-=blocked;a.flash=.18;
     newParticle(g.player.x,g.player.y,'#8bdcff',7,3);
-    if(a.hp<=0){a.remaining=Math.min(a.remaining,.25);a.visualBreak=AEGIS_VFX.shatter;}
+    if(a.hp<=0){a.remaining=Math.min(a.remaining,.25);a.visualBreak=AEGIS_VFX.shatter;playSpellSound('aegis_break');}
+    else if(blocked>0&&!(a.hitSoundCooldown>0)){a.hitSoundCooldown=.24;playSpellSound('aegis_hit');}
   }
   const previousHp=g.player.hp;
   g.player.hp=Math.max(0,g.player.hp-amount/(1+.02*g.passives.armor));

@@ -73,3 +73,26 @@ test('Sorcerer rapid attacks share a dedicated audio cooldown without limiting a
  assert.ok(count<=10&&count>=9);
  assert.match(source,/basicAttackSound\(g,\(\)=>playSpellSound\(echo\?'echo_cast':'arcane_blast'\),\.20\)/);
 });
+
+test('Arcane Aegis uses a sustained shield-forming sound and quieter hit and break cues',async()=>{
+ const {makeSpellBuffers,spellGain}=await import('../public/ability-audio.js');
+ const rate=24000,buffers=makeSpellBuffers({sampleRate:rate,createBuffer(_n,len){const data=new Float32Array(len);return {getChannelData:()=>data};}});
+ const rms=(d,start,end)=>{const from=Math.floor(start*rate),to=Math.floor(end*rate);let sum=0;for(let i=from;i<to;i++)sum+=d[i]**2;return Math.sqrt(sum/(to-from));};
+ for(const [cue,duration] of [['aegis_cast',.65],['aegis_hit',.22],['aegis_break',.38]]){
+  assert.equal(buffers[cue].length,3);
+  for(const b of buffers[cue]){
+   const d=b.getChannelData(0);assert.equal(d.length,Math.ceil(rate*duration));assert.equal(Math.abs(d[0]),0);
+   assert.ok(d.every(v=>Number.isFinite(v)&&Math.abs(v)<=1));assert.ok(Math.abs(d.at(-1))<.001);
+   assert.ok(rms(d,0,duration)*spellGain(cue)>.008);
+   if(cue==='aegis_cast'){
+    assert.ok(rms(d,.10,.17)>rms(d,0,.04)*4,'shield grows instead of firing an immediate sharp transient');
+    assert.ok(rms(d,0,duration)*spellGain(cue)>.035);
+   }
+  }
+ }
+ assert.ok(spellGain('aegis_hit')<spellGain('aegis_cast'));assert.ok(spellGain('aegis_break')<spellGain('aegis_cast'));
+ assert.deepEqual(previewCues.aegis,[[.4,'aegis_cast'],[1.18,'aegis_hit'],[1.90,'aegis_break']]);
+ const game=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
+ assert.match(game,/a\.hitSoundCooldown=\.24;playSpellSound\('aegis_hit'\)/);
+ assert.match(game,/b\.timer=b\.interval;playSpellSound\('arcane'\)/,'Arcane Beam keeps its old cue');
+});

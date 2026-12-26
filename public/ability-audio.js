@@ -4,7 +4,7 @@ export function makeSpellBuffers(ctx){
 
 
  spellBuffers={};
- for(const [kind,duration] of [['arcane',.18],['arcane_blast',.25],['fire',.38],['fire_impact',.62],['impact',.46],['echo_cast',.29],['echo_impact',.34]]){
+ for(const [kind,duration] of [['arcane',.18],['arcane_blast',.25],['fire',.38],['fire_impact',.62],['impact',.46],['echo_cast',.29],['echo_impact',.34],['aegis_cast',.65],['aegis_hit',.22],['aegis_break',.38]]){
   spellBuffers[kind]=Array.from({length:3},(_,variant)=>{
    const rate=ctx.sampleRate,b=ctx.createBuffer(1,Math.ceil(rate*duration),rate),data=b.getChannelData(0);
    let phase=0,phase2=0,phase3=0,low=0,mid=0,air=0,airSoft=0,body=0;
@@ -39,6 +39,30 @@ export function makeSpellBuffers(ctx){
      air+=airFilter*(n-air);airSoft+=airFilter*(air-airSoft);body+=bodyFilter*(airSoft-body);
      const swell=Math.min(1,t/.018);
      v=swell*(Math.sin(phase)*.43*Math.exp(-t*12)+Math.sin(phase2)*.13*Math.exp(-t*11)+body*.39*Math.exp(-t*8)+(airSoft-body)*.22*Math.exp(-t*10));
+    }else if(kind==='aegis_cast'){
+     // Rising magical pressure gathers into a crystalline seal. A rounded
+     // sustained resonance (rather than a descending projectile chirp).
+     const rise=Math.min(1,t/.19),after=Math.max(0,t-.19),fund=176+102*(1-Math.exp(-t*13))+variant*5;
+     phase+=2*Math.PI*fund/rate;phase2+=2*Math.PI*(fund*1.52+7)/rate;phase3+=2*Math.PI*(fund*2.08+18)/rate;
+     air+=airFilter*(n-air);airSoft+=airFilter*(air-airSoft);body+=bodyFilter*(airSoft-body);
+     const gather=Math.sin(rise*Math.PI/2)**1.5*Math.exp(-after*5.5);
+     const seal=t>.19?(1-Math.exp(-after*78))*Math.exp(-after*11):0;
+     const shimmer=Math.sin(phase3+.22*Math.sin(phase2));
+     v=gather*(Math.sin(phase)*.31+Math.sin(phase2)*.22+shimmer*.11+(airSoft-body)*.45)
+       +seal*(Math.sin(phase2)*.18+shimmer*.21+(n-mid)*.07);
+    }else if(kind==='aegis_hit'){
+     // Compact, soft resonant tick: no repeated weapon sound when blocked.
+     phase+=2*Math.PI*(360+variant*13+85*Math.exp(-t*28))/rate;
+     phase2+=2*Math.PI*(590+variant*19)/rate;
+     const swell=Math.min(1,t/.012);
+     v=swell*(Math.sin(phase)*.42*Math.exp(-t*20)+Math.sin(phase2)*.18*Math.exp(-t*25)+(n-mid)*.14*Math.exp(-t*65));
+    }else if(kind==='aegis_break'){
+     // A brittle magical fracture with a short dispersing crystalline tail.
+     phase+=2*Math.PI*(270+130*Math.exp(-t*9)+variant*6)/rate;
+     phase2+=2*Math.PI*(540+variant*17)/rate;phase3+=2*Math.PI*(780+variant*23)/rate;
+     air+=airFilter*(n-air);airSoft+=airFilter*(air-airSoft);
+     const crack=(n-mid)*.30*Math.exp(-t*45),scatter=Math.exp(-t*11)*(.52+.48*Math.sin(t*82)**2);
+     v=crack+scatter*(airSoft*.58+Math.sin(phase)*.22+Math.sin(phase2)*.16+Math.sin(phase3)*.075);
     }else if(kind==='fire'){
      // Combustion ignition, rushing air, and a low flame roar in one bounded cue.
      const hz=140+360*Math.exp(-t*12);phase+=2*Math.PI*hz/rate;phase2+=2*Math.PI*(185+variant*17)*Math.exp(-t*3)/rate;
@@ -93,7 +117,7 @@ export function rewardTone(ctx,output,frequency,start,duration,volume){
   oscillator.start(start);oscillator.stop(start+duration+.01);return oscillator;
 }
 
-export const spellGain=kind=>kind==='arcane'?.15:kind==='arcane_blast'?.19:kind==='echo_cast'?.22:kind==='echo_impact'?.19:kind==='fire'?.25:kind==='fire_impact'?.30:.36;
+export const spellGain=kind=>kind==='arcane'?.15:kind==='arcane_blast'?.19:kind==='echo_cast'?.22:kind==='echo_impact'?.19:kind==='aegis_cast'?.22:kind==='aegis_hit'?.11:kind==='aegis_break'?.16:kind==='fire'?.25:kind==='fire_impact'?.30:.36;
 export function createStormAudio(ctx,output){
  const buffers={},loading={},active={wind:new Set(),lightning:new Set()},last={wind:-Infinity,lightning:-Infinity};
  const assets={wind:'/audio/storm-wind.mp3',lightning:'/audio/storm-lightning.mp3'};
@@ -125,5 +149,5 @@ export function createStormAudio(ctx,output){
 export const previewCues={
  stormcaller:[[.35,'wind'],[.35,'lightning'],[2.25,'wind']],
  firebolt:[[.4,'fire'],[1.05,'fire_impact']],arcane_orbs:[[2.2,'impact']],
- arrowrain:[[.85,'bow']],knockback:[[.8,'maul']],energy_burst:[[.8,'energy']],aegis:[[.4,'arcane']]
+ arrowrain:[[.85,'bow']],knockback:[[.8,'maul']],energy_burst:[[.8,'energy']],aegis:[[.4,'aegis_cast'],[1.18,'aegis_hit'],[1.90,'aegis_break']]
 };
