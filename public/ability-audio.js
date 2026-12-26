@@ -1,10 +1,11 @@
+import {makeFuryBuffers} from './fury-samples.js?v=fury2';
 // Shared combat and preview sound assets. Sources are decoded once per context.
 export function makeSpellBuffers(ctx){
  let spellBuffers;
 
 
  spellBuffers={};
- for(const [kind,duration] of [['arcane',.18],['arcane_blast',.25],['fire',.38],['fire_impact',.62],['impact',.46],['echo_cast',.29],['echo_impact',.34],['sunshot_release',.24],['sunshot_impact',.29],['aegis_cast',.65],['aegis_hit',.22],['aegis_break',.38],['grasp_gather',.36],['grasp_rise',.55],['grasp_release',.38],['orb_contact',.16],['orb_nova',.32],['orb_singularity',.5],['knockback_wave',.58],['arrow_rain_launch',.36],['arrow_rain_fall',.33],['void_launch',.34],['void_open',.64],['void_collapse',.38],['trap_throw',.26],['trap_arm',.18],['trap_blast',.48],['titan_charge',.42],['titan_sweep',.31],['titan_impact',.27],['fury_start',.56],['fury_hit',.23],['fury_end',.30]]){
+ for(const [kind,duration] of [['arcane',.18],['arcane_blast',.25],['fire',.38],['fire_impact',.62],['impact',.46],['echo_cast',.29],['echo_impact',.34],['sunshot_release',.24],['sunshot_impact',.29],['aegis_cast',.65],['aegis_hit',.22],['aegis_break',.38],['grasp_gather',.36],['grasp_rise',.55],['grasp_release',.38],['orb_contact',.16],['orb_nova',.32],['orb_singularity',.5],['knockback_wave',.58],['arrow_rain_launch',.36],['arrow_rain_fall',.33],['void_launch',.34],['void_open',.64],['void_collapse',.38],['trap_throw',.26],['trap_arm',.18],['trap_blast',.48],['titan_charge',.42],['titan_sweep',.31],['titan_impact',.27]]){
   spellBuffers[kind]=Array.from({length:3},(_,variant)=>{
    const rate=ctx.sampleRate,b=ctx.createBuffer(1,Math.ceil(rate*duration),rate),data=b.getChannelData(0);
    let phase=0,phase2=0,phase3=0,low=0,mid=0,air=0,airSoft=0,body=0;
@@ -146,14 +147,6 @@ export function makeSpellBuffers(ctx){
       impacts+=Math.exp(-age*66)*((n-mid)*.19+Math.sin(2*Math.PI*(110+j*23)*age)*.16+body*.26);
      }
      v=rush*hiss+impacts;
-    }else if(kind==='fury_start'||kind==='fury_hit'||kind==='fury_end'){
-     // Armor plates lock into place: dry steel clacks, a low body thud, and short grit.
-     const start=kind==='fury_start',end=kind==='fury_end';
-     const hz=end?95-38*u:65+90*Math.exp(-t*18);
-     phase+=2*Math.PI*hz/rate;phase2+=2*Math.PI*(510+variant*21)/rate;phase3+=2*Math.PI*(890+variant*33)/rate;
-     const metal=(at)=>{const a=t-at;return a<0?0:Math.exp(-a*27)*((n-mid)*.35+Math.sin(phase2)*.24+Math.sin(phase3)*.13);};
-     v=metal(0)+(start?metal(.12)+metal(.27):0)+(Math.sin(phase)*.58+low*.4)*Math.exp(-t*13);
-     if(start&&t>.27)v+=Math.sin(phase)*.37*Math.exp(-(t-.27)*12);
     }else if(kind==='titan_charge'||kind==='titan_sweep'||kind==='titan_impact'){
      // Rising spectral steel, a huge blade displacing air, and one heavy metallic hit.
      const charge=kind==='titan_charge',impact=kind==='titan_impact';
@@ -208,7 +201,7 @@ export function makeSpellBuffers(ctx){
   });
  }
 
- return spellBuffers;
+ return Object.assign(spellBuffers,makeFuryBuffers(ctx));
 }
 export function makeMaulBuffers(ctx){
  let maulBuffers;
@@ -242,7 +235,7 @@ export function rewardTone(ctx,output,frequency,start,duration,volume){
   oscillator.start(start);oscillator.stop(start+duration+.01);return oscillator;
 }
 
-export const spellGain=kind=>kind==='fury_start'?.28:kind==='fury_hit'?.17:kind==='fury_end'?.13:kind==='titan_charge'?.20:kind==='titan_sweep'?.29:kind==='titan_impact'?.30:kind==='void_launch'?.22:kind==='void_open'?.29:kind==='void_collapse'?.20:kind==='trap_throw'?.18:kind==='trap_arm'?.15:kind==='trap_blast'?.29:kind==='arcane'?.15:kind==='arcane_blast'?.19:kind==='echo_cast'?.22:kind==='echo_impact'?.19:kind==='sunshot_release'?.18:kind==='sunshot_impact'?.15:kind==='aegis_cast'?.22:kind==='aegis_hit'?.11:kind==='aegis_break'?.16:kind==='grasp_gather'?.18:kind==='grasp_rise'?.25:kind==='grasp_release'?.14:kind==='orb_contact'?.10:kind==='orb_nova'?.18:kind==='orb_singularity'?.25:kind==='knockback_wave'?.29:kind==='arrow_rain_launch'?.18:kind==='arrow_rain_fall'?.22:kind==='fire'?.25:kind==='fire_impact'?.30:.36;
+export const spellGain=kind=>kind==='fury_start'?.32:kind==='fury_hit'?.22:kind==='fury_end'?.16:kind==='titan_charge'?.20:kind==='titan_sweep'?.29:kind==='titan_impact'?.30:kind==='void_launch'?.22:kind==='void_open'?.29:kind==='void_collapse'?.20:kind==='trap_throw'?.18:kind==='trap_arm'?.15:kind==='trap_blast'?.29:kind==='arcane'?.15:kind==='arcane_blast'?.19:kind==='echo_cast'?.22:kind==='echo_impact'?.19:kind==='sunshot_release'?.18:kind==='sunshot_impact'?.15:kind==='aegis_cast'?.22:kind==='aegis_hit'?.11:kind==='aegis_break'?.16:kind==='grasp_gather'?.18:kind==='grasp_rise'?.25:kind==='grasp_release'?.14:kind==='orb_contact'?.10:kind==='orb_nova'?.18:kind==='orb_singularity'?.25:kind==='knockback_wave'?.29:kind==='arrow_rain_launch'?.18:kind==='arrow_rain_fall'?.22:kind==='fire'?.25:kind==='fire_impact'?.30:.36;
 export function createStormAudio(ctx,output){
  const buffers={},loading={},active={wind:new Set(),lightning:new Set()},last={wind:-Infinity,lightning:-Infinity};
  const assets={wind:'/audio/storm-wind.mp3',lightning:'/audio/storm-lightning.mp3'};
@@ -275,6 +268,6 @@ export const previewCues={
  grasp_of_the_dead:[[.5,'grasp_gather'],[.86,'grasp_rise'],[2.36,'grasp_release']],
  stormcaller:[[.35,'wind'],[.35,'lightning'],[2.25,'wind']],
  firebolt:[[.4,'fire'],[1.05,'fire_impact']],arcane_orbs:[[.45,'orb_contact'],[1.26,'orb_nova'],[1.85,'orb_singularity']],
- rift:[[.45,'fury_start'],[.56,'fury_hit'],[1.24,'fury_hit'],[1.92,'fury_hit'],[2.7,'fury_end']],void_arrow:[[.34,'void_launch'],[.78,'void_open'],[2.61,'void_collapse']],
+ rift:[[.45,'fury_start'],[.895,'fury_hit'],[1.575,'fury_hit'],[2.255,'fury_hit'],[2.7,'fury_end']],void_arrow:[[.34,'void_launch'],[.78,'void_open'],[2.61,'void_collapse']],
  arrowrain:[[.5,'arrow_rain_launch'],[.86,'arrow_rain_fall'],[1.21,'arrow_rain_fall'],[1.56,'arrow_rain_fall'],[1.91,'arrow_rain_fall']],knockback:[[.8,'knockback_wave']],shrapnel_trap:[[.5,'trap_throw'],[.88,'trap_arm'],[1.12,'trap_blast']],aegis:[[.4,'aegis_cast'],[1.18,'aegis_hit'],[1.90,'aegis_break']]
 };

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {drawFuryGround,drawFuryArmor} from '../public/titan-art.js';
+import {drawFuryGround,drawFurySurge,drawFuryArmor} from '../public/titan-art.js';
 import {drawRanger,rangerPose} from '../public/ranger-animation.js';
 import {drawWarrior,warriorPose} from '../public/warrior-animation.js';
 import {makeSpellBuffers,spellGain,previewCues} from '../public/ability-audio.js';
@@ -21,10 +21,10 @@ test('Fury visual accents stay bounded and never mutate combat state',()=>{
  const ctx=ctxMock();
  for(let quality=0;quality<=2;quality++)for(const age of [0,.1,.35,3,11]){
   const g={player:{x:0,y:0},rift:{remaining:12-age,age}};const before=structuredClone(g);
-  drawFuryGround(ctx.c,g,quality);drawFuryArmor(ctx.c,g,quality);assert.deepEqual(g,before);assert.equal(ctx.depth(),0);
+  drawFuryGround(ctx.c,g,quality);drawFurySurge(ctx.c,g,quality);drawFuryArmor(ctx.c,g,quality);assert.deepEqual(g,before);assert.equal(ctx.depth(),0);
  }
- assert.ok(ctx.draws()<1000);
- for(const code of [page,source])for(const fn of ['drawFuryGround','drawFuryArmor'])assert.ok(code.includes(fn+'('));
+ assert.ok(ctx.draws()<2500);assert.ok(ctx.colors.has('#ff9c43')&&ctx.colors.has('#ffd394'));
+ for(const code of [page,source])for(const fn of ['drawFuryGround','drawFurySurge','drawFuryArmor'])assert.ok(code.includes(fn+'('));
 });
 test('Refreshed default rigs render idle, run, strike, and Fury in eight directions with cached frames',()=>{
  const original=globalThis.OffscreenCanvas,created=[];
@@ -47,6 +47,9 @@ test('Refreshed default rigs render idle, run, strike, and Fury in eight directi
   const g={time:1,rapidAttackPose:{startedAt:.97,duration:.12,angle:2}};
   assert.equal(rangerPose(p,g).name,'attack');assert.equal(rangerPose(p,g).angle,2);
   assert.equal(warriorPose(p,{rift:{remaining:5}}).name,'run');
+  assert.equal(warriorPose(p,{rift:{remaining:5,age:.1}}).name,'fury');
+  assert.equal(warriorPose(p,{rift:{remaining:5,age:.5}}).name,'run');
+  assert.equal(warriorPose(p,{rift:{remaining:5,age:.1},attackState:{t:.1,duration:.36,angle:0}}).name,'attack');
  }finally{if(original===undefined)delete globalThis.OffscreenCanvas;else globalThis.OffscreenCanvas=original;}
 });
 test('Fury start, hit and end have distinct bounded audio envelopes',()=>{

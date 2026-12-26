@@ -130,3 +130,26 @@ test('Sunshot release and impact audio have independent non-stacking limits and 
  for(let i=0;i<10;i++)play('arcane');
  assert.equal(played.filter(k=>k==='arcane').length,3,'the existing five-voice cap still applies');
 });
+
+test('Fury uses distinct generated PCM Foley and reserves an activation voice without stacking impacts',async()=>{
+ const {makeFuryBuffers}=await import('../public/fury-samples.js');
+ const mock={createBuffer(_n,len,rate){const data=new Float32Array(len);return {length:len,sampleRate:rate,getChannelData:()=>data};}};
+ const bank=makeFuryBuffers(mock);
+ for(const k of ['fury_start','fury_hit','fury_end']){
+  const b=bank[k][0],data=b.getChannelData(0);
+  assert.equal(b.sampleRate,22050);assert.ok(data.some(v=>Math.abs(v)>.1));assert.ok(data.every(v=>Number.isFinite(v)&&Math.abs(v)<=1));
+  assert.equal(data[0],0);assert.equal(data.at(-1),0);
+ }
+ assert.ok(bank.fury_start[0].length>bank.fury_hit[0].length);
+ const source=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
+ const code=source.slice(source.indexOf('let spellBuffers=null'),source.indexOf('let maulBuffers=null'));
+ const played=[],nodes=[],ctx={state:'running',currentTime:0,createBufferSource(){return {playbackRate:{value:1},connect(){},disconnect(){},start(){nodes.push(this);played.push(this.buffer);}};},createGain(){return {gain:{},connect(){},disconnect(){}};}};
+ const fake=Object.fromEntries(['fury_start','fury_hit','fury_end','arcane'].map(k=>[k,[k,k,k]]));
+ const play=runInNewContext(code+';prepareSpellAudio(combatAudio);playSpellSound',{combatAudio:ctx,makeSpellBuffers:()=>fake,spellGain:()=>.2,effectOutput:()=>({})});
+ for(let i=0;i<5;i++)play('arcane');
+ play('fury_start');play('fury_start');assert.equal(played.filter(k=>k==='fury_start').length,1);assert.equal(nodes.length,6);
+ for(const n of nodes)n.onended();
+ for(let i=0;i<50;i++){ctx.currentTime=i*.005;play('fury_hit');}
+ assert.equal(played.filter(k=>k==='fury_hit').length,1);
+ ctx.currentTime=.37;play('fury_hit');assert.equal(played.filter(k=>k==='fury_hit').length,2);
+});

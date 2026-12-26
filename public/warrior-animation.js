@@ -1,7 +1,7 @@
 // Shared pixel-art rig. Rasterized once per pose/direction, not per render.
 const TAU=Math.PI*2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const counts={idle:8,run:24,attack:12,skill:16,titan:20,smash:16,hurt:6,death:12};
+const counts={idle:8,run:24,attack:12,skill:16,titan:20,fury:12,smash:16,hurt:6,death:12};
 const cache=new Map();
 export function warriorView(angle){
  const d=Math.round(angle/(Math.PI/4));
@@ -14,26 +14,28 @@ export function warriorPose(p,g){
  if(g.attackState)return {name:p.weaponId==='warrior_maul'?'smash':'attack',progress:clamp(g.attackState.t/g.attackState.duration,0,1),angle:g.attackState.angle};
  const rapid=g.rapidAttackPose;
  if(rapid&&g.time-rapid.startedAt<rapid.duration)return {name:p.weaponId==='warrior_maul'?'smash':'attack',progress:clamp((g.time-rapid.startedAt)/rapid.duration+.24,0,1),angle:rapid.angle};
+ if(g.rift?.remaining>0&&Number.isFinite(g.rift.age)&&g.rift.age<.34)return {name:'fury',progress:clamp(g.rift.age/.34,0,1),angle:p.turn};
  if(p.hurtTimer>0)return {name:'hurt',progress:1-clamp(p.hurtTimer/.28,0,1),angle:p.turn};
  return {name:p.moving?'run':'idle',progress:p.moving?(p.gaitPhase??p.animationClock/TAU):p.animationClock/TAU,angle:p.turn};
 }
-function sprite(dir,name,frame,demon,hammer){
- const key=dir+':'+name+':'+frame+':'+Number(demon)+':'+Number(hammer);
+function sprite(dir,name,frame,demon,hammer,fury=false){
+ const key=dir+':'+name+':'+frame+':'+Number(demon)+':'+Number(hammer)+':'+Number(fury);
  if(cache.has(key)){const frame=cache.get(key);cache.delete(key);cache.set(key,frame);return frame;}
  const c=typeof OffscreenCanvas==='function'?new OffscreenCanvas(112,112):document.createElement('canvas');c.width=112;c.height=112;
  const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.translate(32,32);
  const t=frame/(counts[name]-(name==='idle'||name==='run'?0:1));
- const wave=Math.sin(t*TAU),run=name==='run',attack=name==='attack',skill=name==='skill',titan=name==='titan',smash=name==='smash';
+ const wave=Math.sin(t*TAU),run=name==='run',attack=name==='attack',skill=name==='skill',titan=name==='titan',smash=name==='smash',brace=name==='fury';
  const back=dir===5||dir===6||dir===7,side=dir===0||dir===4,diagonal=dir%2===1;
  const step=run?Math.round(wave*4):0;
  const bob=run?(demon?0:Math.round(Math.abs(wave)*1.5)):name==='idle'?Math.round(Math.sin(t*TAU)*.85):0;
  const strike=attack?Math.round(Math.sin(t*Math.PI)*5):skill?Math.round(Math.sin(t*TAU)*4):0;
- const ink='#17151e',dark=demon?'#25232b':'#33303c',steel=demon?'#4d454b':'#62616e',light=demon?'#89848a':'#a19b9a',gold=demon?'#9d272f':'#bd9160',red=demon?'#601c27':'#87303e',shade=demon?'#35141c':'#48202d';
+ const ink='#17151e',dark=fury?'#462b27':demon?'#25232b':'#33303c',steel=fury?'#88533b':demon?'#4d454b':'#62616e',light=fury?'#ffc77c':demon?'#89848a':'#a19b9a',gold=fury?'#ffdb8d':demon?'#9d272f':'#bd9160',red=fury?'#a44528':demon?'#601c27':'#87303e',shade=fury?'#54261f':demon?'#35141c':'#48202d';
  function rect(a,b,w,h,col){x.fillStyle=col;x.fillRect(a,b,w,h);}
  function poly(points,col){x.fillStyle=col;x.beginPath();points.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();x.fill();}
  x.save();
  if(dir===3||dir===4||dir===5){x.translate(48,0);x.scale(-1,1);}
  x.translate(0,-bob+(smash?Math.round(5*Math.max(0,1-Math.abs(t-.5)*4)):0));
+ if(brace){const squat=Math.sin(t*Math.PI);x.translate(24,38);x.scale(1+.13*squat,1-.16*squat);x.translate(-24,-38);}
  if(name==='hurt')x.translate(Math.round(Math.sin(t*Math.PI)*2),0);
  if(name==='death'){x.translate(24,36);x.rotate(t*1.35);x.scale(1,1-t*.3);x.translate(-24,-36);}
  // Cloak, boots, armor and helmet share the same palette and dimensions in every view.
@@ -99,14 +101,14 @@ function sprite(dir,name,frame,demon,hammer){
  }
  // Weapon and gauntlet share a single articulated grip. Rasterize the blade
  // by sampling pixel centers, keeping the same hard pixel edges as the armor.
- const swing=attack||skill||smash||titan;
+ const swing=attack||skill||smash||titan||brace;
  const ease=q=>q*q*(3-2*q);
  const progress=titan?(t<.45?-.8-1.1*ease(t/.45):-1.9+3.85*ease((t-.45)/.55)):swing?(t<.18?-.95-.5*ease(t/.18):t<.32?-1.45+2.85*ease((t-.18)/.14):1.4*(1-ease((t-.32)/.68))):run&&!demon?wave*.11:!demon?wave*.045:0;
  const base=side?-.52:diagonal?(back?-.8:.42):back?-1.12:.9;
- const angle=smash?(t<.28?-Math.PI/2:t<.5?-Math.PI/2+Math.PI*(t-.28)/.22:Math.PI/2-(Math.PI/2-base)*Math.max(0,(t-.7)/.3)):base+progress;
+ const angle=brace?-Math.PI/2+Math.max(0,(t-.55)/.45)*1.1:smash?(t<.28?-Math.PI/2:t<.5?-Math.PI/2+Math.PI*(t-.28)/.22:Math.PI/2-(Math.PI/2-base)*Math.max(0,(t-.7)/.3)):base+progress;
  const shoulderX=side?26:diagonal?31:34,shoulderY=19;
- const handX=smash?Math.round(27+Math.cos(angle)*9):Math.round((side?27:diagonal?30:28)+Math.cos(angle)*(swing?9:5));
- const handY=smash?Math.round(t<.28?9:t<.5?9+8*(t-.28)/.22:17+7*Math.max(0,(t-.7)/.3)):Math.round((swing?24:27)+Math.sin(angle)*(swing?7:3))+(run?Math.round(step/3):0);
+ const handX=brace?Math.round(29+Math.sin(t*Math.PI)*3):smash?Math.round(27+Math.cos(angle)*9):Math.round((side?27:diagonal?30:28)+Math.cos(angle)*(swing?9:5));
+ const handY=brace?Math.round(24-10*Math.sin(t*Math.PI)):smash?Math.round(t<.28?9:t<.5?9+8*(t-.28)/.22:17+7*Math.max(0,(t-.7)/.3)):Math.round((swing?24:27)+Math.sin(angle)*(swing?7:3))+(run?Math.round(step/3):0);
  const offX=Math.round(handX-Math.cos(angle)*6);
  const offY=Math.round(handY-Math.sin(angle)*6);
  function sword(){
@@ -129,6 +131,7 @@ function sprite(dir,name,frame,demon,hammer){
        const half=along<26?4.5:4.5*(32-along)/6;
        if(abs<half)color=abs>half-1.1||along<8?ink:across<-.7?light:across>1.5?dark:steel;
      }
+     if(fury&&color&&along>=8&&color!==ink)color=abs<1.2?'#fff3c9':across<-.7?'#ffd58b':'#bd7347';
      if(color)rect(xx,yy,1,1,color);
    }
  }
@@ -184,8 +187,13 @@ function sprite(dir,name,frame,demon,hammer){
  else if(side){rect(25,11,6,3,ink);rect(27,11,3,1,gold);rect(26,15,4,2,light);}
  else{rect(19,11,10,3,ink);rect(20,11,3,1,gold);rect(25,11,3,1,gold);rect(23,14,2,3,light);}
  }
+ if(fury&&name!=='death'){
+  if(!back){const eyeX=side?27:diagonal?23:20;rect(eyeX,11,2,1,'#fff4c5');if(!side)rect(diagonal?27:25,11,2,1,'#fff4c5');}
+  rect(side?18:15,16,3,2,'#ffba63');rect(side?30:33,17,3,2,'#ffba63');
+  rect(side?19:16,28,3,1,'#ffd58b');
+ }
  x.restore();
- cache.set(key,c);if(cache.size>160)cache.delete(cache.keys().next().value);return c;
+ cache.set(key,c);if(cache.size>220)cache.delete(cache.keys().next().value);return c;
 }
 export function drawWarrior(ctx,p,g,image,time){
  const pose=warriorPose(p,g),n=counts[pose.name],fury=g.rift?.remaining>0?g.rift:null;
@@ -197,7 +205,13 @@ export function drawWarrior(ctx,p,g,image,time){
  ctx.globalAlpha=p.invulnerable>0&&Math.sin(time*32)>0?.55:1;
  ctx.imageSmoothingEnabled=false;
  const demon=p.outfit==='warrior_demon';
- ctx.drawImage(sprite(dir,pose.name,frame,demon,p.weaponId==='warrior_maul'),-40-32*80/48,-61-32*80/48,112*80/48,112*80/48);
+ ctx.save();
+ if(fury&&pose.name!=='death'){
+  const pulse=1+.025*Math.sin(time*14),surge=1+Math.max(0,1-(fury.age??1)/.32)*.12;
+  ctx.translate(0,8);ctx.scale(1.09*pulse*surge,1.06*surge);ctx.translate(0,-8);
+ }
+ ctx.drawImage(sprite(dir,pose.name,frame,demon,p.weaponId==='warrior_maul',!!fury&&pose.name!=='death'),-40-32*80/48,-61-32*80/48,112*80/48,112*80/48);
+ ctx.restore();
  // Eight deterministic, short-lived embers: no particle allocation, gradients or shadows.
  if(demon&&pose.name!=='death'){
    for(let i=0;i<8;i++){
@@ -232,14 +246,14 @@ export function drawWarrior(ctx,p,g,image,time){
    }
    for(let i=steps;i>=0;i--){
      const u=i/steps,ang=start+(end-start)*u;
-     const thickness=Math.pow(Math.sin(Math.PI*u),.8)*(skill?24:19)*scale;
+     const thickness=Math.pow(Math.sin(Math.PI*u),.8)*(skill?24:fury?27:19)*scale;
      const r=radius+Math.sin(Math.PI*u)*4*scale-thickness;
      ctx.lineTo(Math.cos(ang)*r,Math.sin(ang)*r);
    }
    ctx.closePath();ctx.fill();
  }
- crescent(1.35,fury&&!skill?'#a98f53':'#a74932',.38);
- crescent(1,fury&&!skill?'#f4d185':'#e99a50',.95);
+ crescent(1.35,fury&&!skill?'#a75a34':'#a74932',.38);
+ crescent(1,fury&&!skill?'#e8a363':'#e99a50',.95);
  crescent(.52,'#ffe1a0',1);
  crescent(.16,'#fff8df',1);
  // Short-lived sparks travel outward from the cutting edge.

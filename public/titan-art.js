@@ -68,26 +68,77 @@ export function drawTitanBlade(c,g,quality=2,bounds){
  }
 }
 
-// Unbreakable Fury: persistent steel/gold stance, with bounded pixel accents.
-// The old spectral blade above is retained as unused art for a possible future class.
+// Unbreakable Fury: body-sized heat surge, flying grit and armor sparks.
+// No persistent ring, expensive shadows, or per-frame particle allocations.
+const clamp01=v=>Math.max(0,Math.min(1,v));
 export function drawFuryGround(c,g,quality=2){
  const f=g.rift;if(!f||!(f.remaining>0))return;
- const p=g.player,t=f.age||0,fade=Math.min(1,f.remaining/.25),q=Math.min(1,t/.22);
- c.save();c.translate(Math.round(p.x),Math.round(p.y+8));c.scale(1,.42);
- c.globalAlpha=fade*.55;c.strokeStyle='#b89c65';c.lineWidth=3;
- c.beginPath();c.arc(0,0,29+4*(1-q),0,Math.PI*2);c.stroke();
- c.globalAlpha=fade*.9;c.strokeStyle='#ffe5a1';c.lineWidth=2;
- for(let i=0;i<6;i++){const a=i*Math.PI/3;c.beginPath();c.arc(0,0,26,a,a+.37);c.stroke();}
- if(t<.36){const r=28+t*95;c.globalAlpha=(1-t/.36)*.55;c.strokeStyle='#dbc69a';c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke();}
+ const p=g.player,t=f.age||0,fade=clamp01(f.remaining/.25);
+ c.save();c.translate(Math.round(p.x),Math.round(p.y+8));
+ // Grounded boot-stomp: broken earth, shock dust and angular flying debris.
+ if(t<.58){
+  const q=clamp01(t/.58),r=12+q*88,n=quality===0?8:quality===1?12:18;
+  for(let i=0;i<n;i++){
+   const a=i*2.399963,d=r*(.52+(i%5)*.12),x=Math.cos(a)*d,y=Math.sin(a)*d*.45;
+   c.globalAlpha=(1-q)*fade*.62;c.fillStyle=i%2?'#8e5d43':'#c29b76';
+   c.fillRect(Math.round(x-4-q*5),Math.round(y-2),Math.ceil(8+q*10),3+(i%3));
+   c.globalAlpha=(1-q)*fade;c.fillStyle=i%3?'#a48162':'#efcb97';
+   c.fillRect(Math.round(x),Math.round(y-Math.sin(q*Math.PI)*(8+i%4*5)),3+i%3,3);
+  }
+ }
+ c.restore();
+}
+// Draw immediately behind the character so the charge wraps their body, not the ground.
+export function drawFurySurge(c,g,quality=2){
+ const f=g.rift;if(!f||!(f.remaining>0))return;
+ const p=g.player,t=f.age||0,fade=clamp01(f.remaining/.30),ignite=clamp01(t/.16);
+ c.save();c.translate(Math.round(p.x),Math.round(p.y));
+ const pulse=.88+.12*Math.sin(t*15),n=quality===0?6:quality===1?9:12;
+ // Staggered pixel-shaped tongues of heat climb from boots past the helmet.
+ const flare=1.16+Math.max(0,1-t/.38)*.32;
+ const alpha=fade*ignite;
+ for(let i=0;i<n;i++){
+  const q=(t*(1.6+(i%3)*.21)+i*.183)%1,a=i*2.399963;
+  const x=Math.round(Math.cos(a)*(18+q*14)*flare),y=Math.round(9-q*52*flare+Math.sin(a)*5);
+  const w=(i%3+3)*2,h=Math.round((18+i%4*7)*(1-.35*q)*flare),lean=Math.round(Math.sin(a+t*6)*7);
+  const opacity=alpha*(.45+.55*Math.sin(Math.PI*q))*pulse;
+  c.globalAlpha=opacity*.72;c.fillStyle='#8f341e';
+  c.fillRect(x-w,y-h*.55,w*2,h);
+  c.globalAlpha=opacity*.92;c.fillStyle='#e26328';
+  c.fillRect(x-Math.floor(w/2),y-h*.75,w,h);
+  c.fillRect(x+lean-2,y-h-4,4,Math.round(h*.55));
+  c.globalAlpha=opacity;c.fillStyle='#ff9c43';
+  c.fillRect(x-2,y-h*.55,4,Math.round(h*.75));
+  c.fillStyle='#ffdf9c';c.fillRect(x-1,y-h*.35,2,5);
+ }
+ // Side plumes frame the helmet and shoulders, leaving the actual sprite readable.
+ for(const side of [-1,1]){
+  const lift=Math.round(Math.sin(t*17+side*1.7)*5),x=side*23;
+  c.globalAlpha=alpha*.65;c.fillStyle='#972e20';
+  c.fillRect(x-5,-29+lift,10,22);c.fillRect(x+side*4-3,-43+lift,6,21);c.fillRect(x+side*6-1,-52+lift,3,13);
+  c.globalAlpha=alpha*.88;c.fillStyle='#f18838';
+  c.fillRect(x-2,-26+lift,4,16);c.fillRect(x+side*4-1,-36+lift,3,12);
+  c.fillStyle='#ffda8c';c.fillRect(x-1,-19+lift,2,8);
+ }
+ // The initial pressure burst sends angular rays upward/outward for a split second.
+ if(t<.32){
+  const q=clamp01(t/.32);c.globalAlpha=(1-q)*fade*.65;c.fillStyle='#ffd394';
+  for(let i=0;i<7;i++){const x=(i-3)*8*(1+q),y=-12-Math.sin(i*Math.PI/6)*(25+q*22);c.fillRect(Math.round(x),Math.round(y),2,Math.round(11*(1-q)+2));}
+ }
  c.restore();
 }
 export function drawFuryArmor(c,g,quality=2){
  const f=g.rift;if(!f||!(f.remaining>0))return;
- const p=g.player,t=f.age||0,fade=Math.min(1,f.remaining/.25);
- c.save();c.translate(Math.round(p.x),Math.round(p.y));c.globalAlpha=fade*(.55+.2*Math.sin(t*9));
- c.fillStyle='#ffe3a0';
- for(const sign of [-1,1]){c.fillRect(sign*11-2,-21,4,2);c.fillRect(sign*14-1,-17,2,5);c.fillRect(sign*8-1,-11,3,2);}
- // A compact shower of dry dust and armor sparks, not a magical weapon.
- for(let i=0;i<(quality===0?4:8);i++){const q=(t*.85+i*.19)%1,a=i*2.399963+t*.35,r=15+q*13;c.globalAlpha=fade*(1-q)*.65;c.fillStyle=i%2?'#c6a472':'#fff1bf';c.fillRect(Math.round(Math.cos(a)*r),Math.round(5+Math.sin(a)*r*.5-q*27),2,2);}
+ const p=g.player,t=f.age||0,fade=clamp01(f.remaining/.25);
+ c.save();c.translate(Math.round(p.x),Math.round(p.y));
+ const count=quality===0?7:quality===1?12:18;
+ // Front-layer turbulent hot embers; rising sparks drift behind moving characters.
+ for(let i=0;i<count;i++){
+  const q=(t*(.85+(i%3)*.19)+i*.173)%1,a=i*2.399963+t*.24,r=15+q*22;
+  const x=Math.round(Math.cos(a)*r-(p.moving?Math.cos(p.turn||0)*q*15:0));
+  const y=Math.round(8+Math.sin(a)*r*.32-q*59);
+  c.globalAlpha=fade*Math.sin(q*Math.PI)*.72;c.fillStyle=i%3?'#f16b27':'#fff1bd';
+  c.fillRect(x,y,i%4===0?3:2,i%3===0?4:2);
+ }
  c.restore();
 }

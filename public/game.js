@@ -1,5 +1,5 @@
 import {baseMoveSpeed} from './player-movement.js';
-import {drawFuryGround,drawFuryArmor} from './titan-art.js?v=fury1';
+import {drawFuryGround,drawFurySurge,drawFuryArmor} from './titan-art.js?v=fury2';
 import {ARROW_RAIN_VFX,arrowRainImpactTime,drawArrowRainGround,drawArrowRainFlight,drawArrowRainLaunch} from './arrow-rain-art.js';
 import {KNOCKBACK_VFX,drawKnockbackGround,drawKnockbackWave} from './knockback-art.js';
 import {ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,tickArcaneOrbs} from './arcane-orbs.js';
@@ -21,11 +21,11 @@ import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAu
 import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=archonFlight1';
 import {mastery,earnMastery} from './mastery.js?v=relicDuration1';
 import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus,soulLegionBonus,legionCardChance} from './mastery-ledger.js?v=classCap20b';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=fury1';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=fury2';
 import {abilities,availableAbilityIds,classAttackId,classSignatureSkill} from './ability-catalog.js?v=fury1';
 import {claimFamiliar,equippedFamiliarId,readProgress,addGold,initProgress,beginProgressRun,recordRunKills,necromancerUnlocked,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
-import { drawWarrior } from './warrior-animation.js?v=fury1';
+import { drawWarrior } from './warrior-animation.js?v=fury2';
 import { drawRanger } from './ranger-animation.js?v=fury1';
 import {createGraveMist,advanceGraveMist,graveMistSpeed,drawGraveMist} from './grave-mist.js';
 import {createNecromancerAudio} from './necromancer-audio.js?v=graveMist1';
@@ -272,12 +272,12 @@ function playBowAttack(){
 }
 let spellBuffers=null,spellVoices=0;
 // At maximum firing speed, each Sunshot cue has its own non-overlapping audio window.
-const sunshotCueSpacing={sunshot_release:.27,sunshot_impact:.32},sunshotCueNext={sunshot_release:-Infinity,sunshot_impact:-Infinity};
+const spellCueSpacing={sunshot_release:.27,sunshot_impact:.32,fury_start:.75,fury_hit:.36,fury_end:.45},spellCueNext=Object.create(null);
 function prepareSpellAudio(ctx){if(!spellBuffers)spellBuffers=makeSpellBuffers(ctx);}
 function playSpellSound(kind){
- const ctx=combatAudio;if(!ctx||ctx.state!=='running'||!spellBuffers?.[kind]||spellVoices>=5)return;
- const spacing=sunshotCueSpacing[kind];if(spacing&&ctx.currentTime<sunshotCueNext[kind])return;
- try{const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=spellBuffers[kind][Math.floor(Math.random()*3)];gain.gain.value=spellGain(kind);source.connect(gain);gain.connect(effectOutput(ctx));source.onended=()=>{spellVoices=Math.max(0,spellVoices-1);source.disconnect();gain.disconnect();};source.start();spellVoices++;if(spacing)sunshotCueNext[kind]=ctx.currentTime+spacing;}catch{}
+ const ctx=combatAudio,priority=kind==='fury_start'||kind==='fury_end';if(!ctx||ctx.state!=='running'||!spellBuffers?.[kind]||spellVoices>=(priority?6:5))return;
+ const spacing=spellCueSpacing[kind];if(spacing&&ctx.currentTime<(spellCueNext[kind]??-Infinity))return;
+ try{const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=spellBuffers[kind][Math.floor(Math.random()*3)];if(kind==='fury_hit'&&source.playbackRate)source.playbackRate.value=.96+Math.random()*.08;gain.gain.value=spellGain(kind);source.connect(gain);gain.connect(effectOutput(ctx));source.onended=()=>{spellVoices=Math.max(0,spellVoices-1);source.disconnect();gain.disconnect();};source.start();spellVoices++;if(spacing)spellCueNext[kind]=ctx.currentTime+spacing;}catch{}
 }
 let maulBuffers=null;
 function prepareMaulAudio(ctx){if(!maulBuffers)maulBuffers=makeMaulBuffers(ctx);}
@@ -1147,7 +1147,7 @@ function resolveCleave(angle){
     if(bonus)empoweredHit=true;
     if(e.hp<=0)killEnemy(e);
   }
-  if(empoweredHit){fury.bonusTimer=.35;playSpellSound('fury_hit');g.screenShake=Math.max(g.screenShake,5);}
+  if(empoweredHit){fury.bonusTimer=.35;playSpellSound('fury_hit');g.screenShake=Math.max(g.screenShake,7);}
   if(g.time>=g.nextBasicAttackShake){g.screenShake=Math.max(g.screenShake,effectiveAttackCooldown(g)<.12?1:2.5);g.nextBasicAttackShake=g.time+.12;}
 }
 function advanceStormcaller(g,dt){
@@ -1536,8 +1536,8 @@ function advanceRift(g,dt){
  const p=g.player,reach=(ranged?g.meleeRange:Math.min(750,g.meleeRange*(1+r.reach)));
  if(!g.enemies.some(e=>e.hp>0&&!e.airborne&&!e.shellClosed&&d2(p.x,p.y,e.x,e.y)<=(reach+e.r)**2)){r.timer=.15;return;}
  r.remaining=r.duration;r.age=0;r.bonusTimer=0;
- playSpellSound('fury_start');g.screenShake=Math.max(g.screenShake,5);
- newParticle(p.x,p.y,'#d9b780',10,3);
+ playSpellSound('fury_start');g.screenShake=Math.max(g.screenShake,9);
+ newParticle(p.x,p.y,'#d9b780',16,4);
 }
 function drawRifts(ctx,g,bounds){drawFuryGround(ctx,g,renderQuality);}
 function announceEncounter(g,title,subtitle){
@@ -2588,6 +2588,7 @@ function renderGame(timestamp){
   drawShrapnelSkill(ctx,game);
   drawPlayerBuffAuras(ctx,game);
   drawAegisGround(ctx,game);
+  drawFurySurge(ctx,game,renderQuality);
   if(game.spawnIntro)drawSpawnArrival(ctx,game,time,h);else (necromancer?drawNecromancer:sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
   drawFuryArmor(ctx,game,renderQuality);
   drawArcaneBeam(ctx,game);
@@ -2779,7 +2780,7 @@ function enableFuryTest(g){
  if(!developerMode)return;
  if(!g.rift)upgrades.find(u=>u.id==='rift').apply(g);
  g.rift.remaining=g.rift.duration;g.rift.age=0;g.rift.bonusTimer=0;g.rift.timer=0;
- playSpellSound('fury_start');
+ playSpellSound('fury_start');g.screenShake=Math.max(g.screenShake,9);
  g.runAbilities.add('rift');g.runBuildDirty=true;
 }
 function installDeveloperPanel(){
