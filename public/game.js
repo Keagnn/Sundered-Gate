@@ -1954,8 +1954,8 @@ function tickGame(dt) {
     drop.bob+=dt*5;
     const dist=Math.hypot(drop.x-p.x,drop.y-p.y);
     if(drop.type==='magnet')continue;
-    if(drop.type==='bloodstone'){if(dist<p.r+drop.r+5&&p.hp<p.maxHp){const healed=Math.min(p.maxHp-p.hp,p.maxHp*.2);p.hp+=healed;drop.collected=true;newParticle(p.x,p.y,'#91e8a0',12,4);if(g.floaters.length>=[20,40,65][renderQuality])g.floaters.shift();g.floaters.push({kind:'healed',x:p.x,y:p.y-p.r-30,amount:'+'+Math.round(healed)+' HP',life:1,maxLife:1});playXpPickup();}continue;}
-    if(drop.type==='frenzy'){if(dist<p.r+drop.r+5){drop.collected=true;g.frenzyUntil=g.time+12;g.fireTimer=Math.min(g.fireTimer,effectiveAttackCooldown(g));playMagnetCue();newParticle(p.x,p.y,'#ff7766',12,4);}continue;}
+    if(drop.type==='bloodstone'){if(dist<p.r+drop.r+5&&p.hp<p.maxHp){const healed=Math.min(p.maxHp-p.hp,p.maxHp*.2);p.hp+=healed;drop.collected=true;newParticle(p.x,p.y,'#91e8a0',12,4);if(g.floaters.length>=[20,40,65][renderQuality])g.floaters.shift();g.floaters.push({kind:'healed',x:p.x,y:p.y-p.r-30,amount:'+'+Math.round(healed)+' HP',life:1,maxLife:1});playBloodstoneCue();}continue;}
+    if(drop.type==='frenzy'){if(dist<p.r+drop.r+5){drop.collected=true;g.frenzyUntil=g.time+12;g.fireTimer=Math.min(g.fireTimer,effectiveAttackCooldown(g));playFrenzyCue();newParticle(p.x,p.y,'#ff7766',12,4);}continue;}
     if(drop.type==='weapon'){if(dist<p.r+drop.r+5&&performance.now()>=(drop.retryAt||0))void pickWeapon(drop,g);continue;}
     if(drop.magnetized&&dist>1){const step=Math.min(dist,Math.max(520,dist*2.5)*dt);drop.x+=(p.x-drop.x)/dist*step;drop.y+=(p.y-drop.y)/dist*step;}
     else if(dist<g.pickupRange&&dist>1){drop.x+=(p.x-drop.x)/dist*Math.min(dist,280*dt);drop.y+=(p.y-drop.y)/dist*Math.min(dist,280*dt);}
@@ -2138,6 +2138,20 @@ function effectSprite(key,size,paint){
   let surface=null;
   try{surface=typeof OffscreenCanvas==='function'?new OffscreenCanvas(size,size):document.createElement('canvas');surface.width=size;surface.height=size;const c=surface.getContext('2d');if(!c)surface=null;else{c.translate(size/2,size/2);paint(c);}}catch{surface=null;}
   effectSprites.set(key,surface);return surface;
+}
+function playBloodstoneCue(){
+ const ctx=combatAudio;if(!ctx||ctx.state!=='running')return;
+ const t=ctx.currentTime,out=ctx.createGain();out.gain.value=.075;out.connect(effectOutput(ctx));
+ for(const [delay,hz] of [[0,261.63],[.09,329.63],[.18,392],[.27,523.25]]){
+  const o=ctx.createOscillator(),v=ctx.createGain(),at=t+delay;o.type='sine';o.frequency.value=hz;v.gain.setValueAtTime(.001,at);v.gain.exponentialRampToValueAtTime(.32,at+.045);v.gain.exponentialRampToValueAtTime(.001,at+.42);o.connect(v);v.connect(out);o.start(at);o.stop(at+.43);
+ }
+}
+function playFrenzyCue(){
+ const ctx=combatAudio;if(!ctx||ctx.state!=='running')return;
+ const t=ctx.currentTime,out=ctx.createGain();out.gain.value=.065;out.connect(effectOutput(ctx));
+ for(const [delay,hz] of [[0,110],[.075,165],[.15,220],[.225,330]]){
+  const at=t+delay,o=ctx.createOscillator(),v=ctx.createGain(),f=ctx.createBiquadFilter();o.type='sawtooth';o.frequency.setValueAtTime(hz,at);o.frequency.exponentialRampToValueAtTime(hz*1.8,at+.14);f.type='lowpass';f.frequency.value=1400;v.gain.setValueAtTime(.001,at);v.gain.exponentialRampToValueAtTime(.45,at+.012);v.gain.exponentialRampToValueAtTime(.001,at+.19);o.connect(f);f.connect(v);v.connect(out);o.start(at);o.stop(at+.2);
+ }
 }
 function playMagnetCue(){
  const ctx=combatAudio;if(!ctx||ctx.state!=='running')return;
