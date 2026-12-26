@@ -141,19 +141,38 @@ function paint(c,kind,dir,pose,frame){
   return;
  }
  if(kind==='fallen_seraph'){
-  // Burned feather tips surround pale armor and a broken gold halo.
-  const flap=Math.round(Math.sin(phase)*4+lift*4);
-  for(const sign of [-1,1])for(let i=0;i<6;i++){
-   const x=sign<0?-13-i*4:7+i*4,y=-28+bodyY+i*2-flap;
-   block(x,y,7,17-i,2);rect(x+1,y+1,3,8-i/2,p[3]);rect(x+1,y+11-i,4,4,p[1]);
+  // Lesser celestial: narrow hooded silhouette, torn wings and empty casting hands.
+  const y=-7+Math.sin(phase)*2-lift*2,flap=Math.sin(phase)*.16+lift*.18;
+  const poly=(pts,col)=>{c.fillStyle=col;c.beginPath();pts.forEach(([x,z],i)=>{x=Math.round(mirror?-x:x);z=Math.round(z+y);if(i)c.lineTo(x,z);else c.moveTo(x,z);});c.closePath();c.fill();};
+  for(const sign of [-1,1]){
+   const span=sign===1?.72:1;
+   const wing=(pts,col)=>poly(pts.map(([x,z])=>[sign*(5+x*span),z+x*flap]),col);
+   wing([[0,-17],[9,-28],[20,-31],[29,-23],[22,-10],[9,-3],[0,-8]],p[0]);
+   wing([[1,-17],[10,-25],[19,-28],[25,-23],[16,-13],[5,-8]],p[2]);
+   for(let k=0;k<5;k++){
+    const x=6+k*3.6,z=-21-k*.8,len=(sign===1?[16,9,18,7,12]:[19,24,16,22,13])[k];
+    wing([[x,z],[x+5,z-2],[x+8,z+len-5],[x+5,z+len],[x+3,z+len-6],[x,z+len-2]],p[0]);
+    wing([[x+1,z],[x+4,z],[x+5,z+len-7],[x+2,z+len-4]],p[1]);
+    wing([[x+1,z],[x+3,z],[x+3,z+5]],p[3]);
+   }
   }
-  rect(-10,-2+bodyY,20,17,p[0]);rect(-8,1+bodyY,16,13,p[1]);
-  for(const sign of [-1,1]){const x=sign<0?-8:2,dy=Math.round(sign*step*3);block(x,5+bodyY+dy,6,10,2);}
-  block(-11,-27+bodyY,22,28,2);rect(-8,-24+bodyY,16,4,p[3]);rect(-7,-10+bodyY,14,3,p[4]);rect(-2,-24+bodyY,4,17,p[4]);
-  for(const sign of [-1,1]){const x=sign<0?-17:10,dy=Math.round(sign*step*3-lift*10);block(x,-24+bodyY,7,7,3);block(x,-18+bodyY+dy,6,13,2);if(attack&&lift>.2){rect(x-1,-10+bodyY+dy,8,6,p[4]);rect(x+1,-9+bodyY+dy,4,4,p[5]);}}
-  block(-8+face,-41+bodyY,16,16,3);rect(-11+face,-45+bodyY,8,2,p[4]);rect(face+1,-45+bodyY,9,2,p[4]);
-  if(!back){rect(-6+face,-34+bodyY,12,3,p[0]);rect(-5+face,-33+bodyY,3,1,p[5]);rect(3+face,-33+bodyY,2,1,p[5]);}
-  if(kind==='forsaken_seraph'){const sy=-22+bodyY-Math.round(lift*12)+Math.round(strike*16);rect(17,sy-22,5,32,p[0]);rect(18,sy-21,3,27,p[3]);rect(19,sy-20,1,24,p[5]);rect(14,sy+5,11,3,p[4]);rect(19,sy+8,2,6,p[1]);rect(-3,-20+bodyY,6,7,p[5]);}
+  poly([[-7,-9],[7,-9],[9,9],[3,14],[0,8],[-5,15],[-9,7]],p[0]);
+  poly([[-5,-8],[5,-8],[5,7],[1,10],[-2,5],[-5,10]],p[1]);
+  for(const sign of [-1,1]){const x=sign*3;poly([[x-2,1],[x+2,1],[x+sign+2,13],[x+sign,16],[x+sign-2,12]],p[0]);rect(x-1,y+4,2,6,p[2]);}
+  poly([[-8,-25],[8,-25],[6,-13],[4,-7],[-4,-7],[-6,-13]],p[0]);
+  poly([[-6,-24],[6,-24],[4,-13],[0,-10],[-4,-13]],p[3]);
+  poly([[-5,-22],[0,-18],[5,-22],[3,-15],[0,-13],[-3,-15]],p[2]);
+  rect(-4,y-9,8,2,p[4]);
+  for(const sign of [-1,1]){
+   const hx=sign*(11+lift*7),hy=-9-lift*13+strike*3;
+   poly([[sign*6,-24],[sign*11,-22],[sign*12,-17],[sign*8,-15]],p[3]);
+   poly([[sign*9,-20],[sign*12,-19],[hx+2,hy],[hx-2,hy+2]],p[0]);
+   rect(hx-2,y+hy-2,4,4,p[4]);if(attack&&lift>.2)rect(hx-1,y+hy-1,2,2,p[5]);
+  }
+  poly([[-7,-27],[-6,-36],[0,-40],[6,-36],[7,-27],[0,-24]],p[0]);
+  poly([[-5,-28],[-4,-35],[0,-37],[4,-35],[5,-28],[0,-26]],p[2]);
+  if(!back){rect(-4,y-33,8,4,p[0]);rect(-3,y-32,2,1,p[5]);rect(2,y-32,2,1,p[5]);}
+  rect(-7,y-42,5,1,p[4]);rect(-2,y-43,6,1,p[4]);rect(5,y-41,2,1,p[4]);
   return;
  }
  if(kind==='ash_revenant'){
@@ -275,7 +294,7 @@ export function drawAshenTrails(c,g,w,h){
 export function drawAshenEnemy(c,e,time,deathProgress=null){
  const large=e.kind==='cinder_goliath',dir=wrap(Math.round((e.facing??Math.PI/2)/(Math.PI/4)),8);
  const pose=e.ashAttack?(e.kind==='forsaken_seraph'?e.ashAttack.type||'sweep':'attack'):deathProgress!==null?'hurt':e.moving?'walk':e.flash>0?'hurt':'idle';
- const f=e.kind==='forsaken_seraph'&&e.ashAttack?Math.min(47,Math.floor(e.ashAttack.t/(ashenAttackSpec(e).windup+ashenAttackSpec(e).recovery)*48)):(e.kind==='forsaken_seraph'||e.kind==='hollow_priest'&&!e.ashAttack)?Math.floor(wrap(time*12,WALK_FRAMES)):pose==='attack'?Math.min(ATTACK_FRAMES-1,Math.floor(e.ashAttack.t/(ashenAttackSpec(e).windup+ashenAttackSpec(e).recovery)*ATTACK_FRAMES)):pose==='walk'?Math.floor(wrap(e.ashStride||0,WALK_FRAMES)):pose==='idle'?Math.floor(wrap((time+(e.spin||0))*4,4))*4:0;
+ const f=e.kind==='forsaken_seraph'&&e.ashAttack?Math.min(47,Math.floor(e.ashAttack.t/(ashenAttackSpec(e).windup+ashenAttackSpec(e).recovery)*48)):(e.kind==='forsaken_seraph'||(e.kind==='hollow_priest'||e.kind==='fallen_seraph')&&!e.ashAttack)?Math.floor(wrap(time*12,WALK_FRAMES)):pose==='attack'?Math.min(ATTACK_FRAMES-1,Math.floor(e.ashAttack.t/(ashenAttackSpec(e).windup+ashenAttackSpec(e).recovery)*ATTACK_FRAMES)):pose==='walk'?Math.floor(wrap(e.ashStride||0,WALK_FRAMES)):pose==='idle'?Math.floor(wrap((time+(e.spin||0))*4,4))*4:0;
  const scale=e.r/ASHEN_ENEMY_SPECS[e.kind][2],x=Math.round(e.x),y=Math.round(e.y),sprite=spriteFor(e.kind,dir,pose,f),shade=shadowFrame();
  const fade=deathProgress===null?1:Math.max(0,1-deathProgress),collapse=deathProgress===null?(e.ashReviveProgress!==undefined?.25+.75*e.ashReviveProgress:1):Math.max(.12,1-deathProgress*.88);
  c.globalAlpha=fade;
