@@ -578,14 +578,23 @@ let startingRun=false,leavingRun=false;
  function prepareRealmAudio(){
   try{
    if(!realmAudio){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;realmAudio=new C();realmBus=realmAudio.createGain();realmBus.gain.value=0;realmBus.connect(realmAudio.destination);
+    if(ashenTest){
+     // One decoded, seamless ambience loop. Load only in the Ashen Wastes.
+     const context=realmAudio,bus=realmBus;
+     fetch('/audio/ashen-wastes-ambience.mp3?v=1').then(response=>{if(!response.ok)throw Error('Ashen ambience unavailable');return response.arrayBuffer();}).then(bytes=>context.decodeAudioData(bytes)).then(buffer=>{
+      if(realmAudio!==context||context.state==='closed')return;
+      const source=context.createBufferSource();source.buffer=buffer;source.loop=true;source.connect(bus);source.start();realmVoices.push(source);
+     }).catch(()=>{});
+    }else{
     const voice=(hz,type,volume,rate)=>{const o=realmAudio.createOscillator(),g=realmAudio.createGain(),l=realmAudio.createOscillator(),d=realmAudio.createGain(),f=realmAudio.createBiquadFilter();o.type=type;o.frequency.value=hz;f.type='lowpass';f.frequency.value=240;g.gain.value=volume;l.frequency.value=rate;d.gain.value=volume*.38;l.connect(d);d.connect(g.gain);o.connect(f);f.connect(g);g.connect(realmBus);o.start();l.start();realmVoices.push(o,l);};
     voice(55,'sine',.16,.037);voice(82.41,'triangle',.065,.023);voice(110.18,'sine',.045,.017);voice(130.81,'triangle',.025,.029);
     const n=realmAudio.createBuffer(1,realmAudio.sampleRate*8,realmAudio.sampleRate),data=n.getChannelData(0);let v=0;for(let i=0;i<data.length;i++){v=(v+.035*(Math.random()*2-1))/.035/29.5714285714;data[i]=v*3;}for(let i=0;i<256;i++){data[i]*=i/256;data[data.length-1-i]*=i/256;}
     const wind=realmAudio.createBufferSource(),filter=realmAudio.createBiquadFilter(),gain=realmAudio.createGain();wind.buffer=n;wind.loop=true;filter.type='bandpass';filter.frequency.value=310;filter.Q.value=.55;gain.gain.value=.13;wind.connect(filter);filter.connect(gain);gain.connect(realmBus);wind.start();realmVoices.push(wind);
+    }
    }if(realmAudio.state==='suspended')realmAudio.resume().catch(()=>{});
   }catch{}
  }
- function setRealmAmbience(on){realmWanted=on;if(!realmBus)return;let allowed=true;try{allowed=localStorage.getItem('sg-menu-music-off')!=='true';}catch{}const t=realmAudio.currentTime;realmBus.gain.cancelScheduledValues(t);realmBus.gain.setTargetAtTime(on&&allowed?.16*audioLevels.master*audioLevels.music:0,t,on?1.8:.25);}
+ function setRealmAmbience(on){realmWanted=on;if(!realmBus)return;let allowed=true;try{allowed=localStorage.getItem('sg-menu-music-off')!=='true';}catch{}const t=realmAudio.currentTime;realmBus.gain.cancelScheduledValues(t);realmBus.gain.setTargetAtTime(on&&allowed?(ashenTest?.42:.16)*audioLevels.master*audioLevels.music:0,t,on?1.8:.25);}
  window.addEventListener('pagehide',()=>{setRealmAmbience(false);realmAudio?.close().catch(()=>{});});
 
 async function startRun() {
@@ -2431,7 +2440,7 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
 // Navigation does not carry audio activation into the new document.
-function unlockCombatAudio(){if(combatAudio?.state!=='running'||!swordBuffer||!bowBuffer||!levelUpBuffer)prepareSwordAudio();}
+function unlockCombatAudio(){if(combatAudio?.state!=='running'||!swordBuffer||!bowBuffer||!levelUpBuffer)prepareSwordAudio();if(ashenTest&&realmWanted&&realmAudio?.state==='suspended')prepareRealmAudio();}
 // Touch activation is granted on pointerup, not pointerdown, on some browsers.
 for(const event of ['pointerdown','pointerup','click','keydown','touchend'])window.addEventListener(event,unlockCombatAudio,{capture:true,passive:true});
 window.addEventListener('focus',unlockCombatAudio);
