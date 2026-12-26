@@ -1,4 +1,4 @@
-import {globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills,skillGroup,classXp,addMastery,availablePoints,masteryRankCap,masteryUsefulRankCap} from './mastery-ledger.js?v=relicDuration1';
+import {globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills,skillGroup,classXp,addMastery,availablePoints,masteryRankCap,masteryUsefulRankCap} from './mastery-ledger.js?v=classCap20';
 export {globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills,skillGroup};
 import {getAccount,progressBlocked,cloudMastery,earnCloudMastery,spendCloudMastery} from './progression.js';
 export const trees={warrior:[

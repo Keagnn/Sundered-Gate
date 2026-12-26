@@ -339,7 +339,7 @@ html body #abilityOffers .ability-tile[aria-pressed=true]{border-color:#edc28b;b
    <div id="abilityPreview" hidden style="border:2px solid #80523f;background:#21151e;padding:8px;margin-bottom:8px"><strong id="abilityPreviewName" style="font: bold 12px monospace;color:#edc28b">FIREBALL</strong><canvas id="abilityDemo" width="320" height="200" role="img" aria-label="Animated ability demonstration" style="display:block;width:100%;height:auto;image-rendering:pixelated;margin-top:6px"></canvas><div id="abilityPreviewDetails"><small id="abilityPreviewMeta"></small><p id="abilityPreviewDescription"></p><small id="abilityPreviewRequirement"></small><small id="abilityPreviewGoldNote" hidden></small></div><button type="button" id="abilityPreviewPurchase" class="tome-action" disabled>UNLOCK</button><small id="abilityPreviewMessage" role="status"></small><small style="color:#d7a980">Preview only · no gold spent</small><button type="button" id="returnCharacterPreview" class="tome-action">← CHARACTER PREVIEW</button></div>
   </section>
   <section class="details framed" aria-labelledby="className">
-   <div class="details-header"><span class="path" id="classPath">THE WAY OF STEEL</span><h2 id="className">Warrior</h2><span class="role" id="classRole">Melee · Endurance</span><div id="necromancerUnlockPanel" hidden style="border:2px solid #9a754d;background:#21151e;padding:10px;margin:8px 0;color:#e9c68e;font:12px/1.4 monospace;text-align:left"><strong style="color:#f2ce91">♜ UNLOCK NECROMANCER</strong><div>Defeat 5,000 enemies across all runs.</div><progress id="necromancerKillBar" class="class-xp-bar" max="5000" value="0" aria-label="Necromancer kill unlock progress"></progress><div id="necromancerKillProgress">0 / 5,000 enemy kills</div></div><div class="class-level-progress" id="classLevelProgress"><div class="class-level-top"><strong id="classLevelLabel">CHARACTER LEVEL 1 / 50</strong></div><progress class="class-xp-bar" id="classLevelBar" max="250" value="0" aria-label="Character experience toward next level"></progress><small id="classLevelXp">0 / 250 class XP to next level</small></div></div>
+   <div class="details-header"><span class="path" id="classPath">THE WAY OF STEEL</span><h2 id="className">Warrior</h2><span class="role" id="classRole">Melee · Endurance</span><div id="necromancerUnlockPanel" hidden style="border:2px solid #9a754d;background:#21151e;padding:10px;margin:8px 0;color:#e9c68e;font:12px/1.4 monospace;text-align:left"><strong style="color:#f2ce91">♜ UNLOCK NECROMANCER</strong><div>Defeat 5,000 enemies across all runs.</div><progress id="necromancerKillBar" class="class-xp-bar" max="5000" value="0" aria-label="Necromancer kill unlock progress"></progress><div id="necromancerKillProgress">0 / 5,000 enemy kills</div></div><div class="class-level-progress" id="classLevelProgress"><div class="class-level-top"><strong id="classLevelLabel">CHARACTER LEVEL 1 / 20</strong></div><progress class="class-xp-bar" id="classLevelBar" max="250" value="0" aria-label="Character experience toward next level"></progress><small id="classLevelXp">0 / 250 class XP to next level</small></div></div>
    <div class="character-tabs" role="tablist" aria-label="Character details"><button id="tab-overview" role="tab" aria-controls="overviewPanel" aria-selected="true" type="button">◈ OVERVIEW</button><button id="tab-weapons" role="tab" aria-controls="weaponShop" aria-selected="false" tabindex="-1" type="button">⚔ WEAPONS</button><button id="tab-skills" role="tab" aria-controls="abilityShop" aria-selected="false" tabindex="-1" type="button">✦ SKILLS</button><button id="tab-passives" role="tab" aria-controls="masteryShop" aria-selected="false" tabindex="-1" type="button">▣ PASSIVES</button><button id="tab-skins" role="tab" aria-controls="skinShop" aria-selected="false" tabindex="-1" type="button">♜ SKINS</button><button id="tab-familiars" role="tab" aria-controls="familiarShop" aria-selected="false" tabindex="-1" type="button">✦ FAMILIARS</button></div><div id="overviewPanel" class="character-panel" role="tabpanel" aria-labelledby="tab-overview"><p class="lore" id="classLore">Once sworn to the Ascendancy, the Warrior refused an order that demanded obedience over mercy. Their blade now serves no throne.</p>
    <div class="detail-section">
     <span class="section-name">Starting Weapon</span>
@@ -408,6 +408,7 @@ import {drawGraveMist} from './grave-mist.js';
 import {GRASP} from './grasp-of-the-dead.js';
 import {drawGraspGround,drawGraspVines,drawGraspBindBack,drawGraspBind} from './grasp-art.js?v=ghastlyVines1';
 import {AEGIS_VFX,drawAegis,drawAegisGround} from './aegis-art.js';
+import {drawKnockbackGround,drawKnockbackWave} from './knockback-art.js';
 import {drawEnergyPulse} from './energy-burst-art.js';
 import {createNecromancerAudio} from './necromancer-audio.js?v=graveMist1';
 import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=reanimate1';
@@ -418,9 +419,9 @@ import {drawArchon} from './archon-arena.js?v=seraphicSweep1';
 import {drawFamiliarSprite} from './familiar-art.js?v=lootOnly1';
 import {drawFireball,drawFireballBurst,drawFireballLaunch,drawFireballGather,drawFireballBurn} from './fireball-art.js';
 import {drawArcaneOrbField,previewArcaneOrbs} from './orb-art.js';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=orbEvolution1';
-import {abilities,sharedAbilities,meetsAbilityRequirement} from './ability-catalog.js';
-import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryUsefulRankCap,masteryBonus} from './mastery-ledger.js?v=relicDuration1';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=knockbackForce1';
+import {abilities,sharedAbilities,meetsAbilityRequirement} from './ability-catalog.js?v=classCap20';
+import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryUsefulRankCap,masteryBonus} from './mastery-ledger.js?v=classCap20';
 import { familiarEquipped,equipFamiliar,getAccount,readProgress,lifetimeKills,necromancerUnlocked,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic,equippedWeapon,equipWeapon } from './progression.js';
 import {skins,skinTiers} from './cosmetics.js';
 import {weaponsForClass,defaultWeapon} from './weapon-catalog.js';
@@ -683,10 +684,12 @@ function paintAbility(now){
  ctx.setTransform(.76,0,0,.76,160,112);
  if(previewId==='knockback'){
    ctx.scale(.72,.72);
-   const age=t-.8,q=Math.max(0,Math.min(1,age/.42)),push=Math.max(0,Math.min(1,age/.3))*85;
-   for(let i=0;i<4;i++){const a=i*Math.PI/2+.7,dist=65+push;drawEnemy(ctx,{x:Math.cos(a)*dist,y:Math.sin(a)*dist,r:13,kind:'infernal',facing:a+Math.PI,moving:false,animClock:now/100,hp:100,maxHp:100,flash:age>=0&&age<.12?.12:0},now/1000);}
-   if(age>=0&&age<.42){ctx.save();ctx.globalAlpha=(1-q)*.25;ctx.fillStyle='#d7a16a';ctx.beginPath();ctx.arc(0,0,115*Math.min(1,q*2.5),0,Math.PI*2);ctx.fill();ctx.globalAlpha=(1-q)*.85;ctx.strokeStyle='#f5d4a6';ctx.lineWidth=5;ctx.stroke();ctx.restore();}
-   hero();
+   const age=t-.8,q=Math.max(0,Math.min(1,age/.16)),push=(1-(1-q)**2)*85,impacts=[];
+   for(let i=0;i<4;i++){const angle=i*Math.PI/2+.7;impacts.push({x:Math.cos(angle)*65,y:Math.sin(angle)*65,r:13,angle,push:85});}
+   const burst={x:0,y:0,t:age,r:115,impacts};
+   drawKnockbackGround(ctx,burst);
+   for(const hit of impacts){const a=hit.angle,dist=65+push;drawEnemy(ctx,{x:Math.cos(a)*dist,y:Math.sin(a)*dist,r:13,kind:'infernal',facing:a+Math.PI,moving:false,animClock:now/100,hp:age>=0?30:100,maxHp:100,flash:age>=0&&age<.16?.16:0},now/1000);}
+   hero();drawKnockbackWave(ctx,burst);
  }else if(previewId==='stormcaller'){
    ctx.translate(-80,30);p.turn=0;hero();
    const age=t-.35,travel=Math.max(0,Math.min(1,age/1.35)),x=35+travel*120,y=0;

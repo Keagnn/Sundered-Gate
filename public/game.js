@@ -1,3 +1,4 @@
+import {KNOCKBACK_VFX,drawKnockbackGround,drawKnockbackWave} from './knockback-art.js';
 import {ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,tickArcaneOrbs} from './arcane-orbs.js';
 import {drawArcaneOrbField} from './orb-art.js';
 import {GRASP,createGrasp,advanceGrasp,graspRooted} from './grasp-of-the-dead.js';
@@ -16,10 +17,10 @@ import {installArenaGestureGuards,installArenaJoystick} from './arena-input.js?v
 import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic,setGuardianLevels} from './guardian-audio.js?v=archonMusic1';
 import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=archonFlight1';
 import {mastery,earnMastery} from './mastery.js?v=relicDuration1';
-import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus,soulLegionBonus,legionCardChance} from './mastery-ledger.js?v=relicDuration1';
+import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus,soulLegionBonus,legionCardChance} from './mastery-ledger.js?v=classCap20';
 import {weapons} from './weapon-catalog.js';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=orbEvolution1';
-import {abilities,availableAbilityIds} from './ability-catalog.js';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=knockbackForce1';
+import {abilities,availableAbilityIds} from './ability-catalog.js?v=classCap20';
 import {claimFamiliar,equippedFamiliarId,accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,recordRunKills,necromancerUnlocked,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js?v=20261224autoaim';
@@ -1149,33 +1150,26 @@ function advanceArcaneOrbs(g,dt){
 function drawArcaneOrbs(ctx,g){drawArcaneOrbField(ctx,g);}
 function advanceKnockback(g,dt){
   const k=g.knockback;if(!k)return;
-  if(k.burst){k.burst.t+=dt;if(k.burst.t>=.42)k.burst=null;}
+  if(k.burst){k.burst.t+=dt;if(k.burst.t>=KNOCKBACK_VFX.duration)k.burst=null;}
   k.timer=Math.max(0,k.timer-dt);if(k.timer>0)return;
-  const p=g.player,damage=abilityDamage(g,k.damage);let hit=false;
+  const p=g.player,damage=abilityDamage(g,k.damage);let hit=false;const impacts=[];
   for(const e of g.enemies){
     if(e.hp<=0||e.airborne)continue;
     const dx=e.x-p.x,dy=e.y-p.y,reach=k.radius+e.r,d2v=dx*dx+dy*dy;
     if(d2v>reach*reach)continue;
     hit=true;const amount=damage*(e.kind==='shield'?.55:e.kind==='armored'?.75:1);
     e.hp-=amount;e.flash=.16;damageNumber(e,amount);
-    if(e.hp<=0){killEnemy(e);continue;}
     const distance=Math.sqrt(d2v),angle=distance>.001?Math.atan2(dy,dx):p.turn;
     const push=k.force*(e.boss?.25:e.chargePhase==='dash'?.5:1);
+    if(impacts.length<KNOCKBACK_VFX.maxImpacts)impacts.push({x:e.x,y:e.y,r:e.r,angle,push:e.hp<=0?0:push});
+    if(e.hp<=0){killEnemy(e);continue;}
     e.x+=Math.cos(angle)*push;e.y+=Math.sin(angle)*push;
   }
   if(!hit){k.timer=.15;return;}
-  k.timer=k.interval;k.burst={x:p.x,y:p.y,t:0,r:k.radius};
-  newParticle(p.x,p.y,'#e5b67f',12,4);g.screenShake=Math.max(g.screenShake,5);playMaulImpact();
+  k.timer=k.interval;k.burst={x:p.x,y:p.y,t:0,r:k.radius,impacts};
+  newParticle(p.x,p.y,'#b89a76',8,4);g.screenShake=Math.max(g.screenShake,5);playSpellSound('knockback_wave');
 }
-function drawKnockback(ctx,g){
-  const b=g.knockback?.burst;if(!b)return;
-  const q=b.t/.42,r=b.r*Math.min(1,q*2.5);
-  ctx.save();ctx.translate(b.x,b.y);ctx.globalAlpha=(1-q)*.25;ctx.fillStyle='#d7a16a';ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
-  ctx.globalAlpha=(1-q)*.85;ctx.strokeStyle='#f5d4a6';ctx.lineWidth=5*(1-q)+2;ctx.stroke();
-  ctx.fillStyle='#e9b97b';const n=renderQuality===0?8:14;
-  for(let i=0;i<n;i++){const angle=i*Math.PI*2/n;ctx.fillRect(Math.round(Math.cos(angle)*r),Math.round(Math.sin(angle)*r),3,3);}
-  ctx.restore();
-}
+function drawKnockback(ctx,g){drawKnockbackWave(ctx,g.knockback?.burst,renderQuality);}
 function advanceEnergyBurst(g,dt){
  const b=g.energyBurst;if(!b)return;
  for(const pulse of g.energyPulses)pulse.t+=dt;
@@ -2484,6 +2478,7 @@ function renderGame(timestamp){
     ctx.beginPath();ctx.moveTo(bullet.x,bullet.y);ctx.lineTo(bullet.x-bullet.vx*.027,bullet.y-bullet.vy*.027);ctx.stroke();
     ctx.fillStyle='#f1dbc0';ctx.beginPath();ctx.arc(bullet.x,bullet.y,3.5,0,Math.PI*2);ctx.fill();ctx.restore();
   }
+  drawKnockbackGround(ctx,game.knockback?.burst,renderQuality);
   // Danger indicators are readable even over complex ground textures.
   for(const e of game.enemies){
     if(e.x<minX-600||e.x>maxX+600||e.y<minY-600||e.y>maxY+600)continue;

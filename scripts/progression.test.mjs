@@ -110,7 +110,7 @@ test('browser progression isolates account and guest data and retries cumulative
  }finally{globalThis.setInterval=originalInterval;}
 });
 
-test('Character levels are independent, capped at fifty, and do not consume mastery XP',()=>{
+test('Character levels are independent, capped at twenty, and do not consume mastery XP',()=>{
  const ledger={xp:0,ranks:{},classXp:{}};
  assert.equal(characterProgress(ledger,'warrior').level,1);
  addMastery(ledger,249,'warrior');
@@ -119,7 +119,8 @@ test('Character levels are independent, capped at fifty, and do not consume mast
  addMastery(ledger,1,'warrior');
  assert.equal(characterProgress(ledger,'warrior').level,2);
  const knockback=sharedAbilities.find(a=>a.id==='knockback'),fireball=sharedAbilities.find(a=>a.id==='firebolt');
- assert.equal(meetsAbilityRequirement(knockback,ledger),true);
+ assert.equal(meetsAbilityRequirement(knockback,ledger),false);
+ addMastery(ledger,250,'warrior');assert.equal(meetsAbilityRequirement(knockback,ledger),true);
  assert.equal(meetsAbilityRequirement(fireball,ledger),false);
  addMastery(ledger,1000,'sorcerer');
  assert.equal(characterProgress(ledger,'sorcerer').level,5);
@@ -129,12 +130,12 @@ test('Character levels are independent, capped at fifty, and do not consume mast
  ledger.ranks.arcaneAffinity=1;
  assert.equal(characterProgress(ledger,'sorcerer').level,5);
  addMastery(ledger,100000,'sorcerer');
- assert.equal(characterProgress(ledger,'sorcerer').level,50);
+ assert.equal(characterProgress(ledger,'sorcerer').level,20);
  assert.equal(characterProgress(ledger,'sorcerer').maxed,true);
  assert.equal(characterProgress(ledger,'sorcerer').xp,101000);
- assert.equal(characterProgress({classXp:{sorcerer:12249}},'sorcerer').level,49);
- assert.equal(characterProgress({classXp:{sorcerer:12250}},'sorcerer').level,50);
- assert.equal(characterProgress({classXp:{sorcerer:12250}},'sorcerer').maxed,true);
+ assert.equal(characterProgress({classXp:{sorcerer:4749}},'sorcerer').level,19);
+ assert.equal(characterProgress({classXp:{sorcerer:4750}},'sorcerer').level,20);
+ assert.equal(characterProgress({classXp:{sorcerer:4750}},'sorcerer').maxed,true);
 });
 
 test('Shared Skills UI groups every ability by its unlock class and clearly shows all unlock states',async()=>{
@@ -158,7 +159,7 @@ test('Shared Skills UI groups every ability by its unlock class and clearly show
  assert.equal(card('Arrow Rain').dataset.owned,'true');
  const preview=id=>{context.previewId=id;vm.runInContext('renderShop()',context);return nodes.get('abilityPreviewPurchase');};
  assert.equal(preview('knockback').dataset.state,'level-locked');
- assert.match(nodes.get('abilityPreviewRequirement').textContent,/WARRIOR LEVEL 2 REQUIRED/);
+ assert.match(nodes.get('abilityPreviewRequirement').textContent,/WARRIOR LEVEL 3 REQUIRED/);
  assert.equal(preview('arrowrain').dataset.state,'owned');
  assert.match(nodes.get('abilityPreviewRequirement').textContent,/Unlocked for all classes/);
  assert.equal(preview('firebolt').dataset.state,'available');
@@ -169,11 +170,11 @@ test('Shared Skills UI groups every ability by its unlock class and clearly show
  assert.equal(preview('arcane_orbs').dataset.state,'level-locked');
  assert.equal(preview('stormcaller').dataset.state,'level-locked');
  assert.equal(preview('grasp_of_the_dead').dataset.state,'level-locked');
- ledger.classXp.necromancer=1000;assert.equal(preview('grasp_of_the_dead').dataset.state,'available');assert.equal(nodes.get('abilityPreviewMeta').textContent,'275 GOLD');
+ ledger.classXp.necromancer=1500;assert.equal(preview('grasp_of_the_dead').dataset.state,'available');assert.equal(nodes.get('abilityPreviewMeta').textContent,'275 GOLD');
  assert.equal(nodes.get('warriorLevel').textContent,'LV 1');
  assert.equal(nodes.get('sorcererLevel').textContent,'LV 3');
  context.selected='sorcerer';vm.runInContext('renderShop()',context);
- assert.equal(nodes.get('classLevelLabel').textContent,'CHARACTER LEVEL 3 / 50');
+ assert.equal(nodes.get('classLevelLabel').textContent,'CHARACTER LEVEL 3 / 20');
  assert.equal(nodes.get('abilityOffers').children.length,4);
 });
 
@@ -245,10 +246,10 @@ test('Death screen reports permanent XP, character level gains, progress and max
  ledger.classXp.ranger=750;g.runMasteryXp=220;render();assert.equal(nodes.endCharacterLevel.textContent,'Ranger · Level 3 → 4');
  assert.equal(nodes.endCharacterLevelUp.hidden,false);assert.equal(nodes.endCharacterLevelUp.textContent,'LEVEL UP!');
  ledger.classXp.ranger=1300;g.runMasteryXp=770;render();assert.equal(nodes.endCharacterLevelUp.textContent,'LEVEL UP! +3 LEVELS');
- ledger.classXp.ranger=12250;g.characterStartLevel=49;g.runMasteryXp=250;render();
- assert.equal(nodes.endCharacterLevel.textContent,'Ranger · Level 49 → 50');
+ ledger.classXp.ranger=4750;g.characterStartLevel=19;g.runMasteryXp=250;render();
+ assert.equal(nodes.endCharacterLevel.textContent,'Ranger · Level 19 → 20');
  assert.equal(nodes.endCharacterXpBar.value,250);assert.match(nodes.endCharacterXpNext.textContent,/MAX LEVEL REACHED/);
- g.characterStartLevel=50;g.runMasteryXp=0;g.masteryPending=10;render();
+ g.characterStartLevel=20;g.runMasteryXp=0;g.masteryPending=10;render();
  assert.equal(nodes.endCharacterLevelUp.hidden,true);assert.equal(nodes.endCharacterXp.textContent,'+0');assert.equal(nodes.endCharacterXpPending.hidden,false);
  g.masteryPending=0;render();assert.equal(nodes.endCharacterXpPending.hidden,true);
  context.developerMode=true;render();assert.equal(nodes.endCharacterProgress.hidden,true);
@@ -277,8 +278,16 @@ test('Shared skill prices preserve early, mid and late progression without prici
  const expected={grave_mist:125,grasp_of_the_dead:275,knockback:125,firebolt:150,arrowrain:150,aegis:250,energy_burst:275,arcane_orbs:300,stormcaller:500};
  assert.deepEqual(Object.fromEntries(sharedAbilities.map(a=>[a.id,a.cost])),expected);
  assert.equal(sharedAbilities.reduce((total,a)=>total+a.cost,0),2150);
- const early=sharedAbilities.filter(a=>a.requiredLevel===2),mid=sharedAbilities.filter(a=>a.requiredLevel===5),late=sharedAbilities.filter(a=>a.requiredLevel===12);
- assert.equal(early.length,4);assert.equal(mid.length,3);assert.equal(sharedAbilities.filter(a=>a.requiredLevel===10).length,1);assert.equal(late.length,1);
+ const expectedGates={grave_mist:2,grasp_of_the_dead:7,knockback:3,firebolt:2,arrowrain:2,aegis:6,energy_burst:5,arcane_orbs:10,stormcaller:14};
+ assert.deepEqual(Object.fromEntries(sharedAbilities.map(a=>[a.id,a.requiredLevel])),expectedGates);
+ const early=sharedAbilities.filter(a=>a.requiredLevel<=3),mid=sharedAbilities.filter(a=>a.requiredLevel>=5&&a.requiredLevel<=7),late=sharedAbilities.filter(a=>a.requiredLevel>=10);
+ assert.equal(early.length,4);assert.equal(mid.length,3);assert.equal(late.length,2);
  assert.ok(Math.max(...early.map(a=>a.cost))<Math.min(...mid.map(a=>a.cost)));
  assert.ok(Math.max(...mid.map(a=>a.cost))<Math.min(...late.map(a=>a.cost)));
+ for(const skill of sharedAbilities){
+  const requiredXp=(skill.requiredLevel-1)*250;
+  assert.equal(meetsAbilityRequirement(skill,{classXp:{[skill.unlockClass]:requiredXp-1}}),false,skill.id);
+  assert.equal(meetsAbilityRequirement(skill,{classXp:{[skill.unlockClass]:requiredXp}}),true,skill.id);
+  assert.ok(availableAbilityIds([skill.id],'warrior_sword').includes(skill.id),'prior unlock persists '+skill.id);
+ }
 });

@@ -4,7 +4,7 @@ export function makeSpellBuffers(ctx){
 
 
  spellBuffers={};
- for(const [kind,duration] of [['arcane',.18],['arcane_blast',.25],['fire',.38],['fire_impact',.62],['impact',.46],['echo_cast',.29],['echo_impact',.34],['aegis_cast',.65],['aegis_hit',.22],['aegis_break',.38],['grasp_gather',.36],['grasp_rise',.55],['grasp_release',.38],['orb_contact',.16],['orb_nova',.32],['orb_singularity',.5]]){
+ for(const [kind,duration] of [['arcane',.18],['arcane_blast',.25],['fire',.38],['fire_impact',.62],['impact',.46],['echo_cast',.29],['echo_impact',.34],['aegis_cast',.65],['aegis_hit',.22],['aegis_break',.38],['grasp_gather',.36],['grasp_rise',.55],['grasp_release',.38],['orb_contact',.16],['orb_nova',.32],['orb_singularity',.5],['knockback_wave',.58]]){
   spellBuffers[kind]=Array.from({length:3},(_,variant)=>{
    const rate=ctx.sampleRate,b=ctx.createBuffer(1,Math.ceil(rate*duration),rate),data=b.getChannelData(0);
    let phase=0,phase2=0,phase3=0,low=0,mid=0,air=0,airSoft=0,body=0;
@@ -91,6 +91,18 @@ export function makeSpellBuffers(ctx){
      air+=airFilter*(n-air);airSoft+=airFilter*(air-airSoft);body+=bodyFilter*(airSoft-body);
      const swell=Math.min(1,t/.013),fade=Math.exp(-t*(large?6:nova?11:23));
      v=swell*fade*(Math.sin(phase+.55*Math.exp(-t*13)*Math.sin(phase2))*.48+Math.sin(phase2)*.20+Math.sin(phase3)*.09+(airSoft-body)*(.3+power*.22)+body*power*.25);
+    }else if(kind==='knockback_wave'){
+     // Physical pressure impulse: hard initial crack, short chesty thump,
+     // widening air rush and rolling dust. No pitched spell or metallic clang.
+     const hz=47+(115+variant*6)*Math.exp(-t*25);phase+=2*Math.PI*hz/rate;
+     phase2+=2*Math.PI*(63+35*Math.exp(-t*13)+variant*3)/rate;
+     air+=airFilter*(n-air);airSoft+=airFilter*(air-airSoft);body+=bodyFilter*(airSoft-body);
+     const crack=(n-mid)*.50*Math.exp(-t*64);
+     const thump=(Math.sin(phase)*.56+Math.sin(phase2)*.24)*Math.exp(-t*13);
+     const pressure=(1-Math.exp(-t*35))*Math.exp(-t*7.8);
+     const rush=(air-airSoft)*1.6+mid*.35+(airSoft-body)*1.55;
+     const rubble=(body*.92+low*.32)*Math.exp(-t*5.4);
+     v=crack+thump+pressure*rush+rubble;
     }else if(kind==='fire'){
      // Combustion ignition, rushing air, and a low flame roar in one bounded cue.
      const hz=140+360*Math.exp(-t*12);phase+=2*Math.PI*hz/rate;phase2+=2*Math.PI*(185+variant*17)*Math.exp(-t*3)/rate;
@@ -145,7 +157,7 @@ export function rewardTone(ctx,output,frequency,start,duration,volume){
   oscillator.start(start);oscillator.stop(start+duration+.01);return oscillator;
 }
 
-export const spellGain=kind=>kind==='arcane'?.15:kind==='arcane_blast'?.19:kind==='echo_cast'?.22:kind==='echo_impact'?.19:kind==='aegis_cast'?.22:kind==='aegis_hit'?.11:kind==='aegis_break'?.16:kind==='grasp_gather'?.18:kind==='grasp_rise'?.25:kind==='grasp_release'?.14:kind==='orb_contact'?.10:kind==='orb_nova'?.18:kind==='orb_singularity'?.25:kind==='fire'?.25:kind==='fire_impact'?.30:.36;
+export const spellGain=kind=>kind==='arcane'?.15:kind==='arcane_blast'?.19:kind==='echo_cast'?.22:kind==='echo_impact'?.19:kind==='aegis_cast'?.22:kind==='aegis_hit'?.11:kind==='aegis_break'?.16:kind==='grasp_gather'?.18:kind==='grasp_rise'?.25:kind==='grasp_release'?.14:kind==='orb_contact'?.10:kind==='orb_nova'?.18:kind==='orb_singularity'?.25:kind==='knockback_wave'?.29:kind==='fire'?.25:kind==='fire_impact'?.30:.36;
 export function createStormAudio(ctx,output){
  const buffers={},loading={},active={wind:new Set(),lightning:new Set()},last={wind:-Infinity,lightning:-Infinity};
  const assets={wind:'/audio/storm-wind.mp3',lightning:'/audio/storm-lightning.mp3'};
@@ -178,5 +190,5 @@ export const previewCues={
  grasp_of_the_dead:[[.5,'grasp_gather'],[.86,'grasp_rise'],[2.36,'grasp_release']],
  stormcaller:[[.35,'wind'],[.35,'lightning'],[2.25,'wind']],
  firebolt:[[.4,'fire'],[1.05,'fire_impact']],arcane_orbs:[[.45,'orb_contact'],[1.26,'orb_nova'],[1.85,'orb_singularity']],
- arrowrain:[[.85,'bow']],knockback:[[.8,'maul']],energy_burst:[[.8,'energy']],aegis:[[.4,'aegis_cast'],[1.18,'aegis_hit'],[1.90,'aegis_break']]
+ arrowrain:[[.85,'bow']],knockback:[[.8,'knockback_wave']],energy_burst:[[.8,'energy']],aegis:[[.4,'aegis_cast'],[1.18,'aegis_hit'],[1.90,'aegis_break']]
 };

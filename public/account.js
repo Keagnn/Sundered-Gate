@@ -1,9 +1,9 @@
 import {inappropriateUsername,USERNAME_PROFANITY_ERROR} from './username-filter.js';
 import {getAccount,guestImportProgress,initProgress,signIn,signOut,progressStatus,progressBlocked} from './progression.js';
 import {purchasableSkins} from './cosmetics.js';
-import {sharedAbilities} from './ability-catalog.js';
+import {sharedAbilities} from './ability-catalog.js?v=classCap20';
 import {weapons} from './weapon-catalog.js';
-import {characterProgress,CHARACTER_LEVEL_CAP} from './mastery-ledger.js';
+import {characterProgress,CHARACTER_LEVEL_CAP} from './mastery-ledger.js?v=classCap20';
 const $=id=>document.getElementById(id);
 let action='login',busy=false;
 function message(text=''){$('accountMessage').textContent=text;}

@@ -4,7 +4,7 @@ import {NECROMANCER_KILLS} from './necromancer-combat.js?v=killGoal5k';
 import {classXp} from './mastery-ledger.js';
 import {skins,purchasableSkins,legacyCosmeticIds} from './cosmetics.js';
 import {weapons,defaultWeapon} from './weapon-catalog.js';
-import {abilities,sharedAbilities,meetsAbilityRequirement} from './ability-catalog.js';
+import {abilities,sharedAbilities,meetsAbilityRequirement} from './ability-catalog.js?v=classCap20';
 export {abilities};
 const guestKey='sg-warrior-progression-v1',hintKey='sg-account-hint-v1',queuePrefix='sg-cloud-checkpoint-v1:';
 let account=null, initialized=false, blocked=false, initPromise=null, syncing=null, syncFailed=false, activeRun=null, ackGold=0,ackMastery=0,ackKills=0;
