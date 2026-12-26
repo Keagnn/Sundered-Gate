@@ -1353,8 +1353,12 @@ function killEnemy(enemy) {
   playEnemyDeath(enemy);
   if(enemy.boss){void rollBossWeapon(enemy,game);game.bossKills++;if(enemy.bossIndex===3&&!game.portal){const p=game.player;game.portal={x:enemy.x,y:enemy.y,openedAt:game.time};if(Math.hypot(enemy.x-p.x,enemy.y-p.y)<100){game.portal.x=p.x+Math.cos(p.turn)*130;game.portal.y=p.y+Math.sin(p.turn)*130;}}}
   if(enemy.elite){game.chests.push({x:enemy.x,y:enemy.y,r:12,type:'chest',bob:0});newParticle(enemy.x,enemy.y,'#ffd34f',18,5);}
-  if((enemy.boss||enemy.miniBoss)&&Math.random()<.10)game.drops.push({type:'frenzy',x:enemy.x+22,y:enemy.y,r:12,bob:0});
-  if((enemy.boss||enemy.miniBoss)&&Math.random()<.35)game.drops.push({type:'magnet',x:enemy.x-14,y:enemy.y,r:12,bob:0});
+  if(enemy.boss||enemy.miniBoss){
+    // Exactly one consumable per miniboss; weights sum to 100.
+    const table=[['magnet',90],['frenzy',10]];let roll=Math.random()*100,type=table[table.length-1][0];
+    for(const [id,weight] of table){roll-=weight;if(roll<0){type=id;break;}}
+    game.drops.push({type,x:enemy.x+22,y:enemy.y,r:12,bob:0});
+  }
   dropLoot(enemy);newParticle(enemy.x,enemy.y,enemy.boss?'#c44c30':isAshenEnemy(enemy.kind)?'#9b7760':'#bc9c74',enemy.boss?25:9,enemy.boss?6:4);
   game.screenShake=Math.max(game.screenShake,enemy.boss?10:2);
 }
