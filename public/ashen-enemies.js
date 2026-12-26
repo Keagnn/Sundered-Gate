@@ -72,7 +72,51 @@ function paint(c,kind,dir,pose,frame){
   for(let i=0;i<5;i++){rect(bodyX-3-i*3,-10+bodyY-i+Math.round(Math.sin(phase+i)*2),5,4,i%2?p[4]:p[3]);}
   return;
  }
- if(kind==='fallen_seraph'||kind==='forsaken_seraph'){
+ if(kind==='forsaken_seraph'){
+  // Dedicated airborne rig: articulated, uneven burnt feather fans, suspended legs.
+  const hover=Math.round(Math.sin(phase)*2),y=-10+hover-Math.round(lift*3),fold=Math.sin(phase)*.14+lift*.12;
+  const poly=(points,color)=>{c.fillStyle=color;c.beginPath();points.forEach(([x,z],i)=>{x=Math.round(mirror?-x:x);z=Math.round(z);if(i)c.lineTo(x,z);else c.moveTo(x,z);});c.closePath();c.fill();};
+  for(const sign of [-1,1]){
+   const reach=sign===1?.78:1;
+   const wing=(pts,color)=>poly(pts.map(([x,z])=>[sign*(6+x*reach),y-20+z+x*fold]),color);
+   wing([[0,5],[9,-8],[19,-16],[31,-12],[29,-3],[22,9],[12,17],[3,12]],p[0]);
+   wing([[1,4],[10,-6],[19,-13],[28,-10],[22,2],[12,12],[4,10]],p[2]);
+   for(let i=0;i<6;i++){
+    const x=8+i*3.5,z=-5-i*1.2,len=(sign===1?[19,12,22,9,16,7]:[16,23,27,18,25,14])[i];
+    wing([[x,z],[x+5,z-2],[x+9,z+len-6],[x+6,z+len-2],[x+4,z+len-7],[x+1,z+len]],p[0]);
+    wing([[x+1,z],[x+4,z],[x+6,z+len-8],[x+3,z+len-5]],i%2?p[2]:p[1]);
+    if(i%2===0)wing([[x+2,z],[x+3,z],[x+4,z+7],[x+2,z+5]],p[3]);
+   }
+  }
+  // Long torn tabard and relaxed, dangling armored legs.
+  poly([[-7,y-4],[7,y-4],[9,y+13],[4,y+18],[1,y+12],[-4,y+19],[-9,y+11]],p[0]);
+  poly([[-5,y-3],[5,y-3],[6,y+11],[2,y+14],[-1,y+9],[-5,y+14]],p[1]);
+  for(const sign of [-1,1]){
+   const x=sign<0?-6:2,dy=sign===1?2:0;
+   poly([[x,y+4],[x+4,y+4],[x+4+sign,y+16+dy],[x+2+sign,y+19+dy],[x+sign,y+15+dy]],p[0]);
+   rect(x+1,y+7,2,7,p[2]);
+  }
+  poly([[-9,y-24],[9,y-24],[8,y-15],[5,y-7],[-5,y-7],[-8,y-15]],p[0]);
+  poly([[-7,y-23],[7,y-23],[5,y-12],[0,y-9],[-5,y-12]],p[3]);
+  poly([[-6,y-21],[0,y-16],[6,y-21],[4,y-14],[0,y-11],[-4,y-14]],p[2]);
+  rect(-5,y-8,10,2,p[4]);rect(-1,y-20,2,7,p[4]);
+  for(const sign of [-1,1]){
+   const armY=y-19-Math.round(lift*(sign===1?9:5));
+   poly([[sign*7,y-24],[sign*12,y-22],[sign*14,y-18],[sign*10,y-16]],p[3]);
+   poly([[sign*10,y-20],[sign*13,y-19],[sign*15,armY+10],[sign*11,armY+11]],p[0]);
+   rect(sign===1?12:-15,armY+7,3,4,p[3]);
+  }
+  const hx=side?3:0;
+  poly([[hx-6,y-36],[hx+4,y-37],[hx+7,y-31],[hx+5,y-25],[hx-4,y-25],[hx-7,y-30]],p[0]);
+  poly([[hx-5,y-35],[hx+3,y-35],[hx+5,y-30],[hx+2,y-26],[hx-4,y-28]],p[3]);
+  if(!back){rect(hx-4,y-31,8,3,p[0]);rect(hx-3,y-30,2,1,p[5]);if(!side)rect(hx+2,y-30,2,1,p[5]);}
+  rect(hx-9,y-40,5,1,p[4]);rect(hx-5,y-42,7,1,p[4]);rect(hx+4,y-41,4,1,p[5]);rect(hx+8,y-39,2,1,p[4]);
+  const sy=y-8-Math.round(lift*9)+Math.round(strike*5);
+  poly([[13,sy-2],[17,sy-2],[23,sy+24],[20,sy+29],[17,sy+23]],p[0]);
+  poly([[15,sy],[16,sy],[21,sy+23],[20,sy+25]],p[3]);rect(12,sy-2,8,2,p[4]);rect(14,sy-7,2,5,p[1]);
+  return;
+ }
+ if(kind==='fallen_seraph'){
   // Burned feather tips surround pale armor and a broken gold halo.
   const flap=Math.round(Math.sin(phase)*4+lift*4);
   for(const sign of [-1,1])for(let i=0;i<6;i++){
@@ -143,7 +187,7 @@ function paint(c,kind,dir,pose,frame){
 function spriteFor(kind,dir,pose,frame){
  const key=[kind,dir,pose,frame].join(':');
  if(cache.has(key)){const s=cache.get(key);cache.delete(key);cache.set(key,s);return s;}
- const c=surface(80,84);if(!c)return null;const q=c.getContext('2d');q.translate(40,54);paint(q,kind,dir,pose,frame);
+ const airborne=kind==='forsaken_seraph',c=surface(airborne?104:80,airborne?100:84);if(!c)return null;const q=c.getContext('2d');q.translate(airborne?52:40,airborne?64:54);paint(q,kind,dir,pose,frame);
  cache.set(key,c);if(cache.size>MAX_FRAMES)cache.delete(cache.keys().next().value);return c;
 }
 let shadow=null,ring=null;
@@ -176,12 +220,12 @@ export function drawAshenTrails(c,g,w,h){
 export function drawAshenEnemy(c,e,time,deathProgress=null){
  const large=e.kind==='cinder_goliath',dir=wrap(Math.round((e.facing??Math.PI/2)/(Math.PI/4)),8);
  const pose=e.ashAttack?'attack':deathProgress!==null?'hurt':e.moving?'walk':e.flash>0?'hurt':'idle';
- const f=pose==='attack'?Math.min(ATTACK_FRAMES-1,Math.floor(e.ashAttack.t/(ashenAttackSpec(e).windup+ashenAttackSpec(e).recovery)*ATTACK_FRAMES)):pose==='walk'?Math.floor(wrap(e.ashStride||0,WALK_FRAMES)):pose==='idle'?Math.floor(wrap((time+(e.spin||0))*4,4))*4:0;
+ const f=e.kind==='forsaken_seraph'&&pose!=='attack'?Math.floor(wrap(time*12,WALK_FRAMES)):pose==='attack'?Math.min(ATTACK_FRAMES-1,Math.floor(e.ashAttack.t/(ashenAttackSpec(e).windup+ashenAttackSpec(e).recovery)*ATTACK_FRAMES)):pose==='walk'?Math.floor(wrap(e.ashStride||0,WALK_FRAMES)):pose==='idle'?Math.floor(wrap((time+(e.spin||0))*4,4))*4:0;
  const scale=e.r/ASHEN_ENEMY_SPECS[e.kind][2],x=Math.round(e.x),y=Math.round(e.y),sprite=spriteFor(e.kind,dir,pose,f),shade=shadowFrame();
  const fade=deathProgress===null?1:Math.max(0,1-deathProgress),collapse=deathProgress===null?(e.ashReviveProgress!==undefined?.25+.75*e.ashReviveProgress:1):Math.max(.12,1-deathProgress*.88);
  c.globalAlpha=fade;
  if(shade)c.drawImage(shade,x-e.r*1.1,y+e.r*.13,e.r*2.2,e.r*.72);
- if(sprite)c.drawImage(sprite,x-40*scale,y-54*scale*collapse,80*scale,84*scale*collapse);
+ if(sprite){const airborne=e.kind==='forsaken_seraph';c.drawImage(sprite,x-(airborne?52:40)*scale,y-(airborne?64:54)*scale*collapse,sprite.width*scale,sprite.height*scale*collapse);}
  else{c.save();c.translate(x,y);c.scale(scale,scale*collapse);paint(c,e.kind,dir,pose,f);c.restore();}
  c.globalAlpha=1;
  if(e.elite&&deathProgress===null){const w=e.r*2.2,yy=y-(large?49:36)*scale-7;c.fillStyle='#160f13';c.fillRect(x-w/2-1,yy-1,w+2,5);c.fillStyle='#d79a4d';c.fillRect(x-w/2,yy,w*clamp(e.hp/e.maxHp,0,1),3);}
