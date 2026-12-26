@@ -36,8 +36,8 @@ test('Class selection and realm atlas maintain browser play path',async()=>{
  assert.ok(script,'Map contains a controller');
  const links={threshold:{},ashen:{}};
  runInNewContext(script,{location:{search:'?class=ranger&weapon=ranger_void_bow&dev=1'},URLSearchParams,document:{querySelector:selector=>selector.includes('threshold')?links.threshold:links.ashen}});
- assert.equal(links.threshold.href,'/play.html?map=broken-threshold&class=ranger&weapon=ranger_void_bow&dev=1');
- assert.equal(links.ashen.href,'/play.html?map=ashen-wastes&class=ranger&weapon=ranger_void_bow&dev=1');
+ assert.equal(links.threshold.href,'/play.html?map=broken-threshold&class=ranger&dev=1');
+ assert.equal(links.ashen.href,'/play.html?map=ashen-wastes&class=ranger&dev=1');
  assert.match(map,/<a class="realm-marker current r-ashen" href="\/play\.html\?map=ashen-wastes"/);
  assert.match(map,/threshold_cleared/);
  assert.match(map,/CONQUERED · REPLAY/);

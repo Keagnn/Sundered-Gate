@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID,createHash,createHmac} from 'node:crypto';
@@ -87,7 +87,7 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   const results=await Promise.all([post(purchase,session),post(purchase,session)]);
   assert.equal(results.filter(r=>r.body.purchased).length,1);
   profile=(await get(session)).body.account;assert.equal(profile.gold,470);assert.deepEqual(profile.unlocked,['arrowrain']);
-  assert.equal((await post({...purchase,ability:'rift'},session)).status,400);
+  assert.equal((await post({...purchase,ability:'rift'},session)).body.purchased,false);
   assert.equal((await post({...purchase,ability:'whirlwind'},session)).status,400);
   assert.equal((await post({...purchase,ability:'__proto__'},session)).status,400);
   const equip={action:'equipSkin',accountId:a,classId:'ranger',skinId:'ranger_crystal_elf'};
@@ -186,6 +186,27 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   assert.equal(orbResult.body.purchased,true);assert.equal(orbResult.body.account.gold,45);
   assert.ok(availableAbilityIds(orbResult.body.account.unlocked,'warrior_sword').includes('arcane_orbs'));
   assert.equal((await post(orbPurchase,session)).body.purchased,false);
+  // Legendary skills now use shared purchases; class gates still apply.
+  const voidPurchase={...purchase,ability:'void_arrow'};
+  const rangerRun={...checkpoint,runId:randomUUID(),gold:1000,masteryXp:3249,kills:0,finished:false,cleared:false,classId:'ranger'};
+  assert.equal((await post(rangerRun,session)).status,200);
+  assert.equal((await post(voidPurchase,session)).body.purchased,false);
+  assert.equal((await post({...rangerRun,masteryXp:3250},session)).status,200);
+  const voidResult=await post(voidPurchase,session);
+  assert.equal(voidResult.body.purchased,true);assert.equal(voidResult.body.account.gold,45);
+  // Simulate an existing account which discovered both retired weapons.
+  const path=join(dir,'.local-data','accounts.json'),old=JSON.parse(await readFile(path,'utf8'));
+  old.accounts[a].unlocked.push('warrior_maul','ranger_void_bow');
+  old.accounts[a].mastery.equippedWeapons={warrior:'warrior_maul',ranger:'ranger_void_bow'};
+  old.accounts[a].gold=1045;await writeFile(path,JSON.stringify(old));
+  const converted=(await get(session)).body.account;
+  assert.ok(converted.unlocked.includes('rift'));assert.equal(converted.unlocked.filter(id=>id==='void_arrow').length,1);
+  assert.ok(!converted.unlocked.includes('warrior_maul')&&!converted.unlocked.includes('ranger_void_bow'));
+  assert.ok(!('equippedWeapons' in converted.mastery));
+  assert.equal((await post({...purchase,ability:'rift'},session)).body.purchased,false);
+  assert.equal((await post(voidPurchase,session)).body.purchased,false);
+  assert.equal((await get(session)).body.account.gold,1045);
+  for(const action of ['equipWeapon','weaponReward','collectWeapon'])assert.equal((await post({action,accountId:a,weaponId:'warrior_maul'},session)).status,400);
   assert.equal((await post({action:'logout'},session)).status,200);assert.equal((await get(session)).body.account,null);
   assert.equal((await get(cookie(signIn))).body.account.id,a);
   assert.equal((await get(cookie(b))).body.account.gold,0);

@@ -211,5 +211,6 @@ export const previewCues={
  grasp_of_the_dead:[[.5,'grasp_gather'],[.86,'grasp_rise'],[2.36,'grasp_release']],
  stormcaller:[[.35,'wind'],[.35,'lightning'],[2.25,'wind']],
  firebolt:[[.4,'fire'],[1.05,'fire_impact']],arcane_orbs:[[.45,'orb_contact'],[1.26,'orb_nova'],[1.85,'orb_singularity']],
+ rift:[[.92,'maul']],void_arrow:[[.48,'bow'],[1.03,'impact']],
  arrowrain:[[.5,'arrow_rain_launch'],[.86,'arrow_rain_fall'],[1.21,'arrow_rain_fall'],[1.56,'arrow_rain_fall'],[1.91,'arrow_rain_fall']],knockback:[[.8,'knockback_wave']],energy_burst:[[.8,'energy']],aegis:[[.4,'aegis_cast'],[1.18,'aegis_hit'],[1.90,'aegis_break']]
 };

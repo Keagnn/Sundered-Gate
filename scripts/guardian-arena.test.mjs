@@ -74,7 +74,7 @@ test('Gatebreaker opens a portal but never awards the realm clear; a living play
 test('Direct Warden playtest uses a disposable prepared build and real class-appropriate skills',()=>{
  const src=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
  const catalog=vm.runInNewContext(src.slice(src.indexOf('const rarities='),src.indexOf('const RUN_ABILITY_LIMIT='))+';upgrades');
- const cases=[['warrior','warrior_sword','whirlwind'],['warrior','warrior_maul','rift'],['ranger','ranger_bow','arrowrain'],['ranger','ranger_void_bow','void_arrow'],['sorcerer','sorcerer_staff','arcane_beam']];
+ const cases=[['warrior','warrior_sword','whirlwind'],['warrior','warrior_maul','whirlwind'],['ranger','ranger_bow','arrowrain'],['ranger','ranger_void_bow','arrowrain'],['sorcerer','sorcerer_staff','arcane_beam']];
  for(const [classId,weaponId,weaponSkill] of cases){
   const g={player:{weaponId,hp:1,r:15},passives:{damage:99,armor:99,heal:99,xp:99},enemies:[],gold:999,runMasteryXp:500};
   prepareGuardianPlaytest(g,classId,catalog);

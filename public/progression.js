@@ -3,8 +3,7 @@ import {solveAuthChallenge} from './auth-challenge.js';
 import {NECROMANCER_KILLS} from './necromancer-combat.js?v=killGoal5k';
 import {classXp} from './mastery-ledger.js';
 import {skins,purchasableSkins,legacyCosmeticIds} from './cosmetics.js';
-import {weapons,defaultWeapon} from './weapon-catalog.js';
-import {abilities,sharedAbilities,meetsAbilityRequirement} from './ability-catalog.js?v=classCap20b';
+import {abilities,sharedAbilities,meetsAbilityRequirement,normalizeSkillUnlocks} from './ability-catalog.js?v=noWeapons1';
 export {abilities};
 const guestKey='sg-warrior-progression-v1',hintKey='sg-account-hint-v1',queuePrefix='sg-cloud-checkpoint-v1:';
 let account=null, initialized=false, blocked=false, initPromise=null, syncing=null, syncFailed=false, activeRun=null, ackGold=0,ackMastery=0,ackKills=0;
@@ -13,14 +12,13 @@ function get(key){try{return localStorage.getItem(key);}catch{return null;}}
 function set(key,value){try{localStorage.setItem(key,value);return true;}catch{return false;}}
 function remove(key){try{localStorage.removeItem(key);}catch{}}
 function notify(){window.dispatchEvent(new Event('sg-progress'));}
-function known(ids,accountOwned=false){return [...abilities.map(a=>a.id),...purchasableSkins.map(s=>s.id),...legacyCosmeticIds,...weapons.filter(w=>!w.starter).map(w=>w.id),...(accountOwned?familiars.map(f=>f.id):[])].filter(id=>Array.isArray(ids)&&ids.includes(id));}
+function known(ids,accountOwned=false){const owned=new Set(normalizeSkillUnlocks(ids));return [...abilities.map(a=>a.id),...purchasableSkins.map(s=>s.id),...legacyCosmeticIds,...(accountOwned?familiars.map(f=>f.id):[])].filter(id=>owned.has(id));}
 export function guestProgress(){
  let p={};try{p=JSON.parse(get(guestKey)||'{}')||{};}catch{}
  return {gold:Number.isSafeInteger(p.gold)&&p.gold>=0?p.gold:0,unlocked:known(p.unlocked),threshold_cleared:get('sg-threshold-cleared')==='1'};
 }
 function guestMastery(){try{return JSON.parse(get('sg-mastery-v1:warrior')||'{}')||{};}catch{return {};}}
 function writeGuest(p){return set(guestKey,JSON.stringify({gold:p.gold,unlocked:p.unlocked}));}
-export async function collectWeapon(token,bossIndex,weaponId){const id=account?.id;if(!id||blocked)return false;const data=await accountRequest({action:'weaponCollect',accountId:id,token,bossIndex,weaponId});if(account?.id!==id||!data.account)return false;accept(data.account);notify();return readProgress().unlocked.includes(weaponId);}
 export function lifetimeKills(){
  if(blocked)return 0;
  if(!account)return Math.min(NECROMANCER_KILLS,Math.max(0,Number(get('sg-lifetime-kills'))||0));
@@ -183,17 +181,6 @@ export async function equipCosmetic(classId,id){
  if(blocked||!ownsSkin(classId,id,readProgress().unlocked))return false;
  if(account){const accountId=account.id;const data=await accountRequest({action:'equipSkin',accountId,classId,skinId:id});if(account?.id!==accountId)return false;accept(data.account);remove(outfitKey(classId));notify();return data.equipped;}
  const saved=set(outfitKey(classId),id);if(saved)notify();return saved;
-}
-export function equippedWeapon(classId){
- const id=account?.mastery?.equippedWeapons?.[classId],w=weapons.find(w=>w.classId===classId&&w.id===id);
- return w&&(w.starter||readProgress().unlocked.includes(id))?id:defaultWeapon(classId)?.id;
-}
-export async function equipWeapon(classId,weaponId){
- const w=weapons.find(w=>w.classId===classId&&w.id===weaponId);
- if(blocked||!w||(!w.starter&&!readProgress().unlocked.includes(weaponId)))return false;
- if(!account)return !!w.starter;
- const accountId=account.id,data=await accountRequest({action:'equipWeapon',accountId,classId,weaponId});
- if(account?.id!==accountId||!data.account)return false;accept(data.account);notify();return data.equipped;
 }
 async function migrateLocalOutfits(){
  if(!account)return;

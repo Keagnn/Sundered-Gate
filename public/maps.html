@@ -52,12 +52,11 @@
  </main>
 </div>
 <script>
-// Keep class, equipped weapon, and developer selections intact when entering the realm.
+// Keep class and developer selections intact when entering the realm.
 const params=new URLSearchParams(location.search),chosen=params.get('class');
 if(['warrior','ranger','sorcerer','necromancer'].includes(chosen)){
  for(const [realm,map] of [['threshold','broken-threshold'],['ashen','ashen-wastes']]){
  const next=new URLSearchParams({map,class:chosen});
- if(params.has('weapon'))next.set('weapon',params.get('weapon'));
  if(params.get('dev')==='1')next.set('dev','1');
  document.querySelector('[data-realm="'+realm+'"]').href='/play.html?'+next;
  }

@@ -1,3 +1,4 @@
+import {classSignatureSkill} from './ability-catalog.js';
 import {ARCHON_SWEEP,beginArchonSweep,advanceArchonSweep,drawArchonSweep} from './archon-sweep.js';
 export {beginArchonSweep} from './archon-sweep.js';
 import {ARCHON_FLIGHT,beginArchonFlight,advanceArchonFlight,drawArchonFlight} from './archon-flight.js?v=sweep1';
@@ -104,12 +105,12 @@ export function advanceArchon(b,p,dt,onHit){
 // Explicit disposable wave-16 preset. In real runs the boss never scales down
 // to player stats, so strong builds and progression remain meaningful.
 export function prepareArchonPlaytest(g,classId,upgradeCatalog){
- const weapon=g.player.weaponId,ranged=classId!=='warrior';
+ const ranged=classId!=='warrior';
  const stats={warrior:[220,.46,235],ranger:[155,.52,205],sorcerer:[165,.62,195],necromancer:[115,.60,200]}[classId]||[220,.46,235];
  Object.assign(g,{level:28,xp:0,xpRequired:162,wave:16,time:900,basicAttackDamage:stats[0],attackCooldown:stats[1],meleeRange:ranged?385:138,abilityDamageMultiplier:1.25,arrowCount:1,arrowPierce:1,cleaveAngle:Math.PI*2/3,blastRadius:48,pickupRange:100,fireTimer:.3,spawnTimer:999,forsakenSpawned:true,hollowSaintSpawned:true,bellkeeperSpawned:true,bellkeeperDefeated:true});
  Object.assign(g.player,{maxHp:stats[2],hp:stats[2],speed:235});
  g.passives=Object.fromEntries(Object.keys(g.passives||{}).map(key=>[key,0]));
- const skill={warrior_sword:'whirlwind',warrior_maul:'rift',ranger_void_bow:'void_arrow',sorcerer_staff:'arcane_beam'}[weapon]||'arrowrain';
+ const skill=classSignatureSkill(classId)||'arrowrain';
  const skills=[skill,'firebolt','aegis'];g.runAbilities=new Set(g.raiseDead?['raise_dead']:[]);g.unlockedAbilities=skills;
  for(const id of skills){const u=upgradeCatalog.find(u=>u.id===id);if(u&&u.eligible(g)){u.apply(g,1);g.runAbilities.add(id);}}
  g.portal={x:g.player.x+145,y:g.player.y,openedAt:g.time};g.runBuildDirty=true;

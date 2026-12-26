@@ -97,9 +97,9 @@ a { color:inherit; }
 /* Shared character progression design system. */
 .character-panel .section-name{font:bold 13px/1.4 "Courier New",monospace!important;letter-spacing:.04em;margin-bottom:10px}
 .character-panel p,.character-panel small{font:12px/1.5 "Courier New",monospace!important;color:#d7c4a9}
-#abilityOffers,#weaponOffers,#skinOffers{display:grid;gap:10px!important}
-:is(#abilityOffers,#weaponOffers,#skinOffers)>div{display:grid!important;gap:8px!important;padding:12px!important;background:#211b25!important;border:2px solid #80523f!important;min-width:0}
-:is(#abilityOffers,#weaponOffers,#skinOffers) strong{font:bold 13px/1.4 "Courier New",monospace!important;letter-spacing:.02em}
+#abilityOffers,#skinOffers{display:grid;gap:10px!important}
+:is(#abilityOffers,#skinOffers)>div{display:grid!important;gap:8px!important;padding:12px!important;background:#211b25!important;border:2px solid #80523f!important;min-width:0}
+:is(#abilityOffers,#skinOffers) strong{font:bold 13px/1.4 "Courier New",monospace!important;letter-spacing:.02em}
 .character-panel .tome-action,body #abilityOffers .tome-action{display:flex!important;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;width:100%;min-height:40px!important;padding:8px 6px!important;font:bold 11px/1.3 "Courier New",monospace!important;letter-spacing:.03em;text-decoration:none;white-space:normal;overflow-wrap:anywhere}
 .shop-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:stretch}
 .character-panel .purchase-note{min-height:0!important;text-align:left;font:11px/1.4 "Courier New",monospace!important;color:#bda78d}
@@ -109,10 +109,10 @@ a { color:inherit; }
 .character-panel [role=status]{font:12px/1.5 "Courier New",monospace;color:#d7c4a9}
 @media(max-width:420px){.shop-actions{grid-template-columns:1fr}}
 /* Progression panels are narrow even on desktop: never split offer cards into columns. */
-html body #abilityOffers,html body #weaponOffers,html body #skinOffers{grid-template-columns:minmax(0,1fr)!important;align-items:start!important}
+html body #abilityOffers,html body #skinOffers{grid-template-columns:minmax(0,1fr)!important;align-items:start!important}
 html body .shop-actions{grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr));align-items:center}
 html body .character-panel .tome-action,html body #abilityOffers .tome-action{min-height:36px!important;height:auto!important;white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;letter-spacing:0!important}
-html body :is(#abilityOffers,#weaponOffers,#skinOffers)>div{grid-template-columns:minmax(0,1fr)!important;align-content:start!important}
+html body :is(#abilityOffers,#skinOffers)>div{grid-template-columns:minmax(0,1fr)!important;align-content:start!important}
 </style>
 <style>
 body .tome-action,body .roster-tile,body .tome-back,body .realm-marker{border-radius:0!important;box-shadow:inset 0 2px #a19b9a35,3px 3px #17151e!important;font-family:"Courier New",monospace!important}
@@ -340,12 +340,12 @@ html body #abilityOffers .ability-tile[aria-pressed=true]{border-color:#edc28b;b
   </section>
   <section class="details framed" aria-labelledby="className">
    <div class="details-header"><span class="path" id="classPath">THE WAY OF STEEL</span><h2 id="className">Warrior</h2><span class="role" id="classRole">Melee · Endurance</span><div id="necromancerUnlockPanel" hidden style="border:2px solid #9a754d;background:#21151e;padding:10px;margin:8px 0;color:#e9c68e;font:12px/1.4 monospace;text-align:left"><strong style="color:#f2ce91">♜ UNLOCK NECROMANCER</strong><div>Defeat 5,000 enemies across all runs.</div><progress id="necromancerKillBar" class="class-xp-bar" max="5000" value="0" aria-label="Necromancer kill unlock progress"></progress><div id="necromancerKillProgress">0 / 5,000 enemy kills</div></div><div class="class-level-progress" id="classLevelProgress"><div class="class-level-top"><strong id="classLevelLabel">CHARACTER LEVEL 1 / 20</strong></div><progress class="class-xp-bar" id="classLevelBar" max="250" value="0" aria-label="Character experience toward next level"></progress><small id="classLevelXp">0 / 250 class XP to next level</small></div></div>
-   <div class="character-tabs" role="tablist" aria-label="Character details"><button id="tab-overview" role="tab" aria-controls="overviewPanel" aria-selected="true" type="button">◈ OVERVIEW</button><button id="tab-weapons" role="tab" aria-controls="weaponShop" aria-selected="false" tabindex="-1" type="button">⚔ WEAPONS</button><button id="tab-skills" role="tab" aria-controls="abilityShop" aria-selected="false" tabindex="-1" type="button">✦ SKILLS</button><button id="tab-passives" role="tab" aria-controls="masteryShop" aria-selected="false" tabindex="-1" type="button">▣ PASSIVES</button><button id="tab-skins" role="tab" aria-controls="skinShop" aria-selected="false" tabindex="-1" type="button">♜ SKINS</button><button id="tab-familiars" role="tab" aria-controls="familiarShop" aria-selected="false" tabindex="-1" type="button">✦ FAMILIARS</button></div><div id="overviewPanel" class="character-panel" role="tabpanel" aria-labelledby="tab-overview"><p class="lore" id="classLore">Once sworn to the Ascendancy, the Warrior refused an order that demanded obedience over mercy. Their blade now serves no throne.</p>
+   <div class="character-tabs" role="tablist" aria-label="Character details"><button id="tab-overview" role="tab" aria-controls="overviewPanel" aria-selected="true" type="button">◈ OVERVIEW</button><button id="tab-skills" role="tab" aria-controls="abilityShop" aria-selected="false" tabindex="-1" type="button">✦ SKILLS</button><button id="tab-passives" role="tab" aria-controls="masteryShop" aria-selected="false" tabindex="-1" type="button">▣ PASSIVES</button><button id="tab-skins" role="tab" aria-controls="skinShop" aria-selected="false" tabindex="-1" type="button">♜ SKINS</button><button id="tab-familiars" role="tab" aria-controls="familiarShop" aria-selected="false" tabindex="-1" type="button">✦ FAMILIARS</button></div><div id="overviewPanel" class="character-panel" role="tabpanel" aria-labelledby="tab-overview"><p class="lore" id="classLore">Once sworn to the Ascendancy, the Warrior refused an order that demanded obedience over mercy. Their blade now serves no throne.</p>
    <div class="detail-section">
-    <span class="section-name">Starting Weapon</span>
+    <span class="section-name">Basic Attack</span>
     <div class="attack"><span class="attack-symbol" id="attackIcon" aria-hidden="true">⚔</span><div><strong id="attackName">Basic Slash</strong><small id="attackText">Automatically aims sweeping strikes at nearby enemies. Iron Guard can deflect normal mob projectiles.</small></div></div>
    </div>
-   </div><div class="detail-section character-panel" id="weaponShop" role="tabpanel" aria-labelledby="tab-weapons" hidden><span class="section-name">Class Arsenal</span><p style="font:12px/1.4 monospace;color:#d7a980">Your weapon determines your basic attack. Additional weapons will be introduced in future updates.</p><div id="weaponOffers" style="display:grid;gap:8px"></div></div><div class="detail-section character-panel" id="abilityShop" role="tabpanel" aria-labelledby="tab-skills" hidden><span class="section-name">Shared Skills · <span id="goldBalance" style="color:#ffd34f">0 GOLD</span></span>
+   </div><div class="detail-section character-panel" id="abilityShop" role="tabpanel" aria-labelledby="tab-skills" hidden><span class="section-name">Shared Skills · <span id="goldBalance" style="color:#ffd34f">0 GOLD</span></span>
     <p class="shared-skill-intro"><strong>✦ AVAILABLE TO ALL CLASSES ONCE UNLOCKED</strong><br>Train the listed character to its required level, then spend gold once. Choose up to four skills during each run.</p>
     <span class="section-name" id="sharedSkillsCount">Shared skills</span><div id="abilityOffers" style="display:grid;gap:8px"></div><small id="shopMessage" role="status"></small>
    </div>
@@ -357,10 +357,10 @@ html body #abilityOffers .ability-tile[aria-pressed=true]{border-color:#edc28b;b
 <script>
 let necromancerKillCount=0;
 const options={
- necromancer:{name:'Necromancer',path:'THE WAY OF THE GRAVE',role:'Piercing · Summoner',lore:'The dead answer an exile who defies the laws of both thrones. A grave sceptre binds restless souls to his command.',attack:'Ghost Crescent',attackText:'Fires piercing green spectral crescents. Innate skill: Raise Dead summons skeletons with any equipped weapon.',icon:'☠',caption:'The Way of the Grave',symbol:'☠',available:false},
- warrior:{name:'Warrior',path:'THE WAY OF STEEL',role:'Melee · Endurance',lore:'Once sworn to the Ascendancy, the Warrior refused an order that demanded obedience over mercy. Their blade now serves no throne.',attack:'Basic Slash',attackText:'Automatically aims sweeping strikes at nearby enemies. Iron Guard can deflect normal mob projectiles.',icon:'⚔',caption:'The Way of Steel · First among the Exiled',available:true},
+ necromancer:{name:'Necromancer',path:'THE WAY OF THE GRAVE',role:'Piercing · Summoner',lore:'The dead answer an exile who defies the laws of both thrones. A grave sceptre binds restless souls to his command.',attack:'Ghost Crescent',attackText:'Fires piercing green spectral crescents. Innate skill: Raise Dead summons skeletons automatically.',icon:'☠',caption:'The Way of the Grave',symbol:'☠',available:false},
+ warrior:{name:'Warrior',path:'THE WAY OF STEEL',role:'Melee · Endurance',lore:'Once sworn to the Ascendancy, the Warrior refused an order that demanded obedience over mercy. Their blade now serves no throne.',attack:'Basic Slash',attackText:'Automatically aims sweeping strikes at nearby enemies. Iron Guard can deflect normal mob projectiles. Signature skill: Whirlwind appears during runs.',icon:'⚔',caption:'The Way of Steel · First among the Exiled',available:true},
  ranger:{name:'Ranger',path:'THE WAY OF THE HUNT',role:'Ranged · Mobility',lore:'A guide to survivors of the Ashen Wastes, the Ranger vanished into the broken wilds. Now both armies have reason to fear the hunt.',attack:'Bow Shot',attackText:'Automatically fires arrows at nearby enemies from a distance.',icon:'➶',caption:'The Way of the Hunt · Awakened',symbol:'♐',available:true},
- sorcerer:{name:'Sorcerer',path:'THE WAY OF THE RIFT',role:'Magic · Area Damage',lore:'The Sorcerer studied fragments of the shattered Eternal Gate, wielding light and flame without kneeling before either throne.',attack:'Arcane Bolt',attackText:'Automatically casts explosive arcane bolts. Find the rare Arcane Echo passive during a run to empower every fourth bolt.',icon:'✵',caption:'The Way of the Rift · Awakened',symbol:'✵',available:true}
+ sorcerer:{name:'Sorcerer',path:'THE WAY OF THE RIFT',role:'Magic · Area Damage',lore:'The Sorcerer studied fragments of the shattered Eternal Gate, wielding light and flame without kneeling before either throne.',attack:'Arcane Bolt',attackText:'Automatically casts explosive arcane bolts. Find the rare Arcane Echo passive during a run to empower every fourth bolt. Signature skill: Arcane Beam appears during runs.',icon:'✵',caption:'The Way of the Rift · Awakened',symbol:'✵',available:true}
 };
 function inspectClass(id){
  const selected=options[id]||{name:'Unknown Exile',path:'THE UNWRITTEN CHAPTER',role:'Unknown · Sealed',lore:'This path has not yet been revealed in the chronicle.',attack:'Not Revealed',attackText:'This class has no available starting attack.',icon:'✧',caption:'An Untold Legend · Sealed',symbol:'?',available:false};
@@ -393,7 +393,7 @@ function inspectClass(id){
  }
  window.dispatchEvent(new Event('sg-class-change'));
 }
-const tabPanels={overview:'overviewPanel',weapons:'weaponShop',skills:'abilityShop',passives:'masteryShop',skins:'skinShop',familiars:'familiarShop'};
+const tabPanels={overview:'overviewPanel',skills:'abilityShop',passives:'masteryShop',skins:'skinShop',familiars:'familiarShop'};
 function selectTab(name){if(name!=='skills')document.getElementById('abilityPreview').hidden=true;for(const [key,panel] of Object.entries(tabPanels)){const active=key===name,tab=document.getElementById('tab-'+key);tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;document.getElementById(panel).hidden=!active;}}
 for(const name of Object.keys(tabPanels)){const tab=document.getElementById('tab-'+name);tab.addEventListener('click',()=>selectTab(name));tab.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;e.preventDefault();const names=Object.keys(tabPanels).filter(k=>!document.getElementById('tab-'+k).disabled),i=names.indexOf(name),next=names[e.key==='Home'?0:e.key==='End'?names.length-1:(i+({ArrowRight:1,ArrowLeft:-1,ArrowDown:2,ArrowUp:-2}[e.key]||0)+names.length)%names.length];selectTab(next);document.getElementById('tab-'+next).focus();});}
 function saveSelection(){try{localStorage.setItem('sg-selected-class',document.querySelector('[data-class][data-selected="true"]').dataset.class);}catch{}}
@@ -408,6 +408,8 @@ import {drawGraveMist} from './grave-mist.js';
 import {GRASP} from './grasp-of-the-dead.js';
 import {drawGraspGround,drawGraspVines,drawGraspBindBack,drawGraspBind} from './grasp-art.js?v=ghastlyVines1';
 import {AEGIS_VFX,drawAegis,drawAegisGround} from './aegis-art.js';
+import {drawVoidArrow,drawBlackHole} from './void-art.js';
+import {drawRiftWaves} from './rift-art.js';
 import {ARROW_RAIN_VFX,arrowRainImpactTime,drawArrowRainGround,drawArrowRainFlight,drawArrowRainLaunch} from './arrow-rain-art.js';
 import {drawKnockbackGround,drawKnockbackWave} from './knockback-art.js';
 import {drawEnergyPulse} from './energy-burst-art.js';
@@ -420,12 +422,11 @@ import {drawArchon} from './archon-arena.js?v=seraphicSweep1';
 import {drawFamiliarSprite} from './familiar-art.js?v=lootOnly1';
 import {drawFireball,drawFireballBurst,drawFireballLaunch,drawFireballGather,drawFireballBurn} from './fireball-art.js';
 import {drawArcaneOrbField,previewArcaneOrbs} from './orb-art.js';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=arrowRainVolley1';
-import {abilities,sharedAbilities,meetsAbilityRequirement} from './ability-catalog.js?v=classCap20b';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=noWeapons1';
+import {sharedAbilities,meetsAbilityRequirement,classAttackId} from './ability-catalog.js?v=noWeapons1';
 import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryUsefulRankCap,masteryBonus} from './mastery-ledger.js?v=classCap20b';
-import { familiarEquipped,equipFamiliar,getAccount,readProgress,lifetimeKills,necromancerUnlocked,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic,equippedWeapon,equipWeapon } from './progression.js';
+import { familiarEquipped,equipFamiliar,getAccount,readProgress,lifetimeKills,necromancerUnlocked,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic } from './progression.js';
 import {skins,skinTiers} from './cosmetics.js';
-import {weaponsForClass,defaultWeapon} from './weapon-catalog.js';
 let purchasing=false,shopReady=false,previewId=null,previewStart=performance.now();
 let previewCtx=null,previewBus=null,previewStorm=null,previewSpell=null,previewMaul=null,previewBow=null,previewBowLoading=null,previewLast=-1,previewNecro=null;
 const previewSources=new Set();
@@ -467,9 +468,8 @@ window.addEventListener('sg-class-change',closeSkillPreview);
 for(const b of document.querySelectorAll('.character-tabs button'))b.addEventListener('click',()=>{if(b.id!=='tab-skills')closeSkillPreview();});
 let outfits={warrior:'default',ranger:'default',sorcerer:'default',necromancer:'default'},skinPreview=null;
 const selectedClass=()=>document.querySelector('[data-class][data-selected="true"]').dataset.class;
-const sandbox=new URLSearchParams(location.search).get('dev')==='1',sandboxWeapons={};
-let selectedWeapons={},weaponSaving=false,weaponMessage='';
-const weaponFor=id=>selectedWeapons[id]||defaultWeapon(id)?.id;
+const sandbox=new URLSearchParams(location.search).get('dev')==='1';
+const weaponFor=classAttackId;
 const appearanceFor=(id,allowPreview=false)=>allowPreview&&!document.getElementById('skinShop').hidden&&skinPreview?.classId===id?skinPreview.id:outfits[id]||'default';
 attachSaveStatus("accountSaveLabel");
 const tree=document.getElementById('masteryTree');let selectedSkill='pickup',spending=false;
@@ -495,18 +495,6 @@ function renderMastery(){
  detail.append(label,desc,controls,btn);
 }
 renderMastery();window.addEventListener('storage',renderMastery);window.addEventListener('sg-class-change',renderMastery);
-function weaponPortrait(w,discovered){
- const c=document.createElement('canvas');c.width=64;c.height=64;c.style.cssText='width:64px;height:64px;flex:none;image-rendering:pixelated;background:#19151f;border:2px solid #80523f';c.setAttribute('role','img');c.setAttribute('aria-label',discovered?w.name:'Unknown weapon');
- const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.translate(32,32);
- if(!discovered){ctx.fillStyle='#a38b69';ctx.font='bold 28px monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',0,0);return c;}
- ctx.rotate(-.65);const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};
- if(w.id==='warrior_sword'){rect(-5,-26,10,38,'#17151e');rect(-3,-24,6,33,'#aab4c4');rect(0,-24,3,33,'#e5e8ed');rect(-2,-28,4,5,'#e5e8ed');rect(-10,9,20,5,'#b58a50');rect(-3,14,6,12,'#79503c');rect(-5,25,10,4,'#b58a50');}
- else if(w.id==='warrior_maul'){rect(-4,-8,8,35,'#422b25');rect(-2,-8,4,35,'#a6754c');rect(-20,-23,40,20,'#17151e');rect(-17,-20,34,14,'#73636a');rect(-12,-16,24,4,'#ff8538');rect(-15,-22,5,18,'#a09391');rect(10,-22,5,18,'#a09391');}
- else if(w.classId==='necromancer'){rect(-3,-25,6,54,'#224b36');rect(-1,-24,3,52,'#65d990');rect(-6,-29,12,13,'#184d36');rect(-4,-31,8,13,'#41cb79');rect(-2,-28,5,8,'#abffb6');rect(-1,-26,2,4,'#e5ffe2');rect(-4,-15,8,3,'#32915b');}
- else if(w.classId==='ranger'){const v=w.id==='ranger_void_bow';ctx.strokeStyle='#17151e';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(-11,-25);ctx.lineTo(4,-17);ctx.lineTo(13,0);ctx.lineTo(4,17);ctx.lineTo(-11,25);ctx.stroke();ctx.strokeStyle=v?'#a66ce8':'#b58a50';ctx.lineWidth=4;ctx.stroke();ctx.strokeStyle=v?'#e4a8ff':'#e2d7b4';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-11,-25);ctx.lineTo(-11,25);ctx.stroke();rect(-13,-27,4,4,v?'#e4a8ff':'#d9b477');rect(-13,23,4,4,v?'#e4a8ff':'#d9b477');}
- else{rect(-3,-14,6,41,'#654b3c');rect(-1,-14,2,41,'#ae8657');rect(-7,-25,14,14,'#263b65');rect(-4,-22,8,8,'#73baff');rect(-2,-21,4,5,'#e1faff');}
- return c;
-}
 function renderFamiliars(){
  const root=document.getElementById('familiarOffers');
  root.replaceChildren();
@@ -525,39 +513,11 @@ function renderFamiliars(){
  }
 }
 window.addEventListener('sg-progress',renderFamiliars);renderFamiliars();
-function renderWeapons(){
- const root=document.getElementById('weaponOffers'),id=selectedClass(),progress=readProgress(),prior=selectedWeapons;
- selectedWeapons=Object.fromEntries(['warrior','ranger','sorcerer','necromancer'].map(cls=>[cls,(sandbox&&sandboxWeapons[cls])||equippedWeapon(cls)]));
- const equipped=weaponFor(id),current=weaponsForClass(id).find(w=>w.id===equipped);
- const confirm=document.getElementById('confirmClass');
- if(confirm){const next=new URLSearchParams({class:id,weapon:equipped});if(sandbox)next.set('dev','1');confirm.href='/maps.html?'+next;confirm.setAttribute('aria-disabled',String(weaponSaving));}
- if(current&&!current.starter){document.getElementById('attackName').textContent=current.attack;document.getElementById('attackText').textContent=current.description;}
- else if(current&&options[id]){document.getElementById('attackName').textContent=options[id].attack;document.getElementById('attackText').textContent=options[id].attackText;}
- if(['warrior','ranger','sorcerer'].some(cls=>prior[cls]!==selectedWeapons[cls]))requestAnimationFrame(()=>{paint(tile,0);paintRanger(rangerTile,0);paintRanger(document.getElementById('sorcererTile'),0,false,true);});
- root.replaceChildren();
- for(const w of weaponsForClass(id)){
-  const row=document.createElement('div');row.style.cssText='border:2px solid #80523f;background:#21151e;padding:12px;display:grid;gap:6px';
-  const discovered=w.starter||progress.unlocked.includes(w.id),active=equipped===w.id;
-  if(!discovered&&!sandbox){row.style.borderColor='#665544';const label=document.createElement('strong');label.textContent='UNKNOWN WEAPON';const hint=document.createElement('small');hint.textContent='Undiscovered · Defeat bosses to find this weapon.';row.append(weaponPortrait(w,false),label,hint);root.append(row);continue;}
-  const name=document.createElement('strong');name.textContent=w.name;name.style.color=({common:'#c5bcae',uncommon:'#83bc80',rare:'#83b8ee',epic:'#c29bea',legendary:'#ffd34f'})[w.rarity]||'#edc28b';
-  const attack=document.createElement('small');attack.textContent=w.attack+' · '+w.description;
-  const status=document.createElement('small');status.textContent=active?'✓ EQUIPPED':w.starter?'STARTER WEAPON':discovered?'LEGENDARY · DISCOVERED':'LEGENDARY · SANDBOX';status.style.color=active?'#83bc80':'#ffd34f';
-  const heading=document.createElement('div');heading.style.cssText='display:flex;align-items:center;gap:10px;min-width:0';const copy=document.createElement('div');copy.style.cssText='display:grid;gap:4px;min-width:0';copy.append(name,status);heading.append(weaponPortrait(w,true),copy);row.append(heading,attack);
-  const exclusive=discovered?abilities.find(a=>a.weaponId===w.id):null;
-  if(exclusive){const skill=document.createElement('small');skill.textContent='Weapon-exclusive skill: '+exclusive.name+(exclusive.id==='raise_dead'?' · Active from the start of each run':' · Available through level-ups while equipped');const skillDetail=document.createElement('small');skillDetail.textContent=exclusive.description;row.append(skill,skillDetail);}
-  const equip=document.createElement('button');equip.type='button';equip.className='tome-action';equip.textContent=active?'EQUIPPED':sandbox?'EQUIP · SANDBOX':'EQUIP';equip.disabled=active||weaponSaving||(!sandbox&&(!shopReady||progressBlocked()));
-  equip.addEventListener('click',async()=>{
-    if(weaponSaving)return;weaponMessage='';
-    if(sandbox){sandboxWeapons[id]=w.id;renderWeapons();renderShop();return;}
-    weaponSaving=true;renderWeapons();
-    try{weaponMessage=await equipWeapon(id,w.id)?w.name+' equipped.':'Unable to equip this weapon.';}catch(e){weaponMessage=e.message;}finally{weaponSaving=false;renderWeapons();renderShop();}
-  });
-  row.style.borderColor=active?'#e5bf78':row.style.borderColor;row.append(equip);root.append(row);
- }
- if(weaponMessage){const note=document.createElement('small');note.setAttribute('role','status');note.textContent=weaponMessage;root.append(note);}
+function syncClassDestination(){
+ const confirm=document.getElementById('confirmClass');if(!confirm)return;
+ const next=new URLSearchParams({class:selectedClass()});if(sandbox)next.set('dev','1');confirm.href='/maps.html?'+next;
 }
-document.getElementById('confirmArea').addEventListener('click',e=>{if(weaponSaving)e.preventDefault();});
-window.addEventListener('sg-class-change',()=>{weaponMessage='';renderWeapons();});window.addEventListener('sg-progress',renderWeapons);renderWeapons();
+window.addEventListener('sg-class-change',syncClassDestination);syncClassDestination();
 const rarityColors={Common:'#c5bcae',Uncommon:'#83bc80',Rare:'#83b8ee',Epic:'#c29bea',Legendary:'#ffd34f'};
 function shopActions(...buttons){const actions=document.createElement('div');actions.className='shop-actions';actions.append(...buttons);return actions;}
 function xpProgressText(progress){
@@ -621,7 +581,7 @@ function renderShop(){
 
 }
 
-window.addEventListener('sg-class-change',renderShop);renderShop();initProgress().then(()=>{shopReady=true;refreshNecromancerLock();renderWeapons();renderShop();renderMastery();renderSkins();if(progressBlocked())document.getElementById('shopMessage').textContent='Sign in again to restore your account.';});
+window.addEventListener('sg-class-change',renderShop);renderShop();initProgress().then(()=>{shopReady=true;refreshNecromancerLock();syncClassDestination();renderShop();renderMastery();renderSkins();if(progressBlocked())document.getElementById('shopMessage').textContent='Sign in again to restore your account.';});
 function refreshNecromancerLock(){
  const old=options.necromancer.available,prior=necromancerKillCount;
  necromancerKillCount=lifetimeKills();options.necromancer.available=sandbox||necromancerUnlocked();
@@ -645,7 +605,7 @@ function paint(canvas,now,forcedSkin=null){
  ctx.setTransform(1,0,0,1,0,0);
  ctx.clearRect(0,0,size,size);
  player.animationClock=now/500;player.outfit=forcedSkin||appearanceFor('warrior',canvas===figure);player.weaponId=weaponFor('warrior');
- const demon=player.outfit==='warrior_demon',maul=player.weaponId==='warrior_maul',scale=size/(demon||maul?104:80);
+ const demon=player.outfit==='warrior_demon',scale=size/(demon?104:80);
  ctx.setTransform(scale,0,0,scale,size/2,size*(demon?.72:.76));
  drawWarrior(ctx,player,game,null,now/1000);
 }
@@ -726,6 +686,21 @@ function paintAbility(now){
     drawEnemy(ctx,{x,y,r:13,kind:'infernal',facing:Math.PI,moving:false,animClock:now/100,hp:Math.max(1,110-24.7*pulses),maxHp:110,flash:flash?.12:0},now/1000);
    }
    hero();drawArrowRainLaunch(ctx,z);drawArrowRainFlight(ctx,z);
+ }else if(previewId==='void_arrow'){
+   ctx.translate(-75,12);p.turn=0;
+   for(const [x,y] of [[142,-19],[160,17],[185,-4]]){
+    const age=t-1.03,pull=age>0?Math.min(.48,age*.25):0;
+    drawEnemy(ctx,{x:x+(150-x)*pull,y:y*(1-pull),r:13,kind:'infernal',facing:Math.PI,moving:false,animClock:now/100,hp:age>0?60:100,maxHp:100,flash:age>=0&&age<.12?.12:0},now/1000);
+   }
+   hero();
+   if(t>=.48&&t<1.03)drawVoidArrow(ctx,18+(t-.48)/.55*132,0,0);
+   if(t>=1.03)drawBlackHole(ctx,150,0,70,t-1.03,2.4);
+ }else if(previewId==='rift'){
+   ctx.scale(.75,.75);p.x=-120;p.turn=0;const age=t-.6;
+   if(age>=0&&age<.65)g.riftCast={t:age,angle:0};
+   if(age>=.32)drawRiftWaves(ctx,{riftWaves:[{x:p.x,y:0,angle:0,length:260,width:36,t:age-.32}]});
+   for(const [x,y] of [[30,-18],[75,15],[105,-6]])drawEnemy(ctx,{x,y,r:13,kind:'infernal',facing:Math.PI,moving:false,animClock:now/100,hp:age>=.5?25:200,maxHp:200,flash:age>=.5&&age<.65?.15:0},now/1000);
+   hero();
  }else if(previewId==='grasp_of_the_dead'){
    // The same ground roots and two-layer spectral coils used during a run.
    ctx.translate(-45,5);p.turn=0;const age=t-.5,impact=.5+GRASP.windup,end=impact+GRASP.duration;

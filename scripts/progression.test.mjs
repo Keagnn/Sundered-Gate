@@ -157,7 +157,7 @@ test('Shared Skills UI groups every ability by its unlock class and clearly show
  const groups=nodes.get('abilityOffers').children;
  assert.equal(groups.length,4);
  const all=groups.flatMap(group=>group.children.slice(3));
- assert.equal(all.length,9);
+ assert.equal(all.length,11);
  const card=name=>all.find(tile=>tile.children[1].textContent===name);
  assert.equal(card('Knockback').dataset.owned,'false');
  assert.equal(card('Arrow Rain').dataset.owned,'true');
@@ -280,14 +280,14 @@ test('Death music uses one loop, honors music volume and ignores late loading af
  music.stop();music.sync();assert.equal(sources[2].stopped,1);assert.equal(sources.length,3);
 });
 
-test('Shared skill prices preserve early, mid and late progression without pricing weapon skills',()=>{
- const expected={grave_mist:125,grasp_of_the_dead:275,knockback:125,firebolt:150,arrowrain:150,aegis:250,energy_burst:275,arcane_orbs:300,stormcaller:500};
+test('Shared skill prices preserve early, mid and late progression without pricing class signature skills',()=>{
+ const expected={grave_mist:125,grasp_of_the_dead:275,knockback:125,firebolt:150,arrowrain:150,aegis:250,energy_burst:275,arcane_orbs:300,stormcaller:500,void_arrow:1000,rift:1000};
  assert.deepEqual(Object.fromEntries(sharedAbilities.map(a=>[a.id,a.cost])),expected);
- assert.equal(sharedAbilities.reduce((total,a)=>total+a.cost,0),2150);
- const expectedGates={grave_mist:4,grasp_of_the_dead:13,knockback:5,firebolt:4,arrowrain:4,aegis:15,energy_burst:12,arcane_orbs:10,stormcaller:18};
+ assert.equal(sharedAbilities.reduce((total,a)=>total+a.cost,0),4150);
+ const expectedGates={grave_mist:4,grasp_of_the_dead:13,knockback:5,firebolt:4,arrowrain:4,aegis:15,energy_burst:12,arcane_orbs:10,stormcaller:18,void_arrow:18,rift:19};
  assert.deepEqual(Object.fromEntries(sharedAbilities.map(a=>[a.id,a.requiredLevel])),expectedGates);
  const early=sharedAbilities.filter(a=>a.requiredLevel<=5),mid=sharedAbilities.filter(a=>a.requiredLevel>=10&&a.requiredLevel<=15),late=sharedAbilities.filter(a=>a.requiredLevel>=18);
- assert.equal(early.length,4);assert.equal(mid.length,4);assert.equal(late.length,1);
+ assert.equal(early.length,4);assert.equal(mid.length,4);assert.equal(late.length,3);
  assert.ok(Math.max(...early.map(a=>a.cost))<Math.min(...mid.map(a=>a.cost)));
  assert.ok(Math.max(...mid.map(a=>a.cost))<Math.min(...late.map(a=>a.cost)));
  for(const skill of sharedAbilities){

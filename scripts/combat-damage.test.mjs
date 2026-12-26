@@ -6,7 +6,7 @@ import {ARROW_RAIN_VFX,arrowRainImpactTime} from '../public/arrow-rain-art.js';
 import {KNOCKBACK_VFX} from '../public/knockback-art.js';
 import {ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,tickArcaneOrbs} from '../public/arcane-orbs.js';
 import {characterProgress,warriorBlockPercent} from '../public/mastery-ledger.js';
-import {abilities,availableAbilityIds,sharedAbilities} from '../public/ability-catalog.js';
+import {abilities,availableAbilityIds,sharedAbilities,classAttackId,classSignatureSkill} from '../public/ability-catalog.js';
 
 // Execute the actual combat and upgrade functions without starting the browser render loop.
 const source=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
@@ -19,7 +19,7 @@ function combat(ranger=false,rank=0,options={}){
   const sorcerer=options.classId==='sorcerer',classId=sorcerer?'sorcerer':ranger?'ranger':'warrior';
   const ranks={projectileBlock:options.projectileBlockRank||0,reach:0,arc:0,damage:rank,arrowPower:rank,haste:0,drawSpeed:0,health:0,pickup:0,arrowReach:0,armor:0};
   const noop=()=>{};
-  const ctx=vm.createContext({ARROW_RAIN_VFX,arrowRainImpactTime,KNOCKBACK_VFX,ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,tickArcaneOrbs,ranger,sorcerer,ranged:ranger||sorcerer,classId,URLSearchParams,location:{search:options.weapon?'?weapon='+options.weapon:''},developerMode:false,equippedWeapon:()=>options.weapon,availableAbilityIds,abilities,characterProgress,warriorBlockPercent,
+  const ctx=vm.createContext({ARROW_RAIN_VFX,arrowRainImpactTime,KNOCKBACK_VFX,ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,tickArcaneOrbs,ranger,sorcerer,ranged:ranger||sorcerer,classId,URLSearchParams,location:{search:options.weapon?'?weapon='+options.weapon:''},developerMode:false,equippedWeapon:()=>options.weapon,availableAbilityIds,abilities,classAttackId,classSignatureSkill,characterProgress,warriorBlockPercent,
     game:null,runToken:null,mastery:()=>({ranks}),readProgress:()=>({unlocked:options.unlocked||[],gold:0}),
     equippedCosmetic:()=> 'default',familiarEquipped:()=>false,stormAudio:null,random:(a,b)=>(a+b)/2,updateHud:noop,
     newParticle:noop,damageNumber:noop,killEnemy:noop,playSwordAttack:noop,playBowAttack:noop,playMaulImpact:noop,playSpellSound:noop,combatAudio:null,
@@ -131,20 +131,20 @@ test('Ice hit slows movement for two seconds, refreshes without stacking, and re
   p.invulnerable=0;c.damagePlayer=()=>{};c.hitHostileShot(g,shot);assert.equal(p.frostSlow,0);
 });
 
-test('Shared gold abilities are available for all classes, weapon abilities remain exclusive',()=>{
+test('Shared gold abilities are available for all classes, signature skills remain class-specific',()=>{
  const shared=sharedAbilities.map(a=>a.id);
- assert.equal(shared.length,7);
+ assert.equal(shared.length,11);
  for(const [classId,weapon,exclusive] of [
-   ['warrior','warrior_sword','whirlwind'],['warrior','warrior_maul','rift'],
-   ['ranger','ranger_bow',null],['ranger','ranger_void_bow','void_arrow'],
+   ['warrior','warrior_sword','whirlwind'],['warrior','warrior_maul','whirlwind'],
+   ['ranger','ranger_bow',null],['ranger','ranger_void_bow',null],
    ['sorcerer','sorcerer_staff','arcane_beam']]){
-   const unlocked=[...shared,weapon,...abilities.filter(a=>a.weaponId).map(a=>a.id)];
+   const unlocked=[...shared,weapon,...abilities.filter(a=>a.innate).map(a=>a.id)];
    const c=combat(classId==='ranger',0,{classId,weapon,unlocked});
    const g=c.state;
    assert.deepEqual([...g.unlockedAbilities].sort(),[...shared,...(exclusive?[exclusive]:[])].sort());
    const pool=()=>new Set(c.pool());
    for(const id of shared)assert.ok(pool().has(id),classId+' '+id);
-   for(const a of abilities.filter(a=>a.weaponId))assert.equal(pool().has(a.id),a.id===exclusive);
+   for(const a of abilities.filter(a=>a.innate))assert.equal(pool().has(a.id),a.id===exclusive);
    assert.equal(pool().has('damage'),classId==='warrior');
    assert.equal(pool().has('arrow_damage'),classId==='ranger');
    assert.equal(pool().has('arcane_power'),classId==='sorcerer');
@@ -154,7 +154,7 @@ test('Shared gold abilities are available for all classes, weapon abilities rema
    assert.ok(pool().has('firebolt_damage'));assert.ok(pool().has('arrowrain_rate'));assert.ok(pool().has('knockback_force'));
    assert.equal(pool().has('aegis'),true);
    c.upgrade('aegis');g.runAbilities.add('aegis');assert.equal(pool().has('stormcaller'),false);
-   const fresh=combat(classId==='ranger',0,{classId,weapon,unlocked:[weapon]});
+   const fresh=combat(classId==='ranger',0,{classId,weapon,unlocked:[]});
    for(const id of shared)assert.equal(fresh.pool().includes(id),false);
  }
 });
@@ -214,7 +214,7 @@ test('Warrior base weapon damage is increased independently of ranged and shared
  near(g.basicAttackDamage,63);near(combat(true).state.basicAttackDamage,38);
  near(combat(false,0,{classId:'sorcerer'}).state.basicAttackDamage,44);
  const maul=combat(false,0,{weapon:'warrior_maul',unlocked:['warrior_maul']});
- near(maul.state.basicAttackDamage,63*2.1);
+ near(maul.state.basicAttackDamage,63);
  g.attackCooldown=.13;p.moving=true;p.turn=0;
  const enemy={x:-80,y:0,r:15,hp:10000};g.enemies=[enemy];
  assert.equal(c.shoot(),true);near(enemy.hp,10000-63);assert.equal(g.attackState,null);

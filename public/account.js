@@ -1,8 +1,7 @@
 import {inappropriateUsername,USERNAME_PROFANITY_ERROR} from './username-filter.js';
 import {getAccount,guestImportProgress,initProgress,signIn,signOut,progressStatus,progressBlocked} from './progression.js';
 import {purchasableSkins} from './cosmetics.js';
-import {sharedAbilities} from './ability-catalog.js?v=classCap20b';
-import {weapons} from './weapon-catalog.js';
+import {sharedAbilities} from './ability-catalog.js?v=noWeapons1';
 import {characterProgress,CHARACTER_LEVEL_CAP} from './mastery-ledger.js?v=classCap20b';
 const $=id=>document.getElementById(id);
 let action='login',busy=false;
@@ -30,8 +29,6 @@ function render(){
  if(a){
   $('profileName').textContent=a.username;$('profileGold').textContent=Number(a.gold).toLocaleString();
   $('profilePowers').textContent=sharedAbilities.filter(u=>a.unlocked.includes(u.id)).length+' / '+sharedAbilities.length;$('profileSkins').textContent=purchasableSkins.filter(s=>a.unlocked.includes(s.id)).length+' / '+purchasableSkins.length;
-  const discovered=weapons.filter(w=>!w.starter);
-  $('profileWeapons').textContent=discovered.filter(w=>a.unlocked.includes(w.id)).length+' / '+discovered.length;
   const ledger=a.mastery?.warrior;
   for(const id of ['warrior','ranger','sorcerer']){
    const progress=characterProgress(ledger,id);
