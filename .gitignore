@@ -6,3 +6,6 @@ node_modules/
 
 # Generated from public/audio/parts at build or local dev startup
 public/audio/juggernaut-scott-buckley.mp3
+
+# Generated Archon soundtrack
+/public/audio/archon/battle.mp3

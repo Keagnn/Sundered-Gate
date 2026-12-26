@@ -1,11 +1,11 @@
-import {createArchon,beginArchonPhaseTwo,advanceArchon,archonStatus,drawArchon,drawArchonTelegraphs,drawArchonFloor} from './archon-arena.js';
+import {createArchon,beginArchonPhaseTwo,advanceArchon,archonStatus,drawArchon,drawArchonTelegraphs,drawArchonFloor} from './archon-arena.js?v=detail2';
 import {BELLKEEPER,EXPANSION_KINDS,bellShouldSpawn,expansionCast,expansionRelease,advanceExpansionHazards,expansionZoneMultiplier,drawExpansionHazards} from './ashen-expansion.js';
 import {ironWardenFamiliar} from './familiar-catalog.js?v=lootOnly1';
 import {createFamiliar,advanceFamiliar,familiarCollectsDrop} from './familiar-motion.js?v=lootOnly1';
 import {drawFamiliarSprite} from './familiar-art.js?v=lootOnly1';
 import {createDeathMusic} from './death-music.js?v=1';
 import {installArenaGestureGuards,installArenaJoystick} from './arena-input.js?v=20261224floatingstick';
-import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic,setGuardianLevels} from './guardian-audio.js?v=gesture2';
+import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic,setGuardianLevels} from './guardian-audio.js?v=archonMusic1';
 import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=20261224entryscale';
 import {mastery,earnMastery} from './mastery.js?v=relicDuration1';
 import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus,soulLegionBonus,legionCardChance} from './mastery-ledger.js?v=relicDuration1';
@@ -36,7 +36,7 @@ import { drawArenaBackdrop, drawArenaForeground, terrainNear as thresholdTerrain
 import {ashenTerrainNear,drawAshenBackdrop,drawAshenHazards,drawAshenWeather,advanceAshen,ashStormPhase} from './ashen-wastes.js?v=detailPass1';
 const terrainNear=ashenTest?ashenTerrainNear:thresholdTerrainNear;
 import { drawEnemy } from './enemy-art.js?v=20261223frost';
-import {ASHEN_ENEMY_SPECS,isAshenEnemy,chooseAshenEnemy,ashenAttackSpec,drawAshenEnemy,drawAshenTelegraph,drawAshenTrails,drawSaintHazards} from './ashen-enemies.js?v=ashenExpansion1';
+import {ASHEN_ENEMY_SPECS,isAshenEnemy,chooseAshenEnemy,ashenAttackSpec,drawAshenEnemy,drawAshenTelegraph,drawAshenTrails,drawSaintHazards} from './ashen-enemies.js?v=ashenExpansion2';
 import {SAINT_KIND,DISCIPLE_KIND,SAINT_RING,DISCIPLE_BLAST,saintShouldSpawn,saintAttackSpec,saintCast,discipleSlots,healSaintAllies,addSaintRing,addDiscipleBlast,advanceSaintHazards,saintRingGap} from './hollow-saint.js?v=ring2';
 import {drawVoidArrow,drawBlackHole} from './void-art.js';
 // Gameplay rules, name, weapon graphics, and enemies can be swapped as the theme evolves.
@@ -2096,7 +2096,7 @@ function tickGame(dt) {
     updateHud();endRun();return;
   }
   if(g.portal&&Math.hypot(p.x-g.portal.x,p.y-g.portal.y)<32){
-    enterMegaBossArena(g);setRealmAmbience(false);startGuardianAudio();
+    enterMegaBossArena(g);setRealmAmbience(false);startGuardianAudio(ashenTest?'archon':'warden');
     g.encounterNotice={title:ashenTest?'THE LAST ARCHON':'THE IRON WARDEN',subtitle:ashenTest?'DIVINE JUDGMENT':'WAIT FOR THE SHELL TO OPEN',until:g.time+5};
     g.spawnIntro=window.matchMedia('(prefers-reduced-motion: reduce)').matches?null:{t:0};
     if(g.spawnIntro){mode='entering';$('pauseBtn').disabled=true;}
@@ -2794,7 +2794,7 @@ function installDeveloperPanel(){
   action('Level up',g=>{g.xp=Math.max(g.xp,g.xpRequired);});
   action('Clear enemies',g=>{g.enemies=[];g.hostileShots=[];});
   action('Spawn Frost Wraith',g=>{if(g.wave>=11)spawnEnemy(false,'frost',g.player);});
-  action('Enter Warden chamber',g=>{enterMegaBossArena(g);setRealmAmbience(false);startGuardianAudio();updateHud();});
+  action('Enter Warden chamber',g=>{enterMegaBossArena(g);setRealmAmbience(false);startGuardianAudio(ashenTest?'archon':'warden');updateHud();});
   action('Spawn next boss',g=>{if(g.enemies.some(e=>e.boss&&e.hp>0))return;g.bossSpawned=Math.min(3,g.bossSpawned+1);spawnEnemy(true);});
   action('Trigger encounter',g=>{if(g.wave>=6&&!g.encounter){g.nextEncounter=g.time;advanceEncounters(g,0);}});
   action('Test magma eruption',g=>{const p=g.player;for(let i=0;i<5;i++){const a=i*Math.PI*2/5;g.magmaBursts.push({sx:p.x+80,sy:p.y,x:p.x+80+Math.cos(a)*65,y:p.y+Math.sin(a)*65,r:25,t:0,hit:false});}});

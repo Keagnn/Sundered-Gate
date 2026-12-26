@@ -35,3 +35,16 @@ test('boss music retries within a gesture despite pending autoplay, respects vol
   await new Promise(resolve=>setImmediate(resolve));
  }finally{for(const [k,v] of Object.entries(previous)){if(v===undefined)delete globalThis[k];else globalThis[k]=v;}}
 });
+
+test('Archon selects its own soundtrack, then switching back preserves Warden music',async()=>{
+ const previous={Audio:globalThis.Audio,document:globalThis.document,localStorage:globalThis.localStorage},tracks=[];
+ class Audio extends EventTarget{constructor(src){super();this.src=src;this.paused=true;tracks.push(this);}play(){this.paused=false;return Promise.resolve();}pause(){this.paused=true;}}
+ try{
+  Object.assign(globalThis,{Audio,document:{hidden:false,getElementById:()=>null},localStorage:{getItem:()=>null,setItem(){}}});
+  const mod=await import('../public/guardian-audio.js?test=archon');
+  mod.startGuardianAudio('archon');assert.match(tracks[0].src,/archon\/battle\.mp3$/);assert.equal(tracks.length,1,'Archon does not preload Warden-only sound effects');
+  assert.equal(tracks[0].loop,true);mod.pauseGuardianAudio();assert.equal(tracks[0].paused,true);mod.resumeGuardianAudio();assert.equal(tracks[0].paused,false);
+  mod.stopGuardianAudio();mod.startGuardianAudio();assert.match(tracks[1].src,/warden\/battle\.mp3$/);assert.equal(tracks[0].paused,true);assert.equal(tracks[1].paused,false);
+  mod.stopGuardianAudio();await new Promise(resolve=>setImmediate(resolve));
+ }finally{for(const [k,v] of Object.entries(previous)){if(v===undefined)delete globalThis[k];else globalThis[k]=v;}}
+});

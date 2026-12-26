@@ -1,5 +1,5 @@
-import {EXPANSION_ATTACKS,EXPANSION_KINDS,drawExpansionTell} from './ashen-expansion.js';
-import {paintExpansion} from './ashen-expansion-art.js';
+import {EXPANSION_ATTACKS,EXPANSION_KINDS,drawExpansionTell} from './ashen-expansion.js?v=detail2';
+import {paintExpansion,expansionCanvas} from './ashen-expansion-art.js?v=detail2';
 import {saintAttackSpec,SAINT_RING,DISCIPLE_BLAST,SAINT_HEAL_RADIUS,ringRadius} from './hollow-saint.js?v=ring2';
 // Map-exclusive Ashen Wastes enemies and original directional pixel sprites.
 export const ASHEN_ENEMY_SPECS=Object.freeze({ashbound_penitent:[148,62,17],shattered_oracle:[105,66,17],bellkeeper:[2400,57,24],hollow_priest:[90,42,16],hollow_saint:[1850,54,20],golden_disciple:[92,105,14],forsaken_seraph:[1350,65,19],ashling:[34,126,12],cinder_goliath:[155,53,23],ember_spitter:[65,62,15],cinder_hound:[76,110,16],fallen_seraph:[115,56,19],ash_revenant:[92,83,15]});
@@ -31,6 +31,7 @@ const baseAttacks={
 const eliteAttacks=Object.fromEntries(Object.entries(baseAttacks).map(([k,v])=>[k,{...v,damage:Math.round(v.damage*1.35),reach:k==='ashling'?28:k==='ash_revenant'?34:v.reach}]));
 export function ashenAttackSpec(e){return e.kind==='hollow_saint'?saintAttackSpec(e):(e.elite?eliteAttacks:baseAttacks)[e.kind];}
 const cache=new Map(),MAX_FRAMES=768,TAU=Math.PI*2,WALK_FRAMES=16,ATTACK_FRAMES=16;
+let cachePixels=0;const MAX_CACHE_PIXELS=7_000_000;
 const palettes={
  hollow_saint:['#1d171f','#504047','#89776a','#d9ccb1','#c99a46','#fff1bd'],
  golden_disciple:['#251a13','#6b411f','#a66b2d','#dfad4a','#ffda72','#fff4c3'],
@@ -304,8 +305,8 @@ function paint(c,kind,dir,pose,frame){
 function spriteFor(kind,dir,pose,frame){
  const key=[kind,dir,pose,frame].join(':');
  if(cache.has(key)){const s=cache.get(key);cache.delete(key);cache.set(key,s);return s;}
- const airborne=kind==='forsaken_seraph'||kind==='hollow_saint'||kind==='bellkeeper',c=surface(airborne?144:80,airborne?128:84);if(!c)return null;const q=c.getContext('2d');q.translate(airborne?72:40,airborne?80:54);paint(q,kind,dir,pose,frame);
- cache.set(key,c);if(cache.size>MAX_FRAMES)cache.delete(cache.keys().next().value);return c;
+ const airborne=kind==='forsaken_seraph'||kind==='hollow_saint',d=EXPANSION_KINDS.includes(kind)?expansionCanvas(kind):{w:airborne?144:80,h:airborne?128:84,x:airborne?72:40,y:airborne?80:54},c=surface(d.w,d.h);if(!c)return null;const q=c.getContext('2d');q.translate(d.x,d.y);paint(q,kind,dir,pose,frame);
+ cache.set(key,c);cachePixels+=c.width*c.height;while(cache.size>MAX_FRAMES||cachePixels>MAX_CACHE_PIXELS){const oldest=cache.keys().next().value,entry=cache.get(oldest);cachePixels-=entry.width*entry.height;cache.delete(oldest);}return c;
 }
 let shadow=null,ring=null;
 function shadowFrame(){
@@ -379,13 +380,14 @@ export function drawAshenTrails(c,g,w,h){
 }
 export function drawAshenEnemy(c,e,time,deathProgress=null){
  const large=e.kind==='cinder_goliath',dir=wrap(Math.round((e.facing??Math.PI/2)/(Math.PI/4)),8);
- const pose=e.ashAttack?(e.kind==='forsaken_seraph'?e.ashAttack.type||'sweep':'attack'):deathProgress!==null?'hurt':e.moving?'walk':e.flash>0?'hurt':'idle';
- const f=(e.kind==='forsaken_seraph'||e.kind==='hollow_saint'||e.kind==='bellkeeper')&&e.ashAttack?Math.min(47,Math.floor(e.ashAttack.t/((e.ashAttack.windup||ashenAttackSpec(e).windup)+ashenAttackSpec(e).recovery)*48)):(e.kind==='forsaken_seraph'||e.kind==='hollow_saint'||e.kind==='bellkeeper'||e.kind==='shattered_oracle'&&!e.ashAttack||(e.kind==='hollow_priest'||e.kind==='fallen_seraph')&&!e.ashAttack)?Math.floor(wrap(time*12,WALK_FRAMES)):pose==='attack'?Math.min(ATTACK_FRAMES-1,Math.floor(e.ashAttack.t/(ashenAttackSpec(e).windup+ashenAttackSpec(e).recovery)*ATTACK_FRAMES)):pose==='walk'?Math.floor(wrap(e.ashStride||0,WALK_FRAMES)):pose==='idle'?Math.floor(wrap((time+(e.spin||0))*4,4))*4:0;
- const scale=e.r/ASHEN_ENEMY_SPECS[e.kind][2]*(e.kind==='fallen_seraph'?1.4:1),x=Math.round(e.x),y=Math.round(e.y),sprite=spriteFor(e.kind,dir,e.bellEnraged?pose+'-enraged':pose,f),shade=shadowFrame();
+ const expansion=EXPANSION_KINDS.includes(e.kind);
+ const pose=expansion&&e.ashAttack?'attack:'+e.ashAttack.type:e.ashAttack?(e.kind==='forsaken_seraph'?e.ashAttack.type||'sweep':'attack'):deathProgress!==null?'hurt':e.moving?'walk':e.flash>0?'hurt':'idle';
+ const f=expansion?(e.ashAttack?Math.min(e.kind==='bellkeeper'?47:31,Math.floor(e.ashAttack.t/((e.ashAttack.windup||ashenAttackSpec(e).windup)+ashenAttackSpec(e).recovery)*(e.kind==='bellkeeper'?48:32))):pose==='walk'?Math.floor(wrap((e.ashStride||0)*2,32)):pose==='hurt'?0:Math.floor(wrap((time+(e.spin||0))*20,32))):(e.kind==='forsaken_seraph'||e.kind==='hollow_saint'||e.kind==='bellkeeper')&&e.ashAttack?Math.min(47,Math.floor(e.ashAttack.t/((e.ashAttack.windup||ashenAttackSpec(e).windup)+ashenAttackSpec(e).recovery)*48)):(e.kind==='forsaken_seraph'||e.kind==='hollow_saint'||e.kind==='bellkeeper'||e.kind==='shattered_oracle'&&!e.ashAttack||(e.kind==='hollow_priest'||e.kind==='fallen_seraph')&&!e.ashAttack)?Math.floor(wrap(time*12,WALK_FRAMES)):pose==='attack'?Math.min(ATTACK_FRAMES-1,Math.floor(e.ashAttack.t/(ashenAttackSpec(e).windup+ashenAttackSpec(e).recovery)*ATTACK_FRAMES)):pose==='walk'?Math.floor(wrap(e.ashStride||0,WALK_FRAMES)):pose==='idle'?Math.floor(wrap((time+(e.spin||0))*4,4))*4:0;
+ const scale=e.r/ASHEN_ENEMY_SPECS[e.kind][2]*(e.kind==='fallen_seraph'?1.4:expansion&&e.kind!=='bellkeeper'?.85:1),x=Math.round(e.x),y=Math.round(e.y),sprite=spriteFor(e.kind,dir,e.bellEnraged?pose+'-enraged':pose,f),shade=shadowFrame();
  const fade=deathProgress===null?1:Math.max(0,1-deathProgress),collapse=deathProgress===null?(e.ashReviveProgress!==undefined?.25+.75*e.ashReviveProgress:1):Math.max(.12,1-deathProgress*.88);
  c.globalAlpha=fade;
  if(shade)c.drawImage(shade,x-e.r*1.1,y+e.r*.13,e.r*2.2,e.r*.72);
- if(sprite){const airborne=e.kind==='forsaken_seraph'||e.kind==='hollow_saint'||e.kind==='bellkeeper';c.drawImage(sprite,x-(airborne?72:40)*scale,y-(airborne?80:54)*scale*collapse,sprite.width*scale,sprite.height*scale*collapse);}
+ if(sprite){const airborne=e.kind==='forsaken_seraph'||e.kind==='hollow_saint',d=expansion?expansionCanvas(e.kind):{x:airborne?72:40,y:airborne?80:54};c.drawImage(sprite,x-d.x*scale,y-d.y*scale*collapse,sprite.width*scale,sprite.height*scale*collapse);}
  else{c.save();c.translate(x,y);c.scale(scale,scale*collapse);paint(c,e.kind,dir,e.bellEnraged?pose+'-enraged':pose,f);c.restore();}
  c.globalAlpha=1;
  if(e.elite&&deathProgress===null){const w=e.r*2.2,yy=y-(large?49:36)*scale-7;c.fillStyle='#160f13';c.fillRect(x-w/2-1,yy-1,w+2,5);c.fillStyle='#d79a4d';c.fillRect(x-w/2,yy,w*clamp(e.hp/e.maxHp,0,1),3);}

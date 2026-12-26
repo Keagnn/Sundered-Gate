@@ -79,7 +79,11 @@ export function drawExpansionTell(c,e){
  c.save();c.translate(e.x,e.y);c.rotate(a.angle);
  if(a.type==='censer'||a.type==='sweep'){
   const r=a.type==='sweep'?150:92;c.globalAlpha=a.hit?.65*fade:.12+.19*q;c.fillStyle='#e1b15d';c.beginPath();c.moveTo(0,0);c.arc(0,0,r,-1.45,1.45);c.closePath();c.fill();
-  if(a.hit){c.strokeStyle='#fff2bf';c.lineWidth=5;c.beginPath();c.arc(0,0,r,-1.45+q*.8,1.45);c.stroke();}
+  if(a.hit){
+   const age=clamp((a.t-a.windup)/.5,0,1),head=-1.45+2.9*Math.min(1,.24+age*2.1),tail=Math.max(-1.45,head-1.28);
+   for(let j=0;j<3;j++){c.globalAlpha=fade*(.75-j*.17);c.fillStyle=['#d18f39','#f1c675','#fff1c8'][j];const rr=r-j*9;c.beginPath();c.arc(0,0,rr,tail,head);c.arc(0,0,rr-7,head,tail,true);c.closePath();c.fill();}
+   for(let i=0;i<10;i++){const theta=tail+i*(head-tail)/10,rr=r+Math.sin(i*2.3)*7;c.globalAlpha=fade*.8;c.fillStyle=i%3?'#dcb36d':'#ffedb9';c.fillRect(Math.cos(theta)*rr,Math.sin(theta)*rr,5,3);}
+  }
  }else if(a.type==='shards'&&!a.hit){c.globalAlpha=.3+.55*q;c.strokeStyle='#e9d09a';c.lineWidth=2;for(const d of [-.22,0,.22]){c.beginPath();c.moveTo(16,0);c.lineTo(Math.cos(d)*54,Math.sin(d)*54);c.stroke();}}
  else if(!a.hit){c.globalAlpha=.25+.35*q;c.strokeStyle='#e6b85e';c.lineWidth=2;for(let i=0;i<8;i++){const t=i*Math.PI/4;c.beginPath();c.arc(0,0,28+q*9,t,t+.46);c.stroke();}}
  c.restore();
