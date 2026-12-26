@@ -2,21 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {SORCERER_BASE,ARCANE_ECHO,advanceArcaneEcho,arcaneImpactSpec,addArcaneEchoBurst,drawArcaneEchoBurst} from '../public/arcane-echo.js';
+import {SORCERER_BASE,ARCANE_ECHO,ARCANE_ECHO_UPGRADE,advanceArcaneEcho,arcaneImpactSpec,addArcaneEchoBurst,drawArcaneEchoBurst} from '../public/arcane-echo.js';
 import {makeSpellBuffers,spellGain} from '../public/ability-audio.js';
 import {sorcererPose} from '../public/sorcerer-animation.js';
 const source=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
 const part=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
 test('early Sorcerer stats improve DPS without touching ability multipliers',()=>{
- assert.deepEqual(SORCERER_BASE,{health:115,damage:48,cooldown:.9,speed:215});
- assert.ok(SORCERER_BASE.damage/SORCERER_BASE.cooldown/(44/1.15)>1.39);
+ assert.deepEqual(SORCERER_BASE,{health:110,damage:45,cooldown:1.05,speed:210});
+ assert.ok(SORCERER_BASE.damage/SORCERER_BASE.cooldown/(44/1.15)>1.1);
+ assert.ok(SORCERER_BASE.damage/SORCERER_BASE.cooldown/(44/1.15)<1.15);
  assert.match(source,/game\.basicAttackDamage=SORCERER_BASE\.damage\*/);
  assert.match(source,/game\.attackCooldown=SORCERER_BASE\.cooldown\//);
 });
 test('every fourth successful Sorcerer cast empowers one bolt; dropped shots do not count; pooled shots reset',()=>{
  const cues=[],context={ranged:true,ranger:false,necromancer:false,sorcerer:true,ARROW_SPEED:340,ARCANE_ECHO,advanceArcaneEcho,basicProjectileCapacity:()=>4,basicAttackSound:(g,play)=>play(),playSpellSound:k=>cues.push(k)};
  const resolve=runInNewContext(part('function acquireProjectile(','function advanceFireball(')+';({resolveBasicAttack,recycleProjectile,acquireProjectile})',context);
- const g={player:{x:0,y:0},passives:{},basicAttackDamage:48,arrowCount:1,arrowPierce:2,meleeRange:320,projectilePool:[],bullets:[],projectileFired:0,projectilePeak:0,projectileBlocked:0,arcaneCharge:0};
+ const g={player:{x:0,y:0},passives:{},basicAttackDamage:48,arrowCount:1,arrowPierce:2,meleeRange:320,projectilePool:[],bullets:[],projectileFired:0,projectilePeak:0,projectileBlocked:0,arcaneEchoUnlocked:false,arcaneCharge:0};
+ for(let i=0;i<8;i++){resolve.resolveBasicAttack(g,0);const b=g.bullets.pop();assert.equal(b.arcaneEcho,false);assert.equal(b.damage,48);assert.equal(g.arcaneCharge,0);resolve.recycleProjectile(g,b);}
+ assert.equal(ARCANE_ECHO_UPGRADE.eligible(g),true);ARCANE_ECHO_UPGRADE.apply(g);assert.equal(ARCANE_ECHO_UPGRADE.eligible(g),false);
  for(let i=0;i<12;i++){
   resolve.resolveBasicAttack(g,0);const b=g.bullets.pop();
   assert.equal(b.arcaneEcho,i%4===3);assert.equal(b.damage,i%4===3?72:48);
@@ -59,4 +62,16 @@ test('runtime collision applies the wide echo only on first hit and ignores airb
  step(g,.1);assert.equal(first.hp,128);assert.equal(near.hp,164);assert.equal(far.hp,200);assert.equal(airborne.hp,200);
  assert.equal(g.bullets[0].damage,48);assert.equal(g.arcaneEchoBursts.length,1);assert.deepEqual(cues,['echo_impact']);
  step(g,.1);assert.equal(g.arcaneEchoBursts.length,1);
+});
+
+test('Echo is a one-time Sorcerer-only passive card and resets on every run',()=>{
+ const context={upgrades:[ARCANE_ECHO_UPGRADE],sorcerer:true,necromancer:false,ranger:false,ranged:true,RUN_PASSIVE_LIMIT:3,RUN_ABILITY_LIMIT:4};
+ const eligible=runInNewContext(part('const isRunPassive=','function rollUpgrades(')+';eligibleUpgrades',context);
+ const g={arcaneCharge:0,arcaneEchoUnlocked:false,runAbilities:new Set(),runPassiveIds:new Set(),unlockedAbilities:[]};
+ assert.equal(advanceArcaneEcho(g),false);assert.equal(g.arcaneCharge,0);
+ assert.equal(eligible(g)[0].id,'arcane_echo');assert.equal(eligible(g)[0].fixedRarity,'Rare');
+ context.sorcerer=false;assert.equal(eligible(g).length,0);context.sorcerer=true;
+ g.runPassiveIds=new Set(['a','b','c']);assert.equal(eligible(g).length,0);
+ g.runPassiveIds.clear();ARCANE_ECHO_UPGRADE.apply(g);assert.equal(eligible(g).length,0);
+ assert.match(source,/ARCANE_ECHO_UPGRADE,\n  \{id:'arcane_power'/);assert.match(source,/arcaneEchoUnlocked:false,arcaneCharge:0/);
 });

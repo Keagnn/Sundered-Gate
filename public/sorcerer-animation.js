@@ -135,6 +135,6 @@ export function drawSorcerer(ctx,p,g={},image,time=0){
  if(pose.name==='death'){ctx.rotate(Math.min(1,pose.progress)*1.4);ctx.globalAlpha*=1-.25*pose.progress;}
  if(pose.name==='hurt')ctx.translate(Math.sin(pose.progress*Math.PI)*3,0);
  ctx.scale(1.4,1.4);ctx.translate(-24,-39);ctx.imageSmoothingEnabled=false;
- drawPixelFrame(ctx,frameFor(dir,pose.name,frame,angel,Math.max(0,Math.min(3,g.arcaneCharge||0))));
+ drawPixelFrame(ctx,frameFor(dir,pose.name,frame,angel,g.arcaneEchoUnlocked?Math.max(0,Math.min(3,g.arcaneCharge||0)):0));
  ctx.restore();
 }

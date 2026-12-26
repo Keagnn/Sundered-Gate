@@ -1,8 +1,15 @@
-// Innate basic-attack mechanic. No ability damage multiplier, additional
+// Run-unlocked basic-attack mechanic. No ability damage multiplier, additional
 // projectile, or unbounded state is introduced.
-export const SORCERER_BASE=Object.freeze({health:115,damage:48,cooldown:.90,speed:215});
+export const SORCERER_BASE=Object.freeze({health:110,damage:45,cooldown:1.05,speed:210});
 export const ARCANE_ECHO=Object.freeze({every:4,damageMultiplier:1.5,splashMultiplier:.5,radiusMultiplier:1.45,burstCap:18});
+export const ARCANE_ECHO_UPGRADE=Object.freeze({
+ id:'arcane_echo',name:'ARCANE ECHO',symbol:'✵',sorcererOnly:true,fixedRarity:'Rare',unlockOnly:true,
+ detail:()=> 'Every fourth basic bolt deals 150% direct damage and bursts in a 45% larger radius for 50% of the empowered hit. Once per bolt.',
+ eligible:g=>!g.arcaneEchoUnlocked,
+ apply:g=>{if(!g.arcaneEchoUnlocked){g.arcaneEchoUnlocked=true;g.arcaneCharge=0;}}
+});
 export function advanceArcaneEcho(g){
+ if(!g.arcaneEchoUnlocked)return false;
  g.arcaneCharge=((g.arcaneCharge||0)+1)%ARCANE_ECHO.every;
  return g.arcaneCharge===0;
 }
