@@ -1,5 +1,5 @@
 // Map-exclusive Ashen Wastes enemies and original directional pixel sprites.
-export const ASHEN_ENEMY_SPECS=Object.freeze({ashling:[34,126,12],cinder_goliath:[155,53,23],ember_spitter:[65,62,15],cinder_hound:[76,110,16],fallen_seraph:[115,56,19],ash_revenant:[92,83,15]});
+export const ASHEN_ENEMY_SPECS=Object.freeze({forsaken_seraph:[1350,65,19],ashling:[34,126,12],cinder_goliath:[155,53,23],ember_spitter:[65,62,15],cinder_hound:[76,110,16],fallen_seraph:[115,56,19],ash_revenant:[92,83,15]});
 export const isAshenEnemy=kind=>Object.hasOwn(ASHEN_ENEMY_SPECS,kind);
 export function chooseAshenEnemy(wave,roll=Math.random()){
  if(wave>=9){if(roll<.12)return 'ash_revenant';roll-=.12;}
@@ -10,6 +10,7 @@ export function chooseAshenEnemy(wave,roll=Math.random()){
  return 'ashling';
 }
 const baseAttacks={
+ forsaken_seraph:{windup:1.15,recovery:.55,interval:3.4,reach:410,damage:28,radius:78},
  ashling:{windup:.26,recovery:.27,interval:1.05,reach:24,damage:9},
  cinder_goliath:{windup:.72,recovery:.40,interval:2.6,reach:54,damage:19},
  ember_spitter:{windup:.65,recovery:.34,interval:2.8,reach:315,damage:9},
@@ -21,6 +22,7 @@ const eliteAttacks=Object.fromEntries(Object.entries(baseAttacks).map(([k,v])=>[
 export function ashenAttackSpec(e){return (e.elite?eliteAttacks:baseAttacks)[e.kind];}
 const cache=new Map(),MAX_FRAMES=768,TAU=Math.PI*2,WALK_FRAMES=16,ATTACK_FRAMES=16;
 const palettes={
+ forsaken_seraph:['#15141a','#30272d','#635657','#c5b9a0','#b78a42','#fff0b5'],
  ashling:['#211c20','#383135','#615751','#8b7b6d','#ca9061','#ffca83'],
  cinder_goliath:['#1d1b20','#302d31','#514b49','#756963','#b8663c','#ffc27b'],
  ember_spitter:['#231b22','#42302b','#77604d','#b18a65','#e07132','#ffe0a2'],
@@ -70,7 +72,7 @@ function paint(c,kind,dir,pose,frame){
   for(let i=0;i<5;i++){rect(bodyX-3-i*3,-10+bodyY-i+Math.round(Math.sin(phase+i)*2),5,4,i%2?p[4]:p[3]);}
   return;
  }
- if(kind==='fallen_seraph'){
+ if(kind==='fallen_seraph'||kind==='forsaken_seraph'){
   // Burned feather tips surround pale armor and a broken gold halo.
   const flap=Math.round(Math.sin(phase)*4+lift*4);
   for(const sign of [-1,1])for(let i=0;i<6;i++){
@@ -83,6 +85,7 @@ function paint(c,kind,dir,pose,frame){
   for(const sign of [-1,1]){const x=sign<0?-17:10,dy=Math.round(sign*step*3-lift*10);block(x,-24+bodyY,7,7,3);block(x,-18+bodyY+dy,6,13,2);if(attack&&lift>.2){rect(x-1,-10+bodyY+dy,8,6,p[4]);rect(x+1,-9+bodyY+dy,4,4,p[5]);}}
   block(-8+face,-41+bodyY,16,16,3);rect(-11+face,-45+bodyY,8,2,p[4]);rect(face+1,-45+bodyY,9,2,p[4]);
   if(!back){rect(-6+face,-34+bodyY,12,3,p[0]);rect(-5+face,-33+bodyY,3,1,p[5]);rect(3+face,-33+bodyY,2,1,p[5]);}
+  if(kind==='forsaken_seraph'){const sy=-22+bodyY-Math.round(lift*12)+Math.round(strike*16);rect(17,sy-22,5,32,p[0]);rect(18,sy-21,3,27,p[3]);rect(19,sy-20,1,24,p[5]);rect(14,sy+5,11,3,p[4]);rect(19,sy+8,2,6,p[1]);rect(-3,-20+bodyY,6,7,p[5]);}
   return;
  }
  if(kind==='ash_revenant'){
@@ -153,8 +156,8 @@ function ringFrame(){
 export function drawAshenTelegraph(c,e){
  const a=e.ashAttack;if(!a)return;
  const s=ashenAttackSpec(e);
- if(e.kind!=='cinder_goliath'&&e.kind!=='fallen_seraph')return;
- const seraph=e.kind==='fallen_seraph',r=seraph?s.radius:s.reach,x=seraph?a.x:e.x,y=seraph?a.y:e.y;
+ if(e.kind!=='cinder_goliath'&&e.kind!=='fallen_seraph'&&e.kind!=='forsaken_seraph')return;
+ const seraph=e.kind==='fallen_seraph'||e.kind==='forsaken_seraph',r=seraph?s.radius:s.reach,x=seraph?a.x:e.x,y=seraph?a.y:e.y;
  if(a.hit){
   if(seraph){const q=clamp(1-(a.t-s.windup)/s.recovery,0,1);c.globalAlpha=q*.8;c.fillStyle='#f0c66e';c.fillRect(x-12,y-118*q,24,118*q);c.fillStyle='#fff3cc';c.fillRect(x-4,y-108*q,8,108*q);c.globalAlpha=1;}
   return;
