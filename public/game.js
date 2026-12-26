@@ -1,6 +1,6 @@
-import {ironWardenFamiliar} from './familiar-catalog.js';
-import {createFamiliar,advanceFamiliar,familiarCollectsDrop} from './familiar-motion.js?v=20261225smoothpet1';
-import {drawFamiliarSprite} from './familiar-art.js?v=20261225smoothpet1';
+import {ironWardenFamiliar} from './familiar-catalog.js?v=lootOnly1';
+import {createFamiliar,advanceFamiliar,familiarCollectsDrop} from './familiar-motion.js?v=lootOnly1';
+import {drawFamiliarSprite} from './familiar-art.js?v=lootOnly1';
 import {createDeathMusic} from './death-music.js?v=1';
 import {installArenaGestureGuards,installArenaJoystick} from './arena-input.js?v=20261224floatingstick';
 import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic,setGuardianLevels} from './guardian-audio.js?v=gesture2';
@@ -1852,10 +1852,7 @@ function tickGame(dt) {
     }else if(shot.life>0&&g.raiseDead&&skeletonIntercept(g,shot,scaledEnemyDamage(g,shot.damage??9)))shot.life=0;
   }
   g.hostileShots=g.hostileShots.filter(shot=>shot.life>0);
-  advanceFamiliar(g,dt,(e,baseDamage)=>{
-    const damage=baseDamage*enemyDamageFactor(e);e.hp-=damage;e.flash=.1;damageNumber(e,damage);
-    newParticle(e.x,e.y,'#ff9b55',5,3);if(e.hp<=0)killEnemy(e);
-  });
+  advanceFamiliar(g,dt);
   g.enemies=g.enemies.filter(e=>e.hp>0);
   let goldPickedUp=0;
   for(const drop of g.drops){
@@ -2460,7 +2457,7 @@ function installDeveloperPanel(){
   const god=document.createElement('input');god.type='checkbox';god.checked=devGod;god.onchange=()=>{devGod=god.checked;if(game&&devGod)game.player.hp=game.player.maxHp;};
   const label=document.createElement('label');label.append(god,' Invincible');panel.append(label);
   if(familiarTest){
-    const help=document.createElement('p');help.textContent='Move normally, or stand still to watch the mini Warden hunt enemies and gather loot between swings. Your attacks start disabled.';help.style.cssText='font:12px/1.4 monospace;margin:8px 0';panel.append(help);
+    const help=document.createElement('p');help.textContent='Move normally, or stand still to watch the mini Warden gather gold and XP without attacking enemies. Your attacks start disabled.';help.style.cssText='font:12px/1.4 monospace;margin:8px 0';panel.append(help);
     for(const [label,fn] of [['Add gold & XP',()=>{if(game&&mode==='playing')seedFamiliarTestLoot(game);}],['Spawn enemies',()=>{if(game&&mode==='playing')seedFamiliarTestEnemies(game);}],['Toggle player attacks',()=>{if(game&&mode==='playing'){game.fireTimer=Number.isFinite(game.fireTimer)?Infinity:0;}}],['Restart familiar test',()=>{panel.open=false;void startRun();}]]){
       const button=document.createElement('button');button.type='button';button.textContent=label;button.style.cssText='display:block;width:100%;margin:5px 0;padding:8px;background:#39232d;color:#edc28b;border:1px solid #80523f';button.onclick=fn;panel.append(button);
     }

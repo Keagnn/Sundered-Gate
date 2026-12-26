@@ -15,7 +15,7 @@ test('familiar demo boots with suspended audio and accepts keyboard and mobile p
   getBoundingClientRect(){return {left:0,top:0,right:480,bottom:720,width:480,height:720};}
   getContext(){return this.ctx;}
   querySelector(s){return node(s);}
-  append(){} appendChild(){} setAttribute(){} scrollIntoView(){} insertAdjacentElement(){} setPointerCapture(){} hasPointerCapture(){return false;}
+  append(){} appendChild(){} replaceChildren(){} setAttribute(){} scrollIntoView(){} insertAdjacentElement(){} setPointerCapture(){} hasPointerCapture(){return false;}
  }
  function node(id){if(!nodes.has(id))nodes.set(id,new Node(id));return nodes.get(id);}
  const doc=Object.assign(new EventTarget(),{hidden:false,activeElement:null,body:node('body'),getElementById:node,querySelector:node,querySelectorAll:()=>[],createElement:()=>new Node()});
@@ -39,9 +39,8 @@ test('familiar demo boots with suspended audio and accepts keyboard and mobile p
   let clock=performance.now();
   const runFrames=n=>{for(let i=0;i<n;i++){const f=frames.shift();assert.ok(f,'animation loop is running');clock+=20;f(clock);}};
   runFrames(65);assert.equal(mod.mode,'playing');assert.ok(mod.game.time>0);
-  // Stand still with the player's attacks disabled: the real combat and reward
-  // code must credit kills, XP and gold from the familiar independently.
-  runFrames(280);assert.ok(mod.game.kills>=1,'the familiar must actively kill enemies without player attacks');
+  // Stand still with player attacks disabled: the familiar collects but cannot kill.
+  runFrames(280);assert.equal(mod.game.kills,0,'the familiar must never damage enemies');
   assert.ok(mod.game.gold>0,'familiar should collect gold');assert.ok(mod.game.xp>0,'familiar should collect XP');
   const emit=(target,type,fields)=>{const e=new Event(type,{cancelable:true});for(const [k,v] of Object.entries(fields))Object.defineProperty(e,k,{value:v});target.dispatchEvent(e);};
   const startX=mod.game.player.x;

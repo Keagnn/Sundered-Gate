@@ -409,8 +409,8 @@ import {createNecromancerAudio} from './necromancer-audio.js?v=graveMist1';
 import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=reanimate1';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 import {drawEnemy} from './enemy-art.js';
-import {ironWardenFamiliar} from './familiar-catalog.js';
-import {drawFamiliarSprite} from './familiar-art.js?v=20261225smoothpet1';
+import {ironWardenFamiliar} from './familiar-catalog.js?v=lootOnly1';
+import {drawFamiliarSprite} from './familiar-art.js?v=lootOnly1';
 import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=3';
 import {abilities,sharedAbilities,meetsAbilityRequirement} from './ability-catalog.js';
 import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryUsefulRankCap,masteryBonus} from './mastery-ledger.js?v=legionMastery1';
@@ -516,8 +516,8 @@ function renderFamiliars(){
  const card=document.createElement('div');card.style.cssText='display:grid;gap:8px;padding:12px;border:2px solid '+(owned?'#83bc80':'#665b60')+';background:#21151e';
  const name=document.createElement('strong');name.textContent=owned?spec.name.toUpperCase()+' · '+spec.rarity.toUpperCase():'??? · UNDISCOVERED';
  const art=document.createElement('canvas');art.width=80;art.height=80;art.style.cssText='width:112px;height:112px;image-rendering:pixelated;justify-self:center';
- const ctx=art.getContext('2d');if(ctx){if(!owned){ctx.globalAlpha=.42;ctx.filter='grayscale(1)';}drawFamiliarSprite(ctx,{facing:Math.PI/4,clock:0,moving:false,attackRemaining:0},40,40);}
- const desc=document.createElement('p');desc.textContent=owned?spec.description+' Deals '+spec.damage+' base damage per strike, scaling with run level.':'Rare companion discovered in '+spec.boss+'’s mega boss treasure chest.';
+ const ctx=art.getContext('2d');if(ctx){if(!owned){ctx.globalAlpha=.42;ctx.filter='grayscale(1)';}drawFamiliarSprite(ctx,{facing:Math.PI/4,clock:0,moving:false},40,40);}
+ const desc=document.createElement('p');desc.textContent=owned?spec.description:'Rare companion discovered in '+spec.boss+'’s mega boss treasure chest.';
  card.append(art,name,desc);
  if(owned){
   const btn=document.createElement('button'),msg=document.createElement('small');btn.type='button';btn.textContent=(familiarEquipped()?'UNEQUIP ':'EQUIP ')+spec.name.toUpperCase();
