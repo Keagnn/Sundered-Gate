@@ -467,7 +467,11 @@ document.addEventListener('visibilitychange',()=>{stopPreviewAudio();if(!documen
 window.addEventListener('pagehide',stopPreviewAudio);
 function closeSkillPreview(){stopPreviewAudio();previewId=null;document.getElementById('abilityPreview').hidden=true;for(const b of document.querySelectorAll('#abilityOffers [aria-pressed]'))b.setAttribute('aria-pressed','false');}
 document.getElementById('returnCharacterPreview').addEventListener('click',closeSkillPreview);
-window.addEventListener('sg-class-change',closeSkillPreview);
+// A class selection changes the preview's subject, not the selected shared skill.
+window.addEventListener('sg-class-change',()=>{
+ if(!previewId||document.getElementById('abilityPreview').hidden||document.getElementById('abilityShop').hidden){closeSkillPreview();return;}
+ stopPreviewAudio();previewStart=performance.now();
+});
 for(const b of document.querySelectorAll('.character-tabs button'))b.addEventListener('click',()=>{if(b.id!=='tab-skills')closeSkillPreview();});
 let outfits={warrior:'default',ranger:'default',sorcerer:'default',necromancer:'default'},skinPreview=null;
 const selectedClass=()=>document.querySelector('[data-class][data-selected="true"]').dataset.class;
@@ -642,9 +646,15 @@ function paintAbility(now){
  const elapsed=Math.max(0,(now-previewStart)/1000);advancePreviewAudio(elapsed);const t=elapsed%3;
  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#262332';ctx.fillRect(0,0,c.width,c.height);
  ctx.strokeStyle='#3a3143';for(let x=0;x<c.width;x+=24){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,c.height);ctx.stroke();}for(let y=0;y<c.height;y+=24){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(c.width,y);ctx.stroke();}
+ // Resolve the character, equipped skin, and fixed class weapon once per frame.
+ // Skill origin determines unlock requirements, never which character is rendered.
  const id=selectedClass(),p={...player,outfit:appearanceFor(id),weaponId:weaponFor(id),x:0,y:0,turn:Math.PI/2,animationClock:now/500};
  const g={player:p};
- const hero=()=> (id==='necromancer'?drawNecromancer:id==='ranger'?drawRanger:id==='sorcerer'?drawSorcerer:drawWarrior)(ctx,p,g,null,now/1000);
+ const drawSelected={warrior:drawWarrior,ranger:drawRanger,sorcerer:drawSorcerer,necromancer:drawNecromancer}[id];
+ if(!drawSelected)return;
+ const hero=()=>drawSelected(ctx,p,g,null,now/1000);
+ const label=options[id].name+' · '+(sharedAbilities.find(a=>a.id===previewId)?.name||'Skill')+' preview';
+ if(c.getAttribute('aria-label')!==label)c.setAttribute('aria-label',label);
  ctx.setTransform(.76,0,0,.76,160,112);
  if(previewId==='knockback'){
    ctx.scale(.72,.72);
@@ -699,17 +709,44 @@ function paintAbility(now){
    hero();
    if(t>=.34&&t<.78)drawVoidArrow(ctx,p.x+18+(t-.34)/.44*185,0,0,t);
  }else if(previewId==='rift'){
-   ctx.scale(.75,.75);p.x=-35;p.y=0;p.turn=0;p.weaponId=weaponFor('warrior');p.outfit=appearanceFor('warrior');
-   const active=t>=.45&&t<2.7,age=Math.max(0,t-.45),strike=(Math.max(0,age-.34)%.68),swing=active&&age>=.34&&strike<.36;
-   g.time=t;g.meleeRange=100;g.cleaveAngle=Math.PI*2/3;
+   const melee=id==='warrior',active=t>=.45&&t<2.7,age=Math.max(0,t-.45);
+   // Same stance and hit-cue timeline for every class; only Warriors use
+   // the widened melee cleave and push. Ranged classes fire their own weapon.
+   ctx.scale(.75,.75);p.x=melee?-35:-125;p.y=0;p.turn=0;
+   g.time=t;g.meleeRange=melee?100:340;g.cleaveAngle=Math.PI*2/3;
    g.rift={remaining:active?2.7-t:0,age,reach:.5,arc:Math.PI/3};
-   if(swing)g.attackState={t:strike,duration:.36,angle:0};
-   drawFuryGround(ctx,g);
-   for(const [angle,dist] of [[-.6,100],[0,130],[.65,108]]){
-    const n=active?(age>=.34?Math.floor((age-.34)/.68)+Number(strike>.105):0):0,push=n*11;
-    drawEnemy(ctx,{x:p.x+Math.cos(angle)*(dist+push),y:p.y+Math.sin(angle)*(dist+push),r:15,kind:'infernal',facing:Math.PI,moving:false,animClock:now/100,hp:Math.max(1,360-n*85),maxHp:360,flash:swing&&strike>.105&&strike<.18?.15:0},now/1000);
+   const firstHit=.895,cycle=.68,hitCount=Math.max(0,Math.min(3,Math.floor((t-firstHit)/cycle)+1));
+   const swingAge=Math.max(0,age-.34)%cycle,meleeSwing=active&&age>=.34&&swingAge<.36;
+   if(meleeSwing&&melee)g.attackState={t:swingAge,duration:.36,angle:0};
+   // Animate a class-specific attack before the projectile's visible flight and hit.
+   const duration=id==='necromancer'?.62:id==='sorcerer'?.48:.44,flight=.155,lead=.25;
+   let projectile=null;
+   if(!melee&&active)for(let i=0;i<3;i++){
+    const hit=firstHit+i*cycle,release=hit-flight,start=release-lead,attackAge=t-start;
+    if(attackAge>=0&&attackAge<duration)g.attackState={t:attackAge,duration,angle:0};
+    if(t>=release&&t<hit)projectile={x:p.x+18+(115-p.x-18)*(t-release)/flight,y:0,angle:0};
    }
-   drawFurySurge(ctx,g);drawWarrior(ctx,p,g,null,now/1000);drawFuryArmor(ctx,g);
+   drawFuryGround(ctx,g);
+   if(melee){
+    for(const [angle,dist] of [[-.6,100],[0,130],[.65,108]]){
+     const push=hitCount*11;
+     drawEnemy(ctx,{x:p.x+Math.cos(angle)*(dist+push),y:p.y+Math.sin(angle)*(dist+push),r:15,kind:'infernal',facing:Math.PI,moving:false,animClock:now/100,hp:Math.max(1,360-hitCount*85),maxHp:360,flash:hitCount>0&&t-(firstHit+(hitCount-1)*cycle)<.14?.15:0},now/1000);
+    }
+   }else{
+    const impact=hitCount>0&&t-(firstHit+(hitCount-1)*cycle)<.14;
+    drawEnemy(ctx,{x:115,y:0,r:15,kind:'infernal',facing:Math.PI,moving:false,animClock:now/100,hp:Math.max(1,360-hitCount*85),maxHp:360,flash:impact?.15:0},now/1000);
+    // Standard class projectiles, not a Warrior weapon or invented melee sweep.
+    if(projectile){
+     if(id==='necromancer')drawGhostBolt(ctx,projectile);
+     else{
+      ctx.save();ctx.translate(projectile.x,projectile.y);
+      if(id==='ranger'){ctx.fillStyle='#b58b55';ctx.fillRect(-19,-1,19,2);ctx.fillStyle='#f0dfbb';ctx.fillRect(-4,-2,6,4);ctx.fillStyle='#75895b';ctx.fillRect(-19,-3,5,6);}
+      else{ctx.fillStyle='#285ba0';ctx.fillRect(-8,-8,16,16);ctx.fillStyle='#78bfff';ctx.fillRect(-5,-5,10,10);ctx.fillStyle='#effaff';ctx.fillRect(-2,-3,4,6);}
+      ctx.restore();
+     }
+    }
+   }
+   drawFurySurge(ctx,g);hero();drawFuryArmor(ctx,g);
  }else if(previewId==='grasp_of_the_dead'){
    // The same ground roots and two-layer spectral coils used during a run.
    ctx.translate(-45,5);p.turn=0;const age=t-.5,impact=.5+GRASP.windup,end=impact+GRASP.duration;
