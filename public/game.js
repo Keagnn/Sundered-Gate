@@ -942,6 +942,25 @@ function effectiveAttackCooldown(g){
  const safety=g.performanceAttackFloor>RUN_LIMITS.attack?g.performanceAttackFloor:0;
  return Math.max(RUN_LIMITS.attack/frenzy,g.attackCooldown/frenzy,safety);
 }
+// Relic timers are transient; never reset permanent run stats here.
+const temporaryItemBuffTimers=['frenzyUntil','hourglassUntil'];
+const activeItemBuffAudio=new Set();
+function trackItemBuffAudio(output,duration){
+ activeItemBuffAudio.add(output);
+ setTimeout(()=>{if(activeItemBuffAudio.delete(output))output.disconnect();},duration*1000+100);
+}
+function clearTemporaryItemBuffs(g){
+ const frenzyActive=(g.frenzyUntil||0)>g.time;
+ for(const timer of temporaryItemBuffTimers)g[timer]=0;
+ if(frenzyActive&&Number.isFinite(g.fireTimer))g.fireTimer=Math.max(g.fireTimer,effectiveAttackCooldown(g));
+ for(const output of activeItemBuffAudio)output.disconnect();
+ activeItemBuffAudio.clear();
+}
+function enterMegaBossArena(g){
+ if(!enterGuardianArena(g))return false;
+ clearTemporaryItemBuffs(g);
+ return true;
+}
 function basicAttackSound(g,play){if(g.time<g.nextBasicAttackSound)return;g.nextBasicAttackSound=g.time+.12;play();}
 // Melee acquisition uses the same edge-inclusive range as the actual
 // cleave. The nearest eligible center wins regardless of travel direction.
@@ -1996,7 +2015,7 @@ function tickGame(dt) {
     updateHud();endRun();return;
   }
   if(g.portal&&Math.hypot(p.x-g.portal.x,p.y-g.portal.y)<32){
-    enterGuardianArena(g);setRealmAmbience(false);startGuardianAudio();
+    enterMegaBossArena(g);setRealmAmbience(false);startGuardianAudio();
     g.encounterNotice={title:'THE IRON WARDEN',subtitle:'WAIT FOR THE SHELL TO OPEN',until:g.time+5};
     g.spawnIntro=window.matchMedia('(prefers-reduced-motion: reduce)').matches?null:{t:0};
     if(g.spawnIntro){mode='entering';$('pauseBtn').disabled=true;}
@@ -2166,14 +2185,14 @@ function playBloodstoneCue(){
 }
 function playHourglassCue(){
  const ctx=combatAudio;if(!ctx||ctx.state!=='running')return;
- const t=ctx.currentTime,out=ctx.createGain();out.gain.value=.065;out.connect(effectOutput(ctx));
+ const t=ctx.currentTime,out=ctx.createGain();out.gain.value=.065;out.connect(effectOutput(ctx));trackItemBuffAudio(out,.94);
  for(const [delay,hz] of [[0,880],[.12,660],[.28,440],[.48,220]]){const at=t+delay,o=ctx.createOscillator(),v=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(hz,at);o.frequency.exponentialRampToValueAtTime(hz*.75,at+.4);v.gain.setValueAtTime(.001,at);v.gain.exponentialRampToValueAtTime(.45,at+.02);v.gain.exponentialRampToValueAtTime(.001,at+.45);o.connect(v);v.connect(out);o.start(at);o.stop(at+.46);}
 }
 function playFrenzyCue(){
  const ctx=combatAudio;if(!ctx||ctx.state!=='running')return;
  const t=ctx.currentTime,d=.85,out=ctx.createGain(),filter=ctx.createBiquadFilter();
  out.gain.setValueAtTime(.001,t);out.gain.exponentialRampToValueAtTime(.085,t+.68);out.gain.exponentialRampToValueAtTime(.001,t+d);
- filter.type='lowpass';filter.frequency.setValueAtTime(240,t);filter.frequency.exponentialRampToValueAtTime(3400,t+.7);filter.Q.value=.8;filter.connect(out);out.connect(effectOutput(ctx));
+ filter.type='lowpass';filter.frequency.setValueAtTime(240,t);filter.frequency.exponentialRampToValueAtTime(3400,t+.7);filter.Q.value=.8;filter.connect(out);out.connect(effectOutput(ctx));trackItemBuffAudio(out,d);
  for(const ratio of [1,1.5,2]){const o=ctx.createOscillator(),v=ctx.createGain();o.type=ratio===1?'sawtooth':'triangle';o.frequency.setValueAtTime(65*ratio,t);o.frequency.exponentialRampToValueAtTime(620*ratio,t+.72);v.gain.value=.28;o.connect(v);v.connect(filter);o.start(t);o.stop(t+d);}
  const pulse=ctx.createOscillator(),depth=ctx.createGain();pulse.frequency.setValueAtTime(5,t);pulse.frequency.exponentialRampToValueAtTime(35,t+.72);depth.gain.value=120;pulse.connect(depth);depth.connect(filter.frequency);pulse.start(t);pulse.stop(t+d);
 }
@@ -2693,7 +2712,7 @@ function installDeveloperPanel(){
   action('Level up',g=>{g.xp=Math.max(g.xp,g.xpRequired);});
   action('Clear enemies',g=>{g.enemies=[];g.hostileShots=[];});
   action('Spawn Frost Wraith',g=>{if(g.wave>=11)spawnEnemy(false,'frost',g.player);});
-  action('Enter Warden chamber',g=>{enterGuardianArena(g);setRealmAmbience(false);startGuardianAudio();updateHud();});
+  action('Enter Warden chamber',g=>{enterMegaBossArena(g);setRealmAmbience(false);startGuardianAudio();updateHud();});
   action('Spawn next boss',g=>{if(g.enemies.some(e=>e.boss&&e.hp>0))return;g.bossSpawned=Math.min(3,g.bossSpawned+1);spawnEnemy(true);});
   action('Trigger encounter',g=>{if(g.wave>=6&&!g.encounter){g.nextEncounter=g.time;advanceEncounters(g,0);}});
   action('Test magma eruption',g=>{const p=g.player;for(let i=0;i<5;i++){const a=i*Math.PI*2/5;g.magmaBursts.push({sx:p.x+80,sy:p.y,x:p.x+80+Math.cos(a)*65,y:p.y+Math.sin(a)*65,r:25,t:0,hit:false});}});
