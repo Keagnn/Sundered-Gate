@@ -936,7 +936,7 @@ function rangerAim(p,e,speed=ARROW_SPEED,range=game.meleeRange){
   t=Math.min(t,range/speed);
   return Math.atan2(y+vy*t,x+vx*t);
 }
-function effectiveAttackCooldown(g){return Math.max(RUN_LIMITS.attack,g.attackCooldown,g.performanceAttackFloor);}
+function effectiveAttackCooldown(g){return Math.max(RUN_LIMITS.attack,g.attackCooldown/((g.frenzyUntil||0)>g.time?1.75:1),g.performanceAttackFloor);}
 function basicAttackSound(g,play){if(g.time<g.nextBasicAttackSound)return;g.nextBasicAttackSound=g.time+.12;play();}
 // Melee acquisition uses the same edge-inclusive range as the actual
 // cleave. The nearest eligible center wins regardless of travel direction.
@@ -961,7 +961,7 @@ function shoot(){
   const aim=ranged?rangerAim(p,closest):Math.atan2(closest.y-p.y,closest.x-p.x);
   // Only idle characters turn to face a target; movement owns p.turn.
   if(!p.moving)p.turn=aim;
-  const duration=ranger?Math.min(.44,Math.max(.12,g.attackCooldown*.85)):(sorcerer||necromancer)?.62:p.weaponId==='warrior_maul'?Math.min(.78,g.attackCooldown*.9):.36;
+  const baseDuration=ranger?Math.min(.44,Math.max(.12,g.attackCooldown*.85)):(sorcerer||necromancer)?.62:p.weaponId==='warrior_maul'?Math.min(.78,g.attackCooldown*.9):.36;const duration=(g.frenzyUntil||0)>g.time?baseDuration/1.75:baseDuration;
   const hitAt=ranger?duration*(.28/.44):(sorcerer||necromancer)?.38:p.weaponId==='warrior_maul'?duration*.5:.105;
   if(ranged&&g.bullets.length+g.arrowCount>basicProjectileCapacity(g))return false;
   if(!ranged&&p.weaponId!=='warrior_maul')basicAttackSound(g,playSwordAttack);
@@ -1353,6 +1353,7 @@ function killEnemy(enemy) {
   playEnemyDeath(enemy);
   if(enemy.boss){void rollBossWeapon(enemy,game);game.bossKills++;if(enemy.bossIndex===3&&!game.portal){const p=game.player;game.portal={x:enemy.x,y:enemy.y,openedAt:game.time};if(Math.hypot(enemy.x-p.x,enemy.y-p.y)<100){game.portal.x=p.x+Math.cos(p.turn)*130;game.portal.y=p.y+Math.sin(p.turn)*130;}}}
   if(enemy.elite){game.chests.push({x:enemy.x,y:enemy.y,r:12,type:'chest',bob:0});newParticle(enemy.x,enemy.y,'#ffd34f',18,5);}
+  if((enemy.boss||enemy.miniBoss)&&Math.random()<.10)game.drops.push({type:'frenzy',x:enemy.x+22,y:enemy.y,r:12,bob:0});
   if((enemy.boss||enemy.miniBoss)&&Math.random()<.35)game.drops.push({type:'magnet',x:enemy.x-14,y:enemy.y,r:12,bob:0});
   dropLoot(enemy);newParticle(enemy.x,enemy.y,enemy.boss?'#c44c30':isAshenEnemy(enemy.kind)?'#9b7760':'#bc9c74',enemy.boss?25:9,enemy.boss?6:4);
   game.screenShake=Math.max(game.screenShake,enemy.boss?10:2);
@@ -1949,6 +1950,7 @@ function tickGame(dt) {
     drop.bob+=dt*5;
     const dist=Math.hypot(drop.x-p.x,drop.y-p.y);
     if(drop.type==='magnet')continue;
+    if(drop.type==='frenzy'){if(dist<p.r+drop.r+5){drop.collected=true;g.frenzyUntil=g.time+12;g.fireTimer=Math.min(g.fireTimer,effectiveAttackCooldown(g));playMagnetCue();newParticle(p.x,p.y,'#ff7766',12,4);}continue;}
     if(drop.type==='weapon'){if(dist<p.r+drop.r+5&&performance.now()>=(drop.retryAt||0))void pickWeapon(drop,g);continue;}
     if(drop.magnetized&&dist>1){const step=Math.min(dist,Math.max(520,dist*2.5)*dt);drop.x+=(p.x-drop.x)/dist*step;drop.y+=(p.y-drop.y)/dist*step;}
     else if(dist<g.pickupRange&&dist>1){drop.x+=(p.x-drop.x)/dist*Math.min(dist,280*dt);drop.y+=(p.y-drop.y)/dist*Math.min(dist,280*dt);}
@@ -2080,6 +2082,7 @@ function updateHud(){
   $('xpBar').style.width=`${clamp(100*game.xp/game.xpRequired,0,100)}%`;
   $('levelText').textContent=`LVL ${game.level}`;
   const minionCount=$('minionCount');if(minionCount){const visible=necromancer&&!!game.raiseDead;minionCount.hidden=!visible;if(visible){let active=0;for(const m of game.raiseDead.minions)if(m.hp>0)active++;const value=active+' / '+game.raiseDead.count,el=$('minionCountValue');if(el.textContent!==value)el.textContent=value;}}
+  let frenzy=$('frenzyStatus');const remaining=Math.max(0,(game.frenzyUntil||0)-game.time);if(!frenzy&&remaining){frenzy=document.createElement('span');frenzy.id='frenzyStatus';frenzy.style.cssText='display:block;color:#ff9b80;font:bold 11px monospace;text-align:center';$('levelText').insertAdjacentElement('afterend',frenzy);}if(frenzy){frenzy.style.display=remaining?'block':'none';const label='FRENZY · +75% SPEED · '+Math.ceil(remaining)+'s';if(frenzy.textContent!==label)frenzy.textContent=label;}
   const attackMaxed=game.attackCooldown<=RUN_LIMITS.attack,attackThrottled=game.performanceAttackFloor>game.attackCooldown;
   let attackCap=$('attackCapStatus');
   if(!attackCap&&(attackMaxed||attackThrottled)){attackCap=document.createElement('span');attackCap.id='attackCapStatus';attackCap.setAttribute('role','status');attackCap.style.cssText='display:block;color:#edc28b;font:bold 10px/1.3 monospace;text-align:center;letter-spacing:.3px';$('levelText').insertAdjacentElement('afterend',attackCap);}
@@ -2139,7 +2142,8 @@ function playMagnetCue(){
 function lootSprite(kind){
   return effectSprite('loot:'+kind,36,c=>{
     c.shadowBlur=6;c.shadowColor=kind==='xp'?'#ca9950':'#ffc83c';
-    if(kind==='magnet'){c.shadowColor='#ffdc80';c.shadowBlur=7;c.strokeStyle='#17151e';c.lineWidth=9;c.beginPath();c.moveTo(-9,-10);c.lineTo(-9,2);c.arc(0,2,9,Math.PI,0,true);c.lineTo(9,-10);c.stroke();c.shadowBlur=0;c.strokeStyle='#77717e';c.lineWidth=6;c.stroke();c.fillStyle='#e9b94d';c.fillRect(-12,-12,6,8);c.fillRect(6,-12,6,8);c.fillStyle='#fff1b3';c.fillRect(-11,-12,4,2);c.fillRect(7,-12,4,2);}
+    if(kind==='frenzy'){c.shadowColor='#ff513c';c.shadowBlur=7;c.fillStyle='#56212a';c.fillRect(-10,-12,20,24);c.shadowBlur=0;c.fillStyle='#ad4544';c.fillRect(-8,-10,16,20);c.fillStyle='#ffe0a0';c.beginPath();c.moveTo(2,-10);c.lineTo(-6,2);c.lineTo(0,2);c.lineTo(-3,10);c.lineTo(7,-3);c.lineTo(1,-3);c.closePath();c.fill();}
+    else if(kind==='magnet'){c.shadowColor='#ffdc80';c.shadowBlur=7;c.strokeStyle='#17151e';c.lineWidth=9;c.beginPath();c.moveTo(-9,-10);c.lineTo(-9,2);c.arc(0,2,9,Math.PI,0,true);c.lineTo(9,-10);c.stroke();c.shadowBlur=0;c.strokeStyle='#77717e';c.lineWidth=6;c.stroke();c.fillStyle='#e9b94d';c.fillRect(-12,-12,6,8);c.fillRect(6,-12,6,8);c.fillStyle='#fff1b3';c.fillRect(-11,-12,4,2);c.fillRect(7,-12,4,2);}
     else if(kind==='xp'){c.fillStyle='#cba56f';c.beginPath();c.moveTo(0,-9);c.lineTo(6,0);c.lineTo(0,9);c.lineTo(-6,0);c.fill();c.shadowBlur=0;c.fillStyle='#f6deb0';c.fillRect(-1,-4,2,7);}
     else{c.fillStyle='#8d541d';c.fillRect(-6,-7,12,14);c.shadowBlur=0;c.fillStyle='#ffd34f';c.fillRect(-4,-6,8,12);c.fillStyle='#fff1a0';c.fillRect(-3,-4,2,7);c.fillStyle='#b77a24';c.fillRect(2,-3,2,7);}
   });
@@ -2578,7 +2582,7 @@ function installDeveloperPanel(){
   const label=document.createElement('label');label.append(god,' Invincible');panel.append(label);
   if(ashenTest){
     const help=document.createElement('p');help.textContent='Map prototype. Dodge glowing geysers; ash storms reduce edge visibility. All six exclusive enemies enter progressively by wave 9. No rewards are saved.';panel.append(help);
-    for(const [label,fn] of [['Spawn Magnet',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'magnet',x:p.x+65,y:p.y,r:12,bob:0});}}],['Add gold & XP',()=>{if(game&&mode==='playing')seedFamiliarTestLoot(game);}],['Trigger ash storm',()=>{if(game)game.ashenStormAt=game.time;}],['Spawn Ashling',()=>{if(game&&mode==='playing')spawnEnemy(false,'ashling',{x:game.player.x+170,y:game.player.y});}],['Spawn Cinder Goliath',()=>{if(game&&mode==='playing')spawnEnemy(false,'cinder_goliath',{x:game.player.x+170,y:game.player.y});}],...['ember_spitter','cinder_hound','fallen_seraph','ash_revenant','forsaken_seraph','hollow_priest'].map(kind=>['Spawn '+kind.replaceAll('_',' '),()=>{if(game&&mode==='playing')spawnEnemy(false,kind,{x:game.player.x+170,y:game.player.y});}]),['Heal to full',()=>{if(game)game.player.hp=game.player.maxHp;}],['Restart preview',()=>{panel.open=false;void startRun();}]]){
+    for(const [label,fn] of [['Spawn Frenzy Rune',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'frenzy',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Magnet',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'magnet',x:p.x+65,y:p.y,r:12,bob:0});}}],['Add gold & XP',()=>{if(game&&mode==='playing')seedFamiliarTestLoot(game);}],['Trigger ash storm',()=>{if(game)game.ashenStormAt=game.time;}],['Spawn Ashling',()=>{if(game&&mode==='playing')spawnEnemy(false,'ashling',{x:game.player.x+170,y:game.player.y});}],['Spawn Cinder Goliath',()=>{if(game&&mode==='playing')spawnEnemy(false,'cinder_goliath',{x:game.player.x+170,y:game.player.y});}],...['ember_spitter','cinder_hound','fallen_seraph','ash_revenant','forsaken_seraph','hollow_priest'].map(kind=>['Spawn '+kind.replaceAll('_',' '),()=>{if(game&&mode==='playing')spawnEnemy(false,kind,{x:game.player.x+170,y:game.player.y});}]),['Heal to full',()=>{if(game)game.player.hp=game.player.maxHp;}],['Restart preview',()=>{panel.open=false;void startRun();}]]){
       const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='display:block;width:100%;margin:5px 0;padding:8px;background:#39232d;color:#edc28b;border:1px solid #80523f';b.onclick=fn;panel.append(b);
     }
     panel.addEventListener('keydown',e=>e.stopPropagation());document.body.append(panel);return;
@@ -2604,6 +2608,7 @@ function installDeveloperPanel(){
   action('Jump to wave',g=>{const n=Math.max(1,Math.min(100,Math.floor(Number(wave.value)||1)));wave.value=n;g.wave=n;g.time=(n-1)*60;g.player.frostSlow=0;g.enemies=[];g.bullets=[];g.hostileShots=[];g.drops=[];g.chests=[];g.encounter=null;g.meteors=[];g.magmaBursts=[];g.portal=null;g.guardianArena=null;stopGuardianAudio();g.bossSpawned=[240,540,840].filter(t=>t<g.time).length;g.nextEncounter=g.time+30;g.nextEliteAt=g.time+20;g.spawnTimer=0;});
   action('Max ranger attack stats',g=>{if(ranger){g.attackCooldown=RUN_LIMITS.attack;g.arrowCount=RUN_LIMITS.arrowCount;g.meleeRange=RUN_LIMITS.projectileRange;g.arrowPierce=RUN_LIMITS.pierce;g.fireTimer=0;}});
   action('Heal to full',g=>{g.player.hp=g.player.maxHp;});
+  action('Spawn Frenzy Rune',g=>{const p=g.player;g.drops.push({type:'frenzy',x:p.x+65,y:p.y,r:12,bob:0});});
   action('Spawn Magnet',g=>{const p=g.player;g.drops.push({type:'magnet',x:p.x+65,y:p.y,r:12,bob:0});});
   action('Level up',g=>{g.xp=Math.max(g.xp,g.xpRequired);});
   action('Clear enemies',g=>{g.enemies=[];g.hostileShots=[];});
