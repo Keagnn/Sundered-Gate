@@ -79,9 +79,9 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   // Neither enough gold nor selecting a different class satisfies the source-class gate.
   assert.equal((await post(purchase,session)).body.purchased,false);
   assert.equal((await get(session)).body.account.gold,620);
-  await post({...checkpoint,gold:120,masteryXp:249,classId:'ranger'},session);
+  await post({...checkpoint,gold:120,masteryXp:499,classId:'ranger'},session);
   assert.equal((await post(purchase,session)).body.purchased,false);
-  await post({...checkpoint,gold:120,masteryXp:250,classId:'ranger'},session);
+  await post({...checkpoint,gold:120,masteryXp:500,classId:'ranger'},session);
   assert.equal((await post({...purchase,ability:'firebolt'},session)).body.purchased,false);
   assert.equal((await post({...purchase,ability:'energy_burst'},session)).body.purchased,false);
   const results=await Promise.all([post(purchase,session),post(purchase,session)]);
