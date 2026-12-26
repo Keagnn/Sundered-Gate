@@ -4,7 +4,7 @@ export function makeSpellBuffers(ctx){
 
 
  spellBuffers={};
- for(const [kind,duration] of [['arcane',.18],['fire',.32],['impact',.46]]){
+ for(const [kind,duration] of [['arcane',.18],['fire',.32],['impact',.46],['echo_cast',.28],['echo_impact',.38]]){
   spellBuffers[kind]=Array.from({length:3},(_,variant)=>{
    const rate=ctx.sampleRate,b=ctx.createBuffer(1,Math.ceil(rate*duration),rate),data=b.getChannelData(0);
    let phase=0,phase2=0,low=0,mid=0;
@@ -16,6 +16,12 @@ export function makeSpellBuffers(ctx){
     if(kind==='arcane'){
      const hz=(920+variant*65)*Math.exp(-t*9)+210;phase+=2*Math.PI*hz/rate;phase2+=2*Math.PI*hz*1.51/rate;
      v=(Math.sin(phase)*.55+Math.sin(phase2)*.19+(n-mid)*.10)*Math.exp(-t*20);
+    }else if(kind==='echo_cast'){
+     const hz=(640+variant*35)*Math.exp(t*4);phase+=2*Math.PI*hz/rate;phase2+=2*Math.PI*hz*1.49/rate;
+     v=(Math.sin(phase)*.32+Math.sin(phase2)*.21+(n-mid)*.08)*Math.exp(-t*7);
+    }else if(kind==='echo_impact'){
+     const hz=220*Math.exp(-t*8)+52;phase+=2*Math.PI*hz/rate;phase2+=2*Math.PI*(780+variant*55)*Math.exp(-t*2)/rate;
+     v=Math.sin(phase)*.45*Math.exp(-t*12)+Math.sin(phase2)*.25*Math.exp(-t*14)+mid*.33*Math.exp(-t*16)+(n-mid)*.11*Math.exp(-t*50);
     }else if(kind==='fire'){
      const hz=390*Math.exp(-t*7)+75;phase+=2*Math.PI*hz/rate;
      v=(mid*.75+(n-mid)*.15+Math.sin(phase)*.13)*Math.sin(Math.PI*Math.min(.99,u)) * Math.exp(-t*3);
@@ -63,7 +69,7 @@ export function rewardTone(ctx,output,frequency,start,duration,volume){
   oscillator.start(start);oscillator.stop(start+duration+.01);return oscillator;
 }
 
-export const spellGain=kind=>kind==='arcane'?.15:kind==='fire'?.25:.36;
+export const spellGain=kind=>kind==='arcane'?.15:kind==='echo_cast'?.19:kind==='echo_impact'?.24:kind==='fire'?.25:.36;
 export function createStormAudio(ctx,output){
  const buffers={},loading={},active={wind:new Set(),lightning:new Set()},last={wind:-Infinity,lightning:-Infinity};
  const assets={wind:'/audio/storm-wind.mp3',lightning:'/audio/storm-lightning.mp3'};

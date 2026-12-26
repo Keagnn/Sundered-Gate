@@ -5,14 +5,15 @@ const counts={idle:8,run:24,attack:12,skill:16,hurt:6,death:12};
 export function sorcererView(angle){return ((Math.round(angle/(Math.PI/4))%8)+8)%8;}
 export function sorcererPose(p,g){
  if(p.hp<=0)return {name:'death',progress:Math.min(1,p.deathTimer??1),angle:p.turn};
- if(g.attackState)return {name:g.attackState.t<g.attackState.hitAt?'skill':'attack',progress:Math.min(1,g.attackState.t/g.attackState.duration),angle:g.attackState.angle};
+ if(g.attackState)return {name:'attack',progress:Math.min(1,g.attackState.t/g.attackState.duration),angle:g.attackState.angle};
  if(g.skillState)return {name:'skill',progress:Math.min(1,g.skillState.t/(g.skillState.duration||.65)),angle:g.skillState.angle??p.turn};
+ const rapid=g.rapidAttackPose;if(rapid&&Number.isFinite(g.time)&&g.time-rapid.startedAt<rapid.duration)return {name:'attack',progress:Math.max(0,(g.time-rapid.startedAt)/rapid.duration),angle:rapid.angle};
  if(p.hurtTimer>0)return {name:'hurt',progress:1-p.hurtTimer/.28,angle:p.turn};
  return {name:p.moving?'run':'idle',progress:p.moving?(p.gaitPhase??p.animationClock/12):p.animationClock/8,angle:p.turn};
 }
 const cache=new Map();
-function frameFor(dir,name,frame,angel=false){
- const key=[dir,name,frame,angel?1:0].join(':');if(cache.has(key)){const entry=cache.get(key);cache.delete(key);cache.set(key,entry);return entry;}
+function frameFor(dir,name,frame,angel=false,charge=0){
+ const key=[dir,name,frame,angel?1:0,charge].join(':');if(cache.has(key)){const entry=cache.get(key);cache.delete(key);cache.set(key,entry);return entry;}
  const out=[],t=frame/(counts[name]-(name==='run'||name==='idle'?0:1)),angle=dir*Math.PI/4,dx=Math.cos(angle),dy=Math.sin(angle),back=dy<-.65,side=Math.abs(dy)<.3;
  const ink='#15141a',dark=angel?'#c5c8ce':'#202d48',green=angel?'#fffdf4':'#34558b',light=angel?'#ffffff':'#729bd0',leather=angel?'#bc8b40':'#465a75',gold=angel?'#f7cd72':'#c9a36a',skin='#c59c78';
  const run=name==='run',attack=name==='attack'||name==='skill',step=run?Math.round(Math.sin(t*TAU)*2):0,bob=run?Math.round((1-Math.cos(t*TAU*2))*.5):Math.round(Math.sin(t*TAU));
@@ -64,7 +65,7 @@ function frameFor(dir,name,frame,angel=false){
    rect(16,33,16,1,gold);
  }
  // Staff and articulated casting arm; rear-facing weapon is layered behind the robe.
- const cast=attack?Math.sin(Math.PI*Math.min(1,t)):0;
+ const smooth=q=>q*q*(3-2*q),cast=attack?(t<.48?smooth(t/.48):1-smooth((t-.48)/.52)):0;
  // Hold the staff beside the silhouette, not on the hat/face centerline.
  // The rear-facing arm is occluded naturally, but the staff remains outside the robe.
  const handSide=1;
@@ -83,7 +84,14 @@ function frameFor(dir,name,frame,angel=false){
  const bx=hx-lean*15/19,by=hy+15;
  line(bx,by,tx,ty,ink,4);line(bx,by,tx,ty,'#c9a36a',2);
  rect(tx-4,ty-5,9,9,ink);rect(tx-3,ty-4,7,7,'#3269bb');rect(tx-2,ty-3,5,5,'#86caff');rect(tx-1,ty-3,2,3,'#effaff');
- if(attack){const r=4+Math.round(cast*5);for(let i=0;i<8;i++){const a=i*TAU/8+t*TAU;rect(tx+Math.cos(a)*r,ty+Math.sin(a)*r,2,2,'#b5e3ff');}}
+ if(attack){
+  const gather=t<.48?t/.48:1-(t-.48)/.52,r=4+Math.round((1-gather)*5);
+  for(let i=0;i<8;i++){const a=i*TAU/8+t*TAU;rect(tx+Math.cos(a)*r,ty+Math.sin(a)*r,2,2,charge===3?'#e6faff':'#b5e3ff');}
+  if(t>.38&&t<.63){rect(tx-5,ty-1,11,2,'#b7eaff');rect(tx-1,ty-6,2,11,'#effaff');rect(tx-2,ty-3,4,6,'#effaff');}
+ }
+ // Three small runes fill after successful casts; the fourth shot consumes them.
+ for(let i=0;i<charge;i++){const a=-Math.PI*.85+i*Math.PI*.36;rect(tx+Math.cos(a)*8-1,ty+Math.sin(a)*8-1,2,2,charge===3?'#e8faff':'#84c5ff');}
+ if(charge===3){rect(tx-4,ty-6,9,1,'#bcecff');rect(tx-5,ty-3,1,6,'#77c9ff');rect(tx+5,ty-3,1,6,'#77c9ff');}
  rect(hx-2,hy-2,4,4,skin);
  // Keep the staff visible in every direction; its grip stays on the same screen side.
  // Shadowed face, silver beard and tall crooked pointed hat.
@@ -127,6 +135,6 @@ export function drawSorcerer(ctx,p,g={},image,time=0){
  if(pose.name==='death'){ctx.rotate(Math.min(1,pose.progress)*1.4);ctx.globalAlpha*=1-.25*pose.progress;}
  if(pose.name==='hurt')ctx.translate(Math.sin(pose.progress*Math.PI)*3,0);
  ctx.scale(1.4,1.4);ctx.translate(-24,-39);ctx.imageSmoothingEnabled=false;
- drawPixelFrame(ctx,frameFor(dir,pose.name,frame,angel));
+ drawPixelFrame(ctx,frameFor(dir,pose.name,frame,angel,Math.max(0,Math.min(3,g.arcaneCharge||0))));
  ctx.restore();
 }
