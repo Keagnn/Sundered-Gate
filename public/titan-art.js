@@ -67,3 +67,27 @@ export function drawTitanBlade(c,g,quality=2,bounds){
   blade(c,s.reach,Math.min(1,(1-p)*5+.1));c.restore();
  }
 }
+
+// Unbreakable Fury: persistent steel/gold stance, with bounded pixel accents.
+// The old spectral blade above is retained as unused art for a possible future class.
+export function drawFuryGround(c,g,quality=2){
+ const f=g.rift;if(!f||!(f.remaining>0))return;
+ const p=g.player,t=f.age||0,fade=Math.min(1,f.remaining/.25),q=Math.min(1,t/.22);
+ c.save();c.translate(Math.round(p.x),Math.round(p.y+8));c.scale(1,.42);
+ c.globalAlpha=fade*.55;c.strokeStyle='#b89c65';c.lineWidth=3;
+ c.beginPath();c.arc(0,0,29+4*(1-q),0,Math.PI*2);c.stroke();
+ c.globalAlpha=fade*.9;c.strokeStyle='#ffe5a1';c.lineWidth=2;
+ for(let i=0;i<6;i++){const a=i*Math.PI/3;c.beginPath();c.arc(0,0,26,a,a+.37);c.stroke();}
+ if(t<.36){const r=28+t*95;c.globalAlpha=(1-t/.36)*.55;c.strokeStyle='#dbc69a';c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke();}
+ c.restore();
+}
+export function drawFuryArmor(c,g,quality=2){
+ const f=g.rift;if(!f||!(f.remaining>0))return;
+ const p=g.player,t=f.age||0,fade=Math.min(1,f.remaining/.25);
+ c.save();c.translate(Math.round(p.x),Math.round(p.y));c.globalAlpha=fade*(.55+.2*Math.sin(t*9));
+ c.fillStyle='#ffe3a0';
+ for(const sign of [-1,1]){c.fillRect(sign*11-2,-21,4,2);c.fillRect(sign*14-1,-17,2,5);c.fillRect(sign*8-1,-11,3,2);}
+ // A compact shower of dry dust and armor sparks, not a magical weapon.
+ for(let i=0;i<(quality===0?4:8);i++){const q=(t*.85+i*.19)%1,a=i*2.399963+t*.35,r=15+q*13;c.globalAlpha=fade*(1-q)*.65;c.fillStyle=i%2?'#c6a472':'#fff1bf';c.fillRect(Math.round(Math.cos(a)*r),Math.round(5+Math.sin(a)*r*.5-q*27),2,2);}
+ c.restore();
+}

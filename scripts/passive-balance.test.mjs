@@ -54,7 +54,7 @@ test('Vital Core heals the gained maximum health, and Extended Blade has meaning
 });
 test('Fixed count upgrades cannot masquerade as high rarity and new skills have no rarity class',()=>{
  for(const id of ['arcane_orbs_count','arcane_pierce','arrow_pierce'])assert.equal(byId(id).fixedRarity,'Common');
- for(const id of ['stormcaller_count','rift_count'])assert.equal(byId(id).fixedRarity,'Rare');
+ for(const id of ['stormcaller_count','rift_duration'])assert.equal(byId(id).fixedRarity,'Rare');
  assert.equal(byId('arrow_volley').fixedRarity,'Uncommon');
  const rangerRoll=runInNewContext(section+';rollUpgrades',{...gameDependencies('ranger'),Math:Object.assign(Object.create(Math),{random:()=>0})});
  const g={player:{weaponId:'ranger_bow'},runAbilities:new Set(),runPassiveIds:new Set(),runPassiveBase:new Map(),runSkillBase:new Map(),unlockedAbilities:[],arrowCount:1,arrowPierce:16,level:1};

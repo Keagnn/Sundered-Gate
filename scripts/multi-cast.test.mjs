@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {gameDependencies} from './game-test-context.mjs';
-import {TITAN_TIMING,titanProgress,drawTitanCharge,drawTitanTrail,drawTitanBlade} from '../public/titan-art.js';
+import {drawFuryGround,drawFuryArmor} from '../public/titan-art.js';
 
 const source=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
 const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
@@ -13,14 +13,14 @@ const byId=id=>upgrades.find(u=>u.id===id);
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} != ${b}`);
 const d2=(x,y,a,b)=>(x-a)**2+(y-b)**2;
 const no=()=>{};
-const fixture=()=>({time:0,player:{x:0,y:0},enemies:[],titanSweeps:[],screenShake:0,level:21,abilityDamageMultiplier:1.1,basicAttackDamage:1e9,runAbilities:new Set(['stormcaller','rift']),unlockedAbilities:['stormcaller','rift'],runPassiveIds:new Set()});
+const fixture=()=>({time:0,player:{x:0,y:0},meleeRange:100,enemies:[],screenShake:0,level:21,abilityDamageMultiplier:1.1,basicAttackDamage:1e9,runAbilities:new Set(['stormcaller','rift']),unlockedAbilities:['stormcaller','rift'],runPassiveIds:new Set()});
 const stormWith=cues=>runInNewContext(section('function advanceStormcaller(','function drawStormcaller(')+';advanceStormcaller',{d2,abilityDamage,enemyDamageFactor:()=>1,damageNumber:no,killEnemy:no,stormAudio:{play:k=>cues.push(k)}});
-const riftWith=cues=>runInNewContext(section('function riftTarget(','function drawRifts(')+';({advanceRift,titanSweepHit})',{TITAN_TIMING,titanProgress,d2,abilityDamage,enemyDamageFactor:()=>1,damageNumber:no,newParticle:no,killEnemy:no,playSpellSound:k=>cues.push(k)});
+const riftWith=cues=>runInNewContext(section('function advanceRift(','function drawRifts(')+';advanceRift',{ranged:false,d2,abilityDamage,enemyDamageFactor:()=>1,damageNumber:no,newParticle:no,killEnemy:no,playSpellSound:k=>cues.push(k)});
 const maxCount=(g,id)=>{for(let i=0;i<20;i++)byId(id).apply(g,4.5);};
 
 test('rare multi-cast cards add exactly one and disappear at their independently bounded maximum',()=>{
  const g=fixture();byId('stormcaller').apply(g);byId('rift').apply(g);
- for(const [card,field,max] of [['stormcaller_count','stormcaller',6],['rift_count','rift',3]]){
+ for(const [card,field,max] of [['stormcaller_count','stormcaller',6]]){
   const u=byId(card);assert.equal(u.fixedRarity,'Rare');assert.ok(u.offerChance<1&&u.offerChance>0);
   for(let n=1;n<max;n++){
    assert.equal(g[field].count,n);assert.ok(u.eligible(g));assert.match(u.detail(4.5,g),new RegExp(n+' → '+(n+1)));
@@ -32,7 +32,7 @@ test('rare multi-cast cards add exactly one and disappear at their independently
  const math=Object.assign(Object.create(Math),{random:()=>.99});
  const roll=runInNewContext(cardSource+';rollUpgrades',{...gameDependencies(),Math:math});
  const fresh=fixture();byId('stormcaller').apply(fresh);byId('rift').apply(fresh);
- assert.ok(roll(fresh).every(c=>!['stormcaller_count','rift_count'].includes(c.upgrade.id)),'rare offers can be filtered out');
+ assert.ok(roll(fresh).every(c=>!['stormcaller_count','rift_duration'].includes(c.upgrade.id)),'rare offers can be filtered out');
 });
 
 test('six tornadoes are evenly spaced and remain bounded through repeated maximum-frequency cycles',()=>{
@@ -52,48 +52,27 @@ test('every tornado receives full upgraded damage and level scaling, independent
  advance(g,.01);for(const e of g.enemies)near(10000-e.hp,abilityDamage(g,a.damage));
 });
 
-test('Titan’s Wrath consistently sweeps around the highest-health target, alternating directions at max count',()=>{
- const g=fixture(),cues=[],{advanceRift}=riftWith(cues);byId('rift').apply(g);maxCount(g,'rift_count');
- g.enemies=[{x:200,y:0,r:10,hp:1e6},{x:-200,y:0,r:10,hp:1e5}];
- const swings=[],seen=new Set();
- for(let i=0;i<120;i++){advanceRift(g,.02);for(const s of g.titanSweeps)if(!seen.has(s)){seen.add(s);swings.push([s.angle,s.dir]);}}
- assert.deepEqual(swings,[[0,1],[0,-1],[0,1]]);
- assert.equal(cues.filter(k=>k==='titan_charge').length,1);
- assert.equal(cues.filter(k=>k==='titan_sweep').length,3);
- assert.ok(cues.filter(k=>k==='titan_impact').length<=3);
- near(1e6-g.enemies[0].hp,3*abilityDamage(g,g.rift.damage));
- assert.equal(g.enemies[1].hp,1e5);assert.equal(g.titanSweeps.length,0);
+test('Fury activates near a target, expires, and fully recovers without stacking',()=>{
+ const g=fixture(),cues=[],advance=riftWith(cues);byId('rift').apply(g);
+ g.enemies=[{x:300,y:0,r:10,hp:1000}];advance(g,.1);assert.equal(g.rift.remaining,0);
+ g.enemies[0].x=140;advance(g,.15);assert.equal(g.rift.remaining,5);
+ assert.deepEqual(cues,['fury_start']);advance(g,5);assert.equal(g.rift.remaining,0);assert.equal(g.rift.timer,7);
+ advance(g,6.9);assert.equal(g.rift.remaining,0);advance(g,.11);assert.equal(g.rift.remaining,5);
+ assert.deepEqual(cues,['fury_start','fury_end','fury_start']);
+});
+test('Rare duration and defense upgrades cap, and cooldown retains downtime',()=>{
+ const g=fixture();byId('rift').apply(g);
+ for(let i=0;i<100;i++)for(const id of ['rift_duration','rift_guard','rift_rate','rift_length','rift_force'])byId(id).apply(g,4.5);
+ assert.equal(g.rift.duration,12);assert.equal(g.rift.guard,.65);assert.equal(g.rift.interval,2);assert.equal(g.rift.reach,2);assert.equal(g.rift.force,180);
+ for(const id of ['rift_duration','rift_guard','rift_rate','rift_length','rift_force'])assert.equal(byId(id).eligible(g),false);
 });
 
-test('all three sweeps inherit upgraded reach, arc and damage instead of basic-attack stats',()=>{
- const g=fixture(),{advanceRift}=riftWith([]);byId('rift').apply(g);maxCount(g,'rift_count');
- for(const id of ['rift_length','rift_width','rift_power'])byId(id).apply(g,4.5);
- const r=g.rift,L=r.reach-5,enemy=(angle,dist,hp)=>({x:dist*Math.cos(angle),y:dist*Math.sin(angle),r:10,hp,startHp:hp});
- g.enemies=[enemy(0,L,20000),enemy((r.arc/2-4)*Math.PI/180,L,18000),enemy((-r.arc/2+4)*Math.PI/180,L,17000),enemy(Math.PI,L,16000),enemy(0,L+40,15000)];
- const trackers=new Set();
- for(let i=0;i<140;i++){advanceRift(g,.02);for(const w of g.titanSweeps){trackers.add(w);assert.equal(w.reach,r.reach);assert.equal(w.arc,r.arc);assert.equal(w.damage,r.damage);}}
- assert.equal(trackers.size,3);
- for(const e of g.enemies.slice(0,3))near(e.startHp-e.hp,3*abilityDamage(g,r.damage));
- for(const e of g.enemies.slice(3))assert.equal(e.hp,e.startHp);
-});
-
-test('maximum Titan frequency remains bounded with full combos at 3-second cooldown',()=>{
- const g=fixture(),cues=[],{advanceRift}=riftWith(cues);byId('rift').apply(g);maxCount(g,'rift_count');
- for(let i=0;i<100;i++){byId('rift_rate').apply(g,4.5);byId('rift_width').apply(g,4.5);byId('rift_length').apply(g,4.5);}
- assert.equal(g.rift.interval,3);assert.equal(g.rift.arc,360);assert.equal(g.rift.reach,1000);
- g.enemies=[{x:210,y:0,r:12,hp:1e9}];let peak=0;
- for(let i=0;i<1500;i++){advanceRift(g,.02);peak=Math.max(peak,g.titanSweeps.length);assert.ok(g.titanSweeps.length<=2);}
- assert.ok(peak>=1);const charges=cues.filter(x=>x==='titan_charge').length,swings=cues.filter(x=>x==='titan_sweep').length;
- assert.ok(charges>=8);assert.ok(swings>=3*(charges-1)&&swings<=3*charges);
-});
-
-test('spectral art draws a charging blade and culls offscreen sweeps and tornadoes',()=>{
+test('Fury art draws bounded stance accents and tornadoes cull offscreen',()=>{
  let draws=0;const ctx=new Proxy({},{get(){return()=>{draws++;};},set(){return true;}});
  const bounds={minX:-500,maxX:500,minY:-500,maxY:500};
- const g={player:{x:0,y:0},rift:{reach:280,arc:200},riftCast:{t:.2,angle:0},titanSweeps:[{x:5000,y:5000,angle:0,dir:1,age:.2,reach:1000,arc:360}]};
- drawTitanCharge(ctx,g,0);assert.ok(draws>0);
- draws=0;drawTitanTrail(ctx,g,2,bounds);drawTitanBlade(ctx,g,2,bounds);assert.equal(draws,0);
- g.titanSweeps[0].x=0;g.titanSweeps[0].y=0;drawTitanTrail(ctx,g,2,bounds);drawTitanBlade(ctx,g,2,bounds);assert.ok(draws>0);
+ const g={player:{x:0,y:0},rift:{remaining:0,age:.2}};
+ drawFuryGround(ctx,g);drawFuryArmor(ctx,g);assert.equal(draws,0);
+ g.rift.remaining=5;drawFuryGround(ctx,g);drawFuryArmor(ctx,g);assert.ok(draws>0);
  draws=0;
  const drawStormcaller=runInNewContext(section('function drawStormcaller(','function advanceArcaneOrbs(')+';drawStormcaller');
  drawStormcaller(ctx,{stormcaller:{storms:[{x:5000,y:5000,age:1,flash:0}]}},bounds,0);assert.equal(draws,0);

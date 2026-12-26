@@ -32,7 +32,7 @@ test('Aegis uses bounded cached layers and leave combat state untouched',()=>{
  }finally{if(original===undefined)delete globalThis.OffscreenCanvas;else globalThis.OffscreenCanvas=original;}
 });
 test('Aegis keeps its original capacity, cooldown, expiry and damage absorption; visuals cannot extend protection',()=>{
- const cues=[],ctx=runInNewContext(section('function advanceAegis(','function riftTarget(')+';({advanceAegis,damagePlayer})',
+ const cues=[],ctx=runInNewContext(section('function advanceAegis(','// Keep rift as')+';({advanceAegis,damagePlayer})',
   {AEGIS_VFX,aegisInterval:a=>a.interval,developerMode:false,devGod:false,playSpellSound:k=>cues.push(k),newParticle(){},playPlayerHurt(){}});
  const g={player:{x:0,y:0,hp:100},passives:{armor:0},aegis:{interval:7,duration:2,capacity:35,remaining:0,hp:0,timer:0,flash:0}};
  ctx.advanceAegis(g,.01);assert.equal(g.aegis.hp,35);assert.equal(g.aegis.remaining,2);assert.equal(g.aegis.timer,7);assert.equal(g.aegis.visualAge,0);

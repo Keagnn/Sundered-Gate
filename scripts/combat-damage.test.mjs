@@ -31,8 +31,8 @@ function combat(ranger=false,rank=0,options={}){
     section('function resetGame()','function isVisible'),
     section('const ARROW_SPEED=','function drawArrowRain'),
     section('function openVoid','function addBoundedDrop'),
-    section('function riftTarget','function drawRifts'),
-    section('function advanceAegis','function riftTarget'),
+    section('function advanceRift','function drawRifts'),
+    section('function advanceAegis','// Keep rift as'),
     'resetGame();globalThis.upgrade=(id,m=1)=>upgrades.find(u=>u.id===id).apply(game,m);',
     'globalThis.state=game;globalThis.pool=()=>eligibleUpgrades(game).map(u=>u.id);'
   ].join('\n'),ctx);
@@ -41,28 +41,27 @@ function combat(ranger=false,rank=0,options={}){
 const enemy=()=>({x:30,y:0,r:10,hp:10000});
 function near(actual,expected){assert.ok(Math.abs(actual-expected)<1e-8,`${actual} != ${expected}`);}
 
-test('Warrior mastery and sword damage cards cannot increase Whirlwind or Titan’s Wrath damage',()=>{
+test('Warrior mastery and sword damage cards cannot increase Whirlwind or Unbreakable Fury damage',()=>{
   const c=combat(false,100),g=c.state;
   assert.equal(g.basicAttackDamage,252);
   c.upgrade('damage',4.5);
   const basic=g.basicAttackDamage;
   c.upgrade('whirlwind');c.upgrade('rift');
   assert.equal(g.whirlwind.damage,82.5);
-  assert.equal(g.rift.damage,300);
+  assert.equal(g.rift.damage,85);
   c.upgrade('damage',4.5);
   assert.ok(g.basicAttackDamage>basic);
   const e=enemy();g.enemies=[e];g.skillState={t:0,resolved:false};c.advanceWhirlwind(.24);
   near(10000-e.hp,82.5);
-  g.skillState=null;g.rift.timer=0;g.riftCast=null;c.advanceRift(g,.42);c.advanceRift(g,.28);
-  near(10000-e.hp,82.5+300);
-  const before=g.basicAttackDamage;
-  c.upgrade('whirlwind_power',2);c.upgrade('rift_power',2);
-  near(g.whirlwind.damage,82.5*1.12);near(g.rift.damage,300*1.12);
+  g.skillState=null;c.advanceRift(g,.1);assert.ok(g.rift.remaining>0);
+  g.enemies=[enemy()];c.resolveCleave(0);
+  near(10000-g.enemies[0].hp,g.basicAttackDamage+85);
+  const before=g.basicAttackDamage;c.upgrade('whirlwind_power',2);c.upgrade('rift_power',2);
+  near(g.whirlwind.damage,82.5*1.12);near(g.rift.damage,85*1.16);
   assert.equal(g.basicAttackDamage,before);
-  const e2=enemy();g.enemies=[e2];g.titanSweeps=[];g.riftCast=null;g.skillState={t:0,resolved:false};
-  c.advanceWhirlwind(.24);g.skillState=null;g.rift.timer=0;g.riftCast=null;c.advanceRift(g,.42);c.advanceRift(g,.28);
-  near(10000-e2.hp,(82.5+300)*1.12);
-  g.enemies=[enemy()];c.resolveCleave(0);near(10000-g.enemies[0].hp,before);
+  g.enemies=[enemy()];g.rift.bonusTimer=0;c.resolveCleave(0);
+  near(10000-g.enemies[0].hp,before+85*1.16);
+  g.rift.remaining=0;g.enemies=[enemy()];c.resolveCleave(0);near(10000-g.enemies[0].hp,before);
 });
 
 test('Ranger mastery and basic arrow cards cannot increase Arrow Rain or Void Arrow hit/pulse damage',()=>{
@@ -176,7 +175,7 @@ test('Shared skills fire on every class independently of basic attacks',()=>{
   g.enemies=[{...enemy(),x:76}];c.advanceArcaneOrbs(g,.001);near(10000-g.enemies[0].hp,32);
   c.advanceAegis(g,.1);assert.equal(g.aegis.hp,35);
   g.shrapnel.timer=0;const hp=g.enemies[0].hp;c.advanceShrapnelSkill(g,.7);near(hp-g.enemies[0].hp,80);
-  assert.equal(g.attackState,originalAttack);assert.equal(g.skillState,null);assert.equal(g.riftCast,null);
+  assert.equal(g.attackState,originalAttack);assert.equal(g.skillState,null);assert.equal(g.rift,null);
   assert.equal(g.firebolt.interval,6);assert.equal(g.arrowrain.interval,8);
  }
 });
@@ -253,13 +252,13 @@ test('A successful block prevents health damage, frost slow and hurt effects, bu
 });
 
 
-test('Whirlwind, Titan’s Wrath, and shared skills use level scaling and enemy resistance independently of basic damage',()=>{
+test('Whirlwind, Unbreakable Fury, and shared skills use level scaling and enemy resistance independently of basic damage',()=>{
  const c=combat(false,100),g=c.state;g.level=21;g.abilityDamageMultiplier=1.1;
  const factor=1.4*1.1;
  g.enemies=[{...enemy(),kind:'shield'}];c.upgrade('whirlwind');g.skillState={t:0,resolved:false};c.advanceWhirlwind(.24);
  near(10000-g.enemies[0].hp,82.5*factor*.55);
- g.skillState=null;g.enemies=[{...enemy(),kind:'armored'}];c.upgrade('rift');g.rift.timer=0;g.riftCast=null;c.advanceRift(g,.42);c.advanceRift(g,.28);
- near(10000-g.enemies[0].hp,300*factor*.75);
+ g.skillState=null;g.enemies=[{...enemy(),kind:'armored'}];c.upgrade('rift');g.rift.timer=0;c.advanceRift(g,.1);c.resolveCleave(0);
+ near(10000-g.enemies[0].hp,(g.basicAttackDamage+85*factor)*.75);
  g.enemies=[enemy()];c.upgrade('knockback');c.advanceKnockback(g,.1);near(10000-g.enemies[0].hp,70*factor);
  g.enemies=[{...enemy(),kind:'shield'}];c.upgrade('shrapnel_trap');g.shrapnel.timer=0;c.advanceShrapnelSkill(g,.7);near(10000-g.enemies[0].hp,80*factor*.55);
  g.enemies=[enemy()];c.upgrade('arrowrain');g.arrowrain.timer=0;c.advanceArrowRain(g,.55);near(10000-g.enemies[0].hp,24.7*factor);
@@ -273,4 +272,27 @@ test('Extreme ranged builds retain full projectile damage and stay inside the ac
  c.upgrade('firebolt');c.upgrade('void_arrow');
  for(let i=0;i<1000;i++)c.resolveBasicAttack(g,0);
  assert.equal(g.bullets.length,510);assert.ok(g.bullets.every(b=>b.damage===1e9&&b.remaining===16));assert.ok(g.projectileBlocked>0);
+});
+
+test('Fury improves melee range, cleave and knockback only while active, with capped bonus cadence',()=>{
+ const c=combat(),g=c.state;c.upgrade('rift');
+ const a={x:140,y:0,r:10,hp:10000},b={x:0,y:110,r:10,hp:10000};
+ g.enemies=[a,b];c.advanceRift(g,.01);
+ assert.equal(g.rift.remaining,5);const base=g.basicAttackDamage,range=g.meleeRange,arc=g.cleaveAngle;
+ assert.equal(c.meleeTargetInRange(g,a),true);c.resolveCleave(0);
+ near(10000-a.hp,base+85);near(10000-b.hp,base+85);assert.equal(a.x,188);
+ const repeat=enemy();g.enemies=[repeat];c.resolveCleave(0);near(10000-repeat.hp,base);
+ c.advanceRift(g,.35);g.enemies=[enemy()];c.resolveCleave(0);near(10000-g.enemies[0].hp,base+85);
+ assert.equal(g.basicAttackDamage,base);assert.equal(g.meleeRange,range);assert.equal(g.cleaveAngle,arc);
+ c.advanceRift(g,5);assert.equal(c.meleeTargetInRange(g,a),false);
+});
+test('Fury mitigates health damage but does not heal or change permanent armor',()=>{
+ const c=combat(),g=c.state;c.upgrade('rift');g.enemies=[enemy()];c.advanceRift(g,.1);const health=g.player.hp,armor=g.passives.armor;
+ c.damagePlayer(g,20);near(health-g.player.hp,14);
+ c.advanceRift(g,5);c.damagePlayer(g,20);near(health-g.player.hp,34);assert.equal(g.passives.armor,armor);
+});
+test('Cross-class Fury adds level-scaled damage to only one projectile without scaling the base or splash',()=>{
+ const c=combat(true),g=c.state;c.upgrade('rift');g.enemies=[enemy()];c.advanceRift(g,.1);g.arrowCount=3;
+ c.resolveBasicAttack(g,0);assert.deepEqual([...g.bullets].map(b=>b.furyBonus),[85,0,0]);assert.ok(g.bullets.every(b=>b.damage===g.basicAttackDamage));
+ c.resolveBasicAttack(g,0);assert.ok(g.bullets.slice(3).every(b=>b.furyBonus===0));
 });

@@ -188,7 +188,7 @@ function sprite(dir,name,frame,demon,hammer){
  cache.set(key,c);if(cache.size>160)cache.delete(cache.keys().next().value);return c;
 }
 export function drawWarrior(ctx,p,g,image,time){
- const pose=warriorPose(p,g),n=counts[pose.name];
+ const pose=warriorPose(p,g),n=counts[pose.name],fury=g.rift?.remaining>0?g.rift:null;
  const loop=pose.name==='idle'||pose.name==='run';
  const frame=loop?Math.floor(((pose.progress%1+1)%1)*n):Math.min(n-1,Math.floor(pose.progress*n));
  const dir=warriorView(pose.angle).column;
@@ -215,10 +215,10 @@ export function drawWarrior(ctx,p,g,image,time){
  if(t>.12&&t<.88){
  const phase=clamp((t-.12)/.76,0,1);
  const a=Math.min(1,phase*8)*(1-Math.pow(phase,3));
- const width=skill?TAU:g.cleaveAngle||TAU/3;
+ const width=skill?TAU:Math.min(TAU,(g.cleaveAngle||TAU/3)+(fury?.arc||0));
  const start=skill?(g.skillState.angle??p.turn):pose.angle-width/2;
  const end=start+width*Math.min(1,.22+phase*1.65);
- const radius=skill?(g.whirlwind?.radius??110):g.meleeRange*.95;
+ const radius=skill?(g.whirlwind?.radius??110):Math.min(750,g.meleeRange*(1+(fury?.reach||0)))*.95;
  // Filled crescent: a sharp leading tip, broad belly and tapered trailing edge.
  function crescent(scale,color,opacity){
    ctx.globalAlpha=a*opacity;
@@ -238,8 +238,8 @@ export function drawWarrior(ctx,p,g,image,time){
    }
    ctx.closePath();ctx.fill();
  }
- crescent(1.35,'#a74932',.38);
- crescent(1,'#e99a50',.95);
+ crescent(1.35,fury&&!skill?'#a98f53':'#a74932',.38);
+ crescent(1,fury&&!skill?'#f4d185':'#e99a50',.95);
  crescent(.52,'#ffe1a0',1);
  crescent(.16,'#fff8df',1);
  // Short-lived sparks travel outward from the cutting edge.
