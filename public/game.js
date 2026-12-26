@@ -2272,6 +2272,19 @@ function drawSpawnArrival(ctx,g,time,h){
   ctx.translate(0,-height+8);ctx.scale(1+squash*.65,1-squash);ctx.translate(-p.x,-p.y-8);
   drawHero(ctx,p,g,warriorImage,time);ctx.restore();
 }
+function drawPlayerBuffAuras(ctx,g){
+ const remaining=(g.frenzyUntil||0)-g.time;if(remaining<=0)return;
+ const p=g.player,t=g.time,fade=Math.min(1,remaining/.5),pulse=.85+.15*Math.sin(t*9);
+ const sprite=effectSprite('buff:frenzy',80,c=>{
+  c.scale(1,.43);const glow=c.createRadialGradient(0,0,3,0,0,36);
+  glow.addColorStop(0,'rgba(255,90,42,.08)');glow.addColorStop(.55,'rgba(255,70,30,.20)');glow.addColorStop(.76,'rgba(255,125,55,.65)');glow.addColorStop(.86,'rgba(255,190,90,.8)');glow.addColorStop(1,'rgba(255,60,20,0)');
+  c.fillStyle=glow;c.fillRect(-36,-36,72,72);
+ });
+ ctx.save();ctx.translate(p.x,p.y+5);ctx.globalAlpha=fade*pulse;
+ if(sprite)ctx.drawImage(sprite,-40,-40);
+ for(let i=0;i<6;i++){const a=t*4+i*Math.PI/3,x=Math.cos(a)*26,y=Math.sin(a)*11;ctx.fillStyle=i%2?'#ff7042':'#ffd18a';ctx.fillRect(Math.round(x)-1,Math.round(y)-1,3,2);}
+ ctx.restore();
+}
 function renderGame(timestamp){
   resizeCanvas();ctx.imageSmoothingEnabled=false;
   const w=viewWidth,h=viewHeight;
@@ -2436,6 +2449,7 @@ function renderGame(timestamp){
   drawRifts(ctx,game);
   for(const f of game.fireBursts){ctx.save();ctx.globalAlpha=1-f.t/.4;ctx.strokeStyle='#ff9b42';ctx.lineWidth=5;ctx.fillStyle='#ff60252a';ctx.beginPath();ctx.arc(f.x,f.y,f.r*Math.min(1,f.t/.14),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
   drawMegaChest(ctx,game);if(game.raiseDead)for(const m of game.raiseDead.minions)if(m.hp>0&&m.x>=minX&&m.x<=maxX&&m.y>=minY&&m.y<=maxY)drawSkeleton(ctx,m);if(game.familiar&&game.familiar.arena===(game.guardianArena||null))drawFamiliarSprite(ctx,game.familiar);
+  drawPlayerBuffAuras(ctx,game);
   if(game.spawnIntro)drawSpawnArrival(ctx,game,time,h);else (necromancer?drawNecromancer:sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
   drawArcaneBeam(ctx,game);
   drawStormcaller(ctx,game);
