@@ -29,22 +29,25 @@ function surface(w,h){
 }
 function rect(c,color,x,y,w,h){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);}
 function poly(c,color,points){c.fillStyle=color;c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();}
+// Seamless low-frequency ash tones; no high-contrast tile grid.
+function ashTone(x,y,seed){
+ const scale=240,u=x/scale,v=y/scale,i=Math.floor(u),j=Math.floor(v);
+ const smooth=t=>t*t*(3-2*t),a=smooth(u-i),b=smooth(v-j);
+ const n0=hash(i+seed,j-seed)*(1-a)+hash(i+1+seed,j-seed)*a;
+ const n1=hash(i+seed,j+1-seed)*(1-a)+hash(i+1+seed,j+1-seed)*a;
+ return Math.round(50+7*(n0*(1-b)+n1*b));
+}
 function paintGround(c,cx,cy,seed){
  rect(c,'#353334',0,0,CHUNK,CHUNK);
- const palette=['#302e30','#383638','#3d3b3b','#454142','#29282a','#514a46'];
- for(let y=0;y<CHUNK;y+=32)for(let x=0;x<CHUNK;x+=32){
-  const a=hash(cx*10+x/32+seed,cy*10+y/32-seed);
-  rect(c,palette[Math.floor(a*palette.length)],x,y,32,32);
-  const b=hash(cx*37+x+seed,cy*37+y);
-  rect(c,'#ffffff06',x+3,y+5,Math.floor(8+b*19),2);
-  if(b<.30){rect(c,'#252527',x+7,y+20,15,3);rect(c,'#252527',x+20,y+17,6,3);}
+ for(let y=0;y<CHUNK;y+=16)for(let x=0;x<CHUNK;x+=16){
+  const n=ashTone(cx*CHUNK+x+8,cy*CHUNK+y+8,seed);
+  rect(c,'rgb('+n+','+(n-2)+','+(n-1)+')',x,y,16,16);
  }
- // Pixel-scale wind-swept ash, scattered cinders and charcoal streaks.
- for(let i=0;i<84;i++){
+ // Sparse, low-contrast ash streaks preserve texture without distracting from combat.
+ for(let i=0;i<26;i++){
   const h=hash(cx*200+i+seed,cy-17-seed),x=Math.floor(h*CHUNK),y=Math.floor(hash(cx+29+seed,cy*200+i)*CHUNK);
-  const color=i%8===0?'#8b5a3e':i%3===0?'#5d5855':i%3===1?'#242326':'#494647';
-  rect(c,color,x,y,3+Math.floor(h*14),i%4===0?3:1);
-  if(i%9===0)rect(c,'#6a625b',x-4,y+3,3,2);
+  const color=i%11===0?'#655247':i%3===0?'#41403f':'#2d2c2d';
+  rect(c,color,x,y,2+Math.floor(h*9),1);
  }
 }
 function groundChunk(cx,cy,seed){
