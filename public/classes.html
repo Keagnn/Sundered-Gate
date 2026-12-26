@@ -319,7 +319,7 @@ html body #abilityOffers .ability-tile[aria-pressed=true]{border-color:#edc28b;b
     <button type="button" class="roster-tile" data-class="warrior" data-selected="true" aria-pressed="true"><span class="portrait"><canvas id="warriorTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Warrior</span><span class="tile-level" id="warriorLevel">LV 1</span></button>
     <button type="button" class="roster-tile" data-class="ranger" data-selected="false" aria-pressed="false"><span class="portrait"><canvas id="rangerTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Ranger</span><span class="tile-level" id="rangerLevel">LV 1</span></button>
     <button type="button" class="roster-tile" data-class="sorcerer" data-selected="false" aria-pressed="false"><span class="portrait"><canvas id="sorcererTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Sorcerer</span><span class="tile-level" id="sorcererLevel">LV 1</span></button>
-    <button type="button" class="roster-tile locked" data-class="necromancer" data-selected="false" aria-pressed="false"><span id="necromancerLock" class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><canvas id="necromancerTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Necromancer</span><span class="tile-level" id="necromancerLevel">LOCKED</span></button>
+    <button type="button" class="roster-tile locked" data-class="necromancer" data-selected="false" aria-pressed="false"><span id="necromancerLock" class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><canvas id="necromancerTile" width="48" height="48" aria-hidden="true" style="width:64px;height:64px;image-rendering:pixelated"></canvas></span><span class="tile-name">Necromancer</span><span class="tile-level" id="necromancerLevel">0 / 10K</span><span id="necromancerTileRequirement" style="font:bold 8px/1.2 monospace;color:#e9bf80;white-space:normal;text-align:center">KILLS TO UNLOCK</span></button>
     <button type="button" class="roster-tile locked" data-class="future-2" data-selected="false" aria-pressed="false" aria-label="Unknown exile 5, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
     <button type="button" class="roster-tile locked" data-class="future-3" data-selected="false" aria-pressed="false" aria-label="Unknown exile 6, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
     <button type="button" class="roster-tile locked" data-class="future-4" data-selected="false" aria-pressed="false" aria-label="Unknown exile 7, locked"><span class="lock-mark" aria-hidden="true">♜</span><span class="portrait"><span class="glyph" aria-hidden="true">?</span></span><span class="tile-name">Unknown</span></button>
@@ -339,7 +339,7 @@ html body #abilityOffers .ability-tile[aria-pressed=true]{border-color:#edc28b;b
    <div id="abilityPreview" hidden style="border:2px solid #80523f;background:#21151e;padding:8px;margin-bottom:8px"><strong id="abilityPreviewName" style="font: bold 12px monospace;color:#edc28b">FIREBALL</strong><canvas id="abilityDemo" width="320" height="200" role="img" aria-label="Animated ability demonstration" style="display:block;width:100%;height:auto;image-rendering:pixelated;margin-top:6px"></canvas><div id="abilityPreviewDetails"><small id="abilityPreviewMeta"></small><p id="abilityPreviewDescription"></p><small id="abilityPreviewRequirement"></small><small id="abilityPreviewGoldNote" hidden></small></div><button type="button" id="abilityPreviewPurchase" class="tome-action" disabled>UNLOCK</button><small id="abilityPreviewMessage" role="status"></small><small style="color:#d7a980">Preview only · no gold spent</small><button type="button" id="returnCharacterPreview" class="tome-action">← CHARACTER PREVIEW</button></div>
   </section>
   <section class="details framed" aria-labelledby="className">
-   <div class="details-header"><span class="path" id="classPath">THE WAY OF STEEL</span><h2 id="className">Warrior</h2><span class="role" id="classRole">Melee · Endurance</span><div class="class-level-progress" id="classLevelProgress"><div class="class-level-top"><strong id="classLevelLabel">CHARACTER LEVEL 1 / 50</strong></div><progress class="class-xp-bar" id="classLevelBar" max="250" value="0" aria-label="Character experience toward next level"></progress><small id="classLevelXp">0 / 250 class XP to next level</small></div></div>
+   <div class="details-header"><span class="path" id="classPath">THE WAY OF STEEL</span><h2 id="className">Warrior</h2><span class="role" id="classRole">Melee · Endurance</span><div id="necromancerUnlockPanel" hidden style="border:2px solid #9a754d;background:#21151e;padding:10px;margin:8px 0;color:#e9c68e;font:12px/1.4 monospace;text-align:left"><strong style="color:#f2ce91">♜ UNLOCK NECROMANCER</strong><div>Defeat 10,000 enemies across all runs.</div><progress id="necromancerKillBar" class="class-xp-bar" max="10000" value="0" aria-label="Necromancer kill unlock progress"></progress><div id="necromancerKillProgress">0 / 10,000 enemy kills</div></div><div class="class-level-progress" id="classLevelProgress"><div class="class-level-top"><strong id="classLevelLabel">CHARACTER LEVEL 1 / 50</strong></div><progress class="class-xp-bar" id="classLevelBar" max="250" value="0" aria-label="Character experience toward next level"></progress><small id="classLevelXp">0 / 250 class XP to next level</small></div></div>
    <div class="character-tabs" role="tablist" aria-label="Character details"><button id="tab-overview" role="tab" aria-controls="overviewPanel" aria-selected="true" type="button">◈ OVERVIEW</button><button id="tab-weapons" role="tab" aria-controls="weaponShop" aria-selected="false" tabindex="-1" type="button">⚔ WEAPONS</button><button id="tab-skills" role="tab" aria-controls="abilityShop" aria-selected="false" tabindex="-1" type="button">✦ SKILLS</button><button id="tab-passives" role="tab" aria-controls="masteryShop" aria-selected="false" tabindex="-1" type="button">▣ PASSIVES</button><button id="tab-skins" role="tab" aria-controls="skinShop" aria-selected="false" tabindex="-1" type="button">♜ SKINS</button><button id="tab-familiars" role="tab" aria-controls="familiarShop" aria-selected="false" tabindex="-1" type="button">✦ FAMILIARS</button></div><div id="overviewPanel" class="character-panel" role="tabpanel" aria-labelledby="tab-overview"><p class="lore" id="classLore">Once sworn to the Ascendancy, the Warrior refused an order that demanded obedience over mercy. Their blade now serves no throne.</p>
    <div class="detail-section">
     <span class="section-name">Starting Weapon</span>
@@ -373,6 +373,7 @@ function inspectClass(id){
  document.getElementById('classPath').textContent=selected.path;
  document.getElementById('className').textContent=selected.name;
  document.getElementById('classRole').textContent=selected.role;
+ document.getElementById('necromancerUnlockPanel').hidden=id!=='necromancer'||selected.available;
  document.getElementById('classLore').textContent=selected.lore;
  document.getElementById('attackIcon').textContent=selected.icon;
  document.getElementById('attackName').textContent=selected.attack;
@@ -400,7 +401,7 @@ document.querySelectorAll('[data-class]').forEach(tile=>tile.addEventListener('c
 document.getElementById('confirmClass').addEventListener('click',saveSelection);
 </script>
 <script type="module">
-import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills} from './mastery.js?v=necromancer1';
+import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills} from './mastery.js?v=legionMastery1';
 import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawGraveMist} from './grave-mist.js';
@@ -412,7 +413,7 @@ import {ironWardenFamiliar} from './familiar-catalog.js';
 import {drawFamiliarSprite} from './familiar-art.js?v=20261225smoothpet1';
 import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=3';
 import {abilities,sharedAbilities,meetsAbilityRequirement} from './ability-catalog.js';
-import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryUsefulRankCap,masteryBonus} from './mastery-ledger.js?v=necromancer1';
+import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryUsefulRankCap,masteryBonus} from './mastery-ledger.js?v=legionMastery1';
 import { familiarEquipped,equipFamiliar,getAccount,readProgress,lifetimeKills,necromancerUnlocked,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic,equippedWeapon,equipWeapon } from './progression.js';
 import {skins,skinTiers} from './cosmetics.js';
 import {weaponsForClass,defaultWeapon} from './weapon-catalog.js';
@@ -475,7 +476,7 @@ function drawAegis(ctx,g){
 }
 attachSaveStatus("accountSaveLabel");
 const tree=document.getElementById('masteryTree');let selectedSkill='pickup',spending=false;
-const symbols={damage:'✸',haste:'⚔',health:'♥',armor:'▣',heal:'✚',pickup:'◎',xp:'✦',reach:'⇢',arc:'✧',projectileBlock:'⛨',arrowPower:'➶',drawSpeed:'⚡',arrowReach:'⇢',arcaneAffinity:'✵',spellweaver:'⚡',arcaneReach:'⇢',spellAmplification:'✦',soulPower:'☠',soulHaste:'⚡',soulReach:'⇢'};
+const symbols={damage:'✸',haste:'⚔',health:'♥',armor:'▣',heal:'✚',pickup:'◎',xp:'✦',reach:'⇢',arc:'✧',projectileBlock:'⛨',arrowPower:'➶',drawSpeed:'⚡',arrowReach:'⇢',arcaneAffinity:'✵',spellweaver:'⚡',arcaneReach:'⇢',spellAmplification:'✦',soulPower:'☠',soulHaste:'⚡',soulReach:'⇢',soulLegion:'☠',legionFortune:'✦'};
 function renderMastery(){
  const id=selectedClass(),isSorcerer=id==='sorcerer',isRanger=id==='ranger',idsForClass=id==='necromancer'?necromancerSkills:isSorcerer?sorcererSkills:isRanger?rangerSkills:classSkills;
  const p=mastery(),available=id==='necromancer'?p.necromancerPoints:isSorcerer?p.sorcererPoints:isRanger?p.rangerPoints:p.classPoints,className=id[0].toUpperCase()+id.slice(1);
@@ -566,7 +567,7 @@ function xpProgressText(progress){
 function renderClassLevels(ledger){
  for(const id of ['warrior','ranger','sorcerer','necromancer']){
   const progress=characterProgress(ledger,id);
-  document.getElementById(id+'Level').textContent=id==='necromancer'&&!options.necromancer.available?'LOCKED':progress.maxed?'LV '+CHARACTER_LEVEL_CAP+' · MAX':'LV '+progress.level;
+  document.getElementById(id+'Level').textContent=id==='necromancer'&&!options.necromancer.available?necromancerKillCount.toLocaleString()+' / 10K':progress.maxed?'LV '+CHARACTER_LEVEL_CAP+' · MAX':'LV '+progress.level;
  }
  const id=selectedClass(),panel=document.getElementById('classLevelProgress');
  panel.hidden=!options[id]?.available;
@@ -627,6 +628,11 @@ function refreshNecromancerLock(){
  necromancerKillCount=lifetimeKills();options.necromancer.available=sandbox||necromancerUnlocked();
  const tile=document.querySelector('[data-class="necromancer"]');tile.classList.toggle('locked',!options.necromancer.available);
  document.getElementById('necromancerLock').hidden=options.necromancer.available;
+ document.getElementById('necromancerTileRequirement').hidden=options.necromancer.available;
+ document.getElementById('necromancerKillBar').value=Math.min(10000,necromancerKillCount);
+ document.getElementById('necromancerKillProgress').textContent=necromancerKillCount.toLocaleString()+' / 10,000 enemy kills';
+ document.getElementById('necromancerUnlockPanel').hidden=selectedClass()!=='necromancer'||options.necromancer.available;
+ tile.setAttribute('aria-label',options.necromancer.available?'Necromancer, unlocked':'Necromancer, unlock by defeating 10,000 enemies; '+necromancerKillCount.toLocaleString()+' kills completed');
  if(selectedClass()==='necromancer'&&(old!==options.necromancer.available||prior!==necromancerKillCount))inspectClass('necromancer');
 }
 window.addEventListener('sg-progress',refreshNecromancerLock);

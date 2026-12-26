@@ -1,4 +1,4 @@
-import {globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills,skillGroup,classXp,addMastery,availablePoints,masteryRankCap,masteryUsefulRankCap} from './mastery-ledger.js?v=necromancer1';
+import {globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills,skillGroup,classXp,addMastery,availablePoints,masteryRankCap,masteryUsefulRankCap} from './mastery-ledger.js?v=legionMastery1';
 export {globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills,skillGroup};
 import {getAccount,progressBlocked,cloudMastery,earnCloudMastery,spendCloudMastery} from './progression.js';
 export const trees={warrior:[
@@ -17,7 +17,7 @@ trees.warrior.push({id:'arrowPower',name:'Deadeye',description:'+3% basic arrow 
 
 trees.warrior.push({id:'arcaneAffinity',name:'Arcane Affinity',description:'+3% basic bolt damage per rank'},{id:'spellweaver',name:'Spellweaver',description:'+2% basic attack frequency per rank'},{id:'arcaneReach',name:'Arcane Reach',description:'+2 px bolt range per rank (max 1500 px)'},{id:'spellAmplification',name:'Spell Amplification',description:'+1% base ability damage per rank (not basic attacks)'});
 
-trees.warrior.push({id:'soulPower',name:'Soul Power',description:'+3% basic ghost bolt damage per rank'},{id:'soulHaste',name:'Soul Haste',description:'+2% basic attack frequency per rank'},{id:'soulReach',name:'Spirit Reach',description:'+2 px ghost bolt range per rank'});
+trees.warrior.push({id:'soulPower',name:'Soul Power',description:'+3% basic ghost bolt damage per rank'},{id:'soulHaste',name:'Soul Haste',description:'+2% basic attack frequency per rank'},{id:'soulReach',name:'Spirit Reach',description:'+2 px ghost bolt range per rank'},{id:'soulLegion',name:'Legion Bond',description:'+0.5% basic attack damage per living skeleton per rank (max 20 ranks). Does not affect skeleton damage or other skills.'},{id:'legionFortune',name:'Grave Fortune',description:'+1 percentage point chance per rank for Restless Legion to appear at later level-ups (10% base, 40% max; level 2 guaranteed).'});
 const key='sg-mastery-v1:warrior';
 export function mastery(){
  let p={};try{p=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{}

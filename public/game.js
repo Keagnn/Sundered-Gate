@@ -5,8 +5,8 @@ import {createDeathMusic} from './death-music.js?v=1';
 import {installArenaGestureGuards,installArenaJoystick} from './arena-input.js?v=20261224floatingstick';
 import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic,setGuardianLevels} from './guardian-audio.js?v=gesture2';
 import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=20261224entryscale';
-import {mastery,earnMastery} from './mastery.js?v=necromancer1';
-import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus} from './mastery-ledger.js?v=necromancer1';
+import {mastery,earnMastery} from './mastery.js?v=legionMastery1';
+import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus,soulLegionBonus,legionCardChance} from './mastery-ledger.js?v=legionMastery1';
 import {weapons} from './weapon-catalog.js';
 import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=3';
 import {abilities,availableAbilityIds} from './ability-catalog.js';
@@ -432,7 +432,7 @@ function rollUpgrades(g){
   const pool=eligibleUpgrades(g),choices=[];
   // Equipped weapon skills get a guaranteed offer at level 5 only and a 25% bonus offer at other levels, while eligible.
   const weaponSkillId=({warrior_sword:'whirlwind',warrior_maul:'rift',ranger_void_bow:'void_arrow',sorcerer_staff:'arcane_beam'})[g.player.weaponId];
-  if(necromancer){const more=pool.find(u=>u.id==='raise_dead_count');if(more){pool.splice(pool.indexOf(more),1);if(g.level===2||Math.random()<.10)choices.push({upgrade:more,rarity:{name:'Rare',mult:1}});}}
+  if(necromancer){const more=pool.find(u=>u.id==='raise_dead_count');if(more){pool.splice(pool.indexOf(more),1);if(g.level===2||Math.random()<legionCardChance(g.passives.legionFortune))choices.push({upgrade:more,rarity:{name:'Rare',mult:1}});}}
   const weaponSkill=pool.find(u=>u.ability&&u.id===weaponSkillId);
   if(weaponSkill&&(g.level===5||Math.random()<.25)){
     pool.splice(pool.indexOf(weaponSkill),1);
@@ -1116,7 +1116,8 @@ function recycleProjectile(g,b){
   b.hit.clear();if(g.projectilePool.length<512)g.projectilePool.push(b);
 }
 function resolveBasicAttack(g,angle){
-  if(ranged){const cap=basicProjectileCapacity(g);const count=Math.min(g.arrowCount,Math.max(0,cap-g.bullets.length));g.projectileBlocked+=g.arrowCount-count;if(ranger&&count>0)basicAttackSound(g,playBowAttack);for(let i=0;i<count;i++){const a=angle+(ranger?(i===0?0:Math.ceil(i/2)*.13*(i%2?-1:1)):(i-(g.arrowCount-1)/2)*.13);if(i===0){if(necromancer)basicAttackSound(g,()=>necromancerAudio?.play('bolt'));else if(sorcerer)basicAttackSound(g,()=>playSpellSound('arcane'));}const b=acquireProjectile(g);Object.assign(b,{fireShot:false,fireRadius:0,x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,angle:a,voidShot:false,r:(sorcerer||necromancer)?7:4,life:g.meleeRange/ARROW_SPEED,damage:g.basicAttackDamage,remaining:g.arrowPierce});g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);}}else resolveCleave(angle);
+  let damage=g.basicAttackDamage;if(necromancer&&g.passives.soulLegion){let alive=0;for(const m of g.raiseDead?.minions||[])if(m.hp>0)alive++;damage*=1+soulLegionBonus(g.passives.soulLegion,alive);}
+  if(ranged){const cap=basicProjectileCapacity(g);const count=Math.min(g.arrowCount,Math.max(0,cap-g.bullets.length));g.projectileBlocked+=g.arrowCount-count;if(ranger&&count>0)basicAttackSound(g,playBowAttack);for(let i=0;i<count;i++){const a=angle+(ranger?(i===0?0:Math.ceil(i/2)*.13*(i%2?-1:1)):(i-(g.arrowCount-1)/2)*.13);if(i===0){if(necromancer)basicAttackSound(g,()=>necromancerAudio?.play('bolt'));else if(sorcerer)basicAttackSound(g,()=>playSpellSound('arcane'));}const b=acquireProjectile(g);Object.assign(b,{fireShot:false,fireRadius:0,x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,angle:a,voidShot:false,r:(sorcerer||necromancer)?7:4,life:g.meleeRange/ARROW_SPEED,damage,remaining:g.arrowPierce});g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);}}else resolveCleave(angle);
 }
 function advanceFireball(g,dt){
   const f=g.firebolt;if(!f)return;

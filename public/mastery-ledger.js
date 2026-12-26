@@ -2,16 +2,20 @@
 export const globalSkills=['pickup','health','xp','heal'];
 export const classSkills=['damage','haste','armor','reach','projectileBlock'];
 export const rangerSkills=['arrowPower','drawSpeed','arrowReach'];
-export const necromancerSkills=['soulPower','soulHaste','soulReach'];
+export const necromancerSkills=['soulPower','soulHaste','soulReach','soulLegion','legionFortune'];
 export const sorcererSkills=['arcaneAffinity','spellweaver','arcaneReach','spellAmplification'];
 export const PROJECTILE_BLOCK_BASE=10;
 export const PROJECTILE_BLOCK_MAX_RANK=20;
-export const masteryRankCap=skill=>skill==='projectileBlock'?PROJECTILE_BLOCK_MAX_RANK:1000;
+export const masteryRankCap=skill=>({projectileBlock:PROJECTILE_BLOCK_MAX_RANK,soulLegion:20,legionFortune:30}[skill]??1000);
+export const soulLegionBonus=(rank=0,alive=1)=>.005*Math.min(20,Math.max(0,Number(rank)||0))*Math.min(20,Math.max(0,alive));
+export const legionCardChance=(rank=0)=>.10+.01*Math.min(30,Math.max(0,Number(rank)||0));
 // Keep the original storage cap for existing paid ranks; stop purchases at meaningful combat limits.
 export const masteryUsefulRankCap=skill=>({reach:400,arrowReach:580,arcaneReach:590,soulReach:590,pickup:617}[skill]??masteryRankCap(skill));
 export const recoveryBonus=rank=>Math.max(0,Number(rank)||0);
 export function masteryBonus(skill,rank){
  const n=Math.max(0,Number(rank)||0),fmt=x=>Number(x.toFixed(2));
+ if(skill==='soulLegion')return '+'+fmt(soulLegionBonus(n)*100)+'% basic damage per living skeleton';
+ if(skill==='legionFortune')return fmt(legionCardChance(n)*100)+'% summon-card chance';
  if(skill==='projectileBlock')return warriorBlockPercent(n)+'% block chance';
  if(skill==='reach')return '+'+Math.min(400,n)+' px (base sword)';
  if(skill==='arrowReach')return '+'+Math.min(1160,2*n)+' px (base bow)';
