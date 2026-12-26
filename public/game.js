@@ -936,7 +936,12 @@ function rangerAim(p,e,speed=ARROW_SPEED,range=game.meleeRange){
   t=Math.min(t,range/speed);
   return Math.atan2(y+vy*t,x+vx*t);
 }
-function effectiveAttackCooldown(g){return Math.max(RUN_LIMITS.attack,g.attackCooldown/((g.frenzyUntil||0)>g.time?1.75:1),g.performanceAttackFloor);}
+function effectiveAttackCooldown(g){
+ const frenzy=(g.frenzyUntil||0)>g.time?1.75:1;
+ // The normal upgrade cap is bypassed temporarily, but genuine FPS throttling remains absolute.
+ const safety=g.performanceAttackFloor>RUN_LIMITS.attack?g.performanceAttackFloor:0;
+ return Math.max(RUN_LIMITS.attack/frenzy,g.attackCooldown/frenzy,safety);
+}
 function basicAttackSound(g,play){if(g.time<g.nextBasicAttackSound)return;g.nextBasicAttackSound=g.time+.12;play();}
 // Melee acquisition uses the same edge-inclusive range as the actual
 // cleave. The nearest eligible center wins regardless of travel direction.
@@ -2092,10 +2097,10 @@ function updateHud(){
   const minionCount=$('minionCount');if(minionCount){const visible=necromancer&&!!game.raiseDead;minionCount.hidden=!visible;if(visible){let active=0;for(const m of game.raiseDead.minions)if(m.hp>0)active++;const value=active+' / '+game.raiseDead.count,el=$('minionCountValue');if(el.textContent!==value)el.textContent=value;}}
   let hourglass=$('hourglassStatus');const slowRemaining=Math.max(0,(game.hourglassUntil||0)-game.time);if(!hourglass&&slowRemaining){hourglass=document.createElement('span');hourglass.id='hourglassStatus';hourglass.style.cssText='display:block;color:#91dfff;font:bold 11px monospace;text-align:center';$('levelText').insertAdjacentElement('afterend',hourglass);}if(hourglass){hourglass.style.display=slowRemaining?'block':'none';const label='TIME SLOW · '+Math.ceil(slowRemaining)+'s';if(hourglass.textContent!==label)hourglass.textContent=label;}
   let frenzy=$('frenzyStatus');const remaining=Math.max(0,(game.frenzyUntil||0)-game.time);if(!frenzy&&remaining){frenzy=document.createElement('span');frenzy.id='frenzyStatus';frenzy.style.cssText='display:block;color:#ff9b80;font:bold 11px monospace;text-align:center';$('levelText').insertAdjacentElement('afterend',frenzy);}if(frenzy){frenzy.style.display=remaining?'block':'none';const label='FRENZY · +75% SPEED · '+Math.ceil(remaining)+'s';if(frenzy.textContent!==label)frenzy.textContent=label;}
-  const attackMaxed=game.attackCooldown<=RUN_LIMITS.attack,attackThrottled=game.performanceAttackFloor>game.attackCooldown;
+  const attackMaxed=game.attackCooldown<=RUN_LIMITS.attack,attackThrottled=game.performanceAttackFloor>RUN_LIMITS.attack&&game.performanceAttackFloor>game.attackCooldown/((game.frenzyUntil||0)>game.time?1.75:1);
   let attackCap=$('attackCapStatus');
   if(!attackCap&&(attackMaxed||attackThrottled)){attackCap=document.createElement('span');attackCap.id='attackCapStatus';attackCap.setAttribute('role','status');attackCap.style.cssText='display:block;color:#edc28b;font:bold 10px/1.3 monospace;text-align:center;letter-spacing:.3px';$('levelText').insertAdjacentElement('afterend',attackCap);}
-  if(attackCap){const visible=attackMaxed||attackThrottled;attackCap.hidden=!visible;attackCap.style.display=visible?'block':'none';const label=attackThrottled?(attackMaxed?'ATTACK SPEED · MAX (FPS LIMITED)':'ATTACK SPEED · FPS LIMITED'):'ATTACK SPEED · MAX';if(visible&&attackCap.textContent!==label)attackCap.textContent=label;}
+  if(attackCap){const visible=attackMaxed||attackThrottled;attackCap.hidden=!visible;attackCap.style.display=visible?'block':'none';const label=attackThrottled?(attackMaxed?'ATTACK SPEED · MAX (FPS LIMITED)':'ATTACK SPEED · FPS LIMITED'):(game.frenzyUntil||0)>game.time?'ATTACK SPEED · OVERDRIVE':'ATTACK SPEED · MAX';if(visible&&attackCap.textContent!==label)attackCap.textContent=label;}
   if(attackMaxed&&!game.attackCapNotified){game.attackCapNotified=true;showMaxNotice('ATTACK SPEED LIMIT REACHED');}
 
   const boss=game.enemies.find(e=>e.boss||e.miniBoss);
