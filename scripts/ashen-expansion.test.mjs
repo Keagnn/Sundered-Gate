@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {chooseAshenEnemy,ashenAttackSpec} from '../public/ashen-enemies.js';
 import {bellShouldSpawn,expansionCast,expansionRelease,advanceExpansionHazards,expansionZoneMultiplier} from '../public/ashen-expansion.js';
-import {createArchon,beginArchonPhaseTwo,advanceArchon,archonHits} from '../public/archon-arena.js';
+import {createArchon,beginArchonPhaseTwo,advanceArchon,archonHits,makeArchonTell,ARCHON_HEALTH,ARCHON_DAMAGE,prepareArchonPlaytest} from '../public/archon-arena.js';
 test('new enemies enter only on their designed waves',()=>{
  for(let i=0;i<100;i++){let r=i/100;assert.notEqual(chooseAshenEnemy(5,r),'ashbound_penitent');assert.notEqual(chooseAshenEnemy(10,r),'shattered_oracle');}
  assert.equal(chooseAshenEnemy(6,.01),'ashbound_penitent');assert.equal(chooseAshenEnemy(11,.01),'shattered_oracle');
@@ -21,7 +21,7 @@ test('ash and silence only affect players inside the active area',()=>{
  assert.equal(expansionZoneMultiplier(g,'ash'),.74);assert.equal(expansionZoneMultiplier(g,'silence'),1.4);g.player.x=80;assert.equal(expansionZoneMultiplier(g,'ash'),1);assert.equal(expansionZoneMultiplier(g,'silence'),1);
 });
 test('Archon phase change preserves entry scaling, protects transformation, and resumes attacks',()=>{
- const b=createArchon(1.2),p={x:0,y:245,r:12};assert.equal(b.maxHp,55200);b.hp=0;assert.equal(beginArchonPhaseTwo(b),true);assert.equal(b.maxHp,78000);b.hp-=100;assert.equal(b.hp,b.maxHp);for(let i=0;i<100;i++)advanceArchon(b,p,.025,()=>{});assert.equal(b.shellClosed,false);b.hp-=100;assert.equal(b.hp,77900);for(let i=0;i<300;i++)advanceArchon(b,p,.025,()=>{});assert.ok(b.attackStep>0);
+ const b=createArchon(1.2),p={x:0,y:245,r:12};assert.equal(b.maxHp,Math.round(ARCHON_HEALTH.one*1.2));b.hp=0;assert.equal(beginArchonPhaseTwo(b),true);assert.equal(b.maxHp,Math.round(ARCHON_HEALTH.two*1.2));b.hp-=100;assert.equal(b.hp,b.maxHp);for(let i=0;i<100;i++)advanceArchon(b,p,.025,()=>{});assert.equal(b.shellClosed,false);b.hp-=100;assert.equal(b.hp,b.maxHp-100);for(let i=0;i<300;i++)advanceArchon(b,p,.025,()=>{});assert.ok(b.attackStep>0);
 });
 test('Archon tells have escapable geometry and fixed positions',()=>{
  const p={x:0,y:245,r:12},b=createArchon();for(let i=0;i<60;i++)advanceArchon(b,p,.05,()=>{});const t=b.tell||b.impact;assert.ok(t);assert.equal(archonHits({type:'blade',x:0,y:0,angle:0,r:180,half:1}, {x:100,y:0,r:10}),true);assert.equal(archonHits({type:'blade',x:0,y:0,angle:0,r:180,half:1},{x:-100,y:0,r:10}),false);assert.equal(archonHits({type:'sanctuary',safe:{x:0,y:0,r:78}},{x:0,y:0,r:10}),false);
@@ -38,5 +38,45 @@ test('expanded detailed rigs draw all direction, cast and phase variants without
  for(const form of [1,2])for(const type of ['blade','beam','swords','judgment','wings','sanctuary']){
   const b={form,x:0,y:0,facing:Math.PI/2,clock:1,tell:{type,age:.8,duration:1.2,x:0,y:0,r:100,half:1,angle:0,marks:[{x:0,y:0}],safe:{x:20,y:20,r:50}}};
   const before=structuredClone(b);drawArchon(c,b);drawArchonTelegraphs(c,b);assert.deepEqual(b,before);b.impact={...b.tell,age:.15};b.tell=null;drawArchon(c,b);drawArchonTelegraphs(c,b);
+ }
+});
+
+test('Archon balance remains fixed at entry with a fair escalating two-phase damage budget',()=>{
+ assert.equal(ARCHON_HEALTH.one+ARCHON_HEALTH.two,72000);
+ assert.ok(Math.max(...Object.values(ARCHON_DAMAGE.one))<=30);
+ assert.ok(Math.max(...Object.values(ARCHON_DAMAGE.two))<=48);
+ assert.ok(ARCHON_DAMAGE.two.blade>ARCHON_DAMAGE.one.blade);
+ for(const scale of [1,1.5,2]){const b=createArchon(scale);assert.equal(b.maxHp,30000*scale);b.hp=0;beginArchonPhaseTwo(b);assert.equal(b.maxHp,42000*scale);}
+});
+test('All Archon attacks have an escape route at unupgraded Sorcerer speed, including corners',async()=>{
+ const {constrainGuardianPlayer}=await import('../public/guardian-arena.js');
+ const speed=205,reaction=.25;
+ let tested=0,threatened=0;
+ for(const form of [1,2]){
+  const boss=createArchon();if(form===2){boss.hp=0;beginArchonPhaseTwo(boss);boss.phase='ready';}
+  for(let bx=-220;bx<=220;bx+=110)for(let by=-220;by<=220;by+=110){
+   boss.moveTo(bx,by);
+   for(let px=-345;px<=345;px+=57.5)for(let py=-345;py<=345;py+=57.5){
+    const p={x:px,y:py,r:15};if(Math.hypot(px-bx,py-by)<boss.r+p.r-1e-6)continue;
+    for(const type of form===1?['blade','judgment','swords','wings']:['blade','judgment','swords','wings','beam','sanctuary']){
+     const t=makeArchonTell(boss,p,type);tested++;
+     if(type==='sanctuary'){assert.ok(Math.abs(t.safe.x)+t.safe.r<=360&&Math.abs(t.safe.y)+t.safe.r<=360);assert.ok(Math.hypot(p.x-t.safe.x,p.y-t.safe.y)<=230.01);}
+     if(!archonHits(t,p))continue;threatened++;
+     const travel=speed*(t.duration-reaction);let safe=false;
+     for(let d=0;d<24&&!safe;d++){
+      const a=d*Math.PI*2/24,q={...p};
+      for(let step=0;step<travel;step+=7){const dist=Math.min(7,travel-step);q.x+=Math.cos(a)*dist;q.y+=Math.sin(a)*dist;constrainGuardianPlayer(q,boss);if(!archonHits(t,q)){safe=true;break;}}
+     }
+     assert.ok(safe,`No escape for phase ${form} ${type} at boss (${bx},${by}), player (${px},${py})`);
+    }
+   }
+  }
+ }
+ assert.ok(tested>40000);assert.ok(threatened>20000);
+});
+test('Wave-16 preview creates explicit level-28 test builds without auto-scaling the boss',()=>{
+ for(const [classId,weaponId] of [['warrior','warrior_sword'],['ranger','ranger_bow'],['sorcerer','sorcerer_staff'],['necromancer','necromancer_scepter']]){
+  const g={player:{weaponId,x:0,y:0},passives:{armor:5}};
+  prepareArchonPlaytest(g,classId,[]);assert.equal(g.wave,16);assert.equal(g.level,28);assert.ok(g.player.maxHp>=195);assert.equal(g.player.hp,g.player.maxHp);assert.equal(g.passives.armor,0);assert.equal(g.portal.openedAt,900);assert.equal(g.bellkeeperDefeated,true);
  }
 });
