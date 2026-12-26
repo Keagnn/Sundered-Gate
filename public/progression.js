@@ -3,7 +3,7 @@ import {solveAuthChallenge} from './auth-challenge.js';
 import {NECROMANCER_KILLS} from './necromancer-combat.js?v=killGoal5k';
 import {classXp} from './mastery-ledger.js';
 import {skins,purchasableSkins,legacyCosmeticIds} from './cosmetics.js';
-import {abilities,sharedAbilities,meetsAbilityRequirement,normalizeSkillUnlocks} from './ability-catalog.js?v=rangerArsenal1';
+import {abilities,sharedAbilities,meetsAbilityRequirement,normalizeSkillUnlocks} from './ability-catalog.js?v=hellfire2';
 export {abilities};
 const guestKey='sg-warrior-progression-v1',hintKey='sg-account-hint-v1',queuePrefix='sg-cloud-checkpoint-v1:';
 let account=null, initialized=false, blocked=false, initPromise=null, syncing=null, syncFailed=false, activeRun=null, ackGold=0,ackMastery=0,ackKills=0;

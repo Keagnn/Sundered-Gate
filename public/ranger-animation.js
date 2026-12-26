@@ -5,8 +5,10 @@ const counts={idle:8,run:24,attack:12,skill:16,hurt:6,death:12};
 export function rangerView(angle){return ((Math.round(angle/(Math.PI/4))%8)+8)%8;}
 export function rangerPose(p,g){
  if(p.hp<=0)return {name:'death',progress:Math.min(1,p.deathTimer??1),angle:p.turn};
+ if(g.riftCast)return {name:'skill',progress:Math.min(1,g.riftCast.t/.65),angle:g.riftCast.angle};
  if(g.attackState)return {name:'attack',progress:Math.min(1,g.attackState.t/g.attackState.duration),angle:g.attackState.angle};
  if(g.skillState)return {name:'skill',progress:Math.min(1,g.skillState.t/(g.skillState.duration||.65)),angle:g.skillState.angle??p.turn};
+ const rapid=g.rapidAttackPose;if(rapid&&Number.isFinite(g.time)&&g.time-rapid.startedAt<rapid.duration)return {name:'attack',progress:Math.max(0,Math.min(1,.60+(g.time-rapid.startedAt)/rapid.duration*.40)),angle:rapid.angle};
  if(p.hurtTimer>0)return {name:'hurt',progress:1-p.hurtTimer/.28,angle:p.turn};
  const rain=g.rainZones?.[g.rainZones.length-1];
  if(rain&&Number.isFinite(rain.ox)&&Number.isFinite(rain.oy)&&rain.t>=0&&rain.t<.27)return {name:'skill',progress:Math.min(1,.57+rain.t/.27*.43),angle:Math.atan2(rain.y-rain.oy,rain.x-rain.ox)};
@@ -19,13 +21,15 @@ function frameFor(dir,name,frame,outfit='default',voidBow=false){
  const elf=outfit==='ranger_crystal_elf';
  const ink='#15141a',dark=elf?'#25354e':'#27352e',green=elf?'#547c99':'#435c40',light=elf?'#b6e2f0':'#788b51',leather=elf?'#405269':'#78543b',gold=elf?'#87ddea':'#c9a36a',skin=elf?'#e4bdac':'#c59c78';
  const crystal='#6cd1e6',facetShadow='#365c83',spark='#e3faff',hair='#d8e2ee',hairShade='#879bb7';
- const run=name==='run',attack=name==='attack'||name==='skill',step=run?Math.round(Math.sin(t*TAU)*4):0,bob=run?0:Math.round(Math.sin(t*TAU));
+ const run=name==='run',attack=name==='attack'||name==='skill',step=run?Math.round(Math.sin(t*TAU)*4):0,bob=run?(!elf?Math.round(Math.abs(Math.sin(t*TAU))*1.5):0):Math.round(Math.sin(t*TAU));
  const rect=(x,y,w,h,c)=>out.push([Math.round(x),Math.round(y-bob),w,h,c]);
  const line=(x,y,xx,yy,c,w=1)=>{const n=Math.max(1,Math.ceil(Math.hypot(xx-x,yy-y)));for(let i=0;i<=n;i++)rect(x+(xx-x)*i/n-w/2,y+(yy-y)*i/n-w/2,w,w,c);};
  const block=(x,y,w,h,c)=>{rect(x,y,w,h,ink);rect(x+1,y+1,w-2,h-2,c);};
  // Gem facets fit inside the standard rig boundaries and are rasterized once per pose.
  const facet=(cx,y,w,h)=>{for(let row=0;row<h;row++){const f=row/(h-1),half=Math.max(1,Math.round(w*.5*(f<.35?f/.35:(1-f)/.65)));rect(cx-half,y+row,half*2+1,1,ink);if(half>1){rect(cx-half+1,y+row,half-1,1,facetShadow);rect(cx,y+row,half,1,crystal);}if(row>0&&row<h-1)rect(cx,y+row,1,1,spark);}};
- const cape=()=>{block(15,15,18,19,dark);for(let i=0;i<4;i++)rect(15+i*4+Math.round(step/3),31,4,5+(i%2?2:0),i%2?green:dark);};
+ const cape=()=>{block(15,15,18,19,dark);for(let i=0;i<4;i++)rect(15+i*4+Math.round(step/3),31,4,5+(i%2?2:0),i%2?green:dark);
+ if(!elf){const sway=run?Math.round(Math.sin(t*TAU-.65)*3):Math.round(Math.sin(t*TAU));line(18,18,17+sway,34,'#647b45',2);line(29,18,30+sway,34,'#4d623d',2);line(18+sway,34,28+sway,36,'#85734a',1);rect(20,17,8,2,'#83915a');}
+ };
  if(!back)cape();
  for(const k of [-1,1]){
  const phase=(t+(k===1?.5:0))%1;
@@ -36,10 +40,18 @@ function frameFor(dir,name,frame,outfit='default',voidBow=false){
  line(x,29,kx,ky,ink,6);line(x,29,kx,ky,leather,4);
  line(kx,ky,fx,fy-2,ink,6);line(kx,ky,fx,fy-2,dark,4);
  rect(fx-3+dx,fy-2,7,4,ink);rect(fx-2+dx,fy-2,5,2,leather);
+ if(!elf){rect(kx-2,ky-1,4,2,'#99845a');rect(fx-2,fy-6,3,3,'#796345');rect(fx-2+dx,fy,5,1,'#3b3028');}
  if(elf){rect(kx-1,ky,3,2,crystal);line(kx,ky+2,fx,fy-3,facetShadow,3);line(kx,ky+2,fx,fy-3,crystal,1);rect(fx-2+dx,fy-2,3,1,spark);}
  }
  block(side?18:15,15,side?13:18,16,green);rect(18,17,side?9:12,3,light);rect(17,26,14,3,leather);rect(23,26,3,3,gold);
  if(back)cape();
+ if(!elf&&!back){
+  const cx=side?24+dx:24;
+  line(cx-6,17,cx+4,27,'#211b1c',4);line(cx-6,17,cx+4,27,'#a07b50',2);
+  rect(cx-2,20,5,4,'#46362b');rect(cx-1,20,3,2,'#b29560');
+  rect(cx-7,16,4,4,'#7c8754');rect(cx+4,16,4,4,'#7c8754');rect(cx-5,29,3,3,'#9c7950');rect(cx+3,29,3,3,'#9c7950');
+  rect(22,27,4,2,'#c6a36a');
+ }
  if(elf){
    // Distinct angular shoulders, a segmented breastplate and a crystal spine on the back.
    const shoulderL=side?19:15,shoulderR=side?29:33;
@@ -51,22 +63,26 @@ function frameFor(dir,name,frame,outfit='default',voidBow=false){
  // Quiver and visible fletching, worn across the back.
  if(back||side){line(17,29,29,10,ink,6);line(17,28,28,12,leather,4);for(let i=0;i<3;i++){line(26+i*2,13,29+i*2,6,gold);rect(28+i*2,5,2,3,light);}}
  const weaponStart=out.length;
- const draw=attack?(t<.55?t/.55:t<.67?1:Math.max(0,1-(t-.67)/.33)):0;
- const hx=24+dx*(attack?15:9),hy=22+dy*(attack?9:5);
+ const ease=q=>q*q*(3-2*q);
+ const draw=attack?(t<.55?ease(t/.55):t<.64?1:Math.max(0,1-ease((t-.64)/.36))):0;
+ const recoil=attack&&!elf&&t>.64?Math.sin(Math.PI*(t-.64)/.36)*2:0;
+ const hx=24+dx*(attack?15-recoil:9)+(!attack&&!elf?Math.sin(t*TAU)*.55:0),hy=22+dy*(attack?9-recoil:5)+(!attack&&!elf&&run?Math.sin(t*TAU)*1.2:0);
  const bx=hx-dx*(3+draw*9),by=hy-dy*(3+draw*6);
  const sx=24-dy*5,sy=19+dx*3;
  line(sx,sy,bx,by,ink,6);line(sx,sy,bx,by,leather,4);
  line(24+dy*5,19-dx*3,hx,hy,ink,6);line(24+dy*5,19-dx*3,hx,hy,green,4);
+ if(!elf){line((sx+bx)/2,(sy+by)/2,bx,by,'#55402d',3);line((sx+bx)/2,(sy+by)/2,bx,by,'#b79a68',1);rect(hx-2,hy-3,4,3,'#6e583e');}
  if(elf){line((sx+bx)/2,(sy+by)/2,bx,by,crystal,2);line((24+dy*5+hx)/2,(19-dx*3+hy)/2,hx,hy,crystal,2);rect(hx-1,hy-4,3,2,spark);}
  const bowColor=voidBow?'#8751c8':gold,stringColor=voidBow?'#e4a8ff':elf?'#d6f8ff':'#e2d7b4';
  // Bow limbs bend backward as the string is drawn.
  const tx=hx-dx*(4+draw*3),ty=hy-dy*(4+draw*2)-13,ux=hx-dx*(4+draw*3),uy=hy-dy*(4+draw*2)+13;
  line(tx,ty,hx+dx*2,hy-6,ink,3);line(hx+dx*2,hy-6,hx,hy,ink,3);line(hx,hy,hx+dx*2,hy+6,ink,3);line(hx+dx*2,hy+6,ux,uy,ink,3);
  line(tx,ty,hx+dx*2,hy-6,bowColor,2);line(hx+dx*2,hy-6,hx,hy,bowColor,2);line(hx,hy,hx+dx*2,hy+6,bowColor,2);line(hx+dx*2,hy+6,ux,uy,bowColor,2);
+ if(!elf&&!voidBow){rect(tx-1,ty-1,3,3,'#cba86b');rect(ux-1,uy-1,3,3,'#cba86b');rect(hx-1,hy-2,2,4,'#51392c');}
  if(voidBow){rect(tx-2,ty-2,5,5,'#36214f');rect(tx-1,ty-1,3,3,'#d1a0ff');rect(ux-2,uy-2,5,5,'#36214f');rect(ux-1,uy-1,3,3,'#d1a0ff');rect(hx+dx*2-1,hy-1,3,3,'#f1c7ff');}
  if(elf&&!voidBow){rect(tx-1,ty-1,3,3,spark);rect(ux-1,uy-1,3,3,spark);rect(hx+dx*2-1,hy-1,3,3,crystal);}
  line(tx,ty,bx,by,stringColor);line(bx,by,ux,uy,stringColor);
- if(attack&&t<.67){line(bx,by,hx+dx*11,hy+dy*7,voidBow?'#b36af5':'#e8c98e');rect(hx+dx*11-1,hy+dy*7-1,3,3,voidBow?'#f1c7ff':'#e9e2cb');}
+ if(attack&&t<.64){line(bx,by,hx+dx*11,hy+dy*7,voidBow?'#b36af5':'#e8c98e');rect(hx+dx*11-1,hy+dy*7-1,3,3,voidBow?'#f1c7ff':'#e9e2cb');}
  rect(hx-2,hy-2,4,4,skin);rect(bx-2,by-2,4,4,skin);
  // Rear-facing bow and hands belong behind the body and quiver, not over the cape.
  if(back){const weapon=out.splice(weaponStart);if(dir!==6||attack)out.unshift(...weapon);}
@@ -82,8 +98,9 @@ function frameFor(dir,name,frame,outfit='default',voidBow=false){
  }else{
  // Hood and directional face.
  block(19,5,10,3,dark);block(16,7,16,13,green);rect(19,8,10,2,light);
+ rect(21,3,6,2,dark);rect(23,2,3,2,'#667b4a');rect(18,6,3,5,'#738554');rect(27,7,3,4,'#52633d');rect(17,11,2,6,'#34452f');rect(29,11,2,7,'#34452f');
  if(!back){const x=side?24+dx*4:24+dx*2;rect(x-5,12,10,5,ink);rect(x-3,13,6,3,skin);rect(x-3,13,2,1,'#f0d7a0');if(!side)rect(x+1,13,2,1,'#f0d7a0');}else{rect(23,9,2,8,dark);}
- rect(19,18,10,2,leather);
+ rect(19,18,10,2,leather);rect(21,18,6,1,'#a68c58');rect(23,19,2,2,'#d2b275');
  }
  const entry=makePixelFrame(out,c=>name==='hurt'&&frame<2&&c===green?'#d5a48c':c);
  cache.set(key,entry);if(cache.size>160)cache.delete(cache.keys().next().value);return entry;

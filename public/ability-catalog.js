@@ -16,7 +16,7 @@ export const abilities=[
  {id:'whirlwind',classId:'warrior',innate:true,name:'Whirlwind',icon:'⟳',cost:0,description:'Automatic circular sword strikes.'},
  {id:'knockback',unlockClass:'warrior',requiredLevel:5,name:'Knockback',icon:'↔',cost:125,description:'Release a damaging circular shockwave every 5 seconds, pushing enemies away. Bosses resist most of the push.'},
  {id:'aegis',unlockClass:'warrior',requiredLevel:10,name:'Arcane Aegis',icon:'⛨',cost:250,description:'Periodic protective shield.'},
- {id:'rift',unlockClass:'warrior',requiredLevel:19,name:'Hellfire Rift',icon:'♨',cost:1000,description:'Overhead ground smash and molten shockwave.'}
+ {id:'rift',unlockClass:'warrior',requiredLevel:19,name:'Hellfire Rift',icon:'♨',cost:1000,description:'Every 9s, tear open a 300 px molten fissure toward the highest-health enemy for 205 base impact damage, followed by lava burns for 12% of impact damage every half second. Upgrade damage, length, width, and cooldown.'}
 ];
 
 // Fixed class attacks replace selectable equipment. Keeping stable art IDs

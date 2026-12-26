@@ -1,4 +1,4 @@
-import {drawRiftWaves} from './rift-art.js';
+import {drawRiftWaves,drawRiftEruptions,drawRiftCharge} from './rift-art.js?v=hellfire2';
 import {ARROW_RAIN_VFX,arrowRainImpactTime,drawArrowRainGround,drawArrowRainFlight,drawArrowRainLaunch} from './arrow-rain-art.js';
 import {KNOCKBACK_VFX,drawKnockbackGround,drawKnockbackWave} from './knockback-art.js';
 import {ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,tickArcaneOrbs} from './arcane-orbs.js';
@@ -20,17 +20,17 @@ import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAu
 import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=archonFlight1';
 import {mastery,earnMastery} from './mastery.js?v=relicDuration1';
 import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus,soulLegionBonus,legionCardChance} from './mastery-ledger.js?v=classCap20b';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=rangerArsenal1';
-import {abilities,availableAbilityIds,classAttackId,classSignatureSkill} from './ability-catalog.js?v=rangerArsenal1';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=hellfire2';
+import {abilities,availableAbilityIds,classAttackId,classSignatureSkill} from './ability-catalog.js?v=hellfire2';
 import {claimFamiliar,equippedFamiliarId,readProgress,addGold,initProgress,beginProgressRun,recordRunKills,necromancerUnlocked,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
-import { drawWarrior } from './warrior-animation.js?v=20261224autoaim';
-import { drawRanger } from './ranger-animation.js?v=arrowRainVolley1';
+import { drawWarrior } from './warrior-animation.js?v=steelScout2';
+import { drawRanger } from './ranger-animation.js?v=steelScout2';
 import {createGraveMist,advanceGraveMist,graveMistSpeed,drawGraveMist} from './grave-mist.js';
 import {createNecromancerAudio} from './necromancer-audio.js?v=graveMist1';
-import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=reanimate1';
+import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=hellfire2';
 import {makeRaiseDead,advanceSkeletons,skeletonAggro,skeletonContact,skeletonSplash,skeletonIntercept,MAX_SKELETONS} from './necromancer-combat.js?v=ashenAggro2';
-import {drawSorcerer} from './sorcerer-animation.js?v=arcaneEchoUpgrade1';
+import {drawSorcerer} from './sorcerer-animation.js?v=hellfire2';
 const wardenTest=new URLSearchParams(location.search).get('test')==='warden';
 const familiarTest=new URLSearchParams(location.search).get('test')==='familiar';
 const wardenTestPhase=wardenTest&&new URLSearchParams(location.search).get('phase')==='2'?2:1;
@@ -413,7 +413,7 @@ const upgrades=[
   {id:'arrow_range',rangerOnly:true,symbol:'⇢',name:'FARSHOT',...scalarPassive('meleeRange',{label:'Arrow range',cap:RUN_LIMITS.projectileRange,step:12,mode:'rounded',kind:'flat',unit:' px'})},
   {id:'arrow_pierce',rangerOnly:true,symbol:'✧',name:'PIERCING SHOT',...fixedCount('arrowPierce','Enemies hit per arrow',RUN_LIMITS.pierce)},
   {id:'arrow_volley',rangerOnly:true,symbol:'➶',name:'SPLIT SHOT',...fixedCount('arrowCount','Arrows per volley',RUN_LIMITS.arrowCount),fixedRarity:'Uncommon'},
-  {id:'rift',symbol:'ϟ',name:'HELLFIRE RIFT',ability:true,detail:()=> 'Every 9s, slam toward the highest-health enemy for 165 base impact damage and leave burning lava.',eligible:g=>!g.rift,apply:g=>{g.rift={interval:9,timer:0,length:260,width:36,damage:165};}},
+  {id:'rift',symbol:'ϟ',name:'HELLFIRE RIFT',ability:true,detail:()=> 'Every 9s, sunder the ground toward the highest-health enemy for 205 base impact damage, then burn enemies in the fissure for 12% of impact damage every half second.',eligible:g=>!g.rift,apply:g=>{g.rift={interval:9,timer:0,length:300,width:44,damage:205};}},
   {id:'rift_length',abilityId:'rift',symbol:'⇢',name:'SUNDERED EARTH',...scalarPassive('rift.length',{label:'Rift length',cap:RUN_LIMITS.riftLength,step:15,mode:'rounded',kind:'flat',unit:' px'})},
   {id:'rift_width',abilityId:'rift',symbol:'◎',name:'MOLTEN ABYSS',...scalarPassive('rift.width',{label:'Rift half-width',cap:RUN_LIMITS.riftWidth,step:3,mode:'rounded',kind:'flat',unit:' px'})},
   {id:'rift_rate',abilityId:'rift',symbol:'⟳',name:'INFERNAL SURGE',...scalarPassive('rift.interval',{label:'Rift cooldown',cap:3,step:0.05,mode:'cooldown',kind:'cooldown',unit:''})},
@@ -1074,7 +1074,7 @@ function shoot(){
   if(ranged&&g.bullets.length+g.arrowCount>basicProjectileCapacity(g))return false;
   if(!ranged)basicAttackSound(g,playSwordAttack);
   if(effectiveAttackCooldown(g)<duration+.04){
-    if(!ranged||sorcerer){
+    if(!necromancer){
       // Purely cosmetic animation for rapid hits; never gates the next attack.
       const old=g.rapidAttackPose,clip=Math.min(.24,duration);
       if(!old||g.time-old.startedAt>=old.duration)g.rapidAttackPose={startedAt:g.time,duration:clip,angle:aim};
@@ -1459,60 +1459,58 @@ function damagePlayer(g,amount){
   return amount;
 }
 function riftTarget(g,r){
-  const p=g.player;
-  let best=null,bestDistance=Infinity;
-  for(const e of g.enemies){
-    if(e.hp<=0)continue;
-    const distance=d2(p.x,p.y,e.x,e.y);
-    if(distance>(r.length+e.r)**2)continue;
-    if(!best||e.hp>best.hp||(e.hp===best.hp&&distance<bestDistance)){
-      best=e;bestDistance=distance;
-    }
-  }
-  return best;
+ const p=g.player;let best=null,bestDistance=Infinity;
+ for(const e of g.enemies){
+  if(e.hp<=0||e.airborne)continue;
+  const distance=d2(p.x,p.y,e.x,e.y);
+  if(distance>(r.length+e.r)**2)continue;
+  if(!best||e.hp>best.hp||(e.hp===best.hp&&distance<bestDistance)){best=e;bestDistance=distance;}
+ }
+ return best;
 }
 function advanceRift(g,dt){
-  const p=g.player,r=g.rift;if(!r)return;
-  r.timer=Math.max(0,r.timer-dt);
-  if(!g.riftCast&&r.timer<=0&&!g.skillState){
-    const target=riftTarget(g,r);
-    if(target){
-      g.riftCast={t:0,angle:Math.atan2(target.y-p.y,target.x-p.x),target,hit:false};
-    }
+ const p=g.player,r=g.rift;if(!r)return;
+ r.timer=Math.max(0,r.timer-dt);
+ if(!g.riftCast&&r.timer<=0&&!g.skillState){
+  const target=riftTarget(g,r);
+  if(target){g.riftCast={t:0,angle:Math.atan2(target.y-p.y,target.x-p.x),target,hit:false};playSpellSound('rift_charge');}
+ }
+ if(g.riftCast){
+  const cast=g.riftCast;cast.t+=dt;
+  if(!cast.hit&&cast.t>=.32){
+   const target=riftTarget(g,r);
+   if(!target){g.riftCast=null;return;}
+   cast.angle=Math.atan2(target.y-p.y,target.x-p.x);
+   cast.hit=true;r.timer=r.interval;
+   g.riftWaves.push({x:p.x,y:p.y,angle:cast.angle,length:r.length,width:r.width,damage:r.damage,t:0,hit:new Set(),nextBurn:1,impactParticles:0,erupted:false});
+   g.screenShake=Math.max(g.screenShake,14);
+   newParticle(p.x+Math.cos(cast.angle)*20,p.y+Math.sin(cast.angle)*20,'#ffb052',24,7);
+   playSpellSound('rift_impact');
   }
-  if(g.riftCast){
-    const cast=g.riftCast;cast.t+=dt;
-    if(!cast.hit&&cast.t>=.32){
-      const target=riftTarget(g,r);
-      if(!target){g.riftCast=null;return;}
-      cast.angle=Math.atan2(target.y-p.y,target.x-p.x);
-      cast.hit=true;r.timer=r.interval;
-      g.riftWaves.push({x:p.x,y:p.y,angle:cast.angle,length:r.length,width:r.width,damage:r.damage,t:0,hit:new Set(),nextBurn:1});
-      g.screenShake=Math.max(g.screenShake,12);
-      newParticle(p.x+Math.cos(cast.angle)*24,p.y+Math.sin(cast.angle)*24,'#ffb052',18,6);
-      playMaulImpact();
-    }
-    if(cast.t>=.65)g.riftCast=null;
+  if(cast.t>=.65)g.riftCast=null;
+ }
+ for(const w of g.riftWaves){
+  const previous=w.t;w.t+=dt;
+  const reach=w.length*Math.min(1,w.t/.48),c=Math.cos(w.angle),s=Math.sin(w.angle);
+  const impact=previous<.65;
+  let burns=0;
+  while(w.nextBurn<=4&&w.t>=w.nextBurn){w.nextBurn+=.5;burns++;}
+  if(!w.erupted&&w.t>=.24){w.erupted=true;playSpellSound('rift_eruption');g.screenShake=Math.max(g.screenShake,6);}
+  if(!impact&&!burns)continue;
+  for(const e of g.enemies){
+   if(e.hp<=0||e.airborne)continue;
+   const dx=e.x-w.x,dy=e.y-w.y,along=dx*c+dy*s,side=Math.abs(-dx*s+dy*c);
+   if(along<0||along>reach+e.r||side>w.width+e.r)continue;
+   const struck=impact&&!w.hit.has(e);
+   if(!struck&&!burns)continue;
+   if(struck)w.hit.add(e);
+   const damage=abilityDamage(g,w.damage)*((struck?1:0)+burns*.12)*enemyDamageFactor(e);
+   e.hp-=damage;e.flash=struck?.22:.12;damageNumber(e,damage);
+   if(struck&&(w.impactParticles||0)<12){w.impactParticles=(w.impactParticles||0)+1;newParticle(e.x,e.y,'#ff9b39',7,5);}
+   if(e.hp<=0)killEnemy(e);
   }
-  for(const w of g.riftWaves){
-    w.t+=dt;
-    const reach=w.length*Math.min(1,w.t/.48),c=Math.cos(w.angle),s=Math.sin(w.angle);
-    const impact=w.t<=.65;
-    const burn=w.t>=w.nextBurn&&w.nextBurn<=4;
-    if(burn)w.nextBurn+=.5;
-    if(!impact&&!burn)continue;
-    for(const e of g.enemies){
-      if(e.hp<=0||(impact&&w.hit.has(e)))continue;
-      const dx=e.x-w.x,dy=e.y-w.y,along=dx*c+dy*s,side=Math.abs(-dx*s+dy*c);
-      if(along<0||along>reach+e.r||side>w.width+e.r)continue;
-      const damage=abilityDamage(g,w.damage)*(impact?1:.10)*enemyDamageFactor(e);
-      if(impact)w.hit.add(e);
-      e.hp-=damage;e.flash=.18;damageNumber(e,damage);
-      if(impact)newParticle(e.x,e.y,'#ff9b39',9,5);
-      if(e.hp<=0)killEnemy(e);
-    }
-  }
-  g.riftWaves=g.riftWaves.filter(w=>w.t<4.5);
+ }
+ g.riftWaves=g.riftWaves.filter(w=>w.t<4.5);
 }
 function drawRifts(ctx,g){drawRiftWaves(ctx,g,renderQuality);}
 function announceEncounter(g,title,subtitle){
@@ -2399,6 +2397,7 @@ function renderGame(timestamp){
   drawGraveMist(ctx,game.player,game.graveMist);
   const graspField=game.grasp?.cast,graspVisible=graspField&&graspField.x+graspField.r+70>=minX&&graspField.x-graspField.r-70<=maxX&&graspField.y+graspField.r+70>=minY&&graspField.y-graspField.r-70<=maxY;
   if(graspVisible)drawGraspGround(ctx,graspField);
+  drawRifts(ctx,game);
   for(const hole of game.voidHoles){if(hole.x+hole.r<minX||hole.x-hole.r>maxX||hole.y+hole.r<minY||hole.y-hole.r>maxY)continue;drawBlackHole(ctx,hole.x,hole.y,hole.r,hole.t,hole.duration,renderQuality);}
   for(const e of game.enemies){
     if(game.wave>10||e.hp<=0||e.chargePhase!=='windup')continue;
@@ -2534,7 +2533,7 @@ function renderGame(timestamp){
     }
     ctx.globalAlpha=1;ctx.fillStyle=(ashenRealm?'#ffe5a0':'#c7efff');ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText(ashenRealm?'ARCHON PORTAL':'WARDEN PORTAL',0,-42);ctx.restore();
   }
-  drawRifts(ctx,game);
+  drawRiftEruptions(ctx,game,renderQuality);
   for(const f of game.fireBursts)if(f.x>=minX-f.r&&f.x<=maxX+f.r&&f.y>=minY-f.r&&f.y<=maxY+f.r)drawFireballBurst(ctx,f);
   if(game.fireLaunch)drawFireballLaunch(ctx,game.fireLaunch);
   if(Number.isFinite(game.firebolt?.warmAngle)&&game.firebolt.timer>0)drawFireballGather(ctx,game.player,game.firebolt.warmAngle,1-game.firebolt.timer/FIREBALL_VFX.gatherDuration);
@@ -2542,6 +2541,7 @@ function renderGame(timestamp){
   drawShrapnelSkill(ctx,game);
   drawPlayerBuffAuras(ctx,game);
   drawAegisGround(ctx,game);
+  drawRiftCharge(ctx,game,renderQuality);
   if(game.spawnIntro)drawSpawnArrival(ctx,game,time,h);else (necromancer?drawNecromancer:sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
   drawArcaneBeam(ctx,game);
   drawStormcaller(ctx,game);

@@ -26,7 +26,7 @@ function sprite(dir,name,frame,demon,hammer){
  const wave=Math.sin(t*TAU),run=name==='run',attack=name==='attack',skill=name==='skill',smash=name==='smash';
  const back=dir===5||dir===6||dir===7,side=dir===0||dir===4,diagonal=dir%2===1;
  const step=run?Math.round(wave*4):0;
- const bob=run?0:name==='idle'?Math.round(Math.sin(t*TAU)*.6):0;
+ const bob=run?(demon?0:Math.round(Math.abs(wave)*1.5)):name==='idle'?Math.round(Math.sin(t*TAU)*.85):0;
  const strike=attack?Math.round(Math.sin(t*Math.PI)*5):skill?Math.round(Math.sin(t*TAU)*4):0;
  const ink='#17151e',dark=demon?'#25232b':'#33303c',steel=demon?'#4d454b':'#62616e',light=demon?'#89848a':'#a19b9a',gold=demon?'#9d272f':'#bd9160',red=demon?'#601c27':'#87303e',shade=demon?'#35141c':'#48202d';
  function rect(a,b,w,h,col){x.fillStyle=col;x.fillRect(a,b,w,h);}
@@ -37,10 +37,12 @@ function sprite(dir,name,frame,demon,hammer){
  if(name==='hurt')x.translate(Math.round(Math.sin(t*Math.PI)*2),0);
  if(name==='death'){x.translate(24,36);x.rotate(t*1.35);x.scale(1,1-t*.3);x.translate(-24,-36);}
  // Cloak, boots, armor and helmet share the same palette and dimensions in every view.
- const sway=run?Math.round(wave*2):Math.round(Math.sin(t*TAU));
+ const sway=run?Math.round(Math.sin(t*TAU-.6)*(demon?2:4)):Math.round(Math.sin(t*TAU));
  function cape(){poly([[15,16],[31,16],[34+sway,36],[27+sway,34],[23+sway,38],[12+sway,35]],ink);
  poly([[17,18],[29,18],[32+sway,34],[25+sway,32],[22+sway,36],[14+sway,33]],red);
- poly([[19,19],[22,20],[19+sway,33],[15+sway,33]],shade);}
+ poly([[19,19],[22,20],[19+sway,33],[15+sway,33]],shade);
+ if(!demon){poly([[28,19],[30,20],[30+sway,33],[25+sway,35]],'#b04b48');poly([[14+sway,33],[19+sway,34],[25+sway,35],[31+sway,32],[30+sway,35],[25+sway,37],[19+sway,36]],'#bd825c');}
+ }
  // Bat wings articulate with the same cached pose as the body. Their membranes
  // stay close to the shoulders so neither the sword nor ground telegraphs are obscured.
  if(demon){
@@ -71,6 +73,7 @@ function sprite(dir,name,frame,demon,hammer){
  function limb(ax,ay,bx,by){for(let j=0;j<=8;j++){const xx=Math.round(ax+(bx-ax)*j/8),yy=Math.round(ay+(by-ay)*j/8);rect(xx-3,yy-2,7,5,ink);rect(xx-2,yy-1,5,3,dark);rect(xx-2,yy-1,2,2,steel);}}
  limb(a,29,kneeX,kneeY);limb(kneeX,kneeY,fx,fy-2);
  rect(fx-4+(side?2:0),fy-2,9,4,ink);rect(fx-3+(side?2:0),fy-2,7,2,light);
+ if(!demon){rect(kneeX-2,kneeY-2,5,4,ink);rect(kneeX-1,kneeY-1,3,2,'#b4b9bc');rect(fx-2,fy-7,3,4,'#87949d');rect(fx-3+(side?2:0),fy-2,6,1,'#c5c0b4');rect(fx-3+(side?2:0),fy,7,1,'#25232b');}
  }
  // torso and articulated arms
  rect(side?17:diagonal?16:14,16,side?15:diagonal?18:20,16,ink);
@@ -85,11 +88,20 @@ function sprite(dir,name,frame,demon,hammer){
    poly([[cx-5,17],[cx,19],[cx+5,17],[cx,23]],'#a02c38');
    rect(cx-1,20,2,4,'#e74b49');
    rect(cx-5,28,10,2,'#751e29');
- }else if(back)cape();
+ }else{
+  if(!back){
+   const cx=side?24:25,hw=side?5:8;
+   poly([[cx-hw,17],[cx-2,16],[cx+hw,17],[cx+hw-1,22],[cx,26],[cx-hw+1,22]],'#25232a');
+   poly([[cx-hw+1,18],[cx-1,17],[cx+hw-1,18],[cx+hw-2,21],[cx,24],[cx-hw+2,21]],'#89959e');
+   poly([[cx-hw+1,18],[cx-1,17],[cx,23],[cx-hw+2,21]],'#bdc4c5');
+   rect(cx-1,18,2,3,'#c99a62');rect(cx-4,25,8,2,'#555766');rect(cx-3,28,6,2,'#d5aa70');rect(cx-1,28,2,2,'#47352d');
+  }else cape();
+ }
  // Weapon and gauntlet share a single articulated grip. Rasterize the blade
  // by sampling pixel centers, keeping the same hard pixel edges as the armor.
  const swing=attack||skill||smash;
- const progress=swing?(t<.18?-.95-.5*t/.18:t<.52?-1.45+2.85*(t-.18)/.34:1.4*(1-(t-.52)/.48)):0;
+ const ease=q=>q*q*(3-2*q);
+ const progress=swing?(t<.18?-.95-.5*ease(t/.18):t<.32?-1.45+2.85*ease((t-.18)/.14):1.4*(1-ease((t-.32)/.68))):run&&!demon?wave*.11:!demon?wave*.045:0;
  const base=side?-.52:diagonal?(back?-.8:.42):back?-1.12:.9;
  const angle=smash?(t<.28?-Math.PI/2:t<.5?-Math.PI/2+Math.PI*(t-.28)/.22:Math.PI/2-(Math.PI/2-base)*Math.max(0,(t-.7)/.3)):base+progress;
  const shoulderX=side?26:diagonal?31:34,shoulderY=19;
@@ -128,6 +140,7 @@ function sprite(dir,name,frame,demon,hammer){
      rect(xx-3,yy-3,7,7,ink);rect(xx-2,yy-2,5,5,dark);rect(xx-2,yy-2,2,4,steel);
    }
    rect(sx-4,sy-3,8,5,ink);rect(sx-3,sy-2,6,3,light);
+   if(!demon){poly([[sx-5,sy-2],[sx-3,sy-6],[sx+2,sy-6],[sx+5,sy-2],[sx+4,sy+2],[sx-4,sy+2]],ink);poly([[sx-4,sy-2],[sx-2,sy-5],[sx+2,sy-5],[sx+4,sy-2],[sx+2,sy]],'#9aa6ac');rect(sx-3,sy,6,1,'#c59b62');rect(sx-3,sy-2,2,1,'#d9dad3');}
    if(demon){poly([[sx-5,sy-2],[sx-4,sy-6],[sx,sy-4],[sx+4,sy-5],[sx+5,sy],[sx,sy+2]],ink);poly([[sx-3,sy-3],[sx,sy-2],[sx+3,sy-3],[sx+2,sy],[sx-2,sy]],'#842630');}
  }
  if(!back){
@@ -164,6 +177,7 @@ function sprite(dir,name,frame,demon,hammer){
  }else{
  rect(19,5,10,2,ink);rect(17,7,14,10,ink);rect(19,17,10,3,ink);
  rect(19,7,10,10,steel);rect(18,9,12,6,steel);rect(20,7,7,2,light);
+ rect(23,5,2,6,'#bdc6ca');rect(20,7,5,1,'#dde0d7');rect(18,9,1,5,'#bac2c5');rect(29,10,1,5,'#434d58');rect(21,17,6,1,'#b69061');
  rect(19,10,2,5,light);rect(27,10,2,6,dark);
  if(back){rect(diagonal?21:23,9,2,8,dark);rect(20,16,8,2,gold);}
  else if(diagonal){rect(22,11,8,3,ink);rect(23,11,2,1,gold);rect(27,11,2,1,gold);rect(26,14,2,3,light);}

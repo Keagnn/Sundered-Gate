@@ -405,28 +405,28 @@ document.getElementById('confirmClass').addEventListener('click',saveSelection);
 </script>
 <script type="module">
 import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills} from './mastery.js?v=relicDuration1';
-import { drawWarrior } from './warrior-animation.js?v=maul2';
-import { drawRanger } from './ranger-animation.js?v=arrowRainVolley1';
+import { drawWarrior } from './warrior-animation.js?v=steelScout2';
+import { drawRanger } from './ranger-animation.js?v=steelScout2';
 import {drawGraveMist} from './grave-mist.js';
 import {GRASP} from './grasp-of-the-dead.js';
 import {drawGraspGround,drawGraspVines,drawGraspBindBack,drawGraspBind} from './grasp-art.js?v=ghastlyVines1';
 import {AEGIS_VFX,drawAegis,drawAegisGround} from './aegis-art.js';
 import {drawVoidArrow,drawBlackHole} from './void-art.js?v=singularity2';
-import {drawRiftWaves} from './rift-art.js';
+import {drawRiftWaves,drawRiftEruptions,drawRiftCharge} from './rift-art.js?v=hellfire2';
 import {ARROW_RAIN_VFX,arrowRainImpactTime,drawArrowRainGround,drawArrowRainFlight,drawArrowRainLaunch} from './arrow-rain-art.js';
 import {drawKnockbackGround,drawKnockbackWave} from './knockback-art.js';
 import {SHRAPNEL,drawShrapnelTrap} from './shrapnel-trap.js';
 import {createNecromancerAudio} from './necromancer-audio.js?v=graveMist1';
-import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=reanimate1';
-import {drawSorcerer} from './sorcerer-animation.js?v=arcaneEchoUpgrade1';
+import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=hellfire2';
+import {drawSorcerer} from './sorcerer-animation.js?v=hellfire2';
 import {drawEnemy} from './enemy-art.js';
 import {familiars,archonFamiliar} from './familiar-catalog.js?v=realmFamiliars1';
 import {drawArchon} from './archon-arena.js?v=seraphicSweep1';
 import {drawFamiliarSprite} from './familiar-art.js?v=lootOnly1';
 import {drawFireball,drawFireballBurst,drawFireballLaunch,drawFireballGather,drawFireballBurn} from './fireball-art.js';
 import {drawArcaneOrbField,previewArcaneOrbs} from './orb-art.js';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=rangerArsenal1';
-import {sharedAbilities,meetsAbilityRequirement,classAttackId} from './ability-catalog.js?v=rangerArsenal1';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=hellfire2';
+import {sharedAbilities,meetsAbilityRequirement,classAttackId} from './ability-catalog.js?v=hellfire2';
 import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryUsefulRankCap,masteryBonus} from './mastery-ledger.js?v=classCap20b';
 import { familiarEquipped,equipFamiliar,getAccount,readProgress,lifetimeKills,necromancerUnlocked,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic } from './progression.js';
 import {skins,skinTiers} from './cosmetics.js';
@@ -699,11 +699,16 @@ function paintAbility(now){
    hero();
    if(t>=.34&&t<.78)drawVoidArrow(ctx,p.x+18+(t-.34)/.44*185,0,0,t);
  }else if(previewId==='rift'){
-   ctx.scale(.75,.75);p.x=-120;p.turn=0;const age=t-.6;
-   if(age>=0&&age<.65)g.riftCast={t:age,angle:0};
-   if(age>=.32)drawRiftWaves(ctx,{riftWaves:[{x:p.x,y:0,angle:0,length:260,width:36,t:age-.32}]});
-   for(const [x,y] of [[30,-18],[75,15],[105,-6]])drawEnemy(ctx,{x,y,r:13,kind:'infernal',facing:Math.PI,moving:false,animClock:now/100,hp:age>=.5?25:200,maxHp:200,flash:age>=.5&&age<.65?.15:0},now/1000);
-   hero();
+   ctx.scale(.68,.68);p.x=-145;p.turn=0;const age=t-.48,waveAge=age-.32;
+   if(age>=0&&age<.65)g.riftCast={t:age,angle:0,hit:age>=.32};
+   const wave={x:p.x,y:0,angle:0,length:300,width:44,t:waveAge};
+   g.riftWaves=waveAge>=0?[wave]:[];
+   drawRiftWaves(ctx,g);
+   for(const [x,y] of [[5,-22],[68,25],[115,-12]]){
+    const hitAt=.32+.48*(x-p.x)/wave.length,hit=age>=hitAt;
+    drawEnemy(ctx,{x,y,r:13,kind:'infernal',facing:Math.PI,moving:false,animClock:now/100,hp:hit?Math.max(1,300-205-Math.floor(Math.max(0,waveAge-.5)/.5)*24.6):300,maxHp:300,flash:hit&&age<hitAt+.22?.22:0},now/1000);
+   }
+   drawRiftEruptions(ctx,g);drawRiftCharge(ctx,g);hero();
  }else if(previewId==='grasp_of_the_dead'){
    // The same ground roots and two-layer spectral coils used during a run.
    ctx.translate(-45,5);p.turn=0;const age=t-.5,impact=.5+GRASP.windup,end=impact+GRASP.duration;

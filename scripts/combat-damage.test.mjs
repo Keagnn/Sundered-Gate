@@ -47,20 +47,20 @@ test('Warrior mastery and sword damage cards cannot increase Whirlwind or Hellfi
   const basic=g.basicAttackDamage;
   c.upgrade('whirlwind');c.upgrade('rift');
   assert.equal(g.whirlwind.damage,82.5);
-  assert.equal(g.rift.damage,165);
+  assert.equal(g.rift.damage,205);
   c.upgrade('damage',4.5);
   assert.ok(g.basicAttackDamage>basic);
   const e=enemy();g.enemies=[e];g.skillState={t:0,resolved:false};c.advanceWhirlwind(.24);
   near(10000-e.hp,82.5);
   g.skillState=null;g.riftCast={t:0,angle:0,hit:false};c.advanceRift(g,.32);
-  near(10000-e.hp,82.5+165);
+  near(10000-e.hp,82.5+205);
   const before=g.basicAttackDamage;
   c.upgrade('whirlwind_power',2);c.upgrade('rift_power',2);
-  near(g.whirlwind.damage,82.5*1.12);near(g.rift.damage,165*1.12);
+  near(g.whirlwind.damage,82.5*1.12);near(g.rift.damage,205*1.12);
   assert.equal(g.basicAttackDamage,before);
   const e2=enemy();g.enemies=[e2];g.riftWaves=[];g.riftCast=null;g.skillState={t:0,resolved:false};
   c.advanceWhirlwind(.24);g.skillState=null;g.riftCast={t:0,angle:0,hit:false};c.advanceRift(g,.32);
-  near(10000-e2.hp,(82.5+165)*1.12);
+  near(10000-e2.hp,(82.5+205)*1.12);
   g.enemies=[enemy()];c.resolveCleave(0);near(10000-g.enemies[0].hp,before);
 });
 
@@ -258,7 +258,7 @@ test('Whirlwind, Rift, and shared skills use level scaling and enemy resistance 
  g.enemies=[{...enemy(),kind:'shield'}];c.upgrade('whirlwind');g.skillState={t:0,resolved:false};c.advanceWhirlwind(.24);
  near(10000-g.enemies[0].hp,82.5*factor*.55);
  g.skillState=null;g.enemies=[{...enemy(),kind:'armored'}];c.upgrade('rift');g.riftCast={t:0,angle:0,hit:false};c.advanceRift(g,.32);
- near(10000-g.enemies[0].hp,165*factor*.75);
+ near(10000-g.enemies[0].hp,205*factor*.75);
  g.enemies=[enemy()];c.upgrade('knockback');c.advanceKnockback(g,.1);near(10000-g.enemies[0].hp,70*factor);
  g.enemies=[{...enemy(),kind:'shield'}];c.upgrade('shrapnel_trap');g.shrapnel.timer=0;c.advanceShrapnelSkill(g,.7);near(10000-g.enemies[0].hp,80*factor*.55);
  g.enemies=[enemy()];c.upgrade('arrowrain');g.arrowrain.timer=0;c.advanceArrowRain(g,.55);near(10000-g.enemies[0].hp,24.7*factor);
