@@ -47,3 +47,24 @@ test('one and three tornadoes emit identical audio while keeping all visual flas
  assert.ok(one.cues.some(([kind])=>kind==='wind')&&one.cues.some(([kind])=>kind==='lightning'));
  assert.equal(one.maxFlashes,1);assert.equal(three.maxFlashes,3);
 });
+
+test('Sorcerer basic blast is softer and lower-pitched than the legacy arcane chirp',async()=>{
+ const {makeSpellBuffers,spellGain}=await import('../public/ability-audio.js');
+ const buffers=makeSpellBuffers({sampleRate:24000,createBuffer(_n,len){const data=new Float32Array(len);return {getChannelData:()=>data};}});
+ const measure=b=>{const d=b.getChannelData(0);let total=0,diff=0,peak=0;for(let i=0;i<d.length;i++){total+=d[i]**2;peak=Math.max(peak,Math.abs(d[i]));if(i)diff+=(d[i]-d[i-1])**2;}return {high:diff/total,peak,rms:Math.sqrt(total/d.length),tail:Math.abs(d.at(-1))};};
+ for(let i=0;i<3;i++){
+  const old=measure(buffers.arcane[i]),blast=measure(buffers.arcane_blast[i]),echo=measure(buffers.echo_cast[i]);
+  assert.ok(blast.high<old.high*.5);assert.ok(echo.high<old.high*.5);
+  assert.ok(blast.peak>.15&&blast.peak<=1);assert.ok(blast.rms*spellGain('arcane_blast')<old.rms*spellGain('arcane'));
+  assert.ok(blast.tail<.001&&echo.tail<.001);
+ }
+ assert.ok(spellGain('arcane_blast')<spellGain('arcane'));assert.ok(spellGain('echo_impact')<spellGain('impact'));
+});
+test('Sorcerer rapid attacks share a dedicated audio cooldown without limiting attack resolution',()=>{
+ const source=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
+ const fn=source.slice(source.indexOf('function basicAttackSound('),source.indexOf('// Melee acquisition'));
+ const play=runInNewContext(fn+';basicAttackSound'),g={time:0,nextBasicAttackSound:0};let count=0;
+ for(let i=0;i<100;i++){g.time=i*.02;play(g,()=>count++,.20);}
+ assert.ok(count<=10&&count>=9);
+ assert.match(source,/basicAttackSound\(g,\(\)=>playSpellSound\(echo\?'echo_cast':'arcane_blast'\),\.20\)/);
+});

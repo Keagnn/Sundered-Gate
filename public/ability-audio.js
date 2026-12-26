@@ -4,10 +4,11 @@ export function makeSpellBuffers(ctx){
 
 
  spellBuffers={};
- for(const [kind,duration] of [['arcane',.18],['fire',.38],['fire_impact',.62],['impact',.46],['echo_cast',.28],['echo_impact',.38]]){
+ for(const [kind,duration] of [['arcane',.18],['arcane_blast',.23],['fire',.38],['fire_impact',.62],['impact',.46],['echo_cast',.27],['echo_impact',.34]]){
   spellBuffers[kind]=Array.from({length:3},(_,variant)=>{
    const rate=ctx.sampleRate,b=ctx.createBuffer(1,Math.ceil(rate*duration),rate),data=b.getChannelData(0);
-   let phase=0,phase2=0,low=0,mid=0;
+   let phase=0,phase2=0,phase3=0,low=0,mid=0,air=0,airSoft=0,body=0;
+   const airFilter=1-Math.exp(-2*Math.PI*560/rate),bodyFilter=1-Math.exp(-2*Math.PI*180/rate);
    for(let i=0;i<data.length;i++){
     const t=i/rate,u=t/duration,n=Math.random()*2-1;
     low+=.035*(n-low);mid+=.22*(n-mid);
@@ -16,12 +17,24 @@ export function makeSpellBuffers(ctx){
     if(kind==='arcane'){
      const hz=(920+variant*65)*Math.exp(-t*9)+210;phase+=2*Math.PI*hz/rate;phase2+=2*Math.PI*hz*1.51/rate;
      v=(Math.sin(phase)*.55+Math.sin(phase2)*.19+(n-mid)*.10)*Math.exp(-t*20);
-    }else if(kind==='echo_cast'){
-     const hz=(640+variant*35)*Math.exp(t*4);phase+=2*Math.PI*hz/rate;phase2+=2*Math.PI*hz*1.49/rate;
-     v=(Math.sin(phase)*.32+Math.sin(phase2)*.21+(n-mid)*.08)*Math.exp(-t*7);
+    }else if(kind==='arcane_blast'||kind==='echo_cast'){
+     // Soft, rounded pressure pulse with a descending resonant body and
+     // band-limited airy release. No sharp beep or high-pitched chirp.
+     const echo=kind==='echo_cast',hz=(echo?246:224)+variant*10;
+     phase+=2*Math.PI*(hz*Math.exp(-t*9)+92)/rate;
+     phase2+=2*Math.PI*((echo?390:340)*Math.exp(-t*5)+55+variant*8)/rate;
+     phase3+=2*Math.PI*((echo?115:102)+variant*4)*Math.exp(-t*3)/rate;
+     air+=airFilter*(n-air);airSoft+=airFilter*(air-airSoft);body+=bodyFilter*(airSoft-body);
+     const swell=Math.min(1,t/.028),pulse=swell*Math.exp(-t*15),wash=Math.sin(Math.PI*Math.min(.999,u))**1.1*Math.exp(-t*6);
+     v=(Math.sin(phase)*.39+Math.sin(phase2)*.13+Math.sin(phase3)*.24)*pulse
+       +(airSoft-body)*(echo?.62:.48)*wash+body*.25*wash;
     }else if(kind==='echo_impact'){
-     const hz=220*Math.exp(-t*8)+52;phase+=2*Math.PI*hz/rate;phase2+=2*Math.PI*(780+variant*55)*Math.exp(-t*2)/rate;
-     v=Math.sin(phase)*.45*Math.exp(-t*12)+Math.sin(phase2)*.25*Math.exp(-t*14)+mid*.33*Math.exp(-t*16)+(n-mid)*.11*Math.exp(-t*50);
+     // A slightly weightier magical pop, not a second bright bell.
+     phase+=2*Math.PI*(140*Math.exp(-t*10)+54)/rate;
+     phase2+=2*Math.PI*(300*Math.exp(-t*4)+60+variant*7)/rate;
+     air+=airFilter*(n-air);airSoft+=airFilter*(air-airSoft);body+=bodyFilter*(airSoft-body);
+     const swell=Math.min(1,t/.018);
+     v=swell*(Math.sin(phase)*.43*Math.exp(-t*12)+Math.sin(phase2)*.13*Math.exp(-t*11)+body*.39*Math.exp(-t*8)+(airSoft-body)*.22*Math.exp(-t*10));
     }else if(kind==='fire'){
      // Combustion ignition, rushing air, and a low flame roar in one bounded cue.
      const hz=140+360*Math.exp(-t*12);phase+=2*Math.PI*hz/rate;phase2+=2*Math.PI*(185+variant*17)*Math.exp(-t*3)/rate;
@@ -76,7 +89,7 @@ export function rewardTone(ctx,output,frequency,start,duration,volume){
   oscillator.start(start);oscillator.stop(start+duration+.01);return oscillator;
 }
 
-export const spellGain=kind=>kind==='arcane'?.15:kind==='echo_cast'?.19:kind==='echo_impact'?.24:kind==='fire'?.25:kind==='fire_impact'?.30:.36;
+export const spellGain=kind=>kind==='arcane'?.15:kind==='arcane_blast'?.12:kind==='echo_cast'?.145:kind==='echo_impact'?.17:kind==='fire'?.25:kind==='fire_impact'?.30:.36;
 export function createStormAudio(ctx,output){
  const buffers={},loading={},active={wind:new Set(),lightning:new Set()},last={wind:-Infinity,lightning:-Infinity};
  const assets={wind:'/audio/storm-wind.mp3',lightning:'/audio/storm-lightning.mp3'};

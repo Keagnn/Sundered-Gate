@@ -12,7 +12,7 @@ import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGu
 import {mastery,earnMastery} from './mastery.js?v=relicDuration1';
 import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus,soulLegionBonus,legionCardChance} from './mastery-ledger.js?v=relicDuration1';
 import {weapons} from './weapon-catalog.js';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=fireballV2';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=arcaneBlastV2';
 import {abilities,availableAbilityIds} from './ability-catalog.js';
 import {claimFamiliar,equippedFamiliarId,accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,recordRunKills,necromancerUnlocked,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
@@ -1034,7 +1034,7 @@ function enterMegaBossArena(g){
  g.saintHazards=[];g.expansionHazards=[];g.arcaneEchoBursts=[];g.fireLaunch=null;if(g.firebolt){g.firebolt.warmAngle=null;g.firebolt.warmChecked=false;}g.ashTrails=[];g.ashDeaths=[];g.player.emberBurn=null;
  return true;
 }
-function basicAttackSound(g,play){if(g.time<g.nextBasicAttackSound)return;g.nextBasicAttackSound=g.time+.12;play();}
+function basicAttackSound(g,play,minInterval=.12){if(g.time<g.nextBasicAttackSound)return;g.nextBasicAttackSound=g.time+minInterval;play();}
 // Melee acquisition uses the same edge-inclusive range as the actual
 // cleave. The nearest eligible center wins regardless of travel direction.
 function meleeTargetInRange(g,e){
@@ -1340,7 +1340,7 @@ function resolveBasicAttack(g,angle){
  const echo=sorcerer&&advanceArcaneEcho(g);
  if(ranger)basicAttackSound(g,playBowAttack);
  else if(necromancer)basicAttackSound(g,()=>necromancerAudio?.play('bolt'));
- else if(sorcerer)basicAttackSound(g,()=>playSpellSound(echo?'echo_cast':'arcane'));
+ else if(sorcerer)basicAttackSound(g,()=>playSpellSound(echo?'echo_cast':'arcane_blast'),.20);
  for(let i=0;i<count;i++){
   const a=angle+(ranger?(i===0?0:Math.ceil(i/2)*.13*(i%2?-1:1)):(i-(g.arrowCount-1)/2)*.13);
   const empowered=echo&&i===0,b=acquireProjectile(g);
