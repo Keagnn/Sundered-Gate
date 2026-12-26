@@ -2,7 +2,7 @@
 // shared bounded sprite cache; no procedural per-entity work after cache hit.
 const TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=v=>v*v*(3-2*v);
 const INK='#18141c',DARK='#332934',IRON='#55474d',MID='#86736b',BONE='#d4c4a9',PALE='#eddec0',GOLD='#b48a43',BRONZE='#79552d',LIGHT='#f4cc77',WHITE='#fff2c7';
-export const expansionCanvas=kind=>kind==='bellkeeper'?{w:220,h:190,x:110,y:132}:{w:128,h:112,x:64,y:80};
+export const expansionCanvas=kind=>kind==='bellkeeper'?{w:220,h:190,x:110,y:132}:{w:128,h:120,x:64,y:88};
 export function paintExpansion(c,kind,dir,pose,frame){
  const enraged=pose.endsWith('-enraged');pose=pose.replace('-enraged','');
  const bell=kind==='bellkeeper',oracle=kind==='shattered_oracle',mirror=dir===3||dir===4||dir===5,back=dir>=5,side=dir===0||dir===4,
