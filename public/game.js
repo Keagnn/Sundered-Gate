@@ -260,11 +260,11 @@ function playLevelUp(){
     source.start();
   }catch{}
 }
-function playBowAttack(){
+function playBowAttack(empowered=false){
   if(!bowBuffer||!combatAudio||combatAudio.state!=='running')return;
   try{
     const source=combatAudio.createBufferSource(),gain=combatAudio.createGain();
-    source.buffer=bowBuffer;gain.gain.value=.12;
+    source.buffer=bowBuffer;source.playbackRate.value=empowered?1.22:1;gain.gain.value=empowered?.14:.12;
     source.connect(gain);gain.connect(effectOutput(combatAudio));
     source.onended=()=>{source.disconnect();gain.disconnect();};
     source.start();
@@ -411,6 +411,9 @@ const upgrades=[
   {id:'void_radius',abilityId:'void_arrow',symbol:'◎',name:'EVENT HORIZON',...scalarPassive('voidArrow.radius',{label:'Pull radius',cap:600,step:12,mode:'rounded',kind:'flat',unit:' px'})},
   {id:'void_power',abilityId:'void_arrow',symbol:'✸',name:'VOID AMPLIFICATION',...scalarPassive('voidArrow.damage',{label:'Void impact and pulse damage',cap:RUN_LIMITS.abilityDamage,step:.06,mode:'multiply',kind:'percent',after:(g,delta)=>{const a=g.voidArrow;a.impactDamage*=a.damage/(a.damage-delta);}})},
   {id:'void_rate',abilityId:'void_arrow',symbol:'⟳',name:'RAPID COLLAPSE',...scalarPassive('voidArrow.interval',{label:'Void Arrow cooldown',cap:2.5,step:.06,mode:'cooldown',kind:'cooldown'})},
+  {id:'sunshot',name:'SUNSHOT',symbol:'✷',rangerOnly:true,fixedRarity:'Rare',unlockOnly:true,
+    detail:()=> 'Every fourth basic attack fires a glowing arrow that deals 200% basic damage. Only the center arrow of a Split Shot volley is empowered.',
+    eligible:g=>!g.sunshotUnlocked,apply:g=>{if(!g.sunshotUnlocked){g.sunshotUnlocked=true;g.sunshotCharge=0;}}},
   {id:'arrow_damage',rangerOnly:true,symbol:'➶',name:'KEEN ARROWS',...scalarPassive('basicAttackDamage',{label:'Basic arrow damage',cap:RUN_LIMITS.basicAttackDamage,step:0.08,mode:'multiply',kind:'percent',unit:''})},
   {id:'arrow_range',rangerOnly:true,symbol:'⇢',name:'FARSHOT',...scalarPassive('meleeRange',{label:'Arrow range',cap:RUN_LIMITS.projectileRange,step:12,mode:'rounded',kind:'flat',unit:' px'})},
   {id:'arrow_pierce',rangerOnly:true,symbol:'✧',name:'PIERCING SHOT',...fixedCount('arrowPierce','Enemies hit per arrow',RUN_LIMITS.pierce)},
@@ -532,7 +535,7 @@ function resetGame() {
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
     attackCooldown:base.cooldown, performanceAttackFloor:RUN_LIMITS.attack, nextBasicAttackSound:0, nextBasicAttackShake:0, basicAttackDamage:base.damage, abilityDamageMultiplier:1, pickupRange:base.pickup,
     meleeRange:base.range,cleaveAngle:Math.PI*2/3,
-    rainZones:[],firebolt:null,fireBursts:[],fireLaunch:null,arcaneEchoUnlocked:false,arcaneCharge:0,arcaneEchoBursts:[],arcaneBeam:null,arcaneOrbs:null,stormcaller:null,knockback:null,shrapnel:null,graveMist:null,grasp:null,attackState:null,rapidAttackPose:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
+    rainZones:[],firebolt:null,fireBursts:[],fireLaunch:null,arcaneEchoUnlocked:false,arcaneCharge:0,arcaneEchoBursts:[],sunshotUnlocked:false,sunshotCharge:0,arcaneBeam:null,arcaneOrbs:null,stormcaller:null,knockback:null,shrapnel:null,graveMist:null,grasp:null,attackState:null,rapidAttackPose:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
     fireTimer:.27, spawnTimer:.8, wave:1,bossSpawned:0,completed:false,portal:null,guardianArena:null, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
@@ -1316,7 +1319,7 @@ function projectileCapacity(g){
 function basicProjectileCapacity(g){return projectileCapacity(g)-(g.voidArrow?1:0)-(g.firebolt?1:0);}
 function acquireProjectile(g){
   const b=g.projectilePool.pop()||{hit:new Set()};
-  b.hit.clear();b.voidOpened=false;b.arcaneEcho=false;b.echoSpent=false;return b;
+  b.hit.clear();b.voidOpened=false;b.arcaneEcho=false;b.echoSpent=false;b.sunshot=false;return b;
 }
 function recycleProjectile(g,b){
   b.hit.clear();if(g.projectilePool.length<512)g.projectilePool.push(b);
@@ -1328,13 +1331,15 @@ function resolveBasicAttack(g,angle){
  g.projectileBlocked+=g.arrowCount-count;
  if(!count)return;
  const echo=sorcerer&&advanceArcaneEcho(g);
- if(ranger)basicAttackSound(g,playBowAttack);
+ // Count released volleys, not individual split arrows or blocked attacks.
+ const sunshot=ranger&&g.sunshotUnlocked&&((g.sunshotCharge=((g.sunshotCharge||0)+1)%4)===0);
+ if(ranger)basicAttackSound(g,sunshot?()=>playBowAttack(true):playBowAttack);
  else if(necromancer)basicAttackSound(g,()=>necromancerAudio?.play('bolt'));
  else if(sorcerer)basicAttackSound(g,()=>playSpellSound(echo?'echo_cast':'arcane_blast'),.20);
  for(let i=0;i<count;i++){
   const a=angle+(ranger?(i===0?0:Math.ceil(i/2)*.13*(i%2?-1:1)):(i-(g.arrowCount-1)/2)*.13);
-  const empowered=echo&&i===0,b=acquireProjectile(g);
-  Object.assign(b,{fireShot:false,fireRadius:0,x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,angle:a,voidShot:false,arcaneEcho:empowered,r:empowered?10:(sorcerer||necromancer)?7:4,life:g.meleeRange/ARROW_SPEED,damage:damage*(empowered?ARCANE_ECHO.damageMultiplier:1),remaining:g.arrowPierce});
+  const empowered=echo&&i===0,sunlit=!!sunshot&&i===0,b=acquireProjectile(g);
+  Object.assign(b,{fireShot:false,fireRadius:0,x:g.player.x+Math.cos(a)*18,y:g.player.y+Math.sin(a)*18,vx:Math.cos(a)*ARROW_SPEED,vy:Math.sin(a)*ARROW_SPEED,angle:a,voidShot:false,arcaneEcho:empowered,sunshot:sunlit,r:empowered?10:(sorcerer||necromancer)?7:4,life:g.meleeRange/ARROW_SPEED,damage:damage*(empowered?ARCANE_ECHO.damageMultiplier:sunlit?2:1),remaining:g.arrowPierce});
   g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);
  }
 }
@@ -2004,7 +2009,8 @@ function tickGame(dt) {
       if(bullet.voidShot)openVoid(g,bullet,ox+t*sx,oy+t*sy);
       bullet.hit.add(e);bullet.remaining--;
       const damage=bullet.damage*enemyDamageFactor(e);e.hp-=damage;e.flash=.10;damageNumber(e,damage);
-      newParticle(bullet.x,bullet.y,necromancer?'#80eca8':sorcerer?'#9ad9ff':'#f7dca7',3,3);
+      if(bullet.sunshot)newParticle(e.x,e.y,'#ffe997',7,4);
+      else newParticle(bullet.x,bullet.y,necromancer?'#80eca8':sorcerer?'#9ad9ff':'#f7dca7',3,3);
       if(necromancer&&!bullet.voidShot)necromancerAudio?.play('impact');
       if(e.hp<=0)killEnemy(e);
       if(sorcerer&&!bullet.voidShot){
@@ -2280,10 +2286,22 @@ function lootSprite(kind){
     else{c.fillStyle='#8d541d';c.fillRect(-6,-7,12,14);c.shadowBlur=0;c.fillStyle='#ffd34f';c.fillRect(-4,-6,8,12);c.fillStyle='#fff1a0';c.fillRect(-3,-4,2,7);c.fillStyle='#b77a24';c.fillRect(2,-3,2,7);}
   });
 }
+// One cached pixel sprite; the layered glow does not require per-arrow shadows or particles.
+function paintSunshot(c){
+  const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
+  rect(-24,-2,17,4,'#306e42');rect(-21,-6,23,12,'#75bc5738');
+  rect(-18,-4,25,8,'#97dd6f55');rect(-23,-1,33,2,'#91db76');
+  rect(-16,-2,26,4,'#e6bc52');rect(-12,-1,22,2,'#fff4bd');
+  rect(-19,-5,5,3,'#73c968');rect(-19,2,5,3,'#73c968');
+  rect(2,-6,7,12,'#dbaa46');rect(9,-4,6,8,'#f8d56a');rect(15,-2,6,4,'#f8d56a');
+  rect(4,-3,8,6,'#fff5c3');rect(12,-2,6,4,'#fffde7');
+  rect(-12,-9,3,2,'#b4f39a');rect(-7,7,3,2,'#e7ffab');
+}
 function projectileSprite(kind){
   return effectSprite('projectile:'+kind,48,c=>{
     const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
     if(kind==='arrow'){rect(-19,-1,19,2,'#b58b55');rect(-4,-2,6,4,'#f0dfbb');rect(-19,-3,5,6,'#75895b');}
+    else if(kind==='sunshot')paintSunshot(c);
     else if(kind==='void_basic'){rect(-21,-3,21,6,'#472369');rect(-19,-1,19,2,'#b36af5');rect(-4,-2,6,4,'#e9baff');rect(-19,-3,5,6,'#8751c8');rect(-2,-1,4,2,'#f5ddff');}
     else if(kind==='arcane'||kind==='arcane_echo'){
       const echo=kind==='arcane_echo',r=echo?10:7;
@@ -2465,9 +2483,9 @@ function renderGame(timestamp){
     if(bullet.fireShot){drawFireball(ctx,bullet,time);continue;}
     if(necromancer&&!bullet.fireShot&&!bullet.voidShot){drawGhostBolt(ctx,bullet);continue;}
     if(bullet.voidShot){drawVoidArrow(ctx,bullet.x,bullet.y,bullet.angle,game.time,renderQuality);continue;}
-    const sprite=projectileSprite(sorcerer?(bullet.arcaneEcho&&!bullet.echoSpent?'arcane_echo':'arcane'):'arrow');if(sprite&&ranged){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.rotate(bullet.angle??Math.atan2(bullet.vy,bullet.vx));ctx.drawImage(sprite,-24,-24);ctx.restore();continue;}
+    const sprite=projectileSprite(sorcerer?(bullet.arcaneEcho&&!bullet.echoSpent?'arcane_echo':'arcane'):bullet.sunshot?'sunshot':'arrow');if(sprite&&ranged){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.rotate(bullet.angle??Math.atan2(bullet.vy,bullet.vx));ctx.drawImage(sprite,-24,-24);ctx.restore();continue;}
     if(sorcerer){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.fillStyle='#285ba0';ctx.fillRect(-8,-8,16,16);ctx.fillStyle='#78bfff';ctx.fillRect(-5,-5,10,10);ctx.fillStyle='#effaff';ctx.fillRect(-2,-3,4,6);ctx.restore();continue;}
-    if(ranger){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.rotate(Math.atan2(bullet.vy,bullet.vx));ctx.fillStyle='#b58b55';ctx.fillRect(-19,-1,19,2);ctx.fillStyle='#f0dfbb';ctx.fillRect(-4,-2,6,4);ctx.fillStyle='#75895b';ctx.fillRect(-19,-3,5,6);ctx.restore();continue;}
+    if(ranger){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.rotate(Math.atan2(bullet.vy,bullet.vx));if(bullet.sunshot){paintSunshot(ctx);ctx.restore();continue;}ctx.fillStyle='#b58b55';ctx.fillRect(-19,-1,19,2);ctx.fillStyle='#f0dfbb';ctx.fillRect(-4,-2,6,4);ctx.fillStyle='#75895b';ctx.fillRect(-19,-3,5,6);ctx.restore();continue;}
     ctx.save();ctx.shadowBlur=renderQuality===2?8:0;ctx.shadowColor='#b17e4a';ctx.strokeStyle='#b99b70';ctx.lineWidth=4;ctx.lineCap='round';
     ctx.beginPath();ctx.moveTo(bullet.x,bullet.y);ctx.lineTo(bullet.x-bullet.vx*.027,bullet.y-bullet.vy*.027);ctx.stroke();
     ctx.fillStyle='#f1dbc0';ctx.beginPath();ctx.arc(bullet.x,bullet.y,3.5,0,Math.PI*2);ctx.fill();ctx.restore();
