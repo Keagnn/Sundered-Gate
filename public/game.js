@@ -34,7 +34,7 @@ import { drawArenaBackdrop, drawArenaForeground, terrainNear as thresholdTerrain
 import {ashenTerrainNear,drawAshenBackdrop,drawAshenHazards,drawAshenWeather,advanceAshen,ashStormPhase} from './ashen-wastes.js?v=softGeyser1';
 const terrainNear=ashenTest?ashenTerrainNear:thresholdTerrainNear;
 import { drawEnemy } from './enemy-art.js?v=20261223frost';
-import {ASHEN_ENEMY_SPECS,isAshenEnemy,chooseAshenEnemy,ashenAttackSpec,drawAshenEnemy,drawAshenTelegraph,drawAshenTrails} from './ashen-enemies.js?v=ashenRoster2';
+import {ASHEN_ENEMY_SPECS,isAshenEnemy,chooseAshenEnemy,ashenAttackSpec,drawAshenEnemy,drawAshenTelegraph,drawAshenTrails} from './ashen-enemies.js?v=noAimLines1';
 import {drawVoidArrow,drawBlackHole} from './void-art.js';
 // Gameplay rules, name, weapon graphics, and enemies can be swapped as the theme evolves.
 const $ = id => document.getElementById(id);

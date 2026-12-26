@@ -153,10 +153,6 @@ function ringFrame(){
 export function drawAshenTelegraph(c,e){
  const a=e.ashAttack;if(!a)return;
  const s=ashenAttackSpec(e);
- if(e.kind==='cinder_hound'&&a.t<s.windup){
-  const dx=Math.cos(a.angle),dy=Math.sin(a.angle);
-  c.globalAlpha=.35+.45*clamp(a.t/s.windup,0,1);c.strokeStyle='#e7a16a';c.lineWidth=5;c.beginPath();c.moveTo(e.x,e.y);c.lineTo(e.x+dx*190,e.y+dy*190);c.stroke();c.globalAlpha=1;return;
- }
  if(e.kind!=='cinder_goliath'&&e.kind!=='fallen_seraph')return;
  const seraph=e.kind==='fallen_seraph',r=seraph?s.radius:s.reach,x=seraph?a.x:e.x,y=seraph?a.y:e.y;
  if(a.hit){
