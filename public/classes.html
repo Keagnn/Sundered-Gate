@@ -417,7 +417,8 @@ import {familiars,archonFamiliar} from './familiar-catalog.js?v=realmFamiliars1'
 import {drawArchon} from './archon-arena.js?v=seraphicSweep1';
 import {drawFamiliarSprite} from './familiar-art.js?v=lootOnly1';
 import {drawFireball,drawFireballBurst,drawFireballLaunch,drawFireballGather,drawFireballBurn} from './fireball-art.js';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=ghastlyVines1';
+import {drawArcaneOrbField,previewArcaneOrbs} from './orb-art.js';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=orbEvolution1';
 import {abilities,sharedAbilities,meetsAbilityRequirement} from './ability-catalog.js';
 import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryUsefulRankCap,masteryBonus} from './mastery-ledger.js?v=relicDuration1';
 import { familiarEquipped,equipFamiliar,getAccount,readProgress,lifetimeKills,necromancerUnlocked,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic,equippedWeapon,equipWeapon } from './progression.js';
@@ -698,16 +699,10 @@ function paintAbility(now){
      ctx.restore();
    }
  }else if(previewId==='arcane_orbs'){
-   hero();
-   const explosive=t>=1.5;
-   for(let i=0;i<2;i++){
-     const a=t*2.1+i*Math.PI,x=Math.cos(a)*76,y=Math.sin(a)*76;
-     if(i===0&&t>=2.2&&t<2.8)continue;
-     ctx.fillStyle=explosive?'#9e79ff44':'#398bff44';ctx.fillRect(x-12,y-12,24,24);
-     ctx.fillStyle=explosive?'#8163df':'#377dc5';ctx.fillRect(x-8,y-8,16,16);
-     ctx.fillStyle=explosive?'#c7aaff':'#95d9ff';ctx.fillRect(x-5,y-5,10,10);ctx.fillStyle='#f1f7ff';ctx.fillRect(x-2,y-2,4,4);
-   }
-   if(t>=2.2&&t<2.55){const q=(t-2.2)/.35;ctx.save();ctx.globalAlpha=1-q;ctx.strokeStyle='#c8a6ff';ctx.fillStyle='#8869ed28';ctx.lineWidth=3;ctx.beginPath();ctx.arc(Math.cos(2.2*2.1)*76,Math.sin(2.2*2.1)*76,75*Math.min(1,q*2.5),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
+   ctx.scale(.88,.88);hero();g.arcaneOrbs=previewArcaneOrbs(t);g.time=t;
+   drawArcaneOrbField(ctx,g);
+   ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillStyle=t<.9?'#a9dfff':t<1.75?'#e1a6ff':'#fff0ca';
+   ctx.fillText(t<.9?'ARCANE ORBS':t<1.75?'UNSTABLE ORBS · 3 UPGRADES':'ARCANE SINGULARITY · 6 UPGRADES',c.width/2,15);ctx.restore();
  }else if(previewId==='firebolt'){
    p.turn=0;ctx.translate(-80,18);
    hero();

@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {GRASP,createGrasp,advanceGrasp,graspTarget,graspRooted} from '../public/grasp-of-the-dead.js';
 import {drawGraspGround,drawGraspVines,drawGraspBindBack,drawGraspBind} from '../public/grasp-art.js';
+import {ORB_SPEC,recordOrbUpgrade,orbUpgradeText,createArcaneOrbs} from '../public/arcane-orbs.js';
 import {ARCANE_ECHO_UPGRADE} from '../public/arcane-echo.js';
 import {MAX_SKELETONS} from '../public/necromancer-combat.js';
 import {sharedAbilities,meetsAbilityRequirement,availableAbilityIds} from '../public/ability-catalog.js';
@@ -57,7 +58,7 @@ test('Grasp has an account level-five gate, costs 275 gold, works on all classes
   assert.ok(availableAbilityIds([a.id],w).includes(a.id));assert.ok(!availableAbilityIds([],w).includes(a.id));
  }
  const code=game.slice(game.indexOf('const rarities='),game.indexOf('function resetGame()'));
- const cards=runInNewContext(code+';upgrades',{GRASP,createGrasp,ARCANE_ECHO_UPGRADE,MAX_SKELETONS});
+ const cards=runInNewContext(code+';upgrades',{GRASP,createGrasp,ARCANE_ECHO_UPGRADE,MAX_SKELETONS,ORB_SPEC,recordOrbUpgrade,orbUpgradeText,createArcaneOrbs});
  const skill=cards.find(c=>c.id===a.id),g={};skill.apply(g);assert.deepEqual(g.grasp,createGrasp());assert.equal(skill.eligible(g),false);
  const paths=cards.filter(c=>c.abilityId===a.id);assert.equal(paths.length,4);
  for(const card of paths){

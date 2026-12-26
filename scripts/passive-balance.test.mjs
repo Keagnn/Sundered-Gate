@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText} from '../public/arcane-orbs.js';
 import {runInNewContext} from 'node:vm';
 import {masteryRankCap,masteryUsefulRankCap,masteryBonus,recoveryBonus,globalSkills} from '../public/mastery-ledger.js';
 const source=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
 const section=source.slice(source.indexOf('const rarities='),source.indexOf('function resetGame()'));
-const {cards,eligible,roll,abilityDamage,averageSpinInterval}=runInNewContext(section+';({cards:upgrades,eligible:eligibleUpgrades,roll:rollUpgrades,abilityDamage,averageSpinInterval})',{ranger:false,sorcerer:false,ranged:false,orbUpgradeText:g=>g.arcaneOrbs.ranks>=5?'Explosive orbs active.':'Orb upgrades: '+(g.arcaneOrbs.ranks+1)+'/5.'});
+const {cards,eligible,roll,abilityDamage,averageSpinInterval}=runInNewContext(section+';({cards:upgrades,eligible:eligibleUpgrades,roll:rollUpgrades,abilityDamage,averageSpinInterval})',{ranger:false,sorcerer:false,ranged:false,ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText});
 const byId=id=>cards.find(c=>c.id===id);
 function fresh(){
  const g={player:{weaponId:'warrior_sword',speed:210,maxHp:150,hp:75},basicAttackDamage:63,attackCooldown:.65,performanceAttackFloor:.025,meleeRange:100,cleaveAngle:Math.PI*2/3,pickupRange:90,arrowPierce:1,arrowCount:1,blastRadius:48,level:1,abilityDamageMultiplier:1,runAbilities:new Set(),unlockedAbilities:[]};
@@ -53,7 +54,7 @@ test('Vital Core heals the gained maximum health, and Extended Blade has meaning
 test('Fixed count upgrades cannot masquerade as high rarity and new skills have no rarity class',()=>{
  for(const id of ['stormcaller_count','arcane_orbs_count','arcane_pierce','arrow_pierce'])assert.equal(byId(id).fixedRarity,'Common');
  assert.equal(byId('arrow_volley').fixedRarity,'Uncommon');
- const rangerRoll=runInNewContext(section+';rollUpgrades',{ranger:true,sorcerer:false,ranged:true,Math:Object.assign(Object.create(Math),{random:()=>0})});
+ const rangerRoll=runInNewContext(section+';rollUpgrades',{ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,ranger:true,sorcerer:false,ranged:true,Math:Object.assign(Object.create(Math),{random:()=>0})});
  const g={player:{weaponId:'ranger_bow'},runAbilities:new Set(),unlockedAbilities:[],arrowCount:1,arrowPierce:16,level:1};
  const choice=rangerRoll(g).find(c=>c.upgrade.id==='arrow_volley');
  assert.ok(choice);assert.equal(choice.rarity.name,'Uncommon');assert.equal(choice.rarity.mult,1);

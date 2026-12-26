@@ -54,7 +54,7 @@ export function enterGuardianArena(g){
  g.encounter=null;g.encounterNotice=null;g.lavaExposure=0;
  g.attackState=null;g.rapidAttackPose=null;g.skillState=null;g.riftCast=null;
  if(g.knockback)g.knockback.burst=null;
- if(g.arcaneOrbs)g.arcaneOrbs.blasts=[];
+ if(g.arcaneOrbs){g.arcaneOrbs.blasts=[];g.arcaneOrbs.lastScan=null;}
  if(g.arcaneBeam){g.arcaneBeam.target=null;g.arcaneBeam.remaining=0;}
  // Keep current HP, stats, skill upgrades, run level, XP, gold, and cooldowns.
  Object.assign(g.player,{x:0,y:245,lastValidX:0,lastValidY:245,turn:-Math.PI/2,moveVX:0,moveVY:0,moving:false,frostSlow:0});

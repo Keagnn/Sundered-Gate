@@ -176,6 +176,16 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   assert.equal(graspResult.body.purchased,true);assert.equal(graspResult.body.account.gold,45);
   assert.ok(availableAbilityIds(graspResult.body.account.unlocked,'warrior_sword').includes('grasp_of_the_dead'));
   assert.equal((await post(graspPurchase,session)).body.purchased,false);
+  // Arcane Orbs requires Sorcerer level 10 even if the account can afford it.
+  const orbPurchase={...purchase,ability:'arcane_orbs'};
+  const orbRun={...checkpoint,runId:randomUUID(),gold:300,masteryXp:1249,kills:0,finished:false,cleared:false,classId:'sorcerer'};
+  assert.equal((await post(orbRun,session)).status,200);
+  assert.equal((await post(orbPurchase,session)).body.purchased,false);
+  assert.equal((await post({...orbRun,masteryXp:1250},session)).status,200);
+  const orbResult=await post(orbPurchase,session);
+  assert.equal(orbResult.body.purchased,true);assert.equal(orbResult.body.account.gold,45);
+  assert.ok(availableAbilityIds(orbResult.body.account.unlocked,'warrior_sword').includes('arcane_orbs'));
+  assert.equal((await post(orbPurchase,session)).body.purchased,false);
   assert.equal((await post({action:'logout'},session)).status,200);assert.equal((await get(session)).body.account,null);
   assert.equal((await get(cookie(signIn))).body.account.id,a);
   assert.equal((await get(cookie(b))).body.account.gold,0);

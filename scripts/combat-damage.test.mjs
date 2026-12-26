@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,tickArcaneOrbs} from '../public/arcane-orbs.js';
 import {characterProgress,warriorBlockPercent} from '../public/mastery-ledger.js';
 import {abilities,availableAbilityIds,sharedAbilities} from '../public/ability-catalog.js';
 
@@ -16,7 +17,7 @@ function combat(ranger=false,rank=0,options={}){
   const sorcerer=options.classId==='sorcerer',classId=sorcerer?'sorcerer':ranger?'ranger':'warrior';
   const ranks={projectileBlock:options.projectileBlockRank||0,reach:0,arc:0,damage:rank,arrowPower:rank,haste:0,drawSpeed:0,health:0,pickup:0,arrowReach:0,armor:0};
   const noop=()=>{};
-  const ctx=vm.createContext({ranger,sorcerer,ranged:ranger||sorcerer,classId,URLSearchParams,location:{search:options.weapon?'?weapon='+options.weapon:''},developerMode:false,equippedWeapon:()=>options.weapon,availableAbilityIds,abilities,characterProgress,warriorBlockPercent,
+  const ctx=vm.createContext({ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,tickArcaneOrbs,ranger,sorcerer,ranged:ranger||sorcerer,classId,URLSearchParams,location:{search:options.weapon?'?weapon='+options.weapon:''},developerMode:false,equippedWeapon:()=>options.weapon,availableAbilityIds,abilities,characterProgress,warriorBlockPercent,
     game:null,runToken:null,mastery:()=>({ranks}),readProgress:()=>({unlocked:options.unlocked||[],gold:0}),
     equippedCosmetic:()=> 'default',familiarEquipped:()=>false,stormAudio:null,random:(a,b)=>(a+b)/2,updateHud:noop,
     newParticle:noop,damageNumber:noop,killEnemy:noop,playSwordAttack:noop,playBowAttack:noop,playMaulImpact:noop,playSpellSound:noop,combatAudio:null,
@@ -168,7 +169,7 @@ test('Shared skills fire on every class independently of basic attacks',()=>{
   near(g.bullets[0].vx,340);near(g.bullets[0].damage,85);
   g.arrowrain.timer=0;c.advanceArrowRain(g,.55);assert.equal(g.rainZones.length,1);near(10000-g.enemies[0].hp,24.7);
   g.enemies=[enemy()];c.advanceKnockback(g,.1);near(10000-g.enemies[0].hp,70);assert.ok(g.enemies[0].x>30);
-  g.enemies=[{...enemy(),x:76}];c.advanceArcaneOrbs(g,.001);near(10000-g.enemies[0].hp,25);
+  g.enemies=[{...enemy(),x:76}];c.advanceArcaneOrbs(g,.001);near(10000-g.enemies[0].hp,32);
   c.advanceAegis(g,.1);assert.equal(g.aegis.hp,35);
   g.energyBurst.timer=0;const hp=g.enemies[0].hp;c.advanceEnergyBurst(g,.1);near(hp-g.enemies[0].hp,65);
   assert.equal(g.attackState,originalAttack);assert.equal(g.skillState,null);assert.equal(g.riftCast,null);

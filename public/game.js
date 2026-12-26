@@ -1,3 +1,5 @@
+import {ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,tickArcaneOrbs} from './arcane-orbs.js';
+import {drawArcaneOrbField} from './orb-art.js';
 import {GRASP,createGrasp,advanceGrasp,graspRooted} from './grasp-of-the-dead.js';
 import {drawGraspGround,drawGraspVines,drawGraspBindBack,drawGraspBind} from './grasp-art.js?v=ghastlyVines1';
 import {drawEnergyPulse} from './energy-burst-art.js';
@@ -16,7 +18,7 @@ import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGu
 import {mastery,earnMastery} from './mastery.js?v=relicDuration1';
 import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus,soulLegionBonus,legionCardChance} from './mastery-ledger.js?v=relicDuration1';
 import {weapons} from './weapon-catalog.js';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=ghastlyVines1';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=orbEvolution1';
 import {abilities,availableAbilityIds} from './ability-catalog.js';
 import {claimFamiliar,equippedFamiliarId,accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,recordRunKills,necromancerUnlocked,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
@@ -347,7 +349,6 @@ function fixedCount(path,label,cap,extra='',after){
 }
 function abilityDamage(g,base){return base*(g.abilityDamageMultiplier??1)*(1+.02*Math.max(0,(g.level??1)-1));}
 function enemyDamageFactor(e){return e.kind==='shield'?.55:e.kind==='armored'?.75:1;}
-const recordOrbUpgrade=g=>{g.arcaneOrbs.ranks=Math.min(5,g.arcaneOrbs.ranks+1);};
 const aegisMinimum=()=>1.5;
 const aegisInterval=a=>Math.max(a.interval,aegisMinimum(a));
 const aegisDurationCap=a=>Math.min(12,aegisInterval(a));
@@ -384,9 +385,10 @@ const upgrades=[
   {id:'stormcaller_count',abilityId:'stormcaller',symbol:'ϟ',name:'GATHERING STORM',...fixedCount('stormcaller.count','Tornadoes',3)},
   {id:'stormcaller_damage',abilityId:'stormcaller',symbol:'ϟ',name:'TEMPEST FORCE',...scalarPassive('stormcaller.damage',{label:'Tornado damage',cap:RUN_LIMITS.abilityDamage,step:0.08,mode:'multiply',kind:'percent',unit:''})},
   {id:'stormcaller_rate',abilityId:'stormcaller',symbol:'ϟ',name:'STORM FREQUENCY',...scalarPassive('stormcaller.interval',{label:'Tornado frequency',cap:5,step:0.06,mode:'cooldown',kind:'frequency',unit:''})},
-  {id:'arcane_orbs',ability:true,symbol:'◉',name:'ARCANE ORBS',detail:()=> 'Two magical orbs orbit you, dealing 25 base damage on contact. Become explosive after 5 Orb upgrades.',eligible:g=>!g.arcaneOrbs,apply:g=>{g.arcaneOrbs={count:2,radius:76,damage:25,speed:1.8,angle:0,scan:0,ranks:0,recharge:[0,0,0,0,0],blasts:[]};}},
+  {id:'arcane_orbs',ability:true,symbol:'◉',name:'ARCANE ORBS',detail:()=> 'Two orbs deal 32 base damage on contact. Evolve at 3 and 6 Orb upgrades.',eligible:g=>!g.arcaneOrbs,apply:g=>{g.arcaneOrbs=createArcaneOrbs();}},
   {id:'arcane_orbs_damage',abilityId:'arcane_orbs',symbol:'◉',name:'ORB POTENCY',...scalarPassive('arcaneOrbs.damage',{label:'Orb damage',cap:RUN_LIMITS.abilityDamage,step:0.08,mode:'multiply',kind:'percent',unit:'',after:recordOrbUpgrade,extra:g=>orbUpgradeText(g)})},
-  {id:'arcane_orbs_count',abilityId:'arcane_orbs',symbol:'✺',name:'ADDITIONAL ORB',...fixedCount('arcaneOrbs.count','Orbiting orbs',5,g=>orbUpgradeText(g),recordOrbUpgrade)},
+  {id:'arcane_orbs_count',abilityId:'arcane_orbs',symbol:'✺',name:'ADDITIONAL ORB',...fixedCount('arcaneOrbs.count','Orbiting orbs',ORB_SPEC.maxCount,g=>orbUpgradeText(g),recordOrbUpgrade)},
+  {id:'arcane_orbs_expansion',abilityId:'arcane_orbs',symbol:'◉',name:'ARCANE EXPANSION',...scalarPassive('arcaneOrbs.hitRadius',{label:'Orb size',cap:ORB_SPEC.maxHitRadius,step:2,mode:'rounded',kind:'flat',unit:' px',after:recordOrbUpgrade,extra:g=>orbUpgradeText(g)})},
   {id:'arcane_orbs_speed',abilityId:'arcane_orbs',symbol:'⟳',name:'ARCANE REVOLUTION',...scalarPassive('arcaneOrbs.speed',{label:'Orb rotation speed',cap:7.2,step:0.1,mode:'multiply',kind:'percent',unit:'',after:recordOrbUpgrade,extra:g=>orbUpgradeText(g)})},
   {id:'arcane_beam',ability:true,symbol:'⚡',name:'ARCANE BEAM',detail:()=> 'Every 8s, channel a beam at the highest-health enemy for 1.5s, dealing 30 base damage every 0.25s.',eligible:g=>g.player.weaponId==='sorcerer_staff'&&!g.arcaneBeam,apply:g=>{g.arcaneBeam={interval:8,timer:0,duration:1.5,range:420,damage:30,target:null,remaining:0,pulse:0};}},
   {id:'arcane_beam_damage',abilityId:'arcane_beam',symbol:'✹',name:'FOCUSED ARCANA',...scalarPassive('arcaneBeam.damage',{label:'Beam damage',cap:RUN_LIMITS.abilityDamage,step:0.08,mode:'multiply',kind:'percent',unit:''})},
@@ -1101,10 +1103,6 @@ function resolveCleave(angle){
   }
   if(g.time>=g.nextBasicAttackShake){g.screenShake=Math.max(g.screenShake,effectiveAttackCooldown(g)<.12?1:2.5);g.nextBasicAttackShake=g.time+.12;}
 }
-function orbUpgradeText(g){
-  const ranks=g.arcaneOrbs.ranks;
-  return ranks>=5?'Explosive orbs active.':ranks===4?'Unlocks explosive orbs!':`Explosive orbs: ${ranks+1}/5 upgrades.`;
-}
 function advanceStormcaller(g,dt){
   const a=g.stormcaller;if(!a)return;
   a.timer-=dt;
@@ -1143,49 +1141,12 @@ function drawStormcaller(ctx,g){
   }
 }
 function advanceArcaneOrbs(g,dt){
-  const o=g.arcaneOrbs;if(!o)return;
-  o.angle=(o.angle+o.speed*dt)%(Math.PI*2);
-  for(let i=o.blasts.length-1;i>=0;i--){o.blasts[i].t+=dt;if(o.blasts[i].t>=.35)o.blasts.splice(i,1);}
-  o.scan-=dt;if(o.scan>0)return;o.scan=Math.max(0,o.scan+.08);
-  const p=g.player,damage=abilityDamage(g,o.damage),explosive=o.ranks>=5;
-  for(let i=0;i<o.count;i++){
-    if(o.recharge[i]>g.time)continue;
-    const a=o.angle+i*Math.PI*2/o.count,x=p.x+Math.cos(a)*o.radius,y=p.y+Math.sin(a)*o.radius;
-    for(const e of g.enemies){
-      if(e.hp<=0||e.airborne||(e.orbHitAt||0)>g.time||d2(x,y,e.x,e.y)>(e.r+12)**2)continue;
-      e.orbHitAt=g.time+.5;
-      const hit=damage*(e.kind==='shield'?.55:e.kind==='armored'?.75:1);
-      e.hp-=hit;e.flash=.12;damageNumber(e,hit);if(e.hp<=0)killEnemy(e);
-      if(!explosive){newParticle(x,y,'#a4c7ff',3,3);continue;}
-      o.recharge[i]=g.time+1.5;
-      o.blasts.push({x,y,t:0});newParticle(x,y,'#a8c2ff',8,4);playSpellSound('impact');
-      for(const other of g.enemies){
-        if(other.hp<=0||d2(x,y,other.x,other.y)>(75+other.r)**2)continue;
-        const splash=damage*1.5*(other.kind==='shield'?.55:other.kind==='armored'?.75:1);
-        other.hp-=splash;other.flash=.12;damageNumber(other,splash);if(other.hp<=0)killEnemy(other);
-      }
-      break;
-    }
-  }
+  tickArcaneOrbs(g,dt,(e,base)=>{
+    const hit=abilityDamage(g,base)*enemyDamageFactor(e);
+    e.hp-=hit;e.flash=.12;damageNumber(e,hit);if(e.hp<=0)killEnemy(e);
+  },playSpellSound);
 }
-function drawArcaneOrbs(ctx,g){
-  const o=g.arcaneOrbs;if(!o)return;
-  const p=g.player,explosive=o.ranks>=5;
-  ctx.save();
-  for(let i=0;i<o.count;i++){
-    if(o.recharge[i]>g.time)continue;
-    const a=o.angle+i*Math.PI*2/o.count,x=Math.round(p.x+Math.cos(a)*o.radius),y=Math.round(p.y+Math.sin(a)*o.radius);
-    ctx.fillStyle=explosive?'#9e79ff44':'#398bff44';ctx.fillRect(x-12,y-12,24,24);
-    ctx.fillStyle=explosive?'#8163df':'#377dc5';ctx.fillRect(x-8,y-8,16,16);
-    ctx.fillStyle=explosive?'#c7aaff':'#95d9ff';ctx.fillRect(x-5,y-5,10,10);
-    ctx.fillStyle='#f1f7ff';ctx.fillRect(x-2,y-2,4,4);
-  }
-  for(const b of o.blasts){
-    const q=b.t/.35;ctx.globalAlpha=(1-q)*.8;ctx.strokeStyle='#c8a6ff';ctx.fillStyle='#8869ed28';ctx.lineWidth=3;
-    ctx.beginPath();ctx.arc(b.x,b.y,75*Math.min(1,q*2.5),0,Math.PI*2);ctx.fill();ctx.stroke();
-  }
-  ctx.restore();
-}
+function drawArcaneOrbs(ctx,g){drawArcaneOrbField(ctx,g);}
 function advanceKnockback(g,dt){
   const k=g.knockback;if(!k)return;
   if(k.burst){k.burst.t+=dt;if(k.burst.t>=.42)k.burst=null;}
