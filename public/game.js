@@ -1,3 +1,4 @@
+import {FIREBALL_VFX,drawFireball,drawFireballBurst,drawFireballLaunch,drawFireballGather,drawFireballBurn,addFireballBurst} from './fireball-art.js';
 import {SORCERER_BASE,ARCANE_ECHO,ARCANE_ECHO_UPGRADE,advanceArcaneEcho,arcaneImpactSpec,addArcaneEchoBurst,drawArcaneEchoBurst} from './arcane-echo.js?v=upgrade1';
 import {createArchon,prepareArchonPlaytest,beginArchonFlight,beginArchonSweep,beginArchonPhaseTwo,advanceArchon,archonStatus,drawArchon,drawArchonTelegraphs,drawArchonFloor} from './archon-arena.js?v=seraphicSweep1';
 import {BELLKEEPER,EXPANSION_KINDS,bellShouldSpawn,expansionCast,expansionRelease,advanceExpansionHazards,expansionZoneMultiplier,drawExpansionHazards} from './ashen-expansion.js';
@@ -11,7 +12,7 @@ import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGu
 import {mastery,earnMastery} from './mastery.js?v=relicDuration1';
 import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus,soulLegionBonus,legionCardChance} from './mastery-ledger.js?v=relicDuration1';
 import {weapons} from './weapon-catalog.js';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=arcaneEcho1';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=fireballV2';
 import {abilities,availableAbilityIds} from './ability-catalog.js';
 import {claimFamiliar,equippedFamiliarId,accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,recordRunKills,necromancerUnlocked,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
@@ -489,7 +490,7 @@ function resetGame() {
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
     attackCooldown:.65, performanceAttackFloor:RUN_LIMITS.attack, nextBasicAttackSound:0, nextBasicAttackShake:0, basicAttackDamage:63, abilityDamageMultiplier:1, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,
-    rainZones:[],firebolt:null,fireBursts:[],arcaneEchoUnlocked:false,arcaneCharge:0,arcaneEchoBursts:[],arcaneBeam:null,arcaneOrbs:null,stormcaller:null,knockback:null,energyBurst:null,graveMist:null,energyPulses:[],attackState:null,rapidAttackPose:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
+    rainZones:[],firebolt:null,fireBursts:[],fireLaunch:null,arcaneEchoUnlocked:false,arcaneCharge:0,arcaneEchoBursts:[],arcaneBeam:null,arcaneOrbs:null,stormcaller:null,knockback:null,energyBurst:null,graveMist:null,energyPulses:[],attackState:null,rapidAttackPose:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
     fireTimer:.27, spawnTimer:.8, wave:1,bossSpawned:0,completed:false,portal:null,guardianArena:null, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
@@ -1030,7 +1031,7 @@ function enterMegaBossArena(g){
  if(!enterGuardianArena(g))return false;
  if(ashenRealm){const boss=createArchon(g.guardianArena.boss.entryHealthScale);g.guardianArena.boss=boss;g.enemies=[boss];}
  clearTemporaryItemBuffs(g);
- g.saintHazards=[];g.expansionHazards=[];g.arcaneEchoBursts=[];g.ashTrails=[];g.ashDeaths=[];g.player.emberBurn=null;
+ g.saintHazards=[];g.expansionHazards=[];g.arcaneEchoBursts=[];g.fireLaunch=null;if(g.firebolt){g.firebolt.warmAngle=null;g.firebolt.warmChecked=false;}g.ashTrails=[];g.ashDeaths=[];g.player.emberBurn=null;
  return true;
 }
 function basicAttackSound(g,play){if(g.time<g.nextBasicAttackSound)return;g.nextBasicAttackSound=g.time+.12;play();}
@@ -1349,13 +1350,19 @@ function resolveBasicAttack(g,angle){
 }
 function advanceFireball(g,dt){
   const f=g.firebolt;if(!f)return;
-  f.timer=Math.max(0,f.timer-dt);if(f.timer>0||g.bullets.length>=512)return;
+  f.timer=Math.max(0,f.timer-dt);
+  if(f.timer>FIREBALL_VFX.gatherDuration||g.bullets.length>=512){f.warmAngle=null;f.warmChecked=false;return;}
+  if(f.timer>0&&f.warmChecked)return;
   const p=g.player;let target=null,best=320**2;
   for(const e of g.enemies){if(e.hp<=0||e.airborne)continue;const d=d2(p.x,p.y,e.x,e.y);if(d<best){best=d;target=e;}}
+  // Cosmetic only: the last fraction of the normal cooldown shows ignition.
+  // Reacquire at the existing launch time; no cast delay or attack lockout.
+  if(f.timer>0){f.warmChecked=true;f.warmAngle=target?rangerAim(p,target,340,320):null;return;}
+  f.warmAngle=null;f.warmChecked=false;
   if(!target)return;
   const angle=rangerAim(p,target,340,320),dx=Math.cos(angle),dy=Math.sin(angle),b=acquireProjectile(g);
   Object.assign(b,{fireShot:true,fireRadius:f.radius,voidShot:false,x:p.x+dx*18,y:p.y+dy*18,vx:dx*340,vy:dy*340,angle,r:7,life:320/340,damage:abilityDamage(g,f.damage),remaining:1});
-  g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);f.timer=f.interval;playSpellSound('fire');
+  g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);f.timer=f.interval;g.fireLaunch={x:b.x,y:b.y,angle,t:0};playSpellSound('fire');
 }
 // Six half-second ticks, based on the actual fireball hit. Reapplications refresh, never stack.
 function igniteEnemy(g,e,damage){
@@ -2029,7 +2036,8 @@ function tickGame(dt) {
     g.fireTimer+=effectiveAttackCooldown(g);
   }
   g.fireTimer=Math.max(0,g.fireTimer);
-  for(const f of g.fireBursts)f.t+=dt;g.fireBursts=g.fireBursts.filter(f=>f.t<.4);
+  let fireLive=0;for(const f of g.fireBursts){f.t+=dt;if(f.t<FIREBALL_VFX.duration)g.fireBursts[fireLive++]=f;}g.fireBursts.length=fireLive;
+  if(g.fireLaunch){g.fireLaunch.t+=dt;if(g.fireLaunch.t>=FIREBALL_VFX.launchDuration)g.fireLaunch=null;}
   if(g.arcaneEchoBursts){let echoLive=0;for(const f of g.arcaneEchoBursts){f.t+=dt;if(f.t<.42)g.arcaneEchoBursts[echoLive++]=f;}g.arcaneEchoBursts.length=echoLive;}
   const bulletGrid=new Map(),bulletCell=96;let largestEnemy=0;
   if(g.bullets.length)for(let i=0;i<g.enemies.length;i++){const e=g.enemies[i];if(e.hp<=0||e.airborne)continue;largestEnemy=Math.max(largestEnemy,e.r);const key=Math.floor(e.x/bulletCell)+','+Math.floor(e.y/bulletCell);if(!bulletGrid.has(key))bulletGrid.set(key,[]);bulletGrid.get(key).push({e,i});}
@@ -2042,7 +2050,7 @@ function tickGame(dt) {
     hits.sort((a,b)=>a.t-b.t||a.i-b.i);
     for(const {e,t} of hits){
       if(e.hp<=0)continue;
-      if(bullet.fireShot){playSpellSound('impact');g.fireBursts.push({x:e.x,y:e.y,r:bullet.fireRadius,t:0});newParticle(e.x,e.y,'#ff8735',16,5);for(const other of g.enemies){if(other.hp<=0||d2(other.x,other.y,e.x,e.y)>bullet.fireRadius**2)continue;const distance=Math.hypot(other.x-e.x,other.y-e.y);const falloff=1-.65*Math.min(1,distance/bullet.fireRadius);const damage=bullet.damage*falloff*(other.kind==='shield'?.55:other.kind==='armored'?.75:1);other.hp-=damage;other.flash=.12;damageNumber(other,damage);if(other.hp<=0)killEnemy(other);else igniteEnemy(g,other,damage);}bullet.life=0;break;}
+      if(bullet.fireShot){playSpellSound('fire_impact');addFireballBurst(g,e.x,e.y,bullet.fireRadius);newParticle(e.x,e.y,'#ff8735',18,5);for(const other of g.enemies){if(other.hp<=0||other.airborne||d2(other.x,other.y,e.x,e.y)>bullet.fireRadius**2)continue;const distance=Math.hypot(other.x-e.x,other.y-e.y);const falloff=1-.65*Math.min(1,distance/bullet.fireRadius);const damage=bullet.damage*falloff*(other.kind==='shield'?.55:other.kind==='armored'?.75:1);other.hp-=damage;other.flash=.12;damageNumber(other,damage);if(other.hp<=0)killEnemy(other);else igniteEnemy(g,other,damage);}bullet.life=0;break;}
       if(bullet.voidShot)openVoid(g,bullet,ox+t*sx,oy+t*sy);
       bullet.hit.add(e);bullet.remaining--;
       const damage=bullet.damage*enemyDamageFactor(e);e.hp-=damage;e.flash=.10;damageNumber(e,damage);
@@ -2326,7 +2334,6 @@ function projectileSprite(kind){
     const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
     if(kind==='arrow'){rect(-19,-1,19,2,'#b58b55');rect(-4,-2,6,4,'#f0dfbb');rect(-19,-3,5,6,'#75895b');}
     else if(kind==='void_basic'){rect(-21,-3,21,6,'#472369');rect(-19,-1,19,2,'#b36af5');rect(-4,-2,6,4,'#e9baff');rect(-19,-3,5,6,'#8751c8');rect(-2,-1,4,2,'#f5ddff');}
-    else if(kind==='firebolt'){rect(-10,-10,20,20,'#a83320');rect(-7,-7,14,14,'#ff8735');rect(-4,-4,8,8,'#ffd36a');rect(-2,-2,4,4,'#fff4c2');}
     else if(kind==='arcane'||kind==='arcane_echo'){
       const echo=kind==='arcane_echo',r=echo?10:7;
       rect(-23,-1,18,2,'#285ba0');rect(-18,-3,17,6,'#377ed5');rect(-13,-1,11,2,'#a7e0ff');
@@ -2502,10 +2509,11 @@ function renderGame(timestamp){
   for(const f of game.arcaneEchoBursts||[]){if(f.x>=minX-f.r&&f.x<=maxX+f.r&&f.y>=minY-f.r&&f.y<=maxY+f.r)drawArcaneEchoBurst(ctx,f);}
   for(const bullet of game.bullets){
     if(bullet.x<minX||bullet.x>maxX||bullet.y<minY||bullet.y>maxY)continue;
+    if(bullet.fireShot){drawFireball(ctx,bullet,time);continue;}
     if(necromancer&&!bullet.fireShot&&!bullet.voidShot){drawGhostBolt(ctx,bullet);continue;}
     if(bullet.voidShot){drawVoidArrow(ctx,bullet.x,bullet.y,bullet.angle);continue;}
-    const sprite=projectileSprite(bullet.fireShot?'firebolt':sorcerer?(bullet.arcaneEcho&&!bullet.echoSpent?'arcane_echo':'arcane'):game.player.weaponId==='ranger_void_bow'?'void_basic':'arrow');if(sprite&&(ranged||bullet.fireShot)){if(bullet.fireShot)ctx.drawImage(sprite,Math.round(bullet.x)-24,Math.round(bullet.y)-24);else{ctx.save();ctx.translate(bullet.x,bullet.y);ctx.rotate(bullet.angle??Math.atan2(bullet.vy,bullet.vx));ctx.drawImage(sprite,-24,-24);ctx.restore();}continue;}
-    if(sorcerer||bullet.fireShot){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.fillStyle=bullet.fireShot?'#a44325':'#285ba0';ctx.fillRect(-8,-8,16,16);ctx.fillStyle=bullet.fireShot?'#ffb553':'#78bfff';ctx.fillRect(-5,-5,10,10);ctx.fillStyle='#effaff';ctx.fillRect(-2,-3,4,6);ctx.restore();continue;}
+    const sprite=projectileSprite(sorcerer?(bullet.arcaneEcho&&!bullet.echoSpent?'arcane_echo':'arcane'):game.player.weaponId==='ranger_void_bow'?'void_basic':'arrow');if(sprite&&ranged){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.rotate(bullet.angle??Math.atan2(bullet.vy,bullet.vx));ctx.drawImage(sprite,-24,-24);ctx.restore();continue;}
+    if(sorcerer){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.fillStyle='#285ba0';ctx.fillRect(-8,-8,16,16);ctx.fillStyle='#78bfff';ctx.fillRect(-5,-5,10,10);ctx.fillStyle='#effaff';ctx.fillRect(-2,-3,4,6);ctx.restore();continue;}
     if(ranger){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.rotate(Math.atan2(bullet.vy,bullet.vx));ctx.fillStyle='#b58b55';ctx.fillRect(-19,-1,19,2);ctx.fillStyle='#f0dfbb';ctx.fillRect(-4,-2,6,4);ctx.fillStyle='#75895b';ctx.fillRect(-19,-3,5,6);ctx.restore();continue;}
     ctx.save();ctx.shadowBlur=renderQuality===2?8:0;ctx.shadowColor='#b17e4a';ctx.strokeStyle='#b99b70';ctx.lineWidth=4;ctx.lineCap='round';
     ctx.beginPath();ctx.moveTo(bullet.x,bullet.y);ctx.lineTo(bullet.x-bullet.vx*.027,bullet.y-bullet.vy*.027);ctx.stroke();
@@ -2546,7 +2554,7 @@ function renderGame(timestamp){
       for(let i=0;i<6;i++){const a=time*2+i*Math.PI/3;ctx.fillStyle=i%2?'#ffcd4b':'#f34e37';ctx.globalAlpha=.6+.4*pulse;ctx.fillRect(Math.round(Math.cos(a)*r),Math.round(Math.sin(a)*r-10),3,3);}ctx.restore();
     }
     if(e.archon)drawArchon(ctx,e);else if(e.guardian)drawGuardian(ctx,e);else if(isAshenEnemy(e.kind))drawAshenEnemy(ctx,e,time);else drawEnemy(ctx,e,time);
-    if(e.fireBurnTicks&&e.hp>0&&!e.airborne){const phase=(time*2+e.x*.013)%1,y=Math.round(e.y-e.r*.4-Math.abs(phase)*14),x=Math.round(e.x);ctx.fillStyle='#e95724';ctx.fillRect(x-6,y,4,5);ctx.fillRect(x+5,y-6,3,4);ctx.fillStyle='#ffc35a';ctx.fillRect(x-5,y+1,2,3);}
+    if(e.fireBurnTicks&&e.hp>0&&!e.airborne)drawFireballBurn(ctx,e,time);
   }
   for(const shot of game.hostileShots){
     if(shot.x<minX||shot.x>maxX||shot.y<minY||shot.y>maxY)continue;
@@ -2600,7 +2608,9 @@ function renderGame(timestamp){
     ctx.globalAlpha=1;ctx.fillStyle=(ashenRealm?'#ffe5a0':'#c7efff');ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText(ashenRealm?'ARCHON PORTAL':'WARDEN PORTAL',0,-42);ctx.restore();
   }
   drawRifts(ctx,game);
-  for(const f of game.fireBursts){ctx.save();ctx.globalAlpha=1-f.t/.4;ctx.strokeStyle='#ff9b42';ctx.lineWidth=5;ctx.fillStyle='#ff60252a';ctx.beginPath();ctx.arc(f.x,f.y,f.r*Math.min(1,f.t/.14),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
+  for(const f of game.fireBursts)if(f.x>=minX-f.r&&f.x<=maxX+f.r&&f.y>=minY-f.r&&f.y<=maxY+f.r)drawFireballBurst(ctx,f);
+  if(game.fireLaunch)drawFireballLaunch(ctx,game.fireLaunch);
+  if(Number.isFinite(game.firebolt?.warmAngle)&&game.firebolt.timer>0)drawFireballGather(ctx,game.player,game.firebolt.warmAngle,1-game.firebolt.timer/FIREBALL_VFX.gatherDuration);
   drawMegaChest(ctx,game);if(game.raiseDead)for(const m of game.raiseDead.minions)if(m.hp>0&&m.x>=minX&&m.x<=maxX&&m.y>=minY&&m.y<=maxY)drawSkeleton(ctx,m);if(game.familiar&&game.familiar.arena===(game.guardianArena||null))(game.familiar.archon?drawMiniArchon:drawFamiliarSprite)(ctx,game.familiar);
   drawPlayerBuffAuras(ctx,game);
   if(game.spawnIntro)drawSpawnArrival(ctx,game,time,h);else (necromancer?drawNecromancer:sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);

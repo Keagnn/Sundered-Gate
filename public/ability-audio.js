@@ -4,7 +4,7 @@ export function makeSpellBuffers(ctx){
 
 
  spellBuffers={};
- for(const [kind,duration] of [['arcane',.18],['fire',.32],['impact',.46],['echo_cast',.28],['echo_impact',.38]]){
+ for(const [kind,duration] of [['arcane',.18],['fire',.38],['fire_impact',.62],['impact',.46],['echo_cast',.28],['echo_impact',.38]]){
   spellBuffers[kind]=Array.from({length:3},(_,variant)=>{
    const rate=ctx.sampleRate,b=ctx.createBuffer(1,Math.ceil(rate*duration),rate),data=b.getChannelData(0);
    let phase=0,phase2=0,low=0,mid=0;
@@ -23,8 +23,15 @@ export function makeSpellBuffers(ctx){
      const hz=220*Math.exp(-t*8)+52;phase+=2*Math.PI*hz/rate;phase2+=2*Math.PI*(780+variant*55)*Math.exp(-t*2)/rate;
      v=Math.sin(phase)*.45*Math.exp(-t*12)+Math.sin(phase2)*.25*Math.exp(-t*14)+mid*.33*Math.exp(-t*16)+(n-mid)*.11*Math.exp(-t*50);
     }else if(kind==='fire'){
-     const hz=390*Math.exp(-t*7)+75;phase+=2*Math.PI*hz/rate;
-     v=(mid*.75+(n-mid)*.15+Math.sin(phase)*.13)*Math.sin(Math.PI*Math.min(.99,u)) * Math.exp(-t*3);
+     // Combustion ignition, rushing air, and a low flame roar in one bounded cue.
+     const hz=140+360*Math.exp(-t*12);phase+=2*Math.PI*hz/rate;phase2+=2*Math.PI*(185+variant*17)*Math.exp(-t*3)/rate;
+     const rush=Math.sin(Math.PI*Math.min(.999,u))**.68,crackle=(n-mid)*Math.exp(-t*34);
+     v=mid*.9*rush+low*.7*rush+Math.sin(phase)*.23*Math.exp(-t*8)+Math.sin(phase2)*.19*rush+crackle*.28;
+    }else if(kind==='fire_impact'){
+     // Sharp initial crack, deep pressure wave, then a falling crackling ember tail.
+     const hz=125*Math.exp(-t*15)+42;phase+=2*Math.PI*hz/rate;phase2+=2*Math.PI*(83+variant*5)*Math.exp(-t*3)/rate;
+     const sparks=(n-mid)*(.28+.32*Math.max(0,Math.sin(t*83+variant)))*Math.exp(-t*9);
+     v=Math.sin(phase)*.66*Math.exp(-t*9)+Math.sin(phase2)*.22*Math.exp(-t*7)+mid*.94*Math.exp(-t*13)+low*.7*Math.exp(-t*6)+sparks+(n-mid)*.28*Math.exp(-t*75);
     }else{
      const hz=105*Math.exp(-t*12)+36;phase+=2*Math.PI*hz/rate;
      v=Math.sin(phase)*.43*Math.exp(-t*13)+mid*.85*Math.exp(-t*9)+(n-mid)*.24*Math.exp(-t*65)+low*.5*Math.exp(-t*6);
@@ -69,7 +76,7 @@ export function rewardTone(ctx,output,frequency,start,duration,volume){
   oscillator.start(start);oscillator.stop(start+duration+.01);return oscillator;
 }
 
-export const spellGain=kind=>kind==='arcane'?.15:kind==='echo_cast'?.19:kind==='echo_impact'?.24:kind==='fire'?.25:.36;
+export const spellGain=kind=>kind==='arcane'?.15:kind==='echo_cast'?.19:kind==='echo_impact'?.24:kind==='fire'?.25:kind==='fire_impact'?.30:.36;
 export function createStormAudio(ctx,output){
  const buffers={},loading={},active={wind:new Set(),lightning:new Set()},last={wind:-Infinity,lightning:-Infinity};
  const assets={wind:'/audio/storm-wind.mp3',lightning:'/audio/storm-lightning.mp3'};
@@ -100,6 +107,6 @@ export function createStormAudio(ctx,output){
 // Times match the three-second visual demonstrations; only trigger crossed cues.
 export const previewCues={
  stormcaller:[[.35,'wind'],[.35,'lightning'],[2.25,'wind']],
- firebolt:[[.4,'fire'],[1.05,'impact']],arcane_orbs:[[2.2,'impact']],
+ firebolt:[[.4,'fire'],[1.05,'fire_impact']],arcane_orbs:[[2.2,'impact']],
  arrowrain:[[.85,'bow']],knockback:[[.8,'maul']],energy_burst:[[.8,'energy']],aegis:[[.4,'arcane']]
 };

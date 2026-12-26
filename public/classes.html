@@ -412,7 +412,8 @@ import {drawEnemy} from './enemy-art.js';
 import {familiars,archonFamiliar} from './familiar-catalog.js?v=realmFamiliars1';
 import {drawArchon} from './archon-arena.js?v=seraphicSweep1';
 import {drawFamiliarSprite} from './familiar-art.js?v=lootOnly1';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=arcaneEcho1';
+import {drawFireball,drawFireballBurst,drawFireballLaunch,drawFireballGather,drawFireballBurn} from './fireball-art.js';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=fireballV2';
 import {abilities,sharedAbilities,meetsAbilityRequirement} from './ability-catalog.js';
 import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryUsefulRankCap,masteryBonus} from './mastery-ledger.js?v=relicDuration1';
 import { familiarEquipped,equipFamiliar,getAccount,readProgress,lifetimeKills,necromancerUnlocked,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic,equippedWeapon,equipWeapon } from './progression.js';
@@ -716,11 +717,13 @@ function paintAbility(now){
    }
    if(t>=2.2&&t<2.55){const q=(t-2.2)/.35;ctx.save();ctx.globalAlpha=1-q;ctx.strokeStyle='#c8a6ff';ctx.fillStyle='#8869ed28';ctx.lineWidth=3;ctx.beginPath();ctx.arc(Math.cos(2.2*2.1)*76,Math.sin(2.2*2.1)*76,75*Math.min(1,q*2.5),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
  }else if(previewId==='firebolt'){
-   p.turn=0;ctx.translate(-65,0);
+   p.turn=0;ctx.translate(-80,18);
    hero();
-   for(let i=0;i<3;i++)drawEnemy(ctx,{x:150+i*22,y:10+(i%2)*22,r:13,kind:'infernal',facing:Math.PI,moving:false,animClock:now/100,hp:100,maxHp:100,flash:t>=1.05&&t<1.25?.12:0},now/1000);
-   if(t>=.4&&t<1.05){const x=25+(t-.4)/.65*125;ctx.fillStyle='#da572b';ctx.fillRect(x-7,-7,14,14);ctx.fillStyle='#ffbb53';ctx.fillRect(x-4,-4,8,8);ctx.fillStyle='#fff4c2';ctx.fillRect(x-2,-2,4,4);}
-   if(t>=1.05&&t<1.55){const q=(t-1.05)/.5;ctx.save();ctx.globalAlpha=1-q;ctx.strokeStyle='#ff9b42';ctx.fillStyle='#ff602555';ctx.lineWidth=5;ctx.beginPath();ctx.arc(150,10,95*Math.min(1,q*3),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
+   for(let i=0;i<3;i++){const e={x:150+i*22,y:10+(i%2)*22,r:13,kind:'infernal',facing:Math.PI,moving:false,animClock:now/100,hp:100,maxHp:100,flash:t>=1.05&&t<1.25?.12:0};drawEnemy(ctx,e,now/1000);if(t>=1.05)drawFireballBurn(ctx,e,now/1000);}
+   if(t>=.16&&t<.4)drawFireballGather(ctx,p,0,(t-.16)/.24);
+   if(t>=.4&&t<.64)drawFireballLaunch(ctx,{x:18,y:0,angle:0,t:t-.4});
+   if(t>=.4&&t<1.05)drawFireball(ctx,{x:25+(t-.4)/.65*125,y:0,angle:0},now/1000);
+   if(t>=1.05&&t<1.73)drawFireballBurst(ctx,{x:150,y:10,r:95,t:t-1.05});
  }else if(previewId==='arrowrain'){
    hero();
    if(t>=.85&&t<2.5){ctx.save();ctx.translate(85,0);ctx.strokeStyle='#bd9160';ctx.beginPath();ctx.arc(0,0,75,0,Math.PI*2);ctx.stroke();for(let i=0;i<18;i++){const a=i*2.39996,r=70*Math.sqrt((i+.5)/18),q=((t-.85)*2+i*.17)%1;const x=Math.cos(a)*r,y=Math.sin(a)*r;ctx.fillStyle='#edc28b';ctx.fillRect(x-12*(1-q),y-100*(1-q),2,14);}ctx.restore();}
