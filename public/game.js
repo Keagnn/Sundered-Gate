@@ -1943,21 +1943,22 @@ function tickGame(dt) {
   if(g.ashDeaths.length){let live=0;for(const d of g.ashDeaths)if(d.until>g.time)g.ashDeaths[live++]=d;g.ashDeaths.length=live;}
   let goldPickedUp=0,magnetXp=0,magnetActive=false;
   for(const drop of g.drops){if(drop.type==='magnet'&&!drop.collected&&Math.hypot(drop.x-p.x,drop.y-p.y)<p.r+drop.r+5){drop.collected=true;magnetActive=true;}}
-  if(magnetActive){playMagnetCue();newParticle(p.x,p.y,'#ffe5a0',18,5);}
+  if(magnetActive){playMagnetCue();newParticle(p.x,p.y,'#ffe5a0',18,5);for(const d of g.drops)if(!d.collected&&(d.type==='xp'||d.type==='gold'))d.magnetized=true;}
   for(const drop of g.drops){
     if(drop.collected)continue;
     drop.bob+=dt*5;
     const dist=Math.hypot(drop.x-p.x,drop.y-p.y);
     if(drop.type==='magnet')continue;
     if(drop.type==='weapon'){if(dist<p.r+drop.r+5&&performance.now()>=(drop.retryAt||0))void pickWeapon(drop,g);continue;}
-    if(dist<g.pickupRange&&dist>1){drop.x+=(p.x-drop.x)/dist*Math.min(dist,280*dt);drop.y+=(p.y-drop.y)/dist*Math.min(dist,280*dt);}
-    if((magnetActive&&(drop.type==='xp'||drop.type==='gold'))||dist<p.r+drop.r+5||familiarCollectsDrop(g.familiar,drop)){
-      if(drop.type==='xp'){const gained=drop.value*(1+.01*g.passives.xp);g.xp+=gained;if(magnetActive){magnetXp+=gained;drop.collected=true;continue;}if(g.floaters.length>=[20,40,65][renderQuality])g.floaters.shift();g.floaters.push({kind:'xp',x:drop.originX??drop.x,y:drop.originY??drop.y-12,amount:'+'+(Math.round(gained*10)/10)+' XP',life:.85,maxLife:.85});playXpPickup();}
+    if(drop.magnetized&&dist>1){const step=Math.min(dist,Math.max(520,dist*2.5)*dt);drop.x+=(p.x-drop.x)/dist*step;drop.y+=(p.y-drop.y)/dist*step;}
+    else if(dist<g.pickupRange&&dist>1){drop.x+=(p.x-drop.x)/dist*Math.min(dist,280*dt);drop.y+=(p.y-drop.y)/dist*Math.min(dist,280*dt);}
+    if((drop.magnetized?Math.hypot(drop.x-p.x,drop.y-p.y):dist)<p.r+drop.r+5||(!drop.magnetized&&familiarCollectsDrop(g.familiar,drop))){
+      if(drop.type==='xp'){const gained=drop.value*(1+.01*g.passives.xp);g.xp+=gained;if(drop.magnetized){magnetXp+=gained;drop.collected=true;continue;}if(g.floaters.length>=[20,40,65][renderQuality])g.floaters.shift();g.floaters.push({kind:'xp',x:drop.originX??drop.x,y:drop.originY??drop.y-12,amount:'+'+(Math.round(gained*10)/10)+' XP',life:.85,maxLife:.85});playXpPickup();}
       else if(drop.type==='gold'){goldPickedUp+=drop.value;}
-      drop.collected=true;if(!magnetActive)newParticle(drop.x,drop.y,drop.type==='xp'?'#e0bc79':'#ffd34f',4,3);
+      drop.collected=true;if(!drop.magnetized)newParticle(drop.x,drop.y,drop.type==='xp'?'#e0bc79':'#ffd34f',4,3);
     }
   }
-  if(magnetActive){if(g.floaters.length>=[20,40,65][renderQuality])g.floaters.shift();g.floaters.push({kind:'xp',x:p.x,y:p.y-p.r-30,amount:'MAGNET +'+Math.round(magnetXp*10)/10+' XP',life:1.5,maxLife:1.5});}
+  if(magnetXp){g.magnetXpPending=(g.magnetXpPending||0)+magnetXp;if((g.magnetNoticeAt||0)<=g.time){g.magnetNoticeAt=g.time+.35;if(g.floaters.length>=[20,40,65][renderQuality])g.floaters.shift();g.floaters.push({kind:'xp',x:p.x,y:p.y-p.r-30,amount:'MAGNET +'+Math.round(g.magnetXpPending*10)/10+' XP',life:.85,maxLife:.85});g.magnetXpPending=0;}}
   if(goldPickedUp&&developerMode){g.gold+=goldPickedUp;g.runGold+=goldPickedUp;playXpPickup();}
   else if(goldPickedUp){const before=readProgress().gold;g.gold=addGold(goldPickedUp).gold;g.runGold+=Math.max(0,g.gold-before);playXpPickup();}
   g.drops=g.drops.filter(d=>!d.collected);
