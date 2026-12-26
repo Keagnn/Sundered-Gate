@@ -315,7 +315,7 @@ export function drawAshenTelegraph(c,e){
   const t=clamp(a.t/(a.windup||s.windup),0,1);
   if(a.hit)return;
   if(a.type==='ring'){
-   drawSaintOpenRing(c,e.x,e.y,SAINT_RING.end,a.gapAngle??a.angle??0,.42+.33*t,true);
+   drawSaintCastAura(c,e,t,a.gapAngle??a.angle??0);
    return;
   }
   const radius=a.type==='heal'?SAINT_HEAL_RADIUS:100;
@@ -398,40 +398,107 @@ function drawSaintCircle(c,x,y,r,alpha,warning=false){
  else{c.strokeStyle='#ffce75';c.lineWidth=3;c.beginPath();c.arc(x,y,r,0,TAU);c.stroke();}
  c.restore();
 }
-// One cached warning sprite and one cached fire arc, rotated to the exact
-// fixed gap used by collision. The existing disciple blast stays circular.
-let saintOpenRing=null,saintOpenWarning=null;
-function drawSaintOpenRing(c,x,y,r,angle,alpha,warning=false){
- let img=warning?saintOpenWarning:saintOpenRing;
- const gap=SAINT_RING.gapHalfAngle;
- if(!img){
-  img=surface(256,256);
+// A compact ground-light warning and a bounded atlas of animated flame
+// crests. Each active wave renders with one cached blit, never live particles,
+// gradients or vector paths. The exact same angle still defines the safe gap.
+const SAINT_AURA_RADIUS=64,SAINT_WAVE_RADIUS=164,SAINT_WAVE_FRAMES=8;
+let saintCastAura=null;
+const saintWaveFrames=new Array(SAINT_WAVE_FRAMES);
+function drawSaintCastAura(c,e,t,angle){
+ if(!saintCastAura){
+  const img=surface(160,160);
   if(img){
-   const q=img.getContext('2d');q.translate(128,128);
-   if(warning){
-    // Telegraph only the dangerous arc: no colored lane, arrows or
-    // radial guides. Players must identify the absent section themselves.
-    q.strokeStyle='#c99a60';q.lineWidth=1.15;
-    q.beginPath();q.arc(0,0,120,gap,TAU-gap);q.stroke();
-    for(let i=0;i<12;i++){
-     const a=gap+(TAU-2*gap)*i/11;
-     q.fillStyle='#d6b780';
-     q.fillRect(Math.round(Math.cos(a)*120)-.5,Math.round(Math.sin(a)*120)-.5,1,1);
-    }
-   }else{
-    const width=2*SAINT_RING.width*120/SAINT_RING.end;
-    for(const [w,color] of [[width,'#a65d22'],[width*.6,'#f8b64c'],[width*.22,'#fff1b2']]){
-     q.strokeStyle=color;q.lineWidth=w;q.beginPath();q.arc(0,0,120,gap,TAU-gap);q.stroke();
-    }
-    for(let i=0;i<36;i++){const a=gap+(TAU-2*gap)*i/35,rr=118+(i%3)*1.5;q.fillStyle=i%3?'#ffcc70':'#fff8d2';q.fillRect(Math.round(Math.cos(a)*rr)-1,Math.round(Math.sin(a)*rr)-1,2,2);}
+   const q=img.getContext('2d'),r=SAINT_AURA_RADIUS,gap=SAINT_RING.gapHalfAngle;
+   q.translate(80,80);
+   const glow=q.createRadialGradient(0,0,4,0,0,r+12);
+   glow.addColorStop(0,'#e2a94b20');glow.addColorStop(.55,'#dca44730');glow.addColorStop(.83,'#e5b75626');glow.addColorStop(1,'#dca44700');
+   q.fillStyle=glow;q.fillRect(-80,-80,160,160);
+   // The faint broken rim points out the gap without a separate safe-lane marker.
+   q.strokeStyle='#a87939';q.lineWidth=3;q.beginPath();q.arc(0,0,r-3,gap,TAU-gap);q.stroke();
+   q.strokeStyle='#e9c17d';q.lineWidth=1;q.beginPath();q.arc(0,0,r-2,gap,TAU-gap);q.stroke();
+   q.strokeStyle='#b68a4a88';q.lineWidth=1;q.beginPath();q.arc(0,0,r-12,gap+.035,TAU-gap-.035);q.stroke();
+   for(let i=0;i<13;i++){
+    const a=gap+.045+(TAU-2*gap-.09)*i/12,rr=r-7;
+    const x=Math.round(Math.cos(a)*rr),y=Math.round(Math.sin(a)*rr);
+    q.fillStyle=i%3===0?'#edce8a':'#b99557';
+    q.fillRect(x-1,y,3,1);q.fillRect(x,y-1,1,3);
    }
-   if(warning)saintOpenWarning=img;else saintOpenRing=img;
+   saintCastAura=img;
   }
  }
- c.save();c.translate(x,y);c.rotate(angle);c.globalAlpha=alpha;
- if(img){const size=r*256/120;c.drawImage(img,-size/2,-size/2,size,size);}
+ const r=(e.r||42)*1.49*(.9+.13*t),pulse=.9+.1*Math.sin(t*Math.PI*5);
+ c.save();c.translate(e.x,e.y);c.rotate(angle);c.globalAlpha=(.42+.36*t)*pulse;
+ if(saintCastAura){const size=r*160/SAINT_AURA_RADIUS;c.drawImage(saintCastAura,-size/2,-size/2,size,size);}
+ else{c.strokeStyle='#c99a60';c.lineWidth=2;c.beginPath();c.arc(0,0,r,SAINT_RING.gapHalfAngle,TAU-SAINT_RING.gapHalfAngle);c.stroke();}
+ c.restore();
+}
+function saintWaveFrame(frame){
+ if(saintWaveFrames[frame])return saintWaveFrames[frame];
+ const img=surface(384,384);if(!img)return null;
+ const q=img.getContext('2d'),r=SAINT_WAVE_RADIUS,gap=SAINT_RING.gapHalfAngle,span=TAU-2*gap;
+ const width=2*SAINT_RING.width*r/SAINT_RING.end,phase=frame/SAINT_WAVE_FRAMES*TAU;
+ q.translate(192,192);
+ const band=(radius,w,color,alpha=1,inset=0)=>{
+  q.globalAlpha=alpha;q.strokeStyle=color;q.lineWidth=w;q.beginPath();q.arc(0,0,radius,gap+inset,TAU-gap-inset);q.stroke();
+ };
+ const flame=(a,points,color,alpha=1)=>{
+  q.globalAlpha=alpha;q.fillStyle=color;q.beginPath();
+  points.forEach(([offset,rr],i)=>{
+   const x=Math.round(Math.cos(a+offset)*rr),y=Math.round(Math.sin(a+offset)*rr);
+   if(i)q.lineTo(x,y);else q.moveTo(x,y);
+  });
+  q.closePath();q.fill();
+ };
+ // Dim receding ribbons intentionally sit behind the bright collision crest.
+ band(r-width*.84,width*.45,'#dc8736',.18,.018);
+ band(r-width*.59,1.3,'#f7b94e',.3,.012);
+ // Broken afterimages dissipate unevenly rather than forming another solid ring.
+ for(let i=0;i<25;i++){
+  const a=gap+.075+(span-.15)*i/24,flight=((frame+i*5)%SAINT_WAVE_FRAMES)/SAINT_WAVE_FRAMES;
+  q.globalAlpha=(1-flight)*.27;q.strokeStyle=i%3===0?'#ffca68':'#b76b2a';q.lineWidth=1.2+(1-flight)*1.8;
+  q.beginPath();q.arc(0,0,r-width*.8-flight*17,a-.04,a+.04+(1-flight)*.025);q.stroke();
+ }
+ // Flame tongues ripple inward along the entire burning arc. Their scale
+ // and phase vary per segment; none are placed inside the gap.
+ for(let i=0;i<46;i++){
+  const a=gap+.06+(span-.12)*i/45;
+  const beat=.5+.5*Math.sin(phase+i*1.73),alt=.5+.5*Math.sin(phase*2+i*2.41);
+  const w=.027+.017*alt,len=9+14*beat+(i%3===0?5:0);
+  flame(a,[[-w,r+2],[-w*1.08,r-5],[-w*.72,r-9],[-w*.48,r-6],[-w*.16,r-len],[w*.28,r-9],[w*.52,r-len*.73],[w,r-5],[w*.72,r+2]],'#cf7829',.72);
+  flame(a,[[-w*.62,r+1],[-w*.66,r-4],[-w*.24,r-6],[-w*.08,r-len*.77],[w*.33,r-7],[w*.61,r-3],[w*.52,r+1]],'#ffb54e',.86);
+  if(i%2===0)flame(a,[[-w*.28,r-2],[-w*.13,r-len*.5],[w*.25,r-2],[w*.35,r+2]],'#ffe09a',.74);
+ }
+ // The brightest ridge follows the real radius/width, making contact clear.
+ band(r,width,'#ad6124',.82);
+ band(r,width*.68,'#ed9b3c',1);
+ band(r,width*.42,'#ffce68',1);
+ band(r,width*.18,'#fff1b1',1);
+ for(let i=0;i<42;i++){
+  const a=gap+.025+(span-.05)*i/41;
+  const flicker=.5+.5*Math.sin(phase+i*2.17);
+  const rr=r-width*.24+Math.sin(phase+i*1.13)*width*.18;
+  q.globalAlpha=.68+.32*flicker;q.fillStyle=i%4===0?'#fff9da':'#ffe299';
+  q.fillRect(Math.round(Math.cos(a)*rr)-1,Math.round(Math.sin(a)*rr)-1,i%4===0?3:2,2);
+ }
+ // A sparse second layer of drifting embers, behind the damaging crest.
+ for(let i=0;i<38;i++){
+  const flight=((frame+i*3)%SAINT_WAVE_FRAMES)/SAINT_WAVE_FRAMES;
+  const a=gap+.075+(span-.15)*i/37+Math.sin(phase+i*2)*.012;
+  const rr=r-width*.65-flight*(14+(i%4)*4),x=Math.round(Math.cos(a)*rr),y=Math.round(Math.sin(a)*rr);
+  q.globalAlpha=(1-flight)*.7;q.fillStyle=i%3===0?'#ffe399':'#db8937';
+  q.fillRect(x,y,i%3===0?2:1,i%3===0?3:2);
+  if(i%5===0){q.globalAlpha=(1-flight)*.43;q.fillRect(x-2,y+2,1,1);}
+ }
+ q.globalAlpha=1;
+ saintWaveFrames[frame]=img;return img;
+}
+function drawSaintOpenRing(c,x,y,r,angle,age){
+ const frame=Math.floor(Math.max(0,age)*16)%SAINT_WAVE_FRAMES,img=saintWaveFrame(frame);
+ c.save();c.translate(x,y);c.rotate(angle);
+ if(img){const size=r*384/SAINT_WAVE_RADIUS;c.drawImage(img,-size/2,-size/2,size,size);}
  else{
-  c.strokeStyle=warning?'#c99a60':'#ffce75';c.lineWidth=warning?1.15*r/120:2*SAINT_RING.width*r/SAINT_RING.end;c.beginPath();c.arc(0,0,r,gap,TAU-gap);c.stroke();
+  c.strokeStyle='#ffce75';c.lineWidth=2*SAINT_RING.width*r/SAINT_RING.end;
+  c.beginPath();c.arc(0,0,r,SAINT_RING.gapHalfAngle,TAU-SAINT_RING.gapHalfAngle);c.stroke();
  }
  c.restore();
 }
@@ -439,7 +506,7 @@ export function drawSaintHazards(c,g,w,h){
  for(const a of g.saintHazards){
   const r=a.kind==='ring'?ringRadius(a.t):DISCIPLE_BLAST.radius;
   if(Math.abs(a.x-g.player.x)>w/2+r+24||Math.abs(a.y-g.player.y)>h/2+r+24)continue;
-  if(a.kind==='ring'){drawSaintOpenRing(c,a.x,a.y,r,a.gapAngle,1);continue;}
+  if(a.kind==='ring'){drawSaintOpenRing(c,a.x,a.y,r,a.gapAngle,a.t);continue;}
   if(!a.hit){const t=clamp(a.t/DISCIPLE_BLAST.windup,0,1);drawSaintCircle(c,a.x,a.y,r,.55+.4*t,true);drawSaintCircle(c,a.x,a.y,r*t,.8);continue;}
   const t=clamp((a.t-DISCIPLE_BLAST.windup)/DISCIPLE_BLAST.fade,0,1);drawSaintCircle(c,a.x,a.y,r*(.65+.35*t),1-t,true);
  }

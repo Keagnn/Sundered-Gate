@@ -107,22 +107,41 @@ test('Game wiring casts, creates actual golden enemies, schedules death blast an
  ctx.killEnemy(e);ctx.killEnemy(e);assert.equal(g.drops.length,1);assert.ok(['magnet','bloodstone','hourglass','frenzy'].includes(g.drops[0].type));assert.ok(cues.includes('death'));
 });
 
-test('Ring warning uses only a muted golden arc, not a filled safe lane or arrow guides',async()=>{
- const previous=globalThis.OffscreenCanvas,ops=[],styles=[],mainOps=[];
+test('Cast uses a compact cached aura and the wave uses a bounded animated atlas',async()=>{
+ const previous=globalThis.OffscreenCanvas,surfaces=[],mainOps=[],mainStyles=[];
  const recorder=(calls,properties)=>new Proxy({},{
-  get:(target,key)=>key==='getContext'?()=>recorder(calls,properties):(...args)=>calls.push([key,...args]),
-  set:(target,key,value)=>{properties.push([key,value]);return true;}
+  get:(_target,key)=>key==='createRadialGradient'?()=>({addColorStop(){}}):(...args)=>calls.push([key,...args]),
+  set:(_target,key,value)=>{properties.push([key,value]);return true;}
  });
  try{
-  globalThis.OffscreenCanvas=class {constructor(){return recorder(ops,styles);}};
-  const {drawAshenTelegraph:draw}=await import('../public/ashen-enemies.js?warning-regression');
-  const e=saint();e.ashAttack={type:'ring',t:.5,windup:1.3,gapAngle:Math.PI/3,hit:false};
-  const canvas=recorder(mainOps,[]);draw(canvas,e);
-  assert.equal(ops.filter(([name])=>name==='arc').length,1);
-  assert.ok(!ops.some(([name])=>['fill','moveTo','lineTo','setLineDash'].includes(name)));
-  assert.ok(styles.some(([key,value])=>key==='strokeStyle'&&value==='#c99a60'));
-  const arc=ops.find(([name])=>name==='arc');assert.equal(arc[4],SAINT_RING.gapHalfAngle);assert.equal(arc[5],2*Math.PI-SAINT_RING.gapHalfAngle);
-  assert.ok(mainOps.some(([name,angle])=>name==='rotate'&&angle===e.ashAttack.gapAngle));
-  const count=ops.length;draw(canvas,e);assert.equal(ops.length,count,'warning texture should be cached');
+  globalThis.OffscreenCanvas=class {
+   constructor(w,h){this.w=w;this.h=h;this.ops=[];this.styles=[];this.ctx=recorder(this.ops,this.styles);surfaces.push(this);}
+   getContext(){return this.ctx;}
+  };
+  const {drawAshenTelegraph:draw,drawSaintHazards:hazards}=await import('../public/ashen-enemies.js?wave-art-regression');
+  const e=saint(),gap=Math.PI/3;
+  e.ashAttack={type:'ring',t:.5,windup:1.3,gapAngle:gap,hit:false};
+  const canvas=recorder(mainOps,mainStyles);draw(canvas,e);
+  assert.equal(surfaces.length,1);
+  const aura=surfaces[0];
+  assert.equal(aura.w,160);
+  assert.ok(aura.ops.some(([name,...arc])=>name==='arc'&&arc[3]===SAINT_RING.gapHalfAngle&&arc[4]===2*Math.PI-SAINT_RING.gapHalfAngle));
+  assert.ok(!aura.ops.some(([name])=>['moveTo','lineTo','setLineDash'].includes(name)),'no arrow guides or safe-lane shapes');
+  assert.ok(mainOps.some(([name,angle])=>name==='rotate'&&angle===gap));
+  const auraBlit=mainOps.find(([name])=>name==='drawImage');
+  assert.ok(auraBlit[4]<e.r*4,'warning remains near the Saint, not at the wave maximum');
+  const count=aura.ops.length;draw(canvas,e);assert.equal(aura.ops.length,count,'warning texture should be cached');
+  assert.equal(surfaces.length,1);
+  const g=state();addSaintRing(g,e,18,gap);
+  for(let i=0;i<8;i++){g.saintHazards[0].t=i/16;hazards(canvas,g,360,640);}
+  assert.equal(surfaces.length,9,'eight wave frames and one aura');
+  const frames=surfaces.slice(1);
+  assert.ok(frames.every(f=>f.w===384&&f.h===384&&f.ops.some(([name])=>name==='fill')));
+  assert.notDeepEqual(frames[0].ops,frames[1].ops,'flame geometry animates');
+  assert.ok(frames.every(f=>f.ops.some(([name,...arc])=>name==='arc'&&arc[2]===164&&arc[3]===SAINT_RING.gapHalfAngle&&arc[4]===2*Math.PI-SAINT_RING.gapHalfAngle)),'bright crest matches collision arc');
+  const opCounts=frames.map(f=>f.ops.length);
+  for(let i=0;i<64;i++){g.saintHazards[0].t=i/32;hazards(canvas,g,360,640);}
+  assert.equal(surfaces.length,9,'animation does not allocate extra canvases');
+  assert.deepEqual(frames.map(f=>f.ops.length),opCounts);
  }finally{if(previous===undefined)delete globalThis.OffscreenCanvas;else globalThis.OffscreenCanvas=previous;}
 });
