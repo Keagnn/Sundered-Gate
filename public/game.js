@@ -468,7 +468,7 @@ function rollUpgrades(g){
 }
 
 function resetGame() {
-  setRunBuildOpen(false);
+  setRunBuildOpen(window.matchMedia('(min-width: 651px) and (hover: hover) and (pointer: fine)').matches);
   const ledger=mastery(),ranks=ledger.ranks,requestedWeapon=new URLSearchParams(location.search).get('weapon')||(!developerMode?equippedWeapon(classId):null);
   game = {
     familiar:(familiarTest||familiarEquipped()||developerMode&&['ashwing','warden'].includes(new URLSearchParams(location.search).get('familiar')))?createFamiliar():null,runAbilities:new Set(),runPassiveIds:new Set(),runPassiveBase:new Map(),runBuildDirty:true,unlockedAbilities:[],gold:readProgress().gold,runGold:0,runMasteryXp:0,characterStartLevel:characterProgress(ledger,classId).level,
@@ -497,7 +497,7 @@ function resetGame() {
 }
 
 function isVisible(id, visible) { $(id).classList.toggle('hidden', !visible); }
-function showOnlyOverlay(id) { if(id){joystick.reset();setRunBuildOpen(false);}const build=$('runBuild');if(build)build.hidden=!!id;layers.forEach(name => isVisible(name, id === name)); }
+function showOnlyOverlay(id) { if(id)joystick.reset();const build=$('runBuild');if(build)build.hidden=!!id;layers.forEach(name => isVisible(name, id === name)); }
 function timeLabel(seconds) { const t=Math.max(0,Math.floor(seconds));return `${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`; }
 function scoreNow(g=game) { return g.kills*100 + g.bossKills*500 + Math.floor(g.time)*3; }
 function clamp(x,min,max) { return Math.max(min,Math.min(max,x)); }
