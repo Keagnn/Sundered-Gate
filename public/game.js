@@ -18,10 +18,10 @@ import {installArenaGestureGuards,installArenaJoystick} from './arena-input.js?v
 import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAudio,retryGuardianMusic,playGuardianCue,toggleGuardianMusic,setGuardianLevels} from './guardian-audio.js?v=archonMusic1';
 import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=archonFlight1';
 import {mastery,earnMastery} from './mastery.js?v=relicDuration1';
-import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus,soulLegionBonus,legionCardChance} from './mastery-ledger.js?v=classCap20';
+import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus,soulLegionBonus,legionCardChance} from './mastery-ledger.js?v=classCap25';
 import {weapons} from './weapon-catalog.js';
 import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=arrowRainVolley1';
-import {abilities,availableAbilityIds} from './ability-catalog.js?v=classCap20';
+import {abilities,availableAbilityIds} from './ability-catalog.js?v=classCap25';
 import {claimFamiliar,equippedFamiliarId,accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,recordRunKills,necromancerUnlocked,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js?v=20261224autoaim';

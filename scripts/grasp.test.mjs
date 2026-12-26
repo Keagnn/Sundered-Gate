@@ -50,10 +50,10 @@ test('Actual enemy movement loop freezes ordinary enemies and dashes but still p
  assert.deepEqual(g.enemies.map(e=>e.x),[100,135,160,190]);assert.ok(g.enemies.every(e=>e.moveVX===0&&e.steerVX===0));assert.equal(g.hostileShots.length,1);assert.equal(charger.chargeRemaining,120);assert.equal(hound.ashAttack.t,0);
  g.time=2.01;g.enemies=[walker];runInNewContext('{'+loop+'}',ctx);assert.ok(walker.x<100,'ordinary movement resumes when the root expires');
 });
-test('Grasp has an account level-seven gate, costs 275 gold, works on all classes and has four capped upgrade paths',()=>{
- const a=sharedAbilities.find(s=>s.id==='grasp_of_the_dead');assert.equal(a.cost,275);assert.equal(a.requiredLevel,7);
- assert.equal(meetsAbilityRequirement(a,{classXp:{warrior:5000,necromancer:1499}}),false);
- assert.equal(meetsAbilityRequirement(a,{classXp:{necromancer:1500}}),true);
+test('Grasp has an account level-eight gate, costs 275 gold, works on all classes and has four capped upgrade paths',()=>{
+ const a=sharedAbilities.find(s=>s.id==='grasp_of_the_dead');assert.equal(a.cost,275);assert.equal(a.requiredLevel,8);
+ assert.equal(meetsAbilityRequirement(a,{classXp:{warrior:5000,necromancer:1749}}),false);
+ assert.equal(meetsAbilityRequirement(a,{classXp:{necromancer:1750}}),true);
  for(const w of ['warrior_sword','ranger_bow','sorcerer_staff','necromancer_scepter']){
   assert.ok(availableAbilityIds([a.id],w).includes(a.id));assert.ok(!availableAbilityIds([],w).includes(a.id));
  }
