@@ -88,7 +88,19 @@
     .breach-play .virtual-joystick,.breach-play .joystick-knob {border-radius:0;clip-path:polygon(25% 0,75% 0,75% 8%,92% 8%,92% 25%,100% 25%,100% 75%,92% 75%,92% 92%,75% 92%,75% 100%,25% 100%,25% 92%,8% 92%,8% 75%,0 75%,0 25%,8% 25%,8% 8%,25% 8%);background:#33303caa;box-shadow:none;border:2px solid #a19b9a;}
     .breach-play .joystick-knob {background:#62616e;}
     @media(max-width:650px){.breach-play .overlay-body{padding:12px}.breach-play .hud-stat{padding:3px 6px}.breach-play .upgrade-card{padding:10px 8px}}
-  </style>
+  
+    .run-build{position:absolute;right:10px;bottom:max(108px,calc(env(safe-area-inset-bottom) + 108px));z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none;font: bold 11px/1.4 monospace;color:#edc28b}
+    .run-build[hidden],.run-build-panel[hidden]{display:none!important}
+    .run-build button,.run-build-panel{pointer-events:auto;background:#30212bf5;color:#edc28b;border:2px solid #80523f;box-shadow:2px 2px #100d14}
+    .run-build button{font:inherit;padding:7px 10px;cursor:pointer;touch-action:manipulation}
+    .run-build button[aria-expanded="true"] span{display:inline-block;transform:rotate(180deg)}
+    .run-build-panel{width:min(275px,calc(100vw - 32px));box-sizing:border-box;max-height:35vh;overflow:auto;overscroll-behavior:contain;padding:9px 10px;touch-action:pan-y}
+    .run-build-panel h3{display:flex;justify-content:space-between;font:inherit;color:#edc28b;margin:0 0 4px;border-bottom:1px solid #80523f;padding-bottom:4px}
+    .run-build-panel ul{list-style:none;padding:0;margin:0 0 9px}
+    .run-build-panel ul:last-child{margin-bottom:0}
+    .run-build-panel li{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:normal;color:#ece1d4;padding:3px 0}
+    .run-build-panel li strong{color:#91dfa1;text-align:right;white-space:nowrap}
+</style>
 <style>
 /* Shared in-game pixel interface */
 body.breach-play{--iron:#39232d;--edge:#80523f;--brass:#bd9160;--bone:#edc28b}
@@ -218,6 +230,13 @@ html body.breach-play #upgradeOptions .upgrade-card:hover,html body.breach-play 
           </div>
           <canvas id="gameCanvas" aria-label="Top-down survival game arena; move with arrow keys, WASD, or touch joystick"></canvas>
           <div class="boss-track hidden" id="bossTrack"><div class="boss-label"><span>THREAT DETECTED</span><span id="bossPercent">100%</span></div><div class="boss-bar"><div id="bossBar"></div></div><div id="guardianStatus" role="status" hidden></div><button type="button" id="guardianMusicBtn" style="pointer-events:auto;background:#39232d;color:#edc28b;border:1px solid #bd9160;font:10px monospace;padding:4px 8px;margin:4px auto 0" hidden>MUSIC ON</button></div>
+          <div id="runBuild" class="run-build" hidden>
+            <div id="runBuildPanel" class="run-build-panel" hidden>
+              <h3>SKILLS <span id="runBuildSkillCount">0 / 4</span></h3><ul id="runBuildSkills"></ul>
+              <h3>PASSIVES <span id="runBuildPassiveCount">0 / 3</span></h3><ul id="runBuildPassives"></ul>
+            </div>
+            <button id="runBuildToggle" type="button" aria-expanded="false" aria-controls="runBuildPanel">✦ BUILD <span aria-hidden="true">▴</span></button>
+          </div>
           <div class="bottom-hud"><div id="minionCount" hidden style="color:#8ee9a7;font:bold 11px/1.25 monospace;text-align:center;letter-spacing:.35px">☠ MINIONS <span id="minionCountValue">0 / 1</span></div><div class="health-row"><span class="meter-icon">✚</span><div class="meter-track hp-track"><div id="healthBar" class="meter-fill hp-fill"></div></div><span id="hpText">150 / 150</span></div><div class="xp-row"><span class="meter-icon xp-icon">✦</span><div class="meter-track xp-track"><div id="xpBar" class="meter-fill xp-fill"></div></div><span id="levelText">LVL 1</span></div></div>
           
           <div class="virtual-joystick" id="joystick" aria-label="Touch joystick to move"><div id="joystickKnob" class="joystick-knob"></div></div>
@@ -237,7 +256,7 @@ html body.breach-play #upgradeOptions .upgrade-card:hover,html body.breach-play 
     </main>
     <footer class="site-footer"><span>SUNDERED GATE <span class="footer-light">· THE CHRONICLE IS STILL BEING WRITTEN</span></span><span>PLAY IN YOUR BROWSER · NO INSTALLATION</span></footer>
   </div>
-  <script type="module" src="./game.js?v=threePassives1"></script>
+  <script type="module" src="./game.js?v=runBuildRarity1"></script>
 </body>
 </html>
 

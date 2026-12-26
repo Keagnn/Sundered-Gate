@@ -293,7 +293,7 @@ function nextCleaveAngle(g,m){
   const next=Math.min(CLEAVE_ANGLE_CAP,g.cleaveAngle+Math.PI/45*m);
   return CLEAVE_ANGLE_CAP-next<=CLEAVE_CAP_EPSILON?CLEAVE_ANGLE_CAP:next;
 }
-const RUN_LIMITS=Object.freeze({riftLength:1200,riftWidth:180,riftDamage:1e9,whirlwindDamage:1e9,abilityDamage:1e9,shield:1e9,basicAttackDamage:1e9,health:1e9,speed:850,pickup:1200,meleeRange:500,projectileRange:1500,arrowCount:12,pierce:16,attack:.025,spinRate:2});
+const RUN_LIMITS=Object.freeze({riftLength:1200,riftWidth:180,riftDamage:1e9,whirlwindDamage:1e9,abilityDamage:1e9,shield:1e9,basicAttackDamage:1e9,health:1e9,speed:650,pickup:1200,meleeRange:500,projectileRange:1500,arrowCount:12,pierce:16,attack:.025,spinRate:2});
 // Passive cards and their actual stat mutations share the same capped calculation.
 // Precision is only for display; the underlying combat value retains full precision.
 function upgradeNumber(n){return Number(n.toFixed(2));}
@@ -309,6 +309,9 @@ function scalarPassive(path,{label,cap,step,mode='add',unit='',kind='flat',after
     return Math.min(cap,old+(mode==='rounded'?Math.round(amount):amount));
   };
   return {
+    passiveValue:g=>target(g)?.[key],passiveKind:kind,passiveUnit:unit,passiveStep:step,
+    passiveGain:(m,g)=>{const old=target(g)[key],value=next(g,m);return kind==='percent'?100*(value/old-1):kind==='frequency'?100*(old/value-1):value-old;},
+    passiveNominalGain:m=>mode==='rounded'?Math.round(step*m):step*m,
     eligible:g=>{const old=target(g)?.[key];return Number.isFinite(old)&&(mode==='cooldown'?old>cap:old<cap);},
     detail:(m,g)=>{
       const old=target(g)[key],value=next(g,m),delta=value-old;
@@ -324,7 +327,7 @@ function scalarPassive(path,{label,cap,step,mode='add',unit='',kind='flat',after
 }
 function fixedCount(path,label,cap,extra='',after){
   const keys=path.split('.'),key=keys.pop(),target=g=>keys.reduce((o,k)=>o?.[k],g);
-  return {fixedRarity:'Common',eligible:g=>Number.isFinite(target(g)?.[key])&&target(g)[key]<cap,
+  return {fixedRarity:'Common',passiveValue:g=>target(g)?.[key],passiveKind:'count',passiveUnit:'',eligible:g=>Number.isFinite(target(g)?.[key])&&target(g)[key]<cap,
     detail:(m,g)=>{const old=target(g)[key];return label+': '+old+' → '+Math.min(cap,old+1)+(old+1>=cap?' · MAX':'')+'.'+(typeof extra==='function'?' '+extra(g):extra?' '+extra:'');},
     apply:g=>{const t=target(g);if(t&&t[key]<cap){t[key]++;if(after)after(g);}}};
 }
@@ -406,7 +409,7 @@ const upgrades=[
   {id:'whirlwind_power',abilityId:'whirlwind',symbol:'✸',name:'RAVAGING STORM',...scalarPassive('whirlwind.damage',{label:'Whirlwind damage',cap:RUN_LIMITS.whirlwindDamage,step:0.06,mode:'multiply',kind:'percent',unit:''})},
   {id:'haste',symbol:'⚡',name:'QUICK STRIKES',...scalarPassive('attackCooldown',{label:'Basic attack speed',cap:RUN_LIMITS.attack,step:0.05,mode:'cooldown',kind:'frequency',unit:''})},
   {id:'damage',warriorOnly:true,symbol:'✸',name:'SHARPENED STEEL',...scalarPassive('basicAttackDamage',{label:'Basic sword damage',cap:RUN_LIMITS.basicAttackDamage,step:0.08,mode:'multiply',kind:'percent',unit:''})},
-  {id:'multi',warriorOnly:true,symbol:'✧',name:'WIDE CLEAVE',detail:(m,g)=>`Attack arc +${Number(((nextCleaveAngle(g,m)-g.cleaveAngle)*180/Math.PI).toFixed(1))}°.`,apply:(g,m)=>{if(g.cleaveAngle<CLEAVE_ANGLE_CAP)g.cleaveAngle=nextCleaveAngle(g,m);},eligible:g=>g.cleaveAngle<CLEAVE_ANGLE_CAP-CLEAVE_CAP_EPSILON},
+  {id:'multi',warriorOnly:true,symbol:'✧',name:'WIDE CLEAVE',passiveValue:g=>g.cleaveAngle*180/Math.PI,passiveKind:'flat',passiveUnit:'°',passiveGain:(m,g)=>(nextCleaveAngle(g,m)-g.cleaveAngle)*180/Math.PI,passiveNominalGain:m=>4*m,detail:(m,g)=>`Attack arc +${Number(((nextCleaveAngle(g,m)-g.cleaveAngle)*180/Math.PI).toFixed(1))}°.`,apply:(g,m)=>{if(g.cleaveAngle<CLEAVE_ANGLE_CAP)g.cleaveAngle=nextCleaveAngle(g,m);},eligible:g=>g.cleaveAngle<CLEAVE_ANGLE_CAP-CLEAVE_CAP_EPSILON},
   {id:'speed',symbol:'➤',name:'SWIFT STEP',...scalarPassive('player.speed',{label:'Movement speed',cap:RUN_LIMITS.speed,step:0.025,mode:'multiply',kind:'percent',unit:''})},
   {id:'range',symbol:'◎',name:'GRAVITY WELL',...scalarPassive('pickupRange',{label:'Pickup range',cap:RUN_LIMITS.pickup,step:10,mode:'rounded',kind:'flat',unit:' px'})},
   {id:'armor',symbol:'❖',name:'VITAL CORE',...scalarPassive('player.maxHp',{label:'Max health',cap:RUN_LIMITS.health,step:7,mode:'rounded',kind:'flat',unit:' HP',after:(g,delta)=>{g.player.hp=Math.min(g.player.maxHp,g.player.hp+delta);},extra:()=> 'Also restores the amount gained.'})},
@@ -418,6 +421,23 @@ function rollRarity(){
   return rarities[0];
 }
 const RUN_ABILITY_LIMIT=4,RUN_PASSIVE_LIMIT=3;
+// Percentage card rarity reflects the actual gain; capped cards never overstate their tier.
+const passivePercentBands=[[.5,.9],[1,2],[3,5],[6,8],[10,12]];
+function rollPassiveRarity(u,g){
+  if(u.fixedRarity)return {name:u.fixedRarity,mult:1};
+  const rolled=rollRarity();
+  let mult=rolled.mult,tier=rarities.indexOf(rolled);
+  if(u.passiveKind==='percent'||u.passiveKind==='frequency'){
+    const [min,max]=passivePercentBands[tier];
+    mult=(Math.round((min+Math.random()*(max-min))*10)/10)/(100*u.passiveStep);
+    const gain=upgradeNumber(u.passiveGain(mult,g));
+    tier=gain>=10?4:gain>=6?3:gain>=3?2:gain>=1?1:0;
+  }else if(u.passiveGain&&u.passiveNominalGain){
+    const gain=upgradeNumber(u.passiveGain(mult,g));
+    while(tier>0&&gain<upgradeNumber(u.passiveNominalGain(rarities[tier].mult)))tier--;
+  }
+  return {name:rarities[tier].name,mult};
+}
 const isRunPassive=u=>!u.ability&&!u.abilityId;
 function canSelectRunPassive(g,u){return !isRunPassive(u)||g.runPassiveIds.has(u.id)||g.runPassiveIds.size<RUN_PASSIVE_LIMIT;}
 function eligibleUpgrades(g){
@@ -442,15 +462,16 @@ function rollUpgrades(g){
   }
   while(pool.length&&choices.length<3){
     const upgrade=pool.splice(Math.floor(Math.random()*pool.length),1)[0];
-    choices.push({upgrade,rarity:upgrade.ability?{name:'Skill',mult:1}:upgrade.fixedRarity?{name:upgrade.fixedRarity,mult:1}:rollRarity()});
+    choices.push({upgrade,rarity:upgrade.ability?{name:'Skill',mult:1}:isRunPassive(upgrade)?rollPassiveRarity(upgrade,g):upgrade.fixedRarity?{name:upgrade.fixedRarity,mult:1}:rollRarity()});
   }
   return choices;
 }
 
 function resetGame() {
+  setRunBuildOpen(false);
   const ledger=mastery(),ranks=ledger.ranks,requestedWeapon=new URLSearchParams(location.search).get('weapon')||(!developerMode?equippedWeapon(classId):null);
   game = {
-    familiar:(familiarTest||familiarEquipped()||developerMode&&['ashwing','warden'].includes(new URLSearchParams(location.search).get('familiar')))?createFamiliar():null,runAbilities:new Set(),runPassiveIds:new Set(),unlockedAbilities:[],gold:readProgress().gold,runGold:0,runMasteryXp:0,characterStartLevel:characterProgress(ledger,classId).level,
+    familiar:(familiarTest||familiarEquipped()||developerMode&&['ashwing','warden'].includes(new URLSearchParams(location.search).get('familiar')))?createFamiliar():null,runAbilities:new Set(),runPassiveIds:new Set(),runPassiveBase:new Map(),runBuildDirty:true,unlockedAbilities:[],gold:readProgress().gold,runGold:0,runMasteryXp:0,characterStartLevel:characterProgress(ledger,classId).level,
     terrainSeed:Math.floor(Math.random()*100000), lavaExposure:0, magmaBursts:[], time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
     player:{weaponId:necromancer?'necromancer_scepter':sorcerer?'sorcerer_staff':ranger?(requestedWeapon==='ranger_void_bow'&&(developerMode||readProgress().unlocked.includes('ranger_void_bow'))?'ranger_void_bow':'ranger_bow'):!ranged&&requestedWeapon==='warrior_maul'&&(developerMode||readProgress().unlocked.includes('warrior_maul'))?'warrior_maul':'warrior_sword',outfit:equippedCosmetic(classId),x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0,frostSlow:0},
     enemies:[], bullets:[], projectilePool:[], projectilePeak:0, projectileBlocked:0, projectileFired:0, hostileShots:[], drops:[], chests:[], pendingChestUpgrades:0, nextEliteAt:20, particles:[], floaters:[],
@@ -476,7 +497,7 @@ function resetGame() {
 }
 
 function isVisible(id, visible) { $(id).classList.toggle('hidden', !visible); }
-function showOnlyOverlay(id) { if(id)joystick.reset();layers.forEach(name => isVisible(name, id === name)); }
+function showOnlyOverlay(id) { if(id){joystick.reset();setRunBuildOpen(false);}const build=$('runBuild');if(build)build.hidden=!!id;layers.forEach(name => isVisible(name, id === name)); }
 function timeLabel(seconds) { const t=Math.max(0,Math.floor(seconds));return `${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`; }
 function scoreNow(g=game) { return g.kills*100 + g.bossKills*500 + Math.floor(g.time)*3; }
 function clamp(x,min,max) { return Math.max(min,Math.min(max,x)); }
@@ -1887,14 +1908,46 @@ function triggerUpgrade(source='level'){
     const title=document.createElement('strong');title.textContent=upgrade.name;
     const detail=document.createElement('small');detail.textContent=upgrade.detail(rarity.mult,game);
     button.append(tier,symbol,title,detail);
-    if(!upgrade.ability&&rarity.mult>=2){for(let i=0;i<6;i++){const spark=document.createElement('i');spark.className='rarity-spark';spark.setAttribute('aria-hidden','true');spark.style.setProperty('--sx', (8+i*16)+'%');spark.style.setProperty('--delay',(-i*.37)+'s');button.append(spark);}}
-    button.addEventListener('click',()=>{if(leavingRun||mode!=='upgrade')return;if(upgrade.ability&&(game.runAbilities.size>=RUN_ABILITY_LIMIT||game.runAbilities.has(upgrade.id)))return;if(!canSelectRunPassive(game,upgrade)||(upgrade.eligible&&!upgrade.eligible(game)))return;upgrade.apply(game,rarity.mult);if(upgrade.ability)game.runAbilities.add(upgrade.id);else if(isRunPassive(upgrade))game.runPassiveIds.add(upgrade.id);if(!upgrade.ability&&upgrade.eligible&&!upgrade.eligible(game)){if(upgrade.id!=='haste')showMaxNotice(upgrade.name);}mode='playing';showOnlyOverlay(null);updateHud();lastFrame=performance.now();});
+    if(!upgrade.ability&&(isRunPassive(upgrade)?['Rare','Epic','Legendary'].includes(rarity.name):rarity.mult>=2)){for(let i=0;i<6;i++){const spark=document.createElement('i');spark.className='rarity-spark';spark.setAttribute('aria-hidden','true');spark.style.setProperty('--sx', (8+i*16)+'%');spark.style.setProperty('--delay',(-i*.37)+'s');button.append(spark);}}
+    button.addEventListener('click',()=>{if(leavingRun||mode!=='upgrade')return;if(upgrade.ability&&(game.runAbilities.size>=RUN_ABILITY_LIMIT||game.runAbilities.has(upgrade.id)))return;if(!canSelectRunPassive(game,upgrade)||(upgrade.eligible&&!upgrade.eligible(game)))return;if(isRunPassive(upgrade)&&!game.runPassiveIds.has(upgrade.id))game.runPassiveBase.set(upgrade.id,upgrade.passiveValue?.(game));upgrade.apply(game,rarity.mult);game.runBuildDirty=true;if(upgrade.ability)game.runAbilities.add(upgrade.id);else if(isRunPassive(upgrade))game.runPassiveIds.add(upgrade.id);if(!upgrade.ability&&upgrade.eligible&&!upgrade.eligible(game)){if(upgrade.id!=='haste')showMaxNotice(upgrade.name);}mode='playing';showOnlyOverlay(null);updateHud();lastFrame=performance.now();});
     target.append(button);
   }
   showOnlyOverlay('upgradeOverlay');
 }
+function setRunBuildOpen(open){
+  const panel=$('runBuildPanel'),button=$('runBuildToggle');if(!panel||!button)return;
+  panel.hidden=!open;button.setAttribute('aria-expanded',String(open));
+}
+const runBuildToggle=$('runBuildToggle');
+runBuildToggle?.addEventListener('click',()=>setRunBuildOpen(runBuildToggle.getAttribute('aria-expanded')!=='true'));
+$('runBuild')?.addEventListener('pointerdown',e=>e.stopPropagation());
+$('runBuild')?.addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
+function updateRunBuild(g){
+  if(!g.runBuildDirty)return;
+  g.runBuildDirty=false;
+  const skillRows=$('runBuildSkills'),passiveRows=$('runBuildPassives');if(!skillRows||!passiveRows)return;
+  const makeRow=(name,value='')=>{
+    const row=document.createElement('li'),label=document.createElement('span');label.textContent=name;row.append(label);
+    if(value){const boost=document.createElement('strong');boost.textContent=value;row.append(boost);}return row;
+  };
+  skillRows.replaceChildren(...Array.from(g.runAbilities,id=>makeRow(upgrades.find(u=>u.ability&&u.id===id)?.name||id)));
+  passiveRows.replaceChildren(...Array.from(g.runPassiveIds,id=>{
+    const u=upgrades.find(u=>u.id===id),base=g.runPassiveBase.get(id),value=u?.passiveValue?.(g);
+    let boost='';
+    if(Number.isFinite(base)&&Number.isFinite(value)){
+      const pct=base>0?(u.passiveKind==='frequency'?100*(base/value-1):100*(value/base-1)):null;
+      boost=u.passiveKind==='percent'||u.passiveKind==='frequency'?'+'+upgradeGain(Math.max(0,pct||0))+'%':'+'+upgradeGain(Math.max(0,value-base))+(u.passiveUnit||'')+(pct===null?'':' (+'+upgradeGain(Math.max(0,pct))+'%)');
+    }
+    return makeRow(u?.name||id,boost);
+  }));
+  if(!g.runAbilities.size)skillRows.append(makeRow('None yet'));
+  if(!g.runPassiveIds.size)passiveRows.append(makeRow('None yet'));
+  $('runBuildSkillCount').textContent=g.runAbilities.size+' / '+RUN_ABILITY_LIMIT;
+  $('runBuildPassiveCount').textContent=g.runPassiveIds.size+' / '+RUN_PASSIVE_LIMIT;
+}
 function updateHud(){
   if(!game)return;
+  updateRunBuild(game);
   $('hudScore').textContent=String(scoreNow()).padStart(6,'0');
   $('hudKills').textContent=game.kills;
   if(getAccount())game.gold=readProgress().gold;
