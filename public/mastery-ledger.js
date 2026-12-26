@@ -1,12 +1,12 @@
 // Global XP stays in the legacy warrior ledger; class XP is tracked separately.
-export const globalSkills=['pickup','health','xp','heal'];
+export const globalSkills=['pickup','health','xp','heal','relicDuration'];
 export const classSkills=['damage','haste','armor','reach','projectileBlock'];
 export const rangerSkills=['arrowPower','drawSpeed','arrowReach'];
 export const necromancerSkills=['soulPower','soulHaste','soulReach','soulLegion','legionFortune'];
 export const sorcererSkills=['arcaneAffinity','spellweaver','arcaneReach','spellAmplification'];
 export const PROJECTILE_BLOCK_BASE=10;
 export const PROJECTILE_BLOCK_MAX_RANK=20;
-export const masteryRankCap=skill=>({projectileBlock:PROJECTILE_BLOCK_MAX_RANK,soulLegion:20,legionFortune:30}[skill]??1000);
+export const masteryRankCap=skill=>({projectileBlock:PROJECTILE_BLOCK_MAX_RANK,soulLegion:20,legionFortune:30,relicDuration:100}[skill]??1000);
 export const soulLegionBonus=(rank=0,alive=1)=>.005*Math.min(20,Math.max(0,Number(rank)||0))*Math.min(20,Math.max(0,alive));
 export const legionCardChance=(rank=0)=>.10+.01*Math.min(30,Math.max(0,Number(rank)||0));
 // Keep the original storage cap for existing paid ranks; stop purchases at meaningful combat limits.
@@ -22,6 +22,7 @@ export function masteryBonus(skill,rank){
  if(skill==='arcaneReach'||skill==='soulReach')return '+'+Math.min(1180,2*n)+' px';
  if(skill==='pickup')return '+'+fmt(100*(Math.min(1200,90*(1+.02*n))/90-1))+'%';
  if(skill==='armor')return fmt(100*(1-1/(1+.02*n)))+'% damage reduction';
+ if(skill==='relicDuration')return '+'+fmt(n*2)+'% item effect duration';
  if(skill==='heal')return '+'+fmt(recoveryBonus(n))+' HP';
  if(skill==='health')return '+'+n+' HP';
  return '+'+fmt(({damage:3,haste:2,xp:1,arrowPower:3,drawSpeed:2,arcaneAffinity:3,spellweaver:2,spellAmplification:1,soulPower:3,soulHaste:2}[skill]||0)*n)+'%';
