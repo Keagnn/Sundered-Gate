@@ -30,7 +30,7 @@ const palettes={
  cinder_goliath:['#1d1b20','#302d31','#514b49','#756963','#b8663c','#ffc27b'],
  ember_spitter:['#231b22','#42302b','#77604d','#b18a65','#e07132','#ffe0a2'],
  cinder_hound:['#201b20','#43312d','#69534a','#996a50','#de713c','#ffcd8b'],
- fallen_seraph:['#212025','#454047','#77716c','#aea18a','#c9a459','#fff1c3'],
+ fallen_seraph:['#151419','#29262e','#49454b','#746c61','#c9a459','#fff1c3'],
  ash_revenant:['#201e23','#38373d','#646064','#aaa39b','#ae693b','#e7bd91']
 };
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -295,7 +295,7 @@ export function drawAshenEnemy(c,e,time,deathProgress=null){
  const large=e.kind==='cinder_goliath',dir=wrap(Math.round((e.facing??Math.PI/2)/(Math.PI/4)),8);
  const pose=e.ashAttack?(e.kind==='forsaken_seraph'?e.ashAttack.type||'sweep':'attack'):deathProgress!==null?'hurt':e.moving?'walk':e.flash>0?'hurt':'idle';
  const f=e.kind==='forsaken_seraph'&&e.ashAttack?Math.min(47,Math.floor(e.ashAttack.t/(ashenAttackSpec(e).windup+ashenAttackSpec(e).recovery)*48)):(e.kind==='forsaken_seraph'||(e.kind==='hollow_priest'||e.kind==='fallen_seraph')&&!e.ashAttack)?Math.floor(wrap(time*12,WALK_FRAMES)):pose==='attack'?Math.min(ATTACK_FRAMES-1,Math.floor(e.ashAttack.t/(ashenAttackSpec(e).windup+ashenAttackSpec(e).recovery)*ATTACK_FRAMES)):pose==='walk'?Math.floor(wrap(e.ashStride||0,WALK_FRAMES)):pose==='idle'?Math.floor(wrap((time+(e.spin||0))*4,4))*4:0;
- const scale=e.r/ASHEN_ENEMY_SPECS[e.kind][2],x=Math.round(e.x),y=Math.round(e.y),sprite=spriteFor(e.kind,dir,pose,f),shade=shadowFrame();
+ const scale=e.r/ASHEN_ENEMY_SPECS[e.kind][2]*(e.kind==='fallen_seraph'?1.1:1),x=Math.round(e.x),y=Math.round(e.y),sprite=spriteFor(e.kind,dir,pose,f),shade=shadowFrame();
  const fade=deathProgress===null?1:Math.max(0,1-deathProgress),collapse=deathProgress===null?(e.ashReviveProgress!==undefined?.25+.75*e.ashReviveProgress:1):Math.max(.12,1-deathProgress*.88);
  c.globalAlpha=fade;
  if(shade)c.drawImage(shade,x-e.r*1.1,y+e.r*.13,e.r*2.2,e.r*.72);
