@@ -401,7 +401,7 @@ document.querySelectorAll('[data-class]').forEach(tile=>tile.addEventListener('c
 document.getElementById('confirmClass').addEventListener('click',saveSelection);
 </script>
 <script type="module">
-import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills} from './mastery.js?v=legionMastery1';
+import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills} from './mastery.js?v=relicDuration1';
 import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawGraveMist} from './grave-mist.js';
@@ -413,7 +413,7 @@ import {ironWardenFamiliar} from './familiar-catalog.js?v=lootOnly1';
 import {drawFamiliarSprite} from './familiar-art.js?v=lootOnly1';
 import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=3';
 import {abilities,sharedAbilities,meetsAbilityRequirement} from './ability-catalog.js';
-import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryUsefulRankCap,masteryBonus} from './mastery-ledger.js?v=legionMastery1';
+import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryUsefulRankCap,masteryBonus} from './mastery-ledger.js?v=relicDuration1';
 import { familiarEquipped,equipFamiliar,getAccount,readProgress,lifetimeKills,necromancerUnlocked,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic,equippedWeapon,equipWeapon } from './progression.js';
 import {skins,skinTiers} from './cosmetics.js';
 import {weaponsForClass,defaultWeapon} from './weapon-catalog.js';
@@ -476,7 +476,7 @@ function drawAegis(ctx,g){
 }
 attachSaveStatus("accountSaveLabel");
 const tree=document.getElementById('masteryTree');let selectedSkill='pickup',spending=false;
-const symbols={damage:'✸',haste:'⚔',health:'♥',armor:'▣',heal:'✚',pickup:'◎',xp:'✦',reach:'⇢',arc:'✧',projectileBlock:'⛨',arrowPower:'➶',drawSpeed:'⚡',arrowReach:'⇢',arcaneAffinity:'✵',spellweaver:'⚡',arcaneReach:'⇢',spellAmplification:'✦',soulPower:'☠',soulHaste:'⚡',soulReach:'⇢',soulLegion:'☠',legionFortune:'✦'};
+const symbols={relicDuration:'⌛',damage:'✸',haste:'⚔',health:'♥',armor:'▣',heal:'✚',pickup:'◎',xp:'✦',reach:'⇢',arc:'✧',projectileBlock:'⛨',arrowPower:'➶',drawSpeed:'⚡',arrowReach:'⇢',arcaneAffinity:'✵',spellweaver:'⚡',arcaneReach:'⇢',spellAmplification:'✦',soulPower:'☠',soulHaste:'⚡',soulReach:'⇢',soulLegion:'☠',legionFortune:'✦'};
 function renderMastery(){
  const id=selectedClass(),isSorcerer=id==='sorcerer',isRanger=id==='ranger',idsForClass=id==='necromancer'?necromancerSkills:isSorcerer?sorcererSkills:isRanger?rangerSkills:classSkills;
  const p=mastery(),available=id==='necromancer'?p.necromancerPoints:isSorcerer?p.sorcererPoints:isRanger?p.rangerPoints:p.classPoints,className=id[0].toUpperCase()+id.slice(1);
