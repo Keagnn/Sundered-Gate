@@ -34,7 +34,7 @@ import { drawArenaBackdrop, drawArenaForeground, terrainNear as thresholdTerrain
 import {ashenTerrainNear,drawAshenBackdrop,drawAshenHazards,drawAshenWeather,advanceAshen,ashStormPhase} from './ashen-wastes.js?v=detailPass1';
 const terrainNear=ashenTest?ashenTerrainNear:thresholdTerrainNear;
 import { drawEnemy } from './enemy-art.js?v=20261223frost';
-import {ASHEN_ENEMY_SPECS,isAshenEnemy,chooseAshenEnemy,ashenAttackSpec,drawAshenEnemy,drawAshenTelegraph,drawAshenTrails} from './ashen-enemies.js?v=forsaken2';
+import {ASHEN_ENEMY_SPECS,isAshenEnemy,chooseAshenEnemy,ashenAttackSpec,drawAshenEnemy,drawAshenTelegraph,drawAshenTrails} from './ashen-enemies.js?v=forsaken3';
 import {drawVoidArrow,drawBlackHole} from './void-art.js';
 // Gameplay rules, name, weapon graphics, and enemies can be swapped as the theme evolves.
 const $ = id => document.getElementById(id);
@@ -802,13 +802,23 @@ function spawnEnemy(boss=false,forcedKind=null,origin=null){
  
 }
 // The Ashen melee attack lands on its visible contact beat, not on body overlap.
+function playSeraphCue(type){
+ const ctx=combatAudio;if(!ctx||ctx.state!=='running')return;
+ const t=ctx.currentTime,duration=type==='charge'?1.05:type==='beam'?.48:.28;
+ const out=ctx.createGain();out.gain.setValueAtTime(.001,t);out.gain.exponentialRampToValueAtTime(type==='charge'?.045:.12,t+.035);out.gain.exponentialRampToValueAtTime(.001,t+duration);out.connect(effectOutput(ctx));
+ for(const ratio of [1,1.51,2.02]){
+  const o=ctx.createOscillator(),v=ctx.createGain();o.type=type==='slash'?'triangle':'sine';const start=type==='charge'?180:type==='beam'?510:780;
+  o.frequency.setValueAtTime(start*ratio,t);o.frequency.exponentialRampToValueAtTime((type==='charge'?720:type==='beam'?105:120)*ratio,t+duration);v.gain.value=.22;o.connect(v);v.connect(out);o.start(t);o.stop(t+duration);
+ }
+ if(type!=='charge'){const b=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*duration),ctx.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/a.length,2);const n=ctx.createBufferSource(),f=ctx.createBiquadFilter();n.buffer=b;f.type='bandpass';f.frequency.value=type==='slash'?1800:650;f.Q.value=.7;n.connect(f);f.connect(out);n.start(t);}
+}
 function advanceAshenMelee(g,e,target,dt,dist,angle){
  const spec=ashenAttackSpec(e),p=g.player;
  if(e.ashReviveUntil>g.time){e.ashReviveProgress=clamp(1-(e.ashReviveUntil-g.time)/.65,0,1);e.steerVX=e.steerVY=e.moveVX=e.moveVY=0;e.moving=false;e.flash=Math.max(0,e.flash-dt);return true;}
  if(e.ashReviveProgress!==undefined)delete e.ashReviveProgress;
  if(!e.ashAttack){
    if((e.ashNextAttack||0)>g.time||dist>spec.reach+target.r||(e.kind==='ember_spitter'&&g.hostileShots.length>=110))return false;
-   e.ashAttack={t:0,hit:false,angle,x:target.x,y:target.y,travel:0,trailAt:0,type:e.kind==='forsaken_seraph'?(dist<=125?'sweep':'beam'):null};e.ashNextAttack=g.time+spec.interval*(e.miniBoss&&e.hp<e.maxHp*.5?.65:1);
+   e.ashAttack={t:0,hit:false,angle,x:target.x,y:target.y,travel:0,trailAt:0,type:e.kind==='forsaken_seraph'?(dist<=125?'sweep':'beam'):null};e.ashNextAttack=g.time+spec.interval*(e.miniBoss&&e.hp<e.maxHp*.5?.65:1);if(e.ashAttack.type==='beam')playSeraphCue('charge');
  }
  const a=e.ashAttack,oldT=a.t;a.t+=dt;e.facing=a.angle;e.moveVX=e.moveVY=e.steerVX=e.steerVY=0;e.moving=false;
  const damage=scaledEnemyDamage(g,spec.damage);
@@ -825,6 +835,7 @@ function advanceAshenMelee(g,e,target,dt,dist,angle){
  }else if(!a.hit&&a.t>=spec.windup){
    a.hit=true;
    if(e.kind==='forsaken_seraph'){
+     playSeraphCue(a.type==='sweep'?'slash':'beam');
      const dx=p.x-e.x,dy=p.y-e.y,along=dx*Math.cos(a.angle)+dy*Math.sin(a.angle),across=Math.abs(-dx*Math.sin(a.angle)+dy*Math.cos(a.angle));
      const hit=a.type==='sweep'?Math.hypot(dx,dy)<=145+p.r&&Math.abs(Math.atan2(Math.sin(Math.atan2(dy,dx)-a.angle),Math.cos(Math.atan2(dy,dx)-a.angle)))<=1.25:along>=-p.r&&along<=520+p.r&&across<=18+p.r;
      if(hit&&p.invulnerable<=0){damagePlayer(g,scaledEnemyDamage(g,a.type==='sweep'?32:28));p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=Math.max(g.screenShake,6);newParticle(p.x,p.y,'#ffe5a0',8,4);}
