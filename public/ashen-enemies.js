@@ -226,7 +226,21 @@ export function drawAshenTelegraph(c,e){
  const s=ashenAttackSpec(e);
  if(e.kind==='hollow_priest'){
   const t=clamp(a.t/s.windup,0,1),f=clamp((a.t-s.windup)/s.recovery,0,1);
-  c.save();c.globalAlpha=a.hit?(1-f)*.55:.15+t*.35;c.strokeStyle='#e8cf86';c.lineWidth=a.hit?3:2;c.beginPath();c.arc(e.x,e.y,a.hit?20+160*f:12+t*14,0,TAU);c.stroke();c.restore();return;
+  c.save();c.translate(e.x,e.y);
+  const radius=a.hit?28+152*f:22+14*t,opacity=a.hit?Math.pow(1-f,.65):.25+.45*t;
+  c.globalAlpha=opacity;
+  const glow=c.createRadialGradient(0,0,0,0,0,radius);
+  glow.addColorStop(0,'rgba(255,240,181,.32)');
+  glow.addColorStop(.45,'rgba(228,190,91,.18)');
+  glow.addColorStop(.72,'rgba(244,210,123,.28)');
+  glow.addColorStop(.87,'rgba(255,233,160,.65)');
+  glow.addColorStop(1,'rgba(255,215,115,0)');
+  c.fillStyle=glow;c.fillRect(-radius,-radius,radius*2,radius*2);
+  for(let i=0;i<14;i++){
+   const angle=i*TAU/14+a.t*.7,dist=radius*(.48+.38*Math.sin(i*2.4+a.t*3)**2),x=Math.cos(angle)*dist,y=Math.sin(angle)*dist;
+   c.globalAlpha=opacity*(.35+.55*Math.sin(i+a.t*7)**2);c.fillStyle=i%3===0?'#fff6d4':'#e8cb85';const size=i%3===0?3:2;c.fillRect(x-size/2,y-size/2,size,size);
+  }
+  c.restore();return;
  }
  if(e.kind==='forsaken_seraph'&&a.type){
   const progress=clamp(a.t/s.windup,0,1),fade=a.hit?clamp(1-(a.t-s.windup)/s.recovery,0,1):1;
