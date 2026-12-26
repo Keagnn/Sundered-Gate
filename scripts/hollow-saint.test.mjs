@@ -106,3 +106,23 @@ test('Game wiring casts, creates actual golden enemies, schedules death blast an
  e.hp=e.maxHp*.49;ctx.advanceHollowSaint(g,e,.5,100,0);assert.ok(e.saintEnraged);assert.ok(cues.includes('enrage'));
  ctx.killEnemy(e);ctx.killEnemy(e);assert.equal(g.drops.length,1);assert.ok(['magnet','bloodstone','hourglass','frenzy'].includes(g.drops[0].type));assert.ok(cues.includes('death'));
 });
+
+test('Ring warning uses only a muted golden arc, not a filled safe lane or arrow guides',async()=>{
+ const previous=globalThis.OffscreenCanvas,ops=[],styles=[],mainOps=[];
+ const recorder=(calls,properties)=>new Proxy({},{
+  get:(target,key)=>key==='getContext'?()=>recorder(calls,properties):(...args)=>calls.push([key,...args]),
+  set:(target,key,value)=>{properties.push([key,value]);return true;}
+ });
+ try{
+  globalThis.OffscreenCanvas=class {constructor(){return recorder(ops,styles);}};
+  const {drawAshenTelegraph:draw}=await import('../public/ashen-enemies.js?warning-regression');
+  const e=saint();e.ashAttack={type:'ring',t:.5,windup:1.3,gapAngle:Math.PI/3,hit:false};
+  const canvas=recorder(mainOps,[]);draw(canvas,e);
+  assert.equal(ops.filter(([name])=>name==='arc').length,1);
+  assert.ok(!ops.some(([name])=>['fill','moveTo','lineTo','setLineDash'].includes(name)));
+  assert.ok(styles.some(([key,value])=>key==='strokeStyle'&&value==='#c99a60'));
+  const arc=ops.find(([name])=>name==='arc');assert.equal(arc[4],SAINT_RING.gapHalfAngle);assert.equal(arc[5],2*Math.PI-SAINT_RING.gapHalfAngle);
+  assert.ok(mainOps.some(([name,angle])=>name==='rotate'&&angle===e.ashAttack.gapAngle));
+  const count=ops.length;draw(canvas,e);assert.equal(ops.length,count,'warning texture should be cached');
+ }finally{if(previous===undefined)delete globalThis.OffscreenCanvas;else globalThis.OffscreenCanvas=previous;}
+});

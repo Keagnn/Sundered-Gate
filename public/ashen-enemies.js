@@ -315,7 +315,7 @@ export function drawAshenTelegraph(c,e){
   const t=clamp(a.t/(a.windup||s.windup),0,1);
   if(a.hit)return;
   if(a.type==='ring'){
-   drawSaintOpenRing(c,e.x,e.y,SAINT_RING.end,a.gapAngle??a.angle??0,.52+.43*t,true);
+   drawSaintOpenRing(c,e.x,e.y,SAINT_RING.end,a.gapAngle??a.angle??0,.42+.33*t,true);
    return;
   }
   const radius=a.type==='heal'?SAINT_HEAL_RADIUS:100;
@@ -409,28 +409,29 @@ function drawSaintOpenRing(c,x,y,r,angle,alpha,warning=false){
   if(img){
    const q=img.getContext('2d');q.translate(128,128);
    if(warning){
-    // Pale safe-lane wedge with dashed boundaries and outward chevrons.
-    q.fillStyle='#b2e9bf24';q.beginPath();q.moveTo(0,0);q.arc(0,0,120,-gap,gap);q.closePath();q.fill();
-    q.strokeStyle='#d3f2ba';q.lineWidth=1;q.setLineDash([3,4]);
-    for(const edge of [-gap,gap]){q.beginPath();q.moveTo(0,0);q.lineTo(Math.cos(edge)*120,Math.sin(edge)*120);q.stroke();}
-    q.setLineDash([]);
-    q.strokeStyle='#d3f2ba';q.lineWidth=2;
-    for(const pos of [37,65,93]){q.beginPath();q.moveTo(pos-5,-5);q.lineTo(pos,0);q.lineTo(pos-5,5);q.stroke();}
-    q.fillStyle='#d6a33e12';q.beginPath();q.moveTo(0,0);q.arc(0,0,120,gap,TAU-gap);q.closePath();q.fill();
+    // Telegraph only the dangerous arc: no colored lane, arrows or
+    // radial guides. Players must identify the absent section themselves.
+    q.strokeStyle='#c99a60';q.lineWidth=1.15;
+    q.beginPath();q.arc(0,0,120,gap,TAU-gap);q.stroke();
+    for(let i=0;i<12;i++){
+     const a=gap+(TAU-2*gap)*i/11;
+     q.fillStyle='#d6b780';
+     q.fillRect(Math.round(Math.cos(a)*120)-.5,Math.round(Math.sin(a)*120)-.5,1,1);
+    }
+   }else{
+    const width=2*SAINT_RING.width*120/SAINT_RING.end;
+    for(const [w,color] of [[width,'#a65d22'],[width*.6,'#f8b64c'],[width*.22,'#fff1b2']]){
+     q.strokeStyle=color;q.lineWidth=w;q.beginPath();q.arc(0,0,120,gap,TAU-gap);q.stroke();
+    }
+    for(let i=0;i<36;i++){const a=gap+(TAU-2*gap)*i/35,rr=118+(i%3)*1.5;q.fillStyle=i%3?'#ffcc70':'#fff8d2';q.fillRect(Math.round(Math.cos(a)*rr)-1,Math.round(Math.sin(a)*rr)-1,2,2);}
    }
-   const width=2*SAINT_RING.width*120/SAINT_RING.end;
-   for(const [w,color] of [[warning?2:width,'#a65d22'],[warning?1.4:width*.6,'#f8b64c'],[warning?.75:width*.22,'#fff1b2']]){
-    q.strokeStyle=color;q.lineWidth=w;q.beginPath();q.arc(0,0,120,gap,TAU-gap);q.stroke();
-   }
-   for(let i=0;i<36;i++){const a=gap+(TAU-2*gap)*i/35,rr=118+(i%3)*1.5;q.fillStyle=i%3?'#ffcc70':'#fff8d2';q.fillRect(Math.round(Math.cos(a)*rr)-1,Math.round(Math.sin(a)*rr)-1,2,2);}
    if(warning)saintOpenWarning=img;else saintOpenRing=img;
   }
  }
  c.save();c.translate(x,y);c.rotate(angle);c.globalAlpha=alpha;
  if(img){const size=r*256/120;c.drawImage(img,-size/2,-size/2,size,size);}
  else{
-  if(warning){c.fillStyle='#b2e9bf24';c.beginPath();c.moveTo(0,0);c.arc(0,0,r,-gap,gap);c.closePath();c.fill();}
-  c.strokeStyle='#ffce75';c.lineWidth=warning?2:2*SAINT_RING.width*r/SAINT_RING.end;c.beginPath();c.arc(0,0,r,gap,TAU-gap);c.stroke();
+  c.strokeStyle=warning?'#c99a60':'#ffce75';c.lineWidth=warning?1.15*r/120:2*SAINT_RING.width*r/SAINT_RING.end;c.beginPath();c.arc(0,0,r,gap,TAU-gap);c.stroke();
  }
  c.restore();
 }
