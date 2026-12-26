@@ -416,17 +416,18 @@ const upgrades=[
   {id:'armor',symbol:'❖',name:'VITAL CORE',...scalarPassive('player.maxHp',{label:'Max health',cap:RUN_LIMITS.health,step:7,mode:'rounded',kind:'flat',unit:' HP',after:(g,delta)=>{g.player.hp=Math.min(g.player.maxHp,g.player.hp+delta);},extra:()=> 'Also restores the amount gained.'})},
   {id:'pierce',warriorOnly:true,symbol:'⇢',name:'EXTENDED BLADE',...scalarPassive('meleeRange',{label:'Slash reach',cap:RUN_LIMITS.meleeRange,step:6,mode:'rounded',kind:'flat',unit:' px'})}
 ];
-function rollRarity(){
+function rollRarity(weights){
   let roll=Math.random()*100;
-  for(const rarity of rarities){roll-=rarity.weight;if(roll<0)return rarity;}
+  for(let i=0;i<rarities.length;i++){const rarity=rarities[i];roll-=weights?weights[i]:rarity.weight;if(roll<0)return rarity;}
   return rarities[0];
 }
 const RUN_ABILITY_LIMIT=4,RUN_PASSIVE_LIMIT=3;
 // Percentage card rarity reflects the actual gain; capped cards never overstate their tier.
+const passiveRarityWeights=[40,32,18,8,2];
 const passivePercentBands=[[.5,.9],[1,2],[3,5],[6,8],[10,12]];
 function rollPassiveRarity(u,g){
   if(u.fixedRarity)return {name:u.fixedRarity,mult:1};
-  const rolled=rollRarity();
+  const rolled=rollRarity(passiveRarityWeights);
   let mult=rolled.mult,tier=rarities.indexOf(rolled);
   if(u.passiveKind==='percent'||u.passiveKind==='frequency'){
     const [min,max]=passivePercentBands[tier];
