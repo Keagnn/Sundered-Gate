@@ -1962,7 +1962,7 @@ function tickGame(dt) {
     const dist=Math.hypot(drop.x-p.x,drop.y-p.y);
     if(drop.type==='magnet')continue;
     if(drop.type==='bloodstone'){if(dist<p.r+drop.r+5&&p.hp<p.maxHp){const healed=Math.min(p.maxHp-p.hp,p.maxHp*.2);p.hp+=healed;drop.collected=true;newParticle(p.x,p.y,'#91e8a0',12,4);if(g.floaters.length>=[20,40,65][renderQuality])g.floaters.shift();g.floaters.push({kind:'healed',x:p.x,y:p.y-p.r-30,amount:'+'+Math.round(healed)+' HP',life:1,maxLife:1});playBloodstoneCue();}continue;}
-    if(drop.type==='hourglass'){if(dist<p.r+drop.r+5){drop.collected=true;g.hourglassUntil=g.time+15*(1+.02*(g.passives.relicDuration||0));playHourglassCue();newParticle(p.x,p.y,'#91dfff',12,4);}continue;}
+    if(drop.type==='hourglass'){if(dist<p.r+drop.r+5){drop.collected=true;g.hourglassUntil=g.time+10*(1+.02*(g.passives.relicDuration||0));playHourglassCue();newParticle(p.x,p.y,'#91dfff',12,4);}continue;}
     if(drop.type==='frenzy'){if(dist<p.r+drop.r+5){drop.collected=true;g.frenzyUntil=g.time+12*(1+.02*(g.passives.relicDuration||0));g.fireTimer=Math.min(g.fireTimer,effectiveAttackCooldown(g));playFrenzyCue();newParticle(p.x,p.y,'#ff7766',12,4);}continue;}
     if(drop.type==='weapon'){if(dist<p.r+drop.r+5&&performance.now()>=(drop.retryAt||0))void pickWeapon(drop,g);continue;}
     if(drop.magnetized&&dist>1){const step=Math.min(dist,Math.max(520,dist*2.5)*dt);drop.x+=(p.x-drop.x)/dist*step;drop.y+=(p.y-drop.y)/dist*step;}
