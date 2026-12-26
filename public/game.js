@@ -2124,10 +2124,19 @@ function renderMiniMap(timestamp){
     if(o.lava){c.fillStyle='#d17b43';c.fillRect(x-r+2,y-1,r*2-4,2);}
   }
   c.strokeStyle='#80523f';c.strokeRect(half-viewWidth*scale/2,half-viewHeight*scale/2,viewWidth*scale,viewHeight*scale);
-  for(const d of game.drops){if(d.collected)continue;const [x,y]=point(d);if(x<0||x>=size||y<0||y>=size)continue;c.fillStyle=d.type==='gold'?'#d6ac4d':'#769a91';c.fillRect(x,y,d.type==='gold'?2:1,d.type==='gold'?2:1);}
+  for(const d of game.drops){if(d.collected||itemGuideStyles[d.type])continue;const [x,y]=point(d);if(x<0||x>=size||y<0||y>=size)continue;c.fillStyle=d.type==='gold'?'#d6ac4d':'#769a91';c.fillRect(x,y,d.type==='gold'?2:1,d.type==='gold'?2:1);}
   for(const chest of game.chests){const [x,y]=point(chest);if(x<0||x>=size||y<0||y>=size)continue;c.fillStyle='#ffce51';c.fillRect(x-2,y-2,5,5);c.strokeStyle='#a83d31';c.strokeRect(x-2,y-2,5,5);}
   for(const e of game.enemies){if(e.hp<=0)continue;const [x,y]=point(e);if(x<0||x>=size||y<0||y>=size)continue;c.fillStyle=e.boss?'#ffd083':e.elite?'#e59b62':e.kind==='frost'?'#7edfff':'#b94b50';const n=e.boss?6:e.elite?4:2;c.fillRect(x-Math.floor(n/2),y-Math.floor(n/2),n,n);if(e.boss){c.strokeStyle='#ffd083';c.strokeRect(x-5,y-5,10,10);}}
   if(game.portal){let [x,y]=point(game.portal);const factor=Math.min(1,(half-8)/Math.max(1,Math.abs(x-half),Math.abs(y-half)));x=half+(x-half)*factor;y=half+(y-half)*factor;c.fillStyle='#77cfff';c.fillRect(Math.round(x)-3,Math.round(y)-3,7,7);c.fillStyle='#174d86';c.fillRect(Math.round(x)-1,Math.round(y)-1,3,3);}
+  // Special loot is drawn above enemy dots; distant loot stays on the map edge.
+  for(const d of game.drops){
+    const style=itemGuideStyles[d.type];if(!style||d.collected)continue;
+    let [x,y]=point(d);const factor=Math.min(1,(half-8)/Math.max(1,Math.abs(x-half),Math.abs(y-half)));
+    x=Math.round(half+(x-half)*factor);y=Math.round(half+(y-half)*factor);
+    c.beginPath();c.moveTo(x,y-5);c.lineTo(x+5,y);c.lineTo(x,y+5);c.lineTo(x-5,y);c.closePath();
+    c.fillStyle=style[1];c.strokeStyle='#21151e';c.lineWidth=2;c.stroke();c.fill();
+    c.fillStyle='#fff0cf';c.fillRect(x-1,y-1,2,2);
+  }
   c.save();c.translate(half,half);c.rotate(p.turn);c.fillStyle='#f2e1b5';c.beginPath();c.moveTo(6,0);c.lineTo(-4,-4);c.lineTo(-2,0);c.lineTo(-4,4);c.closePath();c.fill();c.restore();
   c.fillStyle='#edc28b';c.font='bold 9px monospace';c.textAlign='center';c.fillText('N',half,10);
 }
