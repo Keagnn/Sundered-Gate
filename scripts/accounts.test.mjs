@@ -114,7 +114,7 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   assert.equal(persisted.gold,320);
   assert.deepEqual(persisted.unlocked,['arrowrain','ranger_crystal_elf','firebolt']);
   const ledger=persisted.mastery.warrior;
-  assert.equal(characterProgress(ledger,'warrior').level,25);
+  assert.equal(characterProgress(ledger,'warrior').level,20);
   assert.equal(characterProgress(ledger,'ranger').level,4);
   assert.equal(characterProgress(ledger,'sorcerer').level,5);
   assert.ok(availableAbilityIds(persisted.unlocked,'warrior_sword').includes('firebolt'));
@@ -125,7 +125,7 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   assert.equal((await post(guard,device2)).body.purchased,false);
   const savedGuard=(await get(session)).body.account.mastery.warrior;
   assert.equal(savedGuard.ranks.projectileBlock,20);
-  assert.equal(characterProgress(savedGuard,'warrior').level,25);
+  assert.equal(characterProgress(savedGuard,'warrior').level,20);
   // 49 Warrior points remain earned despite the new character level cap; the 20 guard ranks reduce the other branch budget.
   assert.equal(savedGuard.classXp.warrior,12250);
 
@@ -164,14 +164,14 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   assert.equal((await get(session)).body.account.mastery.equippedFamiliar,null);
   assert.equal((await post({...familiarEquip,onlyIfUnset:true},session)).body.equipped,true);
   assert.equal((await get(session)).body.account.mastery.equippedFamiliar,null);
-  // Necromancer's shared level-sixteen skill uses the same authoritative account debit.
+  // Necromancer's shared level-thirteen skill uses the same authoritative account debit.
   const graspPurchase={action:'purchase',accountId:a,ability:'grasp_of_the_dead'};
   assert.equal((await post(graspPurchase,session)).body.purchased,false);
   await post({...checkpoint,runId:randomUUID(),gold:0,masteryXp:0,kills:5000,finished:false,cleared:false,classId:'warrior'},session);
-  const necroRun={...checkpoint,runId:randomUUID(),gold:0,masteryXp:3749,kills:0,finished:false,cleared:false,classId:'necromancer'};
+  const necroRun={...checkpoint,runId:randomUUID(),gold:0,masteryXp:2999,kills:0,finished:false,cleared:false,classId:'necromancer'};
   assert.equal((await post(necroRun,session)).status,200);
   assert.equal((await post(graspPurchase,session)).body.purchased,false);
-  assert.equal((await post({...necroRun,masteryXp:3750},session)).status,200);
+  assert.equal((await post({...necroRun,masteryXp:3000},session)).status,200);
   const graspResult=await post(graspPurchase,session);
   assert.equal(graspResult.body.purchased,true);assert.equal(graspResult.body.account.gold,45);
   assert.ok(availableAbilityIds(graspResult.body.account.unlocked,'warrior_sword').includes('grasp_of_the_dead'));

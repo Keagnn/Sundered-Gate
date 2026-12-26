@@ -49,7 +49,7 @@ export function availablePoints(m,skill){
 
 // Permanent character level is derived from lifetime class mastery XP.
 // Spending passive points never lowers a character level, and earning mastery continues at the cap.
-export const CHARACTER_LEVEL_CAP=25;
+export const CHARACTER_LEVEL_CAP=20;
 export const CHARACTER_LEVEL_XP=250;
 export function characterProgress(ledger,id){
  const xp=Math.max(0,Math.floor(classXp(ledger,id)));
