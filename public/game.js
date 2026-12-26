@@ -1,3 +1,5 @@
+import {drawEnergyPulse} from './energy-burst-art.js';
+import {AEGIS_VFX,drawAegis,drawAegisGround} from './aegis-art.js';
 import {FIREBALL_VFX,drawFireball,drawFireballBurst,drawFireballLaunch,drawFireballGather,drawFireballBurn,addFireballBurst} from './fireball-art.js';
 import {SORCERER_BASE,ARCANE_ECHO,ARCANE_ECHO_UPGRADE,advanceArcaneEcho,arcaneImpactSpec,addArcaneEchoBurst,drawArcaneEchoBurst} from './arcane-echo.js?v=castCadence2';
 import {createArchon,prepareArchonPlaytest,beginArchonFlight,beginArchonSweep,beginArchonPhaseTwo,advanceArchon,archonStatus,drawArchon,drawArchonTelegraphs,drawArchonFloor} from './archon-arena.js?v=seraphicSweep1';
@@ -1216,7 +1218,7 @@ function advanceEnergyBurst(g,dt){
  if(combatAudio?.state==='running'){try{const now=combatAudio.currentTime;rewardTone(130,now,.18,.07);rewardTone(260,now,.12,.025);}catch{}}
 }
 function drawEnergyBurst(ctx,g){
- for(const p of g.energyPulses){const t=p.t/.45,r=p.r*Math.min(1,t*2.5);ctx.save();ctx.translate(p.x,p.y);ctx.globalAlpha=(1-t)*.2;ctx.fillStyle='#56c7ee';ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1-t;ctx.strokeStyle='#8feaff';ctx.lineWidth=7*(1-t)+2;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.stroke();ctx.strokeStyle='#e5fbff';ctx.lineWidth=2;ctx.stroke();for(let i=0;i<20;i++){const a=i*Math.PI/10+t*.2;ctx.fillStyle=i%2?'#b5f5ff':'#4aa6db';ctx.fillRect(Math.round(Math.cos(a)*r),Math.round(Math.sin(a)*r),3,3);}ctx.restore();}
+ for(const p of g.energyPulses)drawEnergyPulse(ctx,p);
 }
 function advanceWhirlwind(dt){
   const g=game,p=g.player,w=g.whirlwind;
@@ -1485,12 +1487,13 @@ function killEnemy(enemy) {
 function advanceAegis(g,dt){
   const a=g.aegis;if(!a)return;
   a.flash=Math.max(0,a.flash-dt);
+  a.visualAge=(a.visualAge??0)+dt;a.visualBreak=Math.max(0,(a.visualBreak??0)-dt);
   a.remaining=Math.max(0,a.remaining-dt);
   if(a.remaining===0)a.hp=0;
   a.timer-=dt;
   if(a.timer<=0){
     a.timer=aegisInterval(a);
-    a.remaining=a.duration;a.hp=a.capacity;playSpellSound('arcane');
+    a.remaining=a.duration;a.hp=a.capacity;a.visualAge=0;a.visualBreak=0;playSpellSound('arcane');
   }
 }
 function damagePlayer(g,amount){
@@ -1500,24 +1503,12 @@ function damagePlayer(g,amount){
     const blocked=Math.min(a.hp,amount);
     a.hp-=blocked;amount-=blocked;a.flash=.18;
     newParticle(g.player.x,g.player.y,'#8bdcff',7,3);
-    if(a.hp<=0)a.remaining=Math.min(a.remaining,.25);
+    if(a.hp<=0){a.remaining=Math.min(a.remaining,.25);a.visualBreak=AEGIS_VFX.shatter;}
   }
   const previousHp=g.player.hp;
   g.player.hp=Math.max(0,g.player.hp-amount/(1+.02*g.passives.armor));
   if(g.player.hp<previousHp){g.damageVignette=1;playPlayerHurt();}
   return amount;
-}
-function drawAegis(ctx,g){
-  const a=g.aegis;if(!a||a.remaining<=0)return;
-  const p=g.player,fade=Math.min(1,a.remaining/.65),strength=a.hp>0?.45+.55*a.hp/a.capacity:.25;
-  ctx.save();ctx.translate(p.x,p.y-17);
-  ctx.globalAlpha=fade*strength*.75;
-  ctx.fillStyle='#3699e522';ctx.strokeStyle=a.flash>0?'#d9faff':'#70caff';ctx.lineWidth=3;
-  ctx.beginPath();
-  for(let i=0;i<=24;i++){const t=i*Math.PI/12,x=Math.round(Math.cos(t)*34/2)*2,y=Math.round(Math.sin(t)*40/2)*2;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
-  ctx.closePath();ctx.fill();ctx.stroke();
-  ctx.strokeStyle='#bceaff88';ctx.lineWidth=1;ctx.beginPath();ctx.arc(0,0,30,Math.PI*1.05,Math.PI*1.65);ctx.stroke();
-  ctx.restore();
 }
 function riftTarget(g,r){
   const p=g.player;
@@ -2612,12 +2603,13 @@ function renderGame(timestamp){
   if(game.fireLaunch)drawFireballLaunch(ctx,game.fireLaunch);
   if(Number.isFinite(game.firebolt?.warmAngle)&&game.firebolt.timer>0)drawFireballGather(ctx,game.player,game.firebolt.warmAngle,1-game.firebolt.timer/FIREBALL_VFX.gatherDuration);
   drawMegaChest(ctx,game);if(game.raiseDead)for(const m of game.raiseDead.minions)if(m.hp>0&&m.x>=minX&&m.x<=maxX&&m.y>=minY&&m.y<=maxY)drawSkeleton(ctx,m);if(game.familiar&&game.familiar.arena===(game.guardianArena||null))(game.familiar.archon?drawMiniArchon:drawFamiliarSprite)(ctx,game.familiar);
+  drawEnergyBurst(ctx,game);
   drawPlayerBuffAuras(ctx,game);
+  drawAegisGround(ctx,game);
   if(game.spawnIntro)drawSpawnArrival(ctx,game,time,h);else (necromancer?drawNecromancer:sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);
   drawArcaneBeam(ctx,game);
   drawStormcaller(ctx,game);
   drawArcaneOrbs(ctx,game);
-  drawEnergyBurst(ctx,game);
   drawKnockback(ctx,game);
   drawAegis(ctx,game);
   if(player.frostSlow>0){

@@ -405,6 +405,8 @@ import {mastery,trees,spendPoint,globalSkills,classSkills,rangerSkills,sorcererS
 import { drawWarrior } from './warrior-animation.js?v=maul2';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
 import {drawGraveMist} from './grave-mist.js';
+import {AEGIS_VFX,drawAegis,drawAegisGround} from './aegis-art.js';
+import {drawEnergyPulse} from './energy-burst-art.js';
 import {createNecromancerAudio} from './necromancer-audio.js?v=graveMist1';
 import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=reanimate1';
 import {drawSorcerer} from './sorcerer-animation.js?v=arcaneEchoUpgrade1';
@@ -464,18 +466,6 @@ const sandbox=new URLSearchParams(location.search).get('dev')==='1',sandboxWeapo
 let selectedWeapons={},weaponSaving=false,weaponMessage='';
 const weaponFor=id=>selectedWeapons[id]||defaultWeapon(id)?.id;
 const appearanceFor=(id,allowPreview=false)=>allowPreview&&!document.getElementById('skinShop').hidden&&skinPreview?.classId===id?skinPreview.id:outfits[id]||'default';
-function drawAegis(ctx,g){
-  const a=g.aegis;if(!a||a.remaining<=0)return;
-  const p=g.player,fade=Math.min(1,a.remaining/.65),strength=a.hp>0?.45+.55*a.hp/a.capacity:.25;
-  ctx.save();ctx.translate(p.x,p.y-17);
-  ctx.globalAlpha=fade*strength*.75;
-  ctx.fillStyle='#3699e522';ctx.strokeStyle=a.flash>0?'#d9faff':'#70caff';ctx.lineWidth=3;
-  ctx.beginPath();
-  for(let i=0;i<=24;i++){const t=i*Math.PI/12,x=Math.round(Math.cos(t)*34/2)*2,y=Math.round(Math.sin(t)*40/2)*2;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
-  ctx.closePath();ctx.fill();ctx.stroke();
-  ctx.strokeStyle='#bceaff88';ctx.lineWidth=1;ctx.beginPath();ctx.arc(0,0,30,Math.PI*1.05,Math.PI*1.65);ctx.stroke();
-  ctx.restore();
-}
 attachSaveStatus("accountSaveLabel");
 const tree=document.getElementById('masteryTree');let selectedSkill='pickup',spending=false;
 const symbols={relicDuration:'⌛',damage:'✸',haste:'⚔',health:'♥',armor:'▣',heal:'✚',pickup:'◎',xp:'✦',reach:'⇢',arc:'✧',projectileBlock:'⛨',arrowPower:'➶',drawSpeed:'⚡',arrowReach:'⇢',arcaneAffinity:'✵',spellweaver:'⚡',arcaneReach:'⇢',spellAmplification:'✦',soulPower:'☠',soulHaste:'⚡',soulReach:'⇢',soulLegion:'☠',legionFortune:'✦'};
@@ -733,12 +723,26 @@ function paintAbility(now){
    for(let i=0;i<4;i++){const a=i*Math.PI/2+.6,d=112-t*8;drawEnemy(ctx,{x:Math.cos(a)*d,y:Math.sin(a)*d,r:13,kind:'infernal',facing:a+Math.PI,moving:true,animClock:now/(active?230:130),hp:active?100-Math.floor(age/.5)*8:100,maxHp:100,flash:active&&age%.5<.1?.08:0},now/1000);}
    hero();
  }else if(previewId==='energy_burst'){
-   const age=t-.8,q=Math.max(0,Math.min(1,age/.45)),r=120*Math.min(1,q*2.5);
-   if(age>=0&&age<.45){ctx.save();ctx.globalAlpha=(1-q)*.2;ctx.fillStyle='#56c7ee';ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1-q;ctx.strokeStyle='#8feaff';ctx.lineWidth=7*(1-q)+2;ctx.stroke();ctx.strokeStyle='#e5fbff';ctx.lineWidth=2;ctx.stroke();ctx.restore();}
+   const age=t-.8;
    for(let i=0;i<5;i++){const a=i*Math.PI*2/5+.3,d=72+i*9;drawEnemy(ctx,{x:Math.cos(a)*d,y:Math.sin(a)*d,r:13,kind:'infernal',facing:a+Math.PI,moving:false,animClock:now/100,hp:age>=0?35:100,maxHp:100,flash:age>=0&&age<.15?.12:0},now/1000);}
-   hero();
+   drawEnergyPulse(ctx,{x:0,y:0,r:120,t:age});hero();
+ }else if(previewId==='aegis'){
+   // Two incoming bolts demonstrate absorption, cracks and the final shatter.
+   g.time=t;const hit1=1.18,hit2=1.90,age=t-.4;
+   if(age>=0&&t<hit2+AEGIS_VFX.shatter)g.aegis={
+     remaining:t<hit2?2.4-t:0,hp:t<hit1?35:t<hit2?16:0,capacity:35,visualAge:age,
+     flash:Math.max(0,AEGIS_VFX.impact-(t-hit1))*(t>=hit1&&t<hit2?1:0),
+     visualBreak:t>=hit2?Math.max(0,AEGIS_VFX.shatter-(t-hit2)):0};
+   for(const [hit,side] of [[hit1,1],[hit2,-1]]){
+     const flight=(t-(hit-.52))/.52;if(flight<0||flight>=1)continue;
+     const x=side*(115-77*flight),y=-18;
+     ctx.fillStyle='#a64a35';ctx.fillRect(x-5,y-4,10,8);
+     ctx.fillStyle='#ef965c';ctx.fillRect(x-3,y-3,6,6);
+     ctx.fillStyle='#fff0aa';ctx.fillRect(x-1,y-1,2,2);
+     ctx.fillStyle='#d87b46';ctx.fillRect(x+side*6,y-1,side*12,2);
+   }
+   drawAegisGround(ctx,g);hero();drawAegis(ctx,g);
  }else hero();
- if(previewId==='aegis'&&t>=.4&&t<2.4){g.aegis={remaining:2.4-t,hp:35,capacity:35,flash:0};drawAegis(ctx,g);}
 }
 function renderSkins(){
  const progress=readProgress(),id=selectedClass(),target=document.getElementById('skinOffers');
