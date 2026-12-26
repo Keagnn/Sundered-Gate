@@ -1,4 +1,4 @@
-import {globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills,skillGroup,classXp,addMastery,availablePoints,masteryRankCap,masteryUsefulRankCap} from './mastery-ledger.js?v=legionMastery1';
+import {globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills,skillGroup,classXp,addMastery,availablePoints,masteryRankCap,masteryUsefulRankCap} from './mastery-ledger.js?v=relicDuration1';
 export {globalSkills,classSkills,rangerSkills,sorcererSkills,necromancerSkills,skillGroup};
 import {getAccount,progressBlocked,cloudMastery,earnCloudMastery,spendCloudMastery} from './progression.js';
 export const trees={warrior:[
@@ -8,6 +8,7 @@ export const trees={warrior:[
 {id:'armor',name:'Iron Skin',description:'Incoming damage divided by 1 + 0.02 × rank'},
 {id:'pickup',name:'Attraction',description:'+2% of base pickup range per rank (max 1200 px)'},
 {id:'xp',name:'Wisdom',description:'+1% experience gained per rank'},
+{id:'relicDuration',name:'Relic Attunement',description:'+2% duration of temporary item effects per rank (max 100 ranks). Does not affect instant healing or loot collection.'},
 {id:'heal',name:'Recovery',description:'+1 HP healed on level-up per rank'}
 ,{id:'reach',name:'Sword Mastery',description:'+1 px base sword reach per rank (max 500 px)'},
 {id:'projectileBlock',name:'Iron Guard',description:'Always active: 10% chance to block normal mob projectiles. +1 percentage point per rank (up to 30%).'}
