@@ -1,4 +1,4 @@
-import {familiars,ironWardenFamiliar} from './familiar-catalog.js';
+import {familiars,ironWardenFamiliar} from './familiar-catalog.js?v=realmFamiliars1';
 import {solveAuthChallenge} from './auth-challenge.js';
 import {NECROMANCER_KILLS} from './necromancer-combat.js?v=killGoal5k';
 import {classXp} from './mastery-ledger.js';
@@ -228,19 +228,21 @@ export async function claimFamiliar(token,tier,index){
  const id=account?.id;if(!id||blocked)return false;
  const data=await accountRequest({action:'familiarReward',accountId:id,token,tier,index});
  if(account?.id!==id||!data.account)return false;
- accept(data.account);notify();return readProgress().unlocked.includes(ironWardenFamiliar.id);
+ accept(data.account);notify();return Boolean(data.familiar&&readProgress().unlocked.includes(data.familiar));
 }
 const familiarKey=id=>'sg-familiar-'+id;
-export function familiarEquipped(){
- if(!account||blocked||!readProgress().unlocked.includes(ironWardenFamiliar.id))return false;
+export function equippedFamiliarId(){
+ if(!account||blocked)return null;
  const saved=account.mastery?.equippedFamiliar;
- return (saved===undefined?get(familiarKey(account.id)):saved)===ironWardenFamiliar.id;
+ const id=saved===undefined?get(familiarKey(account.id)):saved;
+ return familiars.some(f=>f.id===id)&&readProgress().unlocked.includes(id)?id:null;
 }
-export async function equipFamiliar(on){
- if(!account||blocked||!readProgress().unlocked.includes(ironWardenFamiliar.id))return false;
- const id=account.id,data=await accountRequest({action:'equipFamiliar',accountId:id,familiarId:on?ironWardenFamiliar.id:null});
- if(account?.id!==id||!data.account)return false;
- accept(data.account);if(data.equipped)remove(familiarKey(id));notify();return data.equipped;
+export function familiarEquipped(id=ironWardenFamiliar.id){return equippedFamiliarId()===id;}
+export async function equipFamiliar(on,id=ironWardenFamiliar.id){
+ if(!account||blocked||!readProgress().unlocked.includes(id))return false;
+ const accountId=account.id,data=await accountRequest({action:'equipFamiliar',accountId,familiarId:on?id:null});
+ if(account?.id!==accountId||!data.account)return false;
+ accept(data.account);if(data.equipped)remove(familiarKey(accountId));notify();return data.equipped;
 }
 async function migrateLocalFamiliar(){
  if(!account||blocked)return;

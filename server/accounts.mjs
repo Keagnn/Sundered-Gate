@@ -4,7 +4,7 @@ import { randomBytes, randomUUID, createHash, createHmac, scrypt, timingSafeEqua
 import { promisify } from 'node:util';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
-import {familiars,ironWardenFamiliar} from '../public/familiar-catalog.js';
+import {familiars,ironWardenFamiliar,archonFamiliar} from '../public/familiar-catalog.js';
 import {bossWeaponLoot,weapons} from '../public/weapon-catalog.js';
 import { jsonResponse,readToken } from './core.mjs';
 import {sharedAbilities,meetsAbilityRequirement} from '../public/ability-catalog.js';
@@ -306,18 +306,19 @@ export async function accountHandler(method,body,headers={},ip='unknown'){
     if(body.accountId!==a.id)throw fail(409,'Your active account changed. Sign in to the original account.');
     if(action==='familiarReward'){
       const run=readToken(body.token),tier=body.tier,index=body.index;
-      const odds={guardian:ironWardenFamiliar.dropChance};
+      const spec=run?.mapId==='ashen-wastes'?archonFamiliar:ironWardenFamiliar;
+      const odds={guardian:spec.dropChance};
       if(!run||run.accountId!==a.id||!Object.hasOwn(odds,tier)||!Number.isSafeInteger(index)||index<1)throw fail(400,'Invalid familiar reward.');
-      const minimum=tier==='elite'?20+(index-1)*20:tier==='guardian'?840:[0,240,540,840][index];
+      const minimum=run.mapId==='ashen-wastes'?900:840;
       if(!Number.isFinite(minimum)||run.secondsSinceStart<minimum-5||tier==='guardian'&&index!==1)throw fail(400,'Invalid familiar reward timing.');
-      if(a.unlocked.includes(ironWardenFamiliar.id))return jsonResponse(200,{familiar:null});
+      if(a.unlocked.includes(spec.id))return jsonResponse(200,{familiar:null});
       const roll=createHmac('sha256',process.env.RUN_SIGNING_SECRET||'sg-local-weapon-roll').update(run.runId+':familiar:'+tier+':'+index).digest().readUInt32BE(0)/4294967296;
       if(roll>=odds[tier])return jsonResponse(200,{familiar:null});
-      return jsonResponse(200,{familiar:ironWardenFamiliar.id,account:cleanAccount(await db.discoverWeapon(a.id,ironWardenFamiliar.id))});
+      return jsonResponse(200,{familiar:spec.id,account:cleanAccount(await db.discoverWeapon(a.id,spec.id))});
     }
     if(action==='weaponRoll'||action==='weaponCollect'){
       const run=readToken(body.token),index=body.bossIndex;
-      if(!run||run.accountId!==a.id||!['warrior','ranger','sorcerer','necromancer'].includes(run.classId)||!integer(index,3,1)||run.secondsSinceStart<[0,240,540,840][index]-5)throw fail(400,'Invalid boss reward claim.');
+      if(!run||run.accountId!==a.id||run.mapId!=='broken-threshold'||!['warrior','ranger','sorcerer','necromancer'].includes(run.classId)||!integer(index,3,1)||run.secondsSinceStart<[0,240,540,840][index]-5)throw fail(400,'Invalid boss reward claim.');
       const bytes=createHmac('sha256',process.env.RUN_SIGNING_SECRET||'sg-local-weapon-roll').update(run.runId+':'+index).digest();let offset=0;const rng=()=>{const n=bytes.readUInt32BE(offset);offset+=4;return n/4294967296;};
       const weapon=bossWeaponLoot({boss:true,bossIndex:index},[],rng,run.classId);
       if(!weapon)return jsonResponse(200,{weapon:null});

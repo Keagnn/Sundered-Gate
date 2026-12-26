@@ -30,16 +30,18 @@ test('Class selection and realm atlas maintain browser play path',async()=>{
  assert.match(map,/\/play\.html\?map=broken-threshold/);
  for(const name of ['The Broken Threshold','The Ashen Wastes','The Gilded Bastion','The Hollow Cathedral'])assert.ok(map.includes(name));
  assert.equal((map.match(/class="realm-marker /g)||[]).length,4);
- assert.equal((map.match(/<button[^>]+class="realm-marker locked [^"]+"[^>]*\bdisabled\b/g)||[]).length,3);
+ assert.equal((map.match(/<button[^>]+class="realm-marker locked [^"]+"[^>]*\bdisabled\b/g)||[]).length,2);
  assert.match(map,/<a class="realm-marker current r-threshold" href="\/play\.html\?map=broken-threshold"/);
  const script=map.match(/<script>([\s\S]*?)<\/script>/)?.[1];
  assert.ok(script,'Map contains a controller');
- const link={href:'/play.html?map=broken-threshold'};
- runInNewContext(script,{location:{search:'?class=ranger&weapon=ranger_void_bow&dev=1'},URLSearchParams,document:{querySelector:()=>link}});
- assert.equal(link.href,'/play.html?map=broken-threshold&class=ranger&weapon=ranger_void_bow&dev=1');
+ const links={threshold:{},ashen:{}};
+ runInNewContext(script,{location:{search:'?class=ranger&weapon=ranger_void_bow&dev=1'},URLSearchParams,document:{querySelector:selector=>selector.includes('threshold')?links.threshold:links.ashen}});
+ assert.equal(links.threshold.href,'/play.html?map=broken-threshold&class=ranger&weapon=ranger_void_bow&dev=1');
+ assert.equal(links.ashen.href,'/play.html?map=ashen-wastes&class=ranger&weapon=ranger_void_bow&dev=1');
+ assert.match(map,/<a class="realm-marker current r-ashen" href="\/play\.html\?map=ashen-wastes"/);
  assert.match(map,/threshold_cleared/);
  assert.match(map,/CONQUERED · REPLAY/);
- assert.match(map,/COMING SOON/);
+ assert.doesNotMatch(map,/COMING SOON/);
 });
 test('Arena remains playable with the original HUD and game module',async()=>{
  const html=await read('play.html'),game=await read('game.js');
@@ -75,10 +77,22 @@ test('Chapter I lore connects the title, Exiles and death screen without replaci
  assert.match(classes,/A guide to survivors of the Ashen Wastes/);
  assert.match(classes,/studied fragments of the shattered Eternal Gate/);
  assert.match(map,/The Eternal Gate shattered\. Choose an open gate\./);
- assert.match(map,/Defeat the Iron Warden to unseal the Ashen Wastes/);
+ assert.match(map,/The Broken Threshold and Ashen Wastes are open/);
  assert.match(play,/id="endLore"/);
- assert.match(game,/game\.completed\?'The Warden falls\. The Gate still whispers\.':'Death cannot keep you\. The Gate calls you back\.'/);
+ assert.match(game,/The Warden falls\. The Gate still whispers\./);
+ assert.match(game,/The Archon falls\. The Gate still whispers\./);
  assert.match(game,/WAIT FOR THE SHELL TO OPEN/);
  assert.match(game,/Start your run to enable combat audio/);
  assert.match(play,/Choose one fragment of power for this run/);
+});
+
+test('Ashen Wastes public entry saves progression and blocks the boosted developer preset',async()=>{
+ const source=await read('game.js'),map=await read('maps.html');
+ assert.match(source,/const ashenRealm=[^;]+get\('map'\)==='ashen-wastes';/);
+ assert.match(source,/if\(ashenRealm&&developerMode&&new URLSearchParams\(location.search\).get\('build'\)==='archon'\)/);
+ assert.match(source,/const ready=developerMode\|\|await initProgress\(\)/);
+ assert.match(source,/if\(!developerMode\)beginProgressRun\(classId\)/);
+ assert.match(source,/if\(!developerMode&&!ashenRealm\)markThresholdCleared\(\)/);
+ assert.match(source,/mapId:ashenRealm\?'ashen-wastes':'broken-threshold'/);
+ assert.match(map,/<a class="realm-marker current r-ashen"/);
 });

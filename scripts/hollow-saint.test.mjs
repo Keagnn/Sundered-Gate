@@ -86,9 +86,9 @@ import {ASHEN_ENEMY_SPECS} from '../public/ashen-enemies.js';
 test('Game wiring casts, creates actual golden enemies, schedules death blast and awards one consumable',()=>{
  const source=fs.readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
  const extract=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
- const g=state(175);Object.assign(g,{wave:10,nextEliteAt:Infinity,ashDeaths:[],kills:0,masteryPending:0,drops:[],floaters:[],chests:[],screenShake:0,player:{x:175,y:0,r:12}});
+ const g=state(175);Object.assign(g,{wave:10,nextEliteAt:Infinity,ashDeaths:[],kills:0,bossKills:0,masteryPending:0,drops:[],floaters:[],chests:[],screenShake:0,player:{x:175,y:0,r:12}});
  const cues=[];
- const ctx=vm.createContext({game:g,ashenTest:true,viewWidth:800,viewHeight:550,BELLKEEPER:"bellkeeper",SAINT_KIND,DISCIPLE_KIND,SAINT_RING,DISCIPLE_BLAST,saintAttackSpec,saintCast,discipleSlots,healSaintAllies,addSaintRing,addDiscipleBlast,saintRingGap,isAshenEnemy,chooseAshenEnemy,enemySpecs:ASHEN_ENEMY_SPECS,enemyHealthScale:()=>1,scaledEnemyDamage:(_g,d)=>d,random:(a,b)=>(a+b)/2,wavePools:Array.from({length:15},()=>['ashling']),spawnLane:()=>0,newParticle:()=>{},playSaintCue:(_g,t)=>cues.push(t),playEnemyDeath:()=>{},dropLoot:()=>{},renderQuality:2,Math});
+ const ctx=vm.createContext({game:g,ashenRealm:true,viewWidth:800,viewHeight:550,BELLKEEPER:"bellkeeper",SAINT_KIND,DISCIPLE_KIND,SAINT_RING,DISCIPLE_BLAST,saintAttackSpec,saintCast,discipleSlots,healSaintAllies,addSaintRing,addDiscipleBlast,saintRingGap,isAshenEnemy,chooseAshenEnemy,enemySpecs:ASHEN_ENEMY_SPECS,enemyHealthScale:()=>1,scaledEnemyDamage:(_g,d)=>d,random:(a,b)=>(a+b)/2,wavePools:Array.from({length:15},()=>['ashling']),spawnLane:()=>0,newParticle:()=>{},playSaintCue:(_g,t)=>cues.push(t),playEnemyDeath:()=>{},dropLoot:()=>{},renderQuality:2,Math});
  vm.runInContext(extract('function spawnEnemy(', '// The Ashen melee')+extract('function advanceHollowSaint(', 'function advanceAshenMelee(')+extract('function killEnemy(', 'function advanceAegis('),ctx);
  const e=ctx.spawnEnemy(false,SAINT_KIND,{x:0,y:0});assert.equal(e.bossName,'THE HOLLOW SAINT');assert.equal(e.miniBoss,true);
  assert.equal(ctx.spawnEnemy(false,SAINT_KIND,{x:0,y:0}),null);

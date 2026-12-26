@@ -37,9 +37,9 @@
     <button type="button" class="realm-marker locked r-gilded" data-realm="gilded" title="The Ascendancy imposes perfect order from its golden stronghold." disabled aria-label="The Gilded Bastion, realm sealed">
      <span class="realm-label"><span class="place-emblem realm-lock" aria-hidden="true"></span><strong>The Gilded Bastion</strong><span class="place-status">SEALED</span></span>
     </button>
-    <button type="button" class="realm-marker locked r-ashen" data-realm="ashen" title="A kingdom reduced to ash by celestial fire." disabled aria-label="The Ashen Wastes, locked until the Iron Warden is defeated">
-     <span class="realm-label"><span class="place-emblem realm-lock" aria-hidden="true"></span><strong>The Ashen Wastes</strong><span class="place-status">SEALED</span></span>
-    </button>
+    <a class="realm-marker current r-ashen" href="/play.html?map=ashen-wastes" data-realm="ashen" title="A kingdom reduced to ash by celestial fire." aria-label="Enter The Ashen Wastes, playable realm">
+     <span class="realm-label"><span class="place-emblem realm-open" aria-hidden="true"></span><strong>The Ashen Wastes</strong><span class="place-status">ENTER REALM ›</span></span>
+    </a>
     <a class="realm-marker current r-threshold" href="/play.html?map=broken-threshold" data-realm="threshold" title="Where the Sundering began and the earth split into flame." aria-label="Enter The Broken Threshold, playable volcanic realm">
      <span class="realm-label"><span class="place-emblem realm-open" aria-hidden="true"></span><strong>The Broken Threshold</strong><span class="place-status">ENTER REALM ›</span></span>
     </a>
@@ -47,7 +47,7 @@
   </div>
   <div class="atlas-footer">
    <span class="atlas-legend"><span class="legend-open" aria-hidden="true"></span> OPEN GATE <span class="realm-lock" aria-hidden="true"></span> SEALED REALM</span>
-   <p>Defeat the Iron Warden to unseal the Ashen Wastes.</p>
+   <p>The Broken Threshold and Ashen Wastes are open.</p>
   </div>
  </main>
 </div>
@@ -55,10 +55,12 @@
 // Keep class, equipped weapon, and developer selections intact when entering the realm.
 const params=new URLSearchParams(location.search),chosen=params.get('class');
 if(['warrior','ranger','sorcerer','necromancer'].includes(chosen)){
- const next=new URLSearchParams({map:'broken-threshold',class:chosen});
+ for(const [realm,map] of [['threshold','broken-threshold'],['ashen','ashen-wastes']]){
+ const next=new URLSearchParams({map,class:chosen});
  if(params.has('weapon'))next.set('weapon',params.get('weapon'));
  if(params.get('dev')==='1')next.set('dev','1');
- document.querySelector('[data-realm="threshold"]').href='/play.html?'+next;
+ document.querySelector('[data-realm="'+realm+'"]').href='/play.html?'+next;
+ }
 }
 </script>
 <script type="module">
@@ -70,13 +72,7 @@ if(readProgress().threshold_cleared){
  const threshold=document.querySelector('.r-threshold');
  threshold.querySelector('.place-status').textContent='CONQUERED · REPLAY ›';
  threshold.setAttribute('aria-label','Replay The Broken Threshold, conquered volcanic realm');
- const ashen=document.querySelector('.r-ashen');
- ashen.classList.remove('locked');ashen.classList.add('unsealed');
- ashen.querySelector('.place-emblem').classList.remove('realm-lock');
- ashen.querySelector('.place-emblem').classList.add('realm-coming');
- ashen.querySelector('.place-status').textContent='COMING SOON';
- ashen.setAttribute('aria-label','The Ashen Wastes, unlocked but not yet playable');
- document.querySelector('.atlas-footer p').textContent='The Ashen Wastes are unsealed but not yet playable.';
+
 }
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
 </script>

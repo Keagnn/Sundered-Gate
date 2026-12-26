@@ -1,7 +1,7 @@
 import {createArchon,prepareArchonPlaytest,beginArchonFlight,beginArchonSweep,beginArchonPhaseTwo,advanceArchon,archonStatus,drawArchon,drawArchonTelegraphs,drawArchonFloor} from './archon-arena.js?v=seraphicSweep1';
 import {BELLKEEPER,EXPANSION_KINDS,bellShouldSpawn,expansionCast,expansionRelease,advanceExpansionHazards,expansionZoneMultiplier,drawExpansionHazards} from './ashen-expansion.js';
-import {ironWardenFamiliar} from './familiar-catalog.js?v=lootOnly1';
-import {createFamiliar,advanceFamiliar,familiarCollectsDrop} from './familiar-motion.js?v=lootOnly1';
+import {ironWardenFamiliar,archonFamiliar} from './familiar-catalog.js?v=realmFamiliars1';
+import {createFamiliar,advanceFamiliar,familiarCollectsDrop} from './familiar-motion.js?v=realmFamiliars1';
 import {drawFamiliarSprite} from './familiar-art.js?v=lootOnly1';
 import {createDeathMusic} from './death-music.js?v=1';
 import {installArenaGestureGuards,installArenaJoystick} from './arena-input.js?v=20261224floatingstick';
@@ -12,7 +12,7 @@ import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus,
 import {weapons} from './weapon-catalog.js';
 import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=3';
 import {abilities,availableAbilityIds} from './ability-catalog.js';
-import {claimFamiliar,familiarEquipped,accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,recordRunKills,necromancerUnlocked,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
+import {claimFamiliar,equippedFamiliarId,accountRequest,collectWeapon,readProgress,addGold,initProgress,beginProgressRun,recordRunKills,necromancerUnlocked,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic,equippedWeapon} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js?v=20261224autoaim';
 import { drawRanger } from './ranger-animation.js?v=20261223skins';
@@ -25,16 +25,16 @@ const wardenTest=new URLSearchParams(location.search).get('test')==='warden';
 const familiarTest=new URLSearchParams(location.search).get('test')==='familiar';
 const wardenTestPhase=wardenTest&&new URLSearchParams(location.search).get('phase')==='2'?2:1;
 const wardenTestAttack=wardenTest&&new URLSearchParams(location.search).get('attack')==='overload'?'overload':'';
-const ashenTest=!wardenTest&&!familiarTest&&new URLSearchParams(location.search).get('map')==='ashen-wastes'&&new URLSearchParams(location.search).get('dev')==='1';
+const ashenRealm=!wardenTest&&!familiarTest&&new URLSearchParams(location.search).get('map')==='ashen-wastes';
 const developerMode=wardenTest||familiarTest||new URLSearchParams(location.search).get('dev')==='1';
-let devGod=!wardenTest&&!ashenTest;
+let devGod=!wardenTest&&!ashenRealm;
 const requestedClass=new URLSearchParams(location.search).get('class');
 // Sorcerer remains sealed until its full release.
 const classId=['ranger','sorcerer','necromancer'].includes(requestedClass)?requestedClass:'warrior';
 const ranger=classId==='ranger',sorcerer=classId==='sorcerer',necromancer=classId==='necromancer',ranged=ranger||sorcerer||necromancer;
 import { drawArenaBackdrop, drawArenaForeground, terrainNear as thresholdTerrainNear } from './arena-art.js?v=20261223smoothground';
 import {ashenTerrainNear,drawAshenBackdrop,drawAshenHazards,drawAshenWeather,advanceAshen,ashStormPhase} from './ashen-wastes.js?v=detailPass1';
-const terrainNear=ashenTest?ashenTerrainNear:thresholdTerrainNear;
+const terrainNear=ashenRealm?ashenTerrainNear:thresholdTerrainNear;
 import { drawEnemy } from './enemy-art.js?v=20261223frost';
 import {ASHEN_ENEMY_SPECS,isAshenEnemy,chooseAshenEnemy,ashenAttackSpec,drawAshenEnemy,drawAshenTelegraph,drawAshenTrails,drawSaintHazards} from './ashen-enemies.js?v=ashenExpansion2';
 import {SAINT_KIND,DISCIPLE_KIND,SAINT_RING,DISCIPLE_BLAST,saintShouldSpawn,saintAttackSpec,saintCast,discipleSlots,healSaintAllies,addSaintRing,addDiscipleBlast,advanceSaintHazards,saintRingGap} from './hollow-saint.js?v=ring2';
@@ -480,7 +480,7 @@ function resetGame() {
   setRunBuildOpen(window.matchMedia('(min-width: 651px) and (hover: hover) and (pointer: fine)').matches);
   const ledger=mastery(),ranks=ledger.ranks,requestedWeapon=new URLSearchParams(location.search).get('weapon')||(!developerMode?equippedWeapon(classId):null);
   game = {
-    familiar:(familiarTest||familiarEquipped()||developerMode&&['ashwing','warden'].includes(new URLSearchParams(location.search).get('familiar')))?createFamiliar():null,runAbilities:new Set(),runPassiveIds:new Set(),runPassiveBase:new Map(),runSkillBase:new Map(),runBuildDirty:true,unlockedAbilities:[],gold:readProgress().gold,runGold:0,runMasteryXp:0,characterStartLevel:characterProgress(ledger,classId).level,
+    familiar:(familiarTest||equippedFamiliarId()||developerMode&&['ashwing','warden'].includes(new URLSearchParams(location.search).get('familiar')))?createFamiliar(equippedFamiliarId()||ironWardenFamiliar.id):null,runAbilities:new Set(),runPassiveIds:new Set(),runPassiveBase:new Map(),runSkillBase:new Map(),runBuildDirty:true,unlockedAbilities:[],gold:readProgress().gold,runGold:0,runMasteryXp:0,characterStartLevel:characterProgress(ledger,classId).level,
     terrainSeed:Math.floor(Math.random()*100000), ashenStormAt:null,ashDeaths:[],ashTrails:[],saintHazards:[],expansionHazards:[],lavaExposure:0, magmaBursts:[], time:0, kills:0, bossKills:0, level:1, xp:0, xpRequired:10,
     player:{weaponId:necromancer?'necromancer_scepter':sorcerer?'sorcerer_staff':ranger?(requestedWeapon==='ranger_void_bow'&&(developerMode||readProgress().unlocked.includes('ranger_void_bow'))?'ranger_void_bow':'ranger_bow'):!ranged&&requestedWeapon==='warrior_maul'&&(developerMode||readProgress().unlocked.includes('warrior_maul'))?'warrior_maul':'warrior_sword',outfit:equippedCosmetic(classId),x:0,y:0,r:15,speed:210,hp:150,maxHp:150,invulnerable:0,turn:Math.PI/2,moving:false,animationClock:0,gaitPhase:0,hurtTimer:0,frostSlow:0},
     enemies:[], bullets:[], projectilePool:[], projectilePeak:0, projectileBlocked:0, projectileFired:0, hostileShots:[], drops:[], chests:[], pendingChestUpgrades:0, nextEliteAt:20, particles:[], floaters:[],
@@ -581,7 +581,7 @@ let startingRun=false,leavingRun=false;
  function prepareRealmAudio(){
   try{
    if(!realmAudio){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;realmAudio=new C();realmBus=realmAudio.createGain();realmBus.gain.value=0;realmBus.connect(realmAudio.destination);
-    if(ashenTest){
+    if(ashenRealm){
      // One decoded, seamless ambience loop. Load only in the Ashen Wastes.
      const context=realmAudio,bus=realmBus;
      fetch('/audio/ashen-wastes-ambience.mp3?v=1').then(response=>{if(!response.ok)throw Error('Ashen ambience unavailable');return response.arrayBuffer();}).then(bytes=>context.decodeAudioData(bytes)).then(buffer=>{
@@ -597,7 +597,7 @@ let startingRun=false,leavingRun=false;
    }if(realmAudio.state==='suspended')realmAudio.resume().catch(()=>{});
   }catch{}
  }
- function setRealmAmbience(on){realmWanted=on;if(!realmBus)return;let allowed=true;try{allowed=localStorage.getItem('sg-menu-music-off')!=='true';}catch{}const t=realmAudio.currentTime;realmBus.gain.cancelScheduledValues(t);realmBus.gain.setTargetAtTime(on&&allowed?(ashenTest?.42:.16)*audioLevels.master*audioLevels.music:0,t,on?1.8:.25);}
+ function setRealmAmbience(on){realmWanted=on;if(!realmBus)return;let allowed=true;try{allowed=localStorage.getItem('sg-menu-music-off')!=='true';}catch{}const t=realmAudio.currentTime;realmBus.gain.cancelScheduledValues(t);realmBus.gain.setTargetAtTime(on&&allowed?(ashenRealm?.42:.16)*audioLevels.master*audioLevels.music:0,t,on?1.8:.25);}
  window.addEventListener('pagehide',()=>{setRealmAmbience(false);realmAudio?.close().catch(()=>{});});
 
 async function startRun() {
@@ -607,7 +607,7 @@ async function startRun() {
   if(!wardenTest)prepareRealmAudio();
   // Resume synchronously in the Start/Restart gesture, before account awaits.
   prepareSwordAudio();
-  const ready=wardenTest||familiarTest||ashenTest||await initProgress();
+  const ready=developerMode||await initProgress();
   if(leavingRun){startingRun=false;return;}
   if(!ready){
     mode='ready';showOnlyOverlay('startOverlay');
@@ -621,7 +621,7 @@ async function startRun() {
   stormAudio?.stop();stopGuardianAudio();resetGame();setRealmAmbience(!wardenTest);
   if(wardenTest){prepareGuardianPlaytest(game,classId,upgrades,wardenTestPhase,wardenTestAttack);startGuardianAudio();lastMiniMap=-Infinity;updateHud();}
   if(familiarTest){prepareFamiliarPlaytest(game);lastMiniMap=-Infinity;updateHud();}
-  if(ashenTest&&new URLSearchParams(location.search).get('build')==='archon'){prepareArchonPlaytest(game,classId,upgrades);lastMiniMap=-Infinity;updateHud();}
+  if(ashenRealm&&developerMode&&new URLSearchParams(location.search).get('build')==='archon'){prepareArchonPlaytest(game,classId,upgrades);lastMiniMap=-Infinity;updateHud();}
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   game.spawnIntro=reducedMotion?null:{t:0};
   mode=reducedMotion?'playing':'entering';showOnlyOverlay(null);lastFrame=performance.now();nextRenderAt=0;
@@ -631,7 +631,7 @@ async function startRun() {
   mouseMove.active=false; keys.clear(); joystick.reset();
   if (window.matchMedia('(max-width: 650px)').matches) shell.scrollIntoView({behavior:'smooth',block:'center'});
   if(developerMode){startingRun=false;return;}
-  try {const response=await requestJson('/api/run/start',{method:'POST',body:JSON.stringify({classId})});runToken=response.token;}
+  try {const response=await requestJson('/api/run/start',{method:'POST',body:JSON.stringify({classId,mapId:ashenRealm?'ashen-wastes':'broken-threshold'})});runToken=response.token;}
   catch {runToken=null;}
   finally{startingRun=false;}
 }
@@ -672,9 +672,9 @@ function endRun() {
   stormAudio?.stop();stopGuardianAudio();setRealmAmbience(false);mode='over';game.modeIsOver=true;game.attackState=null;
   showOnlyOverlay('endOverlay');$('pauseBtn').disabled=true;
   if(!game.completed)deathMusic.start();
-  $('endOverlay').querySelector('h2').textContent=game.completed?'THE THRESHOLD IS CONQUERED.':'AN EXILE FALLS.';
-  const endLore=$('endLore');if(endLore)endLore.textContent=game.completed?'The Warden falls. The Gate still whispers.':'Death cannot keep you. The Gate calls you back.';
-  const realmUnlock=$('endRealmUnlock');if(realmUnlock){realmUnlock.hidden=!game.completed||developerMode;realmUnlock.textContent=game.completed?'THE ASHEN WASTES · UNSEALED':'';}
+  $('endOverlay').querySelector('h2').textContent=game.completed?(ashenRealm?'THE ASHEN WASTES ARE CONQUERED.':'THE THRESHOLD IS CONQUERED.'):'AN EXILE FALLS.';
+  const endLore=$('endLore');if(endLore)endLore.textContent=game.completed?(ashenRealm?'The Archon falls. The Gate still whispers.':'The Warden falls. The Gate still whispers.'):'Death cannot keep you. The Gate calls you back.';
+  const realmUnlock=$('endRealmUnlock');if(realmUnlock){realmUnlock.hidden=true;realmUnlock.textContent='';}
   $('endScore').textContent=scoreNow().toLocaleString();
   $('endTime').textContent=timeLabel(game.time);
   $('endKills').textContent=game.kills.toLocaleString();
@@ -789,11 +789,11 @@ function recycleDistantEnemies(g,dt){
  }
 }
 function spawnEnemy(boss=false,forcedKind=null,origin=null){
- if(ashenTest&&(boss||game.guardianArena))return;
+ if(ashenRealm&&(boss||game.guardianArena))return;
  const g=game,p=g.player;let angle=random(0,Math.PI*2);
  const distance=Math.hypot(viewWidth,viewHeight)*.5+random(35,Math.max(65,180-g.wave*3));
  if(!boss&&!origin)angle=spawnLane(g,distance);
- const pool=wavePools[Math.min(15,g.wave)-1],kind=boss?'boss':ashenTest?(isAshenEnemy(forcedKind)?forcedKind:chooseAshenEnemy(g.wave)):(!isAshenEnemy(forcedKind)&&forcedKind)||(g.wave>=11&&Math.random()<.09?'frost':g.wave>=7&&Math.random()<.09?'charger':g.wave>=3&&Math.random()<Math.min(.20,.10+(g.wave-3)*.01)?'bombardier':pool[Math.floor(Math.random()*pool.length)]);
+ const pool=wavePools[Math.min(15,g.wave)-1],kind=boss?'boss':ashenRealm?(isAshenEnemy(forcedKind)?forcedKind:chooseAshenEnemy(g.wave)):(!isAshenEnemy(forcedKind)&&forcedKind)||(g.wave>=11&&Math.random()<.09?'frost':g.wave>=7&&Math.random()<.09?'charger':g.wave>=3&&Math.random()<Math.min(.20,.10+(g.wave-3)*.01)?'bombardier':pool[Math.floor(Math.random()*pool.length)]);
  const miniBoss=kind==='forsaken_seraph'||kind===SAINT_KIND||kind===BELLKEEPER;
  if(miniBoss&&g.enemies.some(e=>e.miniBoss&&e.hp>0))return null;
  if(kind===DISCIPLE_KIND&&!discipleSlots(g))return null;
@@ -1026,7 +1026,7 @@ function clearTemporaryItemBuffs(g){
 }
 function enterMegaBossArena(g){
  if(!enterGuardianArena(g))return false;
- if(ashenTest){const boss=createArchon(g.guardianArena.boss.entryHealthScale);g.guardianArena.boss=boss;g.enemies=[boss];}
+ if(ashenRealm){const boss=createArchon(g.guardianArena.boss.entryHealthScale);g.guardianArena.boss=boss;g.enemies=[boss];}
  clearTemporaryItemBuffs(g);
  g.saintHazards=[];g.expansionHazards=[];g.ashTrails=[];g.ashDeaths=[];g.player.emberBurn=null;
  return true;
@@ -1447,6 +1447,7 @@ function killEnemy(enemy) {
   if(enemy.guardian){game.bossKills++;game.guardianArena.defeated=true;game.megaChest={x:enemy.x,y:enemy.y,r:26,gold:150};newParticle(enemy.x,enemy.y,'#f7bc75',32,6);game.screenShake=12;playEnemyDeath(enemy);return;}
   if(enemy.kind===DISCIPLE_KIND){/* Summons give no farmable XP, gold, or mastery. */addDiscipleBlast(game,enemy,scaledEnemyDamage(game,DISCIPLE_BLAST.damage));newParticle(enemy.x,enemy.y,'#ffd46a',7,3);return;}
   if(enemy.kind===BELLKEEPER)game.bellkeeperDefeated=true;
+  if(enemy.miniBoss)game.bossKills++;
   if(enemy.kind===SAINT_KIND)playSaintCue(game,'death',enemy.x,enemy.y);else playEnemyDeath(enemy);
   if(enemy.boss){void rollBossWeapon(enemy,game);game.bossKills++;if(enemy.bossIndex===3&&!game.portal){const p=game.player;game.portal={x:enemy.x,y:enemy.y,openedAt:game.time};if(Math.hypot(enemy.x-p.x,enemy.y-p.y)<100){game.portal.x=p.x+Math.cos(p.turn)*130;game.portal.y=p.y+Math.sin(p.turn)*130;}}}
   if(enemy.elite){game.chests.push({x:enemy.x,y:enemy.y,r:12,type:'chest',bob:0});newParticle(enemy.x,enemy.y,'#ffd34f',18,5);}
@@ -1759,7 +1760,7 @@ function tickGame(dt) {
   p.hurtTimer=Math.max(0,p.hurtTimer-dt);
   g.screenShake=Math.max(0,g.screenShake-dt*22);
   p.frostSlow=Math.max(0,(p.frostSlow||0)-dt);
-  if(ashenTest)advanceAshenStatus(g);
+  if(ashenRealm)advanceAshenStatus(g);
   const moveSpeed=p.speed*playerMoveMultiplier(g);
   let dx=0,dy=0;
   if(keys.has('KeyW')||keys.has('ArrowUp'))dy--;
@@ -1777,7 +1778,7 @@ function tickGame(dt) {
   if(!Number.isFinite(dx)||!Number.isFinite(dy)){dx=0;dy=0;}
   const oldX=p.x,oldY=p.y;p.lastValidX=oldX;p.lastValidY=oldY;const mag=Math.hypot(dx,dy);p.moving=mag>.01;p.animationClock+=dt*2;if(p.moving){p.x+=dx/Math.max(1,mag)*moveSpeed*dt;p.y+=dy/Math.max(1,mag)*moveSpeed*dt;p.turn=Math.atan2(dy,dx);}
   // Open realms have no solid cover. Boss chamber boundaries and ground hazards remain.
-  const terrain=g.guardianArena||ashenTest?[]:terrainNear(p.x,p.y,100,100,g.terrainSeed);
+  const terrain=g.guardianArena||ashenRealm?[]:terrainNear(p.x,p.y,100,100,g.terrainSeed);
   if(g.guardianArena)constrainGuardianPlayer(p,g.guardianArena.boss);
   if(!Number.isFinite(p.x)||!Number.isFinite(p.y)){p.x=oldX;p.y=oldY;}
   
@@ -1791,8 +1792,8 @@ function tickGame(dt) {
     newParticle(p.x,p.y,'#ff8a35',5,3);
   }
   if(!g.guardianArena){
-  if(ashenTest&&g.saintHazards.length)advanceSaintHazards(g,dt*((g.hourglassUntil||0)>g.time?.30:1),(damage,h)=>{if(p.invulnerable<=0){damagePlayer(g,damage);p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=Math.max(g.screenShake,6);newParticle(p.x,p.y,'#fff0b5',6,3);}},h=>{skeletonSplash(g,h.x,h.y,DISCIPLE_BLAST.radius,h.damage);playSaintCue(g,'blast',h.x,h.y);if(d2(p.x,p.y,h.x,h.y)<650**2)newParticle(h.x,h.y,'#ffcc61',12,4);});
-  if(ashenTest){advanceExpansionHazards(g,dt*((g.hourglassUntil||0)>g.time?.30:1),damage=>{if(p.invulnerable<=0){damagePlayer(g,scaledEnemyDamage(g,damage));p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=6;}},(cue,x,y)=>playSaintCue(g,cue,x,y));advanceAshen(g,damage=>damagePlayer(g,damage));}else advanceMagma(g,dt);
+  if(ashenRealm&&g.saintHazards.length)advanceSaintHazards(g,dt*((g.hourglassUntil||0)>g.time?.30:1),(damage,h)=>{if(p.invulnerable<=0){damagePlayer(g,damage);p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=Math.max(g.screenShake,6);newParticle(p.x,p.y,'#fff0b5',6,3);}},h=>{skeletonSplash(g,h.x,h.y,DISCIPLE_BLAST.radius,h.damage);playSaintCue(g,'blast',h.x,h.y);if(d2(p.x,p.y,h.x,h.y)<650**2)newParticle(h.x,h.y,'#ffcc61',12,4);});
+  if(ashenRealm){advanceExpansionHazards(g,dt*((g.hourglassUntil||0)>g.time?.30:1),damage=>{if(p.invulnerable<=0){damagePlayer(g,scaledEnemyDamage(g,damage));p.invulnerable=.75;p.hurtTimer=.28;g.screenShake=6;}},(cue,x,y)=>playSaintCue(g,cue,x,y));advanceAshen(g,damage=>damagePlayer(g,damage));}else advanceMagma(g,dt);
   const nextWave=Math.floor(g.time/60)+1;if(nextWave>g.wave)g.masteryPending+=25*(nextWave-g.wave);g.wave=nextWave;
   for(const e of g.enemies){if(e.hp<=0||e.healthWave===g.wave)continue;const ratio=e.hp/e.maxHp;e.maxHp=Math.round(e.maxHp*enemyHealthScale(g.wave)/enemyHealthScale(e.healthWave||g.wave));e.hp=e.maxHp*ratio;e.healthWave=g.wave;}
   g.spawnTimer-=dt;
@@ -1805,12 +1806,12 @@ function tickGame(dt) {
   if(g.spawnTimer<=0){for(let i=0;i<spawnBatch&&g.enemies.length<spawnCap;i++)spawnEnemy();g.spawnTimer=spawnInterval*random(.85,1.15);}
   g.spawnCap=spawnCap;g.spawnRate=spawnBatch/spawnInterval;
   recycleDistantEnemies(g,dt);
-  if(ashenTest&&g.time>=240&&!g.forsakenSpawned&&!g.enemies.some(e=>e.miniBoss&&e.hp>0)){g.forsakenSpawned=true;spawnEnemy(false,'forsaken_seraph');}
-  if(ashenTest&&saintShouldSpawn(g)){g.hollowSaintSpawned=true;spawnEnemy(false,SAINT_KIND);}
-  if(ashenTest&&bellShouldSpawn(g)){g.bellkeeperSpawned=true;spawnEnemy(false,BELLKEEPER);}
-  if(ashenTest&&g.wave>=16&&g.bellkeeperDefeated&&!g.portal){g.portal={x:p.x+Math.cos(p.turn)*150,y:p.y+Math.sin(p.turn)*150,openedAt:g.time};}
-  if(!ashenTest&&g.bossSpawned<3&&g.time>=[240,540,840][g.bossSpawned]&&!g.enemies.some(e=>e.boss&&e.hp>0)){g.bossSpawned++;spawnEnemy(true);}
-  if(!ashenTest)advanceEncounters(g,dt);
+  if(ashenRealm&&g.time>=240&&!g.forsakenSpawned&&!g.enemies.some(e=>e.miniBoss&&e.hp>0)){g.forsakenSpawned=true;spawnEnemy(false,'forsaken_seraph');}
+  if(ashenRealm&&saintShouldSpawn(g)){g.hollowSaintSpawned=true;spawnEnemy(false,SAINT_KIND);}
+  if(ashenRealm&&bellShouldSpawn(g)){g.bellkeeperSpawned=true;spawnEnemy(false,BELLKEEPER);}
+  if(ashenRealm&&g.wave>=16&&g.bellkeeperDefeated&&!g.portal){g.portal={x:p.x+Math.cos(p.turn)*150,y:p.y+Math.sin(p.turn)*150,openedAt:g.time};}
+  if(!ashenRealm&&g.bossSpawned<3&&g.time>=[240,540,840][g.bossSpawned]&&!g.enemies.some(e=>e.boss&&e.hp>0)){g.bossSpawned++;spawnEnemy(true);}
+  if(!ashenRealm)advanceEncounters(g,dt);
   }else{
     // Waves and other mobs stop inside the chamber. The guardian's attacks
     // use fixed values instead of the escalating endless-wave multiplier.
@@ -2094,12 +2095,12 @@ function tickGame(dt) {
   if(g.guardianArena?.defeated){
     const chest=g.megaChest;if(chest&&!chest.opened){if(!chest.opening&&Math.hypot(p.x-chest.x,p.y-chest.y)<p.r+chest.r+8){chest.opening=true;void openMegaChest(g,chest);}return;}
     g.completed=true;g.masteryPending+=250;settleRunMastery(g);
-    if(!developerMode)markThresholdCleared();
+    if(!developerMode&&!ashenRealm)markThresholdCleared();
     updateHud();endRun();return;
   }
   if(g.portal&&Math.hypot(p.x-g.portal.x,p.y-g.portal.y)<32){
-    enterMegaBossArena(g);setRealmAmbience(false);startGuardianAudio(ashenTest?'archon':'warden');
-    g.encounterNotice={title:ashenTest?'THE LAST ARCHON':'THE IRON WARDEN',subtitle:ashenTest?'DIVINE JUDGMENT':'WAIT FOR THE SHELL TO OPEN',until:g.time+5};
+    enterMegaBossArena(g);setRealmAmbience(false);startGuardianAudio(ashenRealm?'archon':'warden');
+    g.encounterNotice={title:ashenRealm?'THE LAST ARCHON':'THE IRON WARDEN',subtitle:ashenRealm?'DIVINE JUDGMENT':'WAIT FOR THE SHELL TO OPEN',until:g.time+5};
     g.spawnIntro=window.matchMedia('(prefers-reduced-motion: reduce)').matches?null:{t:0};
     if(g.spawnIntro){mode='entering';$('pauseBtn').disabled=true;}
     mouseMove.active=false;keys.clear();joystick.reset();
@@ -2190,8 +2191,8 @@ function updateHud(){
   $('hudKills').textContent=game.kills;
   if(getAccount())game.gold=readProgress().gold;
   if($('hudGold'))$('hudGold').textContent=game.gold.toLocaleString();
-  const ashWeather=ashenTest?ashStormPhase(game.time,game.ashenStormAt):null;
-  $('hudTime').textContent=game.guardianArena?.boss.archon?timeLabel(game.time)+' · ARCHON SANCTUARY':ashenTest?timeLabel(game.time)+' · W'+game.wave+' ∞'+(ashWeather.warning?' · STORM INCOMING':ashWeather.intensity>0?' · ASH STORM':''):game.guardianArena?timeLabel(game.time)+' · WARDEN CHAMBER':timeLabel(game.time)+' · W'+game.wave+(game.wave>15?' ∞':'/15')+(game.wave>=16?' · EXTREME':'')+(game.portal?' · WARDEN PORTAL OPEN':game.wave>=16?' · DEFEAT FINAL BOSS':'');
+  const ashWeather=ashenRealm?ashStormPhase(game.time,game.ashenStormAt):null;
+  $('hudTime').textContent=game.guardianArena?.boss.archon?timeLabel(game.time)+' · ARCHON SANCTUARY':ashenRealm?timeLabel(game.time)+' · W'+game.wave+' ∞'+(ashWeather.warning?' · STORM INCOMING':ashWeather.intensity>0?' · ASH STORM':''):game.guardianArena?timeLabel(game.time)+' · WARDEN CHAMBER':timeLabel(game.time)+' · W'+game.wave+(game.wave>15?' ∞':'/15')+(game.wave>=16?' · EXTREME':'')+(game.portal?' · WARDEN PORTAL OPEN':game.wave>=16?' · DEFEAT FINAL BOSS':'');
   $('healthBar').style.width=`${100*game.player.hp/game.player.maxHp}%`;
   $('hpText').textContent=`${Math.ceil(game.player.hp)} / ${game.player.maxHp}`;
   $('xpBar').style.width=`${clamp(100*game.xp/game.xpRequired,0,100)}%`;
@@ -2238,7 +2239,7 @@ function renderMiniMap(timestamp){
   for(const d of game.drops){if(d.collected||itemGuideStyles[d.type])continue;const [x,y]=point(d);if(x<0||x>=size||y<0||y>=size)continue;c.fillStyle=d.type==='gold'?'#d6ac4d':'#769a91';c.fillRect(x,y,d.type==='gold'?2:1,d.type==='gold'?2:1);}
   for(const chest of game.chests){const [x,y]=point(chest);if(x<0||x>=size||y<0||y>=size)continue;c.fillStyle='#ffce51';c.fillRect(x-2,y-2,5,5);c.strokeStyle='#a83d31';c.strokeRect(x-2,y-2,5,5);}
   for(const e of game.enemies){if(e.hp<=0||e.airborne)continue;const [x,y]=point(e);if(x<0||x>=size||y<0||y>=size)continue;c.fillStyle=e.boss?'#ffd083':e.elite?'#e59b62':e.kind==='frost'?'#7edfff':'#b94b50';const n=e.boss?6:e.elite?4:2;c.fillRect(x-Math.floor(n/2),y-Math.floor(n/2),n,n);if(e.boss){c.strokeStyle='#ffd083';c.strokeRect(x-5,y-5,10,10);}}
-  if(game.portal){let [x,y]=point(game.portal);const factor=Math.min(1,(half-8)/Math.max(1,Math.abs(x-half),Math.abs(y-half)));x=half+(x-half)*factor;y=half+(y-half)*factor;c.fillStyle=ashenTest?'#ffd05a':'#77cfff';c.fillRect(Math.round(x)-3,Math.round(y)-3,7,7);c.fillStyle=ashenTest?'#805315':'#174d86';c.fillRect(Math.round(x)-1,Math.round(y)-1,3,3);}
+  if(game.portal){let [x,y]=point(game.portal);const factor=Math.min(1,(half-8)/Math.max(1,Math.abs(x-half),Math.abs(y-half)));x=half+(x-half)*factor;y=half+(y-half)*factor;c.fillStyle=ashenRealm?'#ffd05a':'#77cfff';c.fillRect(Math.round(x)-3,Math.round(y)-3,7,7);c.fillStyle=ashenRealm?'#805315':'#174d86';c.fillRect(Math.round(x)-1,Math.round(y)-1,3,3);}
   // Special loot is drawn above enemy dots; distant loot stays on the map edge.
   for(const d of game.drops){
     const style=itemGuideStyles[d.type];if(!style||d.collected)continue;
@@ -2321,9 +2322,9 @@ function drawPortalGuide(ctx,g,w,h){
   const x=w/2+ux*f,y=h/2+uy*f;
   ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(dy,dx));
   ctx.beginPath();ctx.moveTo(17,0);ctx.lineTo(-10,-12);ctx.lineTo(-5,0);ctx.lineTo(-10,12);ctx.closePath();
-  ctx.fillStyle=ashenTest?'#ffd05a':urgent?'#ffd18a':'#c4a1ff';ctx.strokeStyle='#241537';ctx.lineWidth=4;ctx.stroke();ctx.fill();ctx.restore();
-  ctx.save();ctx.font='bold 11px monospace';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#21151e';ctx.fillStyle=ashenTest?'#ffe5a0':urgent?'#ffd18a':'#e1caff';
-  const label=ashenTest?(urgent?'ARCHON PORTAL':'ARCHON'):(urgent?'WARDEN PORTAL':'WARDEN');
+  ctx.fillStyle=ashenRealm?'#ffd05a':urgent?'#ffd18a':'#c4a1ff';ctx.strokeStyle='#241537';ctx.lineWidth=4;ctx.stroke();ctx.fill();ctx.restore();
+  ctx.save();ctx.font='bold 11px monospace';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#21151e';ctx.fillStyle=ashenRealm?'#ffe5a0':urgent?'#ffd18a':'#e1caff';
+  const label=ashenRealm?(urgent?'ARCHON PORTAL':'ARCHON'):(urgent?'WARDEN PORTAL':'WARDEN');
   ctx.strokeText(label,x,y+25);ctx.fillText(label,x,y+25);ctx.restore();
 }
 // The living boss is picked up during the existing enemy draw pass, before culling.
@@ -2410,7 +2411,7 @@ function renderGame(timestamp){
   const cx=w/2,cy=h/2;
   const player=game?.player||{x:0,y:0};
   const time=timestamp/1000;
-  if(game?.guardianArena?.boss.archon)drawArchonFloor(ctx,{w,h},player);else if(game?.guardianArena)drawGuardianFloor(ctx,{w,h},player);else if(ashenTest)drawAshenBackdrop(ctx,{w,h},player,time,game?.terrainSeed||0,renderQuality);else drawArenaBackdrop(ctx,{w,h},player,time,game?.terrainSeed||0,renderQuality);
+  if(game?.guardianArena?.boss.archon)drawArchonFloor(ctx,{w,h},player);else if(game?.guardianArena)drawGuardianFloor(ctx,{w,h},player);else if(ashenRealm)drawAshenBackdrop(ctx,{w,h},player,time,game?.terrainSeed||0,renderQuality);else drawArenaBackdrop(ctx,{w,h},player,time,game?.terrainSeed||0,renderQuality);
   if(!game)return;
   ctx.save();
   const introImpact=game.spawnIntro?game.spawnIntro.t-SPAWN_FALL:-1;
@@ -2435,7 +2436,7 @@ function renderGame(timestamp){
   if(game.guardianArena){
     ctx.save();const S=GUARDIAN_HALF_SIZE;ctx.beginPath();ctx.rect(-S,-S,S*2,S*2);ctx.clip();
     if(game.guardianArena.boss.archon)drawArchonTelegraphs(ctx,game.guardianArena.boss);else drawGuardianTelegraphs(ctx,game.guardianArena.boss,player);ctx.restore();
-  }else if(ashenTest){drawAshenHazards(ctx,game,w,h,renderQuality);drawAshenTrails(ctx,game,w,h);drawSaintHazards(ctx,game,w,h);drawExpansionHazards(ctx,game,w,h);}else{drawMagma(ctx,game);drawMeteorGround(ctx,game);}
+  }else if(ashenRealm){drawAshenHazards(ctx,game,w,h,renderQuality);drawAshenTrails(ctx,game,w,h);drawSaintHazards(ctx,game,w,h);drawExpansionHazards(ctx,game,w,h);}else{drawMagma(ctx,game);drawMeteorGround(ctx,game);}
   drawGraveMist(ctx,game.player,game.graveMist);
   for(const hole of game.voidHoles){if(hole.x+hole.r<minX||hole.x-hole.r>maxX||hole.y+hole.r<minY||hole.y-hole.r>maxY)continue;drawBlackHole(ctx,hole.x,hole.y,hole.r,hole.t,hole.duration,renderQuality);}
   for(const e of game.enemies){
@@ -2546,25 +2547,25 @@ function renderGame(timestamp){
     ctx.save();ctx.translate(q.x,q.y-20);
     // Layered circular glow and rotating highlights; no live gradients or blur.
     const pulse=.5+.5*Math.sin(time*3.4);
-    ctx.fillStyle=(ashenTest?'#80531550':'#153e7550');ctx.beginPath();ctx.arc(0,0,36+pulse*3,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle=(ashenTest?'#d79a2490':'#226cc990');ctx.beginPath();ctx.arc(0,0,32,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle=(ashenTest?'#392308':'#091c42');ctx.beginPath();ctx.arc(0,0,27,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle=(ashenTest?'#e4ad38':'#459de9');ctx.lineWidth=5;ctx.stroke();
-    ctx.strokeStyle=(ashenTest?'#ffe8a0':'#b4f0ff');ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,28,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle=(ashenRealm?'#80531550':'#153e7550');ctx.beginPath();ctx.arc(0,0,36+pulse*3,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=(ashenRealm?'#d79a2490':'#226cc990');ctx.beginPath();ctx.arc(0,0,32,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=(ashenRealm?'#392308':'#091c42');ctx.beginPath();ctx.arc(0,0,27,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle=(ashenRealm?'#e4ad38':'#459de9');ctx.lineWidth=5;ctx.stroke();
+    ctx.strokeStyle=(ashenRealm?'#ffe8a0':'#b4f0ff');ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,28,0,Math.PI*2);ctx.stroke();
     ctx.lineCap='round';
     for(let i=0;i<3;i++){
       const a=time*(i%2?-1.5:1.8)+i*Math.PI*2/3;
-      ctx.globalAlpha=.42+pulse*.4;ctx.strokeStyle=i===1?(ashenTest?'#fff1b5':'#b7f3ff'):(ashenTest?'#e9b342':'#4aa9ff');ctx.lineWidth=3;
+      ctx.globalAlpha=.42+pulse*.4;ctx.strokeStyle=i===1?(ashenRealm?'#fff1b5':'#b7f3ff'):(ashenRealm?'#e9b342':'#4aa9ff');ctx.lineWidth=3;
       ctx.beginPath();ctx.arc(0,0,9+i*8,a,a+Math.PI*1.15);ctx.stroke();
     }
-    ctx.globalAlpha=1;ctx.fillStyle=(ashenTest?'#fff2bd':'#bcefff');ctx.fillRect(-2,-2,4,4);
+    ctx.globalAlpha=1;ctx.fillStyle=(ashenRealm?'#fff2bd':'#bcefff');ctx.fillRect(-2,-2,4,4);
     const sparks=renderQuality===0?6:12;
     for(let i=0;i<sparks;i++){
       const a=i*Math.PI*2/sparks+time*.65,r=29+4*Math.sin(time*4+i*2.3);
       ctx.globalAlpha=.35+.65*(.5+.5*Math.sin(time*5+i*1.7));
-      ctx.fillStyle=i%3?(ashenTest?'#ffd05a':'#74cfff'):(ashenTest?'#fff9d9':'#e7faff');ctx.fillRect(Math.round(Math.cos(a)*r)-1,Math.round(Math.sin(a)*r)-1,2,2);
+      ctx.fillStyle=i%3?(ashenRealm?'#ffd05a':'#74cfff'):(ashenRealm?'#fff9d9':'#e7faff');ctx.fillRect(Math.round(Math.cos(a)*r)-1,Math.round(Math.sin(a)*r)-1,2,2);
     }
-    ctx.globalAlpha=1;ctx.fillStyle=(ashenTest?'#ffe5a0':'#c7efff');ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText(ashenTest?'ARCHON PORTAL':'WARDEN PORTAL',0,-42);ctx.restore();
+    ctx.globalAlpha=1;ctx.fillStyle=(ashenRealm?'#ffe5a0':'#c7efff');ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText(ashenRealm?'ARCHON PORTAL':'WARDEN PORTAL',0,-42);ctx.restore();
   }
   drawRifts(ctx,game);
   for(const f of game.fireBursts){ctx.save();ctx.globalAlpha=1-f.t/.4;ctx.strokeStyle='#ff9b42';ctx.lineWidth=5;ctx.fillStyle='#ff60252a';ctx.beginPath();ctx.arc(f.x,f.y,f.r*Math.min(1,f.t/.14),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
@@ -2598,7 +2599,7 @@ function renderGame(timestamp){
   }
   if(game.levelNotice?.life>0){const life=game.levelNotice.life,age=1.5-life,p=game.player,y=p.y-42-age*20;ctx.save();ctx.globalAlpha=Math.min(1,life/.4);ctx.textAlign='center';ctx.font='bold 15px monospace';ctx.strokeStyle='#39251b';ctx.lineWidth=3;ctx.strokeText('LEVEL UP!',p.x,y);ctx.fillStyle='#ffe39a';ctx.fillText('LEVEL UP!',p.x,y);ctx.restore();}
   ctx.restore();
-  if(!game.guardianArena){if(ashenTest)drawAshenWeather(ctx,w,h,player,time,game.time,game.ashenStormAt,renderQuality);else drawArenaForeground(ctx,w,h,time);}
+  if(!game.guardianArena){if(ashenRealm)drawAshenWeather(ctx,w,h,player,time,game.time,game.ashenStormAt,renderQuality);else drawArenaForeground(ctx,w,h,time);}
   const notice=game.encounterNotice;if(notice&&game.time<notice.until){ctx.save();ctx.globalAlpha=Math.min(1,(notice.until-game.time)*2);ctx.textAlign='center';ctx.font='bold 14px monospace';ctx.fillStyle='#21151edb';ctx.fillRect(w/2-110,48,220,43);ctx.strokeStyle='#80523f';ctx.strokeRect(w/2-110,48,220,43);ctx.fillStyle='#edc28b';ctx.fillText(notice.title,w/2,65);ctx.font='11px monospace';ctx.fillText(notice.subtitle,w/2,81);ctx.restore();}
   if(renderQuality>0){const vignette=ctx.createRadialGradient(cx,cy,Math.min(w,h)*.14,cx,cy,Math.max(w,h)*.82);
   vignette.addColorStop(0,'#00000000');vignette.addColorStop(1,'#03020155');ctx.fillStyle=vignette;ctx.fillRect(0,0,w,h);}
@@ -2674,7 +2675,7 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
 // Navigation does not carry audio activation into the new document.
-function unlockCombatAudio(){if(combatAudio?.state!=='running'||!swordBuffer||!bowBuffer||!levelUpBuffer)prepareSwordAudio();if(ashenTest&&realmWanted&&realmAudio?.state==='suspended')prepareRealmAudio();}
+function unlockCombatAudio(){if(combatAudio?.state!=='running'||!swordBuffer||!bowBuffer||!levelUpBuffer)prepareSwordAudio();if(ashenRealm&&realmWanted&&realmAudio?.state==='suspended')prepareRealmAudio();}
 // Touch activation is granted on pointerup, not pointerdown, on some browsers.
 for(const event of ['pointerdown','pointerup','click','keydown','touchend'])window.addEventListener(event,unlockCombatAudio,{capture:true,passive:true});
 window.addEventListener('focus',unlockCombatAudio);
@@ -2730,8 +2731,8 @@ $('pauseBtn').addEventListener('click',()=>mode==='playing'?pauseRun():mode==='p
 $('refreshBoardBtn').addEventListener('click',loadLeaderboard);
 $('scoreForm').addEventListener('submit',saveScore);
 
-if(wardenTest||familiarTest||ashenTest){
- for(const id of ['pauseSaveLabel','endSaveLabel'])$(id).textContent=(ashenTest?'ASHEN WASTES':familiarTest?'FAMILIAR':'WARDEN')+' PLAYTEST · NO PROGRESS SAVED';
+if(developerMode){
+ for(const id of ['pauseSaveLabel','endSaveLabel'])$(id).textContent=(ashenRealm?'ASHEN WASTES':familiarTest?'FAMILIAR':'WARDEN')+' PLAYTEST · NO PROGRESS SAVED';
 }else{attachSaveStatus('pauseSaveLabel');attachSaveStatus('endSaveLabel');}
 // A disposable, reproducible familiar demo. Use the real enemy and pickup
 // systems, but leave the player's attacks off so the pet's work is obvious.
@@ -2758,10 +2759,10 @@ function prepareFamiliarPlaytest(g){
 }
 function installDeveloperPanel(){
   const panel=document.createElement('details');panel.style.cssText='position:fixed;right:12px;bottom:12px;z-index:10000;background:#21151ef5;color:#edc28b;border:1px solid #80523f;padding:10px;max-width: min(280px,85vw);font:12px monospace;max-height:65vh;overflow:auto';
-  const summary=document.createElement('summary');summary.textContent=ashenTest?'ASHEN WASTES · NO SAVES':familiarTest?'FAMILIAR TEST · NO SAVES':wardenTest?'WARDEN PLAYTEST · NO SAVES':'DEV SANDBOX · NO SAVES';panel.append(summary);
+  const summary=document.createElement('summary');summary.textContent=ashenRealm?'ASHEN WASTES · NO SAVES':familiarTest?'FAMILIAR TEST · NO SAVES':wardenTest?'WARDEN PLAYTEST · NO SAVES':'DEV SANDBOX · NO SAVES';panel.append(summary);
   const god=document.createElement('input');god.type='checkbox';god.checked=devGod;god.onchange=()=>{devGod=god.checked;if(game&&devGod)game.player.hp=game.player.maxHp;};
   const label=document.createElement('label');label.append(god,' Invincible');panel.append(label);
-  if(ashenTest){
+  if(ashenRealm){
     const help=document.createElement('p');help.textContent='Map prototype. Dodge glowing geysers; ash storms reduce edge visibility. Exclusive enemies enter progressively; mini-bosses appear at 4, 9 and 14 minutes. No rewards are saved.';panel.append(help);
     for(const [label,fn] of [['Spawn Hourglass',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'hourglass',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Bloodstone',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'bloodstone',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Frenzy Rune',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'frenzy',x:p.x+65,y:p.y,r:12,bob:0});}}],['Spawn Magnet',()=>{if(game&&mode==='playing'){const p=game.player;game.drops.push({type:'magnet',x:p.x+65,y:p.y,r:12,bob:0});}}],['Add gold & XP',()=>{if(game&&mode==='playing')seedFamiliarTestLoot(game);}],['Trigger ash storm',()=>{if(game)game.ashenStormAt=game.time;}],['Spawn Hollow Saint',()=>{if(game&&mode==='playing')spawnEnemy(false,SAINT_KIND,{x:game.player.x+170,y:game.player.y});}],['Preview Mini Archon',()=>{if(game&&mode==='playing'){game.familiar=createFamiliar();game.familiar.archon=true;}}],['Archon: level 28 test build',()=>{const url=new URL(location.href);url.searchParams.set('build','archon');location.href=url.href;}],['Spawn Archon Portal',()=>{if(game&&mode==='playing'&&!game.guardianArena){const p=game.player;game.portal={x:p.x+130,y:p.y,openedAt:game.time};}}],['Archon: seraphic sweep',()=>{const b=game?.guardianArena?.boss;if(b?.archon)beginArchonSweep(b,game.player);}],['Archon: celestial downpour',()=>{const b=game?.guardianArena?.boss;if(b?.archon)beginArchonFlight(b);}],['Archon: phase II',()=>{const b=game?.guardianArena?.boss;if(b?.archon&&b.form===1){b.hp=0;beginArchonPhaseTwo(b);}}],['Bellkeeper: enrage',()=>{const e=game?.enemies.find(e=>e.kind===BELLKEEPER&&e.hp>0);if(e)e.hp=Math.min(e.hp,e.maxHp*.49);}],['Hollow Saint: enrage',()=>{const e=game?.enemies.find(e=>e.kind===SAINT_KIND&&e.hp>0);if(e)e.hp=Math.min(e.hp,e.maxHp*.49);}],['Clear enemies & hazards',()=>{if(game&&mode==='playing'&&!game.guardianArena){game.enemies=[];game.saintHazards=[];game.expansionHazards=[];game.hostileShots=[];game.ashTrails=[];game.ashDeaths=[];}}],['Spawn Ashling',()=>{if(game&&mode==='playing')spawnEnemy(false,'ashling',{x:game.player.x+170,y:game.player.y});}],['Spawn Cinder Goliath',()=>{if(game&&mode==='playing')spawnEnemy(false,'cinder_goliath',{x:game.player.x+170,y:game.player.y});}],...['ember_spitter','cinder_hound','fallen_seraph','ash_revenant','forsaken_seraph','hollow_priest','ashbound_penitent','shattered_oracle','bellkeeper'].map(kind=>['Spawn '+kind.replaceAll('_',' '),()=>{if(game&&mode==='playing')spawnEnemy(false,kind,{x:game.player.x+170,y:game.player.y});}]),['Heal to full',()=>{if(game)game.player.hp=game.player.maxHp;}],['Restart preview',()=>{panel.open=false;void startRun();}]]){
       const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='display:block;width:100%;margin:5px 0;padding:8px;background:#39232d;color:#edc28b;border:1px solid #80523f';b.onclick=fn;panel.append(b);
@@ -2796,7 +2797,7 @@ function installDeveloperPanel(){
   action('Level up',g=>{g.xp=Math.max(g.xp,g.xpRequired);});
   action('Clear enemies',g=>{g.enemies=[];g.hostileShots=[];});
   action('Spawn Frost Wraith',g=>{if(g.wave>=11)spawnEnemy(false,'frost',g.player);});
-  action('Enter Warden chamber',g=>{enterMegaBossArena(g);setRealmAmbience(false);startGuardianAudio(ashenTest?'archon':'warden');updateHud();});
+  action('Enter Warden chamber',g=>{enterMegaBossArena(g);setRealmAmbience(false);startGuardianAudio(ashenRealm?'archon':'warden');updateHud();});
   action('Spawn next boss',g=>{if(g.enemies.some(e=>e.boss&&e.hp>0))return;g.bossSpawned=Math.min(3,g.bossSpawned+1);spawnEnemy(true);});
   action('Trigger encounter',g=>{if(g.wave>=6&&!g.encounter){g.nextEncounter=g.time;advanceEncounters(g,0);}});
   action('Test magma eruption',g=>{const p=g.player;for(let i=0;i<5;i++){const a=i*Math.PI*2/5;g.magmaBursts.push({sx:p.x+80,sy:p.y,x:p.x+80+Math.cos(a)*65,y:p.y+Math.sin(a)*65,r:25,t:0,hit:false});}});
@@ -2811,7 +2812,7 @@ for(const k of Object.keys(audioLevels)){const el=document.getElementById('audio
 document.getElementById('audio-reset').addEventListener('click',()=>{for(const k of Object.keys(audioLevels)){audioLevels[k]=audioDefaults[k];document.getElementById('audio-'+k).value=100;document.getElementById('audio-'+k+'-value').textContent='100%';}applyAudioLevels();});applyAudioLevels();
 
 async function openMegaChest(g,chest){
- try{if(!developerMode&&runToken&&getAccount()&&!readProgress().unlocked.includes(ironWardenFamiliar.id)){const found=await claimFamiliar(runToken,'guardian',1);chest.found=found;}if(game!==g)return;if(g.guardianArena?.boss.archon&&developerMode&&Math.random()<.03){g.familiar=createFamiliar();g.familiar.archon=true;chest.found=true;}const before=g.gold;if(developerMode)g.gold+=chest.gold;else g.gold=addGold(chest.gold).gold;const awarded=Math.max(0,g.gold-before);g.runGold+=awarded;chest.opened=true;playLevelUp();if(game===g){const n=document.createElement('div');n.textContent='MEGA BOSS CHEST · +'+awarded+' GOLD'+(chest.found?' · FAMILIAR DISCOVERED: '+(g.guardianArena?.boss.archon?'MINI ARCHON':ironWardenFamiliar.name.toUpperCase()):'');n.style.cssText='position:fixed;top:22%;left:50%;transform:translateX(-50%);z-index:9999;background:#21151e;color:#ffd34f;border:2px solid #b88938;padding:16px;font:bold 16px monospace;pointer-events:none';document.body.append(n);setTimeout(()=>n.remove(),4500);}}catch(e){chest.opening=false;console.warn('Chest claim failed',e.message);}
+ try{const spec=g.guardianArena?.boss.archon?archonFamiliar:ironWardenFamiliar;if(!developerMode&&runToken&&getAccount()&&!readProgress().unlocked.includes(spec.id)){const found=await claimFamiliar(runToken,'guardian',1);chest.found=found;}if(game!==g)return;if(g.guardianArena?.boss.archon&&developerMode&&Math.random()<.03){g.familiar=createFamiliar();g.familiar.archon=true;chest.found=true;}const before=g.gold;if(developerMode)g.gold+=chest.gold;else g.gold=addGold(chest.gold).gold;const awarded=Math.max(0,g.gold-before);g.runGold+=awarded;chest.opened=true;playLevelUp();if(game===g){const n=document.createElement('div');n.textContent='MEGA BOSS CHEST · +'+awarded+' GOLD'+(chest.found?' · FAMILIAR DISCOVERED: '+(g.guardianArena?.boss.archon?'MINI ARCHON':ironWardenFamiliar.name.toUpperCase()):'');n.style.cssText='position:fixed;top:22%;left:50%;transform:translateX(-50%);z-index:9999;background:#21151e;color:#ffd34f;border:2px solid #b88938;padding:16px;font:bold 16px monospace;pointer-events:none';document.body.append(n);setTimeout(()=>n.remove(),4500);}}catch(e){chest.opening=false;console.warn('Chest claim failed',e.message);}
 }
 function drawMiniArchon(c,f){
  c.save();c.translate(f.x,f.y);c.scale(.25,.25);
@@ -2858,9 +2859,9 @@ function drawMegaChest(c,g){
 }
 
 // Start only after all runtime dependencies (including the audio mixer) exist.
-if(ashenTest){
-  document.title='Sundered Gate — The Ashen Wastes (Preview)';
-  for(const [selector,label] of [['.brand-subtitle','THE ASHEN WASTES · DEVELOPMENT PREVIEW'],['.intro-left h1','The Ashen Wastes'],['.intro-left p','A kingdom reduced to ash by celestial fire. Dodge the scalding geysers and survive the rolling ash storms.'],['.intro-left .eyebrow','CHAPTER II · DEVELOPMENT PREVIEW'],['.panel-heading .tag','CHAPTER II · THE RUINED KINGDOM'],['.panel-heading h2','The Ashen Wastes']]){const el=document.querySelector(selector);if(el)el.textContent=label;}
+if(ashenRealm){
+  document.title='Sundered Gate — The Ashen Wastes'+(developerMode?' (Preview)':'');
+  for(const [selector,label] of [['.brand-subtitle',developerMode?'THE ASHEN WASTES · DEVELOPMENT PREVIEW':'THE ASHEN WASTES'],['.intro-left h1','The Ashen Wastes'],['.intro-left p','A kingdom reduced to ash by celestial fire. Dodge the scalding geysers and survive the rolling ash storms.'],['.intro-left .eyebrow',developerMode?'CHAPTER II · DEVELOPMENT PREVIEW':'CHAPTER II · THE RUINED KINGDOM'],['.panel-heading .tag','CHAPTER II · THE RUINED KINGDOM'],['.panel-heading h2','The Ashen Wastes']]){const el=document.querySelector(selector);if(el)el.textContent=label;}
 }
 if(developerMode)installDeveloperPanel();
 resizeCanvas();
@@ -2872,6 +2873,6 @@ if(!developerMode&&combatAudio&&combatAudio.state!=='running'){
   $('startOverlay').querySelector('p').textContent='Neither realm will claim you. Start your run to enable combat audio.';
   $('startBtn').textContent='START RUN';
 }else startRun();
-if(!wardenTest&&!familiarTest&&!ashenTest)loadLeaderboard();
+if(!developerMode)loadLeaderboard();
 requestAnimationFrame(loop);
-if(!wardenTest&&!familiarTest&&!ashenTest)setInterval(()=>{if(!document.hidden)loadLeaderboard();},45000);
+if(!developerMode)setInterval(()=>{if(!document.hidden)loadLeaderboard();},45000);

@@ -10,8 +10,8 @@ const tick=(g,seconds,onHit=()=>{})=>{for(let i=0;i<Math.ceil(seconds/.02);i++){
 test('the mini Warden retains the original reward ID and 3% boss chest drop',()=>{
  assert.equal(spec.id,'familiar_ashwing');assert.equal(spec.dropChance,.03);
  const server=readFileSync(new URL('../server/accounts.mjs',import.meta.url),'utf8');
- assert.match(server,/const odds=\{guardian:ironWardenFamiliar\.dropChance\}/);
- assert.match(server,/tier==='guardian'\?840/);
+ assert.match(server,/const odds=\{guardian:spec\.dropChance\}/);
+ assert.match(server,/run.mapId==='ashen-wastes'\?900:840/);
 });
 test('familiar follows the player and picks up XP and gold but not weapons or chests',()=>{
  const g=fresh();g.drops=[loot('gold',100),loot('xp',-100),loot('weapon',100),loot('chest',-100),loot('gold',500)];
@@ -70,7 +70,7 @@ test('dedicated familiar playtest equips the pet, seeds real rewards and enemies
  assert.equal(g.drops.filter(d=>d.type==='xp').length,3);assert.equal(g.drops.filter(d=>d.type==='gold').length,3);
  assert.equal(g.enemies.length,3);assert.ok(g.enemies.every(e=>e.hp===55));
  assert.match(source,/const developerMode=wardenTest\|\|familiarTest\|\|/);
- assert.match(source,/const ready=wardenTest\|\|familiarTest\|\|ashenTest\|\|await initProgress\(\)/);
+ assert.match(source,/const ready=developerMode\|\|await initProgress\(\)/);
  assert.match(source,/if\(developerMode\)\{startingRun=false;return;\}/);
 });
 

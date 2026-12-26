@@ -409,7 +409,8 @@ import {createNecromancerAudio} from './necromancer-audio.js?v=graveMist1';
 import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=reanimate1';
 import {drawSorcerer} from './sorcerer-animation.js?v=seraph1';
 import {drawEnemy} from './enemy-art.js';
-import {ironWardenFamiliar} from './familiar-catalog.js?v=lootOnly1';
+import {familiars,archonFamiliar} from './familiar-catalog.js?v=realmFamiliars1';
+import {drawArchon} from './archon-arena.js?v=seraphicSweep1';
 import {drawFamiliarSprite} from './familiar-art.js?v=lootOnly1';
 import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=3';
 import {abilities,sharedAbilities,meetsAbilityRequirement} from './ability-catalog.js';
@@ -511,19 +512,21 @@ function weaponPortrait(w,discovered){
  return c;
 }
 function renderFamiliars(){
- const root=document.getElementById('familiarOffers'),spec=ironWardenFamiliar,owned=readProgress().unlocked.includes(spec.id);
+ const root=document.getElementById('familiarOffers');
  root.replaceChildren();
+ for(const spec of familiars){const owned=readProgress().unlocked.includes(spec.id);
  const card=document.createElement('div');card.style.cssText='display:grid;gap:8px;padding:12px;border:2px solid '+(owned?'#83bc80':'#665b60')+';background:#21151e';
  const name=document.createElement('strong');name.textContent=owned?spec.name.toUpperCase()+' · '+spec.rarity.toUpperCase():'??? · UNDISCOVERED';
  const art=document.createElement('canvas');art.width=80;art.height=80;art.style.cssText='width:112px;height:112px;image-rendering:pixelated;justify-self:center';
- const ctx=art.getContext('2d');if(ctx){if(!owned){ctx.globalAlpha=.42;ctx.filter='grayscale(1)';}drawFamiliarSprite(ctx,{facing:Math.PI/4,clock:0,moving:false},40,40);}
+ const ctx=art.getContext('2d');if(ctx){if(!owned){ctx.globalAlpha=.42;ctx.filter='grayscale(1)';}if(spec.id===archonFamiliar.id){ctx.save();ctx.translate(40,57);ctx.scale(.19,.19);drawArchon(ctx,{x:0,y:0,form:1,clock:0,facing:Math.PI/2});ctx.restore();}else drawFamiliarSprite(ctx,{facing:Math.PI/4,clock:0,moving:false},40,40);}
  const desc=document.createElement('p');desc.textContent=owned?spec.description:'Rare companion discovered in '+spec.boss+'’s mega boss treasure chest.';
  card.append(art,name,desc);
  if(owned){
-  const btn=document.createElement('button'),msg=document.createElement('small');btn.type='button';btn.textContent=(familiarEquipped()?'UNEQUIP ':'EQUIP ')+spec.name.toUpperCase();
-  msg.setAttribute('role','status');btn.onclick=async()=>{btn.disabled=true;try{if(!await equipFamiliar(!familiarEquipped()))throw Error('Could not save familiar selection.');renderFamiliars();}catch(e){msg.textContent=e.message;btn.disabled=false;}};card.append(btn,msg);
+  const btn=document.createElement('button'),msg=document.createElement('small');btn.type='button';btn.textContent=(familiarEquipped(spec.id)?'UNEQUIP ':'EQUIP ')+spec.name.toUpperCase();
+  msg.setAttribute('role','status');btn.onclick=async()=>{btn.disabled=true;try{if(!await equipFamiliar(!familiarEquipped(spec.id),spec.id))throw Error('Could not save familiar selection.');renderFamiliars();}catch(e){msg.textContent=e.message;btn.disabled=false;}};card.append(btn,msg);
  }
  root.append(card);
+ }
 }
 window.addEventListener('sg-progress',renderFamiliars);renderFamiliars();
 function renderWeapons(){

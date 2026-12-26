@@ -145,13 +145,18 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   assert.equal((await post({...familiarEquip,familiarId:'not-a-familiar'},session)).status,400);
   const familiarRollKey=process.env.RUN_SIGNING_SECRET||'sg-local-weapon-roll',signingKey=process.env.RUN_SIGNING_SECRET||'only-for-local-development-change-me';
   const runFor=(win)=>{let id;do{id=randomUUID();}while((createHmac('sha256',familiarRollKey).update(id+':familiar:guardian:1').digest().readUInt32BE(0)/4294967296<.03)!==win);return id;};
-  const signedRun=(id,seconds)=>{const raw=Buffer.from(JSON.stringify({v:1,id,at:Date.now()-seconds*1000,accountId:a,classId:'warrior'})).toString('base64url');return raw+'.'+createHmac('sha256',signingKey).update(raw).digest('base64url');};
+  const signedRun=(id,seconds,mapId)=>{const raw=Buffer.from(JSON.stringify({v:1,id,at:Date.now()-seconds*1000,accountId:a,classId:'warrior',mapId})).toString('base64url');return raw+'.'+createHmac('sha256',signingKey).update(raw).digest('base64url');};
   const reward={action:'familiarReward',accountId:a,tier:'guardian',index:1},winning=signedRun(runFor(true),900);
   assert.equal((await post({...reward,token:winning,tier:'boss'},session)).status,400);
   assert.equal((await post({...reward,token:signedRun(runFor(true),60)},session)).status,400);
   assert.equal((await post({...reward,token:signedRun(runFor(false),900)},session)).body.familiar,null);
   const found=await post({...reward,token:winning},session);
   assert.equal(found.body.familiar,familiarId);assert.ok(found.body.account.unlocked.includes(familiarId));
+  const ashenReward={...reward,token:signedRun(runFor(true),930,'ashen-wastes')};
+  assert.equal((await post({...ashenReward,token:signedRun(runFor(true),850,'ashen-wastes')},session)).status,400);
+  const archon=await post(ashenReward,session);assert.equal(archon.body.familiar,'familiar_archon');
+  assert.ok(archon.body.account.unlocked.includes(familiarId));assert.ok(archon.body.account.unlocked.includes('familiar_archon'));
+
   assert.equal((await post({...reward,token:winning},session)).body.familiar,null);
   assert.equal((await post(familiarEquip,session)).body.equipped,true);
   assert.equal((await get(device2)).body.account.mastery.equippedFamiliar,familiarId);

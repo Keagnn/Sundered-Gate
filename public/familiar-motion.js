@@ -1,4 +1,4 @@
-import {ironWardenFamiliar,familiarSpec} from './familiar-catalog.js?v=lootOnly1';
+import {ironWardenFamiliar,familiarSpec} from './familiar-catalog.js?v=realmFamiliars1';
 const sq=(ax,ay,bx,by)=>(ax-bx)**2+(ay-by)**2;
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
@@ -7,7 +7,7 @@ const isLoot=d=>d&&!d.collected&&(d.type==='gold'||d.type==='xp');
 const lootNearby=(d,p,s)=>isLoot(d)&&sq(p.x,p.y,d.x,d.y)<=s.leash**2;
 export function createFamiliar(id=ironWardenFamiliar.id){
  const s=familiarSpec(id);
- return {id:s.id,x:-s.followDistance,y:0,clock:0,facing:Math.PI/2,moving:false,vx:0,vy:0,walkClock:0,gaitBlend:0,followHeading:null,
+ return {id:s.id,archon:s.id==='familiar_archon',x:-s.followDistance,y:0,clock:0,facing:Math.PI/2,moving:false,vx:0,vy:0,walkClock:0,gaitBlend:0,followHeading:null,
   lastPlayerX:null,lastPlayerY:null,lootTarget:null,scanTimer:0,arena:null};
 }
 export function familiarCollectsDrop(f,d){
