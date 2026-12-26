@@ -5,7 +5,7 @@ import {ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,tickArcaneOrbs
 import {drawArcaneOrbField} from './orb-art.js';
 import {GRASP,createGrasp,advanceGrasp,graspRooted} from './grasp-of-the-dead.js';
 import {drawGraspGround,drawGraspVines,drawGraspBindBack,drawGraspBind} from './grasp-art.js?v=ghastlyVines1';
-import {drawEnergyPulse} from './energy-burst-art.js';
+import {createShrapnel,advanceShrapnel,drawShrapnelTrap} from './shrapnel-trap.js';
 import {AEGIS_VFX,drawAegis,drawAegisGround} from './aegis-art.js';
 import {FIREBALL_VFX,drawFireball,drawFireballBurst,drawFireballLaunch,drawFireballGather,drawFireballBurn,addFireballBurst} from './fireball-art.js';
 import {SORCERER_BASE,ARCANE_ECHO,ARCANE_ECHO_UPGRADE,advanceArcaneEcho,arcaneImpactSpec,addArcaneEchoBurst,drawArcaneEchoBurst} from './arcane-echo.js?v=castCadence2';
@@ -20,8 +20,8 @@ import {startGuardianAudio,pauseGuardianAudio,resumeGuardianAudio,stopGuardianAu
 import {beginGuardianPhaseTwo,jumpToGuardianPhaseTwo,drainGuardianCues,prepareGuardianPlaytest,enterGuardianArena,constrainGuardianPlayer,advanceGuardian,guardianStatus,drawGuardianFloor,drawGuardian,drawGuardianTelegraphs,GUARDIAN_HALF_SIZE} from './guardian-arena.js?v=archonFlight1';
 import {mastery,earnMastery} from './mastery.js?v=relicDuration1';
 import {characterProgress,CHARACTER_LEVEL_CAP,warriorBlockPercent,recoveryBonus,soulLegionBonus,legionCardChance} from './mastery-ledger.js?v=classCap20b';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=noWeapons1';
-import {abilities,availableAbilityIds,classAttackId,classSignatureSkill} from './ability-catalog.js?v=noWeapons1';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone as sharedRewardTone,spellGain,createStormAudio} from './ability-audio.js?v=rangerArsenal1';
+import {abilities,availableAbilityIds,classAttackId,classSignatureSkill} from './ability-catalog.js?v=rangerArsenal1';
 import {claimFamiliar,equippedFamiliarId,readProgress,addGold,initProgress,beginProgressRun,recordRunKills,necromancerUnlocked,markThresholdCleared,finishProgressRun,flushAllProgress,getAccount,attachSaveStatus,equippedCosmetic} from './progression.js';
 // SUNDERED GATE — Warrior animated combat vertical slice.
 import { drawWarrior } from './warrior-animation.js?v=20261224autoaim';
@@ -48,7 +48,7 @@ const terrainNear=ashenRealm?ashenTerrainNear:thresholdTerrainNear;
 import { drawEnemy } from './enemy-art.js?v=20261223frost';
 import {ASHEN_ENEMY_SPECS,isAshenEnemy,chooseAshenEnemy,ashenAttackSpec,drawAshenEnemy,drawAshenTelegraph,drawAshenTrails,drawSaintHazards} from './ashen-enemies.js?v=ashenExpansion2';
 import {SAINT_KIND,DISCIPLE_KIND,SAINT_RING,DISCIPLE_BLAST,saintShouldSpawn,saintAttackSpec,saintCast,discipleSlots,healSaintAllies,addSaintRing,addDiscipleBlast,advanceSaintHazards,saintRingGap} from './hollow-saint.js?v=ring2';
-import {drawVoidArrow,drawBlackHole} from './void-art.js';
+import {drawVoidArrow,drawBlackHole} from './void-art.js?v=singularity2';
 // Gameplay rules, name, weapon graphics, and enemies can be swapped as the theme evolves.
 const $ = id => document.getElementById(id);
 const canvas = $('gameCanvas');
@@ -375,10 +375,10 @@ const upgrades=[
  {id:'raise_dead_rate',abilityId:'raise_dead',symbol:'⟳',name:'RAPID REANIMATION',...scalarPassive('raiseDead.interval',{label:'Raise Dead cooldown',cap:2.5,step:.06,mode:'cooldown',kind:'cooldown',unit:''})},
  {id:'ghost_power',necromancerOnly:true,symbol:'✦',name:'SOUL FORCE',...scalarPassive('basicAttackDamage',{label:'Ghost bolt damage',cap:RUN_LIMITS.basicAttackDamage,step:.08,mode:'multiply',kind:'percent',unit:''})},
  {id:'ghost_range',necromancerOnly:true,symbol:'⇢',name:'SPIRIT REACH',...scalarPassive('meleeRange',{label:'Ghost bolt range',cap:RUN_LIMITS.projectileRange,step:12,mode:'rounded',kind:'flat',unit:' px'})},
- {id:'energy_burst',ability:true,symbol:'✺',name:'ENERGY BURST',detail:()=> 'Every 6s, release a pulse for 65 base damage around your feet.',eligible:g=>!g.energyBurst,apply:g=>{g.energyBurst={interval:6,timer:6,radius:120,damage:65};}},
- {id:'energy_burst_damage',abilityId:'energy_burst',symbol:'✺',name:'SURGING ENERGY',...scalarPassive('energyBurst.damage',{label:'Energy Burst damage',cap:RUN_LIMITS.abilityDamage,step:0.08,mode:'multiply',kind:'percent',unit:''})},
- {id:'energy_burst_radius',abilityId:'energy_burst',symbol:'◎',name:'EXPANDING PULSE',...scalarPassive('energyBurst.radius',{label:'Energy Burst radius',cap:600,step:6,mode:'add',kind:'flat',unit:' px'})},
- {id:'energy_burst_rate',abilityId:'energy_burst',symbol:'⟳',name:'RAPID SURGE',...scalarPassive('energyBurst.interval',{label:'Energy Burst frequency',cap:0.75,step:0.06,mode:'cooldown',kind:'frequency',unit:''})},
+ {id:'shrapnel_trap',ability:true,symbol:'✥',name:'SHRAPNEL TRAP',detail:()=> 'Every 8s, throw a trap at a nearby enemy. After a short fuse, steel fragments deal 80 base damage within 105 px.',eligible:g=>!g.shrapnel,apply:g=>{g.shrapnel=createShrapnel();}},
+ {id:'shrapnel_damage',abilityId:'shrapnel_trap',symbol:'✥',name:'HARDENED STEEL',...scalarPassive('shrapnel.damage',{label:'Shrapnel damage',cap:RUN_LIMITS.abilityDamage,step:0.08,mode:'multiply',kind:'percent',unit:''})},
+ {id:'shrapnel_radius',abilityId:'shrapnel_trap',symbol:'◎',name:'WIDE DISPERSAL',...scalarPassive('shrapnel.radius',{label:'Blast radius',cap:360,step:6,mode:'add',kind:'flat',unit:' px'})},
+ {id:'shrapnel_rate',abilityId:'shrapnel_trap',symbol:'⟳',name:'QUICK ARMING',...scalarPassive('shrapnel.interval',{label:'Trap frequency',cap:2,step:0.06,mode:'cooldown',kind:'frequency',unit:''})},
   {id:'firebolt',ability:true,symbol:'✹',name:'FIREBALL',detail:()=> 'Every 6s, launch a fireball that explodes for up to 85 base damage in a 95 px radius and burns survivors for 30% extra damage over 3s.',eligible:g=>!g.firebolt,apply:g=>{g.firebolt={interval:6,timer:0,radius:95,damage:85};}},
   {id:'firebolt_damage',abilityId:'firebolt',symbol:'✹',name:'INTENSE FLAME',...scalarPassive('firebolt.damage',{label:'Fireball damage',cap:RUN_LIMITS.abilityDamage,step:0.08,mode:'multiply',kind:'percent',unit:''})},
   {id:'firebolt_radius',abilityId:'firebolt',symbol:'◎',name:'FIRESTORM',...scalarPassive('firebolt.radius',{label:'Fireball radius',cap:600,step:6,mode:'add',kind:'flat',unit:' px'})},
@@ -503,7 +503,7 @@ function resetGame() {
     nextEncounter:300+random(15,45),encounter:null,meteors:[],encounterNotice:null,
     attackCooldown:.65, performanceAttackFloor:RUN_LIMITS.attack, nextBasicAttackSound:0, nextBasicAttackShake:0, basicAttackDamage:63, abilityDamageMultiplier:1, pickupRange:90,
     meleeRange:100,cleaveAngle:Math.PI*2/3,
-    rainZones:[],firebolt:null,fireBursts:[],fireLaunch:null,arcaneEchoUnlocked:false,arcaneCharge:0,arcaneEchoBursts:[],arcaneBeam:null,arcaneOrbs:null,stormcaller:null,knockback:null,energyBurst:null,graveMist:null,grasp:null,energyPulses:[],attackState:null,rapidAttackPose:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
+    rainZones:[],firebolt:null,fireBursts:[],fireLaunch:null,arcaneEchoUnlocked:false,arcaneCharge:0,arcaneEchoBursts:[],arcaneBeam:null,arcaneOrbs:null,stormcaller:null,knockback:null,shrapnel:null,graveMist:null,grasp:null,attackState:null,rapidAttackPose:null,skillState:null,whirlwind:null,aegis:null,rift:null,riftCast:null,riftWaves:[],voidArrow:null,voidHoles:[],modeIsOver:false,
     fireTimer:.27, spawnTimer:.8, wave:1,bossSpawned:0,completed:false,portal:null,guardianArena:null, pendingUpgrade:false, upgradeChoices:[],
     lastUiRefresh:0, screenShake:0
   };
@@ -1168,17 +1168,16 @@ function advanceKnockback(g,dt){
   newParticle(p.x,p.y,'#b89a76',8,4);g.screenShake=Math.max(g.screenShake,5);playSpellSound('knockback_wave');
 }
 function drawKnockback(ctx,g){drawKnockbackWave(ctx,g.knockback?.burst,renderQuality);}
-function advanceEnergyBurst(g,dt){
- const b=g.energyBurst;if(!b)return;
- for(const pulse of g.energyPulses)pulse.t+=dt;
- g.energyPulses=g.energyPulses.filter(p=>p.t<.45);
- b.timer-=dt;if(b.timer>0)return;b.timer=b.interval;
- const p=g.player;g.energyPulses.push({x:p.x,y:p.y,r:b.radius,t:0});
- for(const e of g.enemies){if(e.hp<=0||e.airborne||Math.hypot(e.x-p.x,e.y-p.y)>b.radius+e.r)continue;const damage=abilityDamage(g,b.damage)*enemyDamageFactor(e);e.hp-=damage;e.flash=.12;damageNumber(e,damage);newParticle(e.x,e.y,'#91dfff',4,3);if(e.hp<=0)killEnemy(e);}
- if(combatAudio?.state==='running'){try{const now=combatAudio.currentTime;rewardTone(130,now,.18,.07);rewardTone(260,now,.12,.025);}catch{}}
+function advanceShrapnelSkill(g,dt){
+ advanceShrapnel(g,dt,(e,base)=>{
+  const damage=abilityDamage(g,base)*enemyDamageFactor(e);e.hp-=damage;e.flash=.14;damageNumber(e,damage);newParticle(e.x,e.y,'#d9b681',3,3);if(e.hp<=0)killEnemy(e);
+ },kind=>{playSpellSound(kind);if(kind==='trap_blast')g.screenShake=Math.max(g.screenShake,5);});
 }
-function drawEnergyBurst(ctx,g){
- for(const p of g.energyPulses)drawEnergyPulse(ctx,p);
+function drawShrapnelSkill(ctx,g){
+ for(const z of g.shrapnel?.casts||[]){
+  if(Math.abs(z.x-g.player.x)>viewWidth/2+z.r+350||Math.abs(z.y-g.player.y)>viewHeight/2+z.r+350)continue;
+  drawShrapnelTrap(ctx,z,renderQuality);
+ }
 }
 function advanceWhirlwind(dt){
   const g=game,p=g.player,w=g.whirlwind;
@@ -1244,7 +1243,7 @@ function openVoid(g,bullet,x,y){
  if(!bullet.voidShot||bullet.voidOpened)return;
  bullet.voidOpened=true;const a=g.voidArrow;
  g.voidHoles.push({x,y,r:a.radius,t:0,duration:a.duration,nextPulse:.4,damage:a.damage});
- newParticle(x,y,'#a98aff',12,4);
+ newParticle(x,y,'#a98aff',12,4);playSpellSound('void_open');
 }
 function advanceVoid(g,dt){
  if(!g.voidArrow)return;
@@ -1256,11 +1255,12 @@ function advanceVoid(g,dt){
    if(target){
      const angle=rangerAim(p,target,ARROW_SPEED,range),dx=Math.cos(angle),dy=Math.sin(angle),b=acquireProjectile(g);
      Object.assign(b,{fireShot:false,fireRadius:0,voidShot:true,x:p.x+dx*18,y:p.y+dy*18,vx:dx*ARROW_SPEED,vy:dy*ARROW_SPEED,angle,r:4,life:range/ARROW_SPEED,damage:abilityDamage(g,a.impactDamage),remaining:1});
-     g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);a.timer=a.interval;playBowAttack();
+     g.bullets.push(b);g.projectileFired++;g.projectilePeak=Math.max(g.projectilePeak,g.bullets.length);a.timer=a.interval;playSpellSound('void_launch');
    }
  }
  for(const hole of g.voidHoles){
    hole.t+=dt;const reach=hole.r*hole.r;
+   if(!hole.collapseCue&&hole.t>=hole.duration-.27){hole.collapseCue=true;playSpellSound('void_collapse');}
    const pulse=hole.t>=hole.nextPulse&&hole.nextPulse<=hole.duration+.0001;
    if(pulse)hole.nextPulse+=.4;
    for(const e of g.enemies){
@@ -1940,7 +1940,7 @@ function tickGame(dt) {
   }
 
   advanceSkeletons(g,dt,(e,base)=>{necromancerAudio?.play('strike');const damage=base*enemyDamageFactor(e);e.hp-=damage;e.flash=.1;damageNumber(e,damage);if(e.hp<=0)killEnemy(e);},m=>{newParticle(m.x,m.y,'#64e99a',8,3);necromancerAudio?.play('summon');},m=>{newParticle(m.x,m.y,'#b4caa4',6,3);necromancerAudio?.play('collapse');});
-  advanceEnergyBurst(g,dt);
+  advanceShrapnelSkill(g,dt);
   advanceKnockback(g,dt);
   advanceStormcaller(g,dt);
   advanceArcaneOrbs(g,dt);
@@ -2433,7 +2433,7 @@ function renderGame(timestamp){
     if(bullet.x<minX||bullet.x>maxX||bullet.y<minY||bullet.y>maxY)continue;
     if(bullet.fireShot){drawFireball(ctx,bullet,time);continue;}
     if(necromancer&&!bullet.fireShot&&!bullet.voidShot){drawGhostBolt(ctx,bullet);continue;}
-    if(bullet.voidShot){drawVoidArrow(ctx,bullet.x,bullet.y,bullet.angle);continue;}
+    if(bullet.voidShot){drawVoidArrow(ctx,bullet.x,bullet.y,bullet.angle,game.time,renderQuality);continue;}
     const sprite=projectileSprite(sorcerer?(bullet.arcaneEcho&&!bullet.echoSpent?'arcane_echo':'arcane'):'arrow');if(sprite&&ranged){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.rotate(bullet.angle??Math.atan2(bullet.vy,bullet.vx));ctx.drawImage(sprite,-24,-24);ctx.restore();continue;}
     if(sorcerer){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.fillStyle='#285ba0';ctx.fillRect(-8,-8,16,16);ctx.fillStyle='#78bfff';ctx.fillRect(-5,-5,10,10);ctx.fillStyle='#effaff';ctx.fillRect(-2,-3,4,6);ctx.restore();continue;}
     if(ranger){ctx.save();ctx.translate(bullet.x,bullet.y);ctx.rotate(Math.atan2(bullet.vy,bullet.vx));ctx.fillStyle='#b58b55';ctx.fillRect(-19,-1,19,2);ctx.fillStyle='#f0dfbb';ctx.fillRect(-4,-2,6,4);ctx.fillStyle='#75895b';ctx.fillRect(-19,-3,5,6);ctx.restore();continue;}
@@ -2539,7 +2539,7 @@ function renderGame(timestamp){
   if(game.fireLaunch)drawFireballLaunch(ctx,game.fireLaunch);
   if(Number.isFinite(game.firebolt?.warmAngle)&&game.firebolt.timer>0)drawFireballGather(ctx,game.player,game.firebolt.warmAngle,1-game.firebolt.timer/FIREBALL_VFX.gatherDuration);
   drawMegaChest(ctx,game);if(game.raiseDead)for(const m of game.raiseDead.minions)if(m.hp>0&&m.x>=minX&&m.x<=maxX&&m.y>=minY&&m.y<=maxY)drawSkeleton(ctx,m);if(game.familiar&&game.familiar.arena===(game.guardianArena||null))(game.familiar.archon?drawMiniArchon:drawFamiliarSprite)(ctx,game.familiar);
-  drawEnergyBurst(ctx,game);
+  drawShrapnelSkill(ctx,game);
   drawPlayerBuffAuras(ctx,game);
   drawAegisGround(ctx,game);
   if(game.spawnIntro)drawSpawnArrival(ctx,game,time,h);else (necromancer?drawNecromancer:sorcerer?drawSorcerer:ranger?drawRanger:drawWarrior)(ctx,game.player,game,warriorImage,time);

@@ -23,7 +23,7 @@ test('Every passive card has a positive, finite, nonzero display and applies a r
  }
 });
 test('Near-cap upgrades advertise actual remaining bonuses and stop rolling at their cap',()=>{
- const cases=[['damage','basicAttackDamage',999999900,1000000000],['arcane_range','meleeRange',1499,1500],['arrow_range','meleeRange',1498,1500],['arcane_blast','blastRadius',319,320],['range','pickupRange',1199.9,1200],['speed','player.speed',849.99,850],['firebolt_damage','firebolt.damage',999999999,1000000000],['energy_burst_radius','energyBurst.radius',599.7,600],['whirlwind_radius','whirlwind.radius',499,500],['arrowrain_radius','arrowrain.radius',499,500],['aegis_capacity','aegis.capacity',999999999,1000000000],['pierce','meleeRange',499.5,500],['void_power','voidArrow.damage',999999999,1000000000]];
+ const cases=[['damage','basicAttackDamage',999999900,1000000000],['arcane_range','meleeRange',1499,1500],['arrow_range','meleeRange',1498,1500],['arcane_blast','blastRadius',319,320],['range','pickupRange',1199.9,1200],['speed','player.speed',849.99,850],['firebolt_damage','firebolt.damage',999999999,1000000000],['shrapnel_radius','shrapnel.radius',359.7,360],['whirlwind_radius','whirlwind.radius',499,500],['arrowrain_radius','arrowrain.radius',499,500],['aegis_capacity','aegis.capacity',999999999,1000000000],['pierce','meleeRange',499.5,500],['void_power','voidArrow.damage',999999999,1000000000]];
  for(const [id,path,old,cap] of cases){
   const g=fresh(),keys=path.split('.'),key=keys.pop(),obj=keys.reduce((o,k)=>o[k],g);
   obj[key]=old;const c=byId(id);

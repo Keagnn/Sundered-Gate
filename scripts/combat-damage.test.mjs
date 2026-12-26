@@ -6,6 +6,7 @@ import {ARROW_RAIN_VFX,arrowRainImpactTime} from '../public/arrow-rain-art.js';
 import {KNOCKBACK_VFX} from '../public/knockback-art.js';
 import {ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,tickArcaneOrbs} from '../public/arcane-orbs.js';
 import {characterProgress,warriorBlockPercent} from '../public/mastery-ledger.js';
+import {createShrapnel,advanceShrapnel} from '../public/shrapnel-trap.js';
 import {abilities,availableAbilityIds,sharedAbilities,classAttackId,classSignatureSkill} from '../public/ability-catalog.js';
 
 // Execute the actual combat and upgrade functions without starting the browser render loop.
@@ -19,7 +20,7 @@ function combat(ranger=false,rank=0,options={}){
   const sorcerer=options.classId==='sorcerer',classId=sorcerer?'sorcerer':ranger?'ranger':'warrior';
   const ranks={projectileBlock:options.projectileBlockRank||0,reach:0,arc:0,damage:rank,arrowPower:rank,haste:0,drawSpeed:0,health:0,pickup:0,arrowReach:0,armor:0};
   const noop=()=>{};
-  const ctx=vm.createContext({ARROW_RAIN_VFX,arrowRainImpactTime,KNOCKBACK_VFX,ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,tickArcaneOrbs,ranger,sorcerer,ranged:ranger||sorcerer,classId,URLSearchParams,location:{search:options.weapon?'?weapon='+options.weapon:''},developerMode:false,equippedWeapon:()=>options.weapon,availableAbilityIds,abilities,classAttackId,classSignatureSkill,characterProgress,warriorBlockPercent,
+  const ctx=vm.createContext({createShrapnel,advanceShrapnel,ARROW_RAIN_VFX,arrowRainImpactTime,KNOCKBACK_VFX,ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,tickArcaneOrbs,ranger,sorcerer,ranged:ranger||sorcerer,classId,URLSearchParams,location:{search:options.weapon?'?weapon='+options.weapon:''},developerMode:false,equippedWeapon:()=>options.weapon,availableAbilityIds,abilities,classAttackId,classSignatureSkill,characterProgress,warriorBlockPercent,
     game:null,runToken:null,mastery:()=>({ranks}),readProgress:()=>({unlocked:options.unlocked||[],gold:0}),
     equippedCosmetic:()=> 'default',familiarEquipped:()=>false,stormAudio:null,random:(a,b)=>(a+b)/2,updateHud:noop,
     newParticle:noop,damageNumber:noop,killEnemy:noop,playSwordAttack:noop,playBowAttack:noop,playMaulImpact:noop,playSpellSound:noop,combatAudio:null,
@@ -162,7 +163,7 @@ test('Shared gold abilities are available for all classes, signature skills rema
 test('Shared skills fire on every class independently of basic attacks',()=>{
  for(const classId of ['warrior','ranger','sorcerer']){
   const c=combat(classId==='ranger',0,{classId}),g=c.state;
-  for(const id of ['firebolt','arrowrain','knockback','arcane_orbs','aegis','energy_burst'])c.upgrade(id);
+  for(const id of ['firebolt','arrowrain','knockback','arcane_orbs','aegis','shrapnel_trap'])c.upgrade(id);
   g.enemies=[{...enemy(),x:245}];
   g.attackState={t:0,angle:0,hitAt:.1,duration:.4};
   const originalAttack=g.attackState;
@@ -173,7 +174,7 @@ test('Shared skills fire on every class independently of basic attacks',()=>{
   g.enemies=[enemy()];c.advanceKnockback(g,.1);near(10000-g.enemies[0].hp,70);assert.ok(g.enemies[0].x>30);
   g.enemies=[{...enemy(),x:76}];c.advanceArcaneOrbs(g,.001);near(10000-g.enemies[0].hp,32);
   c.advanceAegis(g,.1);assert.equal(g.aegis.hp,35);
-  g.energyBurst.timer=0;const hp=g.enemies[0].hp;c.advanceEnergyBurst(g,.1);near(hp-g.enemies[0].hp,65);
+  g.shrapnel.timer=0;const hp=g.enemies[0].hp;c.advanceShrapnelSkill(g,.7);near(hp-g.enemies[0].hp,80);
   assert.equal(g.attackState,originalAttack);assert.equal(g.skillState,null);assert.equal(g.riftCast,null);
   assert.equal(g.firebolt.interval,6);assert.equal(g.arrowrain.interval,8);
  }
@@ -259,7 +260,7 @@ test('Whirlwind, Rift, and shared skills use level scaling and enemy resistance 
  g.skillState=null;g.enemies=[{...enemy(),kind:'armored'}];c.upgrade('rift');g.riftCast={t:0,angle:0,hit:false};c.advanceRift(g,.32);
  near(10000-g.enemies[0].hp,165*factor*.75);
  g.enemies=[enemy()];c.upgrade('knockback');c.advanceKnockback(g,.1);near(10000-g.enemies[0].hp,70*factor);
- g.enemies=[{...enemy(),kind:'shield'}];c.upgrade('energy_burst');g.energyBurst.timer=0;c.advanceEnergyBurst(g,.1);near(10000-g.enemies[0].hp,65*factor*.55);
+ g.enemies=[{...enemy(),kind:'shield'}];c.upgrade('shrapnel_trap');g.shrapnel.timer=0;c.advanceShrapnelSkill(g,.7);near(10000-g.enemies[0].hp,80*factor*.55);
  g.enemies=[enemy()];c.upgrade('arrowrain');g.arrowrain.timer=0;c.advanceArrowRain(g,.55);near(10000-g.enemies[0].hp,24.7*factor);
  g.enemies=[enemy()];c.upgrade('stormcaller');g.stormcaller.timer=8;g.stormcaller.storms=[{x:30,y:0,angle:0,age:0,tick:0,seek:0,target:null,flash:0,wind:0,lightning:1}];c.advanceStormcaller(g,.01);
  near(10000-g.enemies[0].hp,25*factor);

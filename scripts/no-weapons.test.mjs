@@ -29,6 +29,6 @@ test('Retired gear becomes shared skills without altering fixed class attacks or
 });
 test('Void Arrow reaches targets beyond a Warrior basic attack range',()=>{
  const target={x:280,y:0,r:12,hp:100},g={player:{x:0,y:0},meleeRange:100,voidArrow:{range:340,timer:0,interval:10,impactDamage:38},voidHoles:[],bullets:[],projectileFired:0,projectilePeak:0,enemies:[target]};
- const advance=runInNewContext(section('function advanceVoid(','// Capacity follows')+';advanceVoid',{ARROW_SPEED:400,d2:(a,b,c,d)=>(a-c)**2+(b-d)**2,rangerAim:(_p,_t,_speed,range)=>{assert.equal(range,340);return 0;},acquireProjectile:()=>({}),abilityDamage:(_g,n)=>n,playBowAttack(){}});
+ const advance=runInNewContext(section('function advanceVoid(','// Capacity follows')+';advanceVoid',{ARROW_SPEED:400,d2:(a,b,c,d)=>(a-c)**2+(b-d)**2,rangerAim:(_p,_t,_speed,range)=>{assert.equal(range,340);return 0;},acquireProjectile:()=>({}),abilityDamage:(_g,n)=>n,playSpellSound(){}});
  advance(g,.01);assert.equal(g.bullets.length,1);assert.equal(g.bullets[0].damage,38);assert.equal(g.bullets[0].life,.85);
 });

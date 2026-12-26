@@ -1,7 +1,7 @@
 import {inappropriateUsername,USERNAME_PROFANITY_ERROR} from './username-filter.js';
 import {getAccount,guestImportProgress,initProgress,signIn,signOut,progressStatus,progressBlocked} from './progression.js';
 import {purchasableSkins} from './cosmetics.js';
-import {sharedAbilities} from './ability-catalog.js?v=noWeapons1';
+import {sharedAbilities} from './ability-catalog.js?v=rangerArsenal1';
 import {characterProgress,CHARACTER_LEVEL_CAP} from './mastery-ledger.js?v=classCap20b';
 const $=id=>document.getElementById(id);
 let action='login',busy=false;

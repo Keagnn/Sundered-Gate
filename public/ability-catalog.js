@@ -10,12 +10,12 @@ export const abilities=[
  {id:'firebolt',unlockClass:'sorcerer',requiredLevel:4,name:'Fireball',icon:'🔥',cost:150,description:'Every 6 seconds, launch an explosive fireball that burns enemies for 30% additional impact damage over 3 seconds. Burns refresh but do not stack.'},
  {id:'arcane_orbs',unlockClass:'sorcerer',requiredLevel:10,name:'Arcane Orbs',icon:'◉',cost:300,description:'Two magical spheres deal 32 base damage on contact. After 3 Orb upgrades, every third contact triggers a nova. After 6, each orb explodes on contact and reforms after 1s. Upgrade damage, count (up to six), size, and rotation speed.'},
  {id:'arcane_beam',classId:'sorcerer',innate:true,name:'Arcane Beam',icon:'ϟ',cost:0,description:'Channel a damaging beam at the highest-health enemy in range for 1.5 seconds every 8 seconds.'},
- {id:'energy_burst',unlockClass:'ranger',requiredLevel:12,name:'Energy Burst',icon:'✺',cost:275,description:'Release a circular surge of energy from your feet every 6 seconds, damaging nearby enemies.'},
+ {id:'shrapnel_trap',unlockClass:'ranger',requiredLevel:12,name:'Shrapnel Trap',icon:'✥',cost:275,description:'Every 8s, throw a mechanical trap at a nearby enemy. After a short fuse, it releases steel shrapnel for 80 base damage within 105 px. Upgrade its damage, blast radius, and cooldown.'},
  {id:'arrowrain',unlockClass:'ranger',requiredLevel:4,name:'Arrow Rain',icon:'⇣',cost:150,description:'Rain arrows over a nearby enemy cluster.'},
  {id:'void_arrow',unlockClass:'ranger',requiredLevel:18,name:'Void Arrow',icon:'☄',cost:1000,description:'Fire a magic arrow that opens a black hole, pulling in enemies and dealing damage.'},
  {id:'whirlwind',classId:'warrior',innate:true,name:'Whirlwind',icon:'⟳',cost:0,description:'Automatic circular sword strikes.'},
  {id:'knockback',unlockClass:'warrior',requiredLevel:5,name:'Knockback',icon:'↔',cost:125,description:'Release a damaging circular shockwave every 5 seconds, pushing enemies away. Bosses resist most of the push.'},
- {id:'aegis',unlockClass:'warrior',requiredLevel:15,name:'Arcane Aegis',icon:'⛨',cost:250,description:'Periodic protective shield.'},
+ {id:'aegis',unlockClass:'warrior',requiredLevel:10,name:'Arcane Aegis',icon:'⛨',cost:250,description:'Periodic protective shield.'},
  {id:'rift',unlockClass:'warrior',requiredLevel:19,name:'Hellfire Rift',icon:'♨',cost:1000,description:'Overhead ground smash and molten shockwave.'}
 ];
 
@@ -25,7 +25,7 @@ const fixedAttacks=Object.freeze({warrior:'warrior_sword',ranger:'ranger_bow',so
 export const classAttackId=id=>fixedAttacks[id]||fixedAttacks.warrior;
 export const classSignatureSkill=id=>({warrior:'whirlwind',sorcerer:'arcane_beam'})[id]||null;
 // Preserve old boss discoveries without doing a destructive database migration.
-const legacySkills=Object.freeze({warrior_maul:'rift',ranger_void_bow:'void_arrow'});
+const legacySkills=Object.freeze({warrior_maul:'rift',ranger_void_bow:'void_arrow',energy_burst:'shrapnel_trap'});
 export function normalizeSkillUnlocks(ids){
  return [...new Set((Array.isArray(ids)?ids:[]).filter(id=>typeof id==='string').map(id=>Object.hasOwn(legacySkills,id)?legacySkills[id]:id))];
 }

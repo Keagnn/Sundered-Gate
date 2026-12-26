@@ -161,6 +161,15 @@ test('Shared Skills UI groups every ability by its unlock class and clearly show
  const card=name=>all.find(tile=>tile.children[1].textContent===name);
  assert.equal(card('Knockback').dataset.owned,'false');
  assert.equal(card('Arrow Rain').dataset.owned,'true');
+ assert.equal(card('Arcane Aegis').children[2].textContent,'LV 10');
+ assert.equal(card('Shrapnel Trap').children[2].textContent,'LV 12');
+ assert.equal(card('Void Arrow').children[2].textContent,'LV 18');
+ assert.equal(card('Knockback').dataset.state,'level-locked');
+ assert.equal(card('Arrow Rain').dataset.state,'owned');
+ ledger.classXp.warrior=2250;vm.runInContext('renderShop()',context);
+ const updated=nodes.get('abilityOffers').children.flatMap(group=>group.children.slice(3));
+ assert.equal(updated.find(tile=>tile.children[1].textContent==='Arcane Aegis').dataset.state,'available');
+ ledger.classXp.warrior=100;vm.runInContext('renderShop()',context);
  const preview=id=>{context.previewId=id;vm.runInContext('renderShop()',context);return nodes.get('abilityPreviewPurchase');};
  assert.equal(preview('knockback').dataset.state,'level-locked');
  assert.match(nodes.get('abilityPreviewRequirement').textContent,/WARRIOR LEVEL 5 REQUIRED/);
@@ -281,10 +290,10 @@ test('Death music uses one loop, honors music volume and ignores late loading af
 });
 
 test('Shared skill prices preserve early, mid and late progression without pricing class signature skills',()=>{
- const expected={grave_mist:125,grasp_of_the_dead:275,knockback:125,firebolt:150,arrowrain:150,aegis:250,energy_burst:275,arcane_orbs:300,stormcaller:500,void_arrow:1000,rift:1000};
+ const expected={grave_mist:125,grasp_of_the_dead:275,knockback:125,firebolt:150,arrowrain:150,aegis:250,shrapnel_trap:275,arcane_orbs:300,stormcaller:500,void_arrow:1000,rift:1000};
  assert.deepEqual(Object.fromEntries(sharedAbilities.map(a=>[a.id,a.cost])),expected);
  assert.equal(sharedAbilities.reduce((total,a)=>total+a.cost,0),4150);
- const expectedGates={grave_mist:4,grasp_of_the_dead:13,knockback:5,firebolt:4,arrowrain:4,aegis:15,energy_burst:12,arcane_orbs:10,stormcaller:18,void_arrow:18,rift:19};
+ const expectedGates={grave_mist:4,grasp_of_the_dead:13,knockback:5,firebolt:4,arrowrain:4,aegis:10,shrapnel_trap:12,arcane_orbs:10,stormcaller:18,void_arrow:18,rift:19};
  assert.deepEqual(Object.fromEntries(sharedAbilities.map(a=>[a.id,a.requiredLevel])),expectedGates);
  const early=sharedAbilities.filter(a=>a.requiredLevel<=5),mid=sharedAbilities.filter(a=>a.requiredLevel>=10&&a.requiredLevel<=15),late=sharedAbilities.filter(a=>a.requiredLevel>=18);
  assert.equal(early.length,4);assert.equal(mid.length,4);assert.equal(late.length,3);

@@ -83,7 +83,7 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   assert.equal((await post(purchase,session)).body.purchased,false);
   await post({...checkpoint,gold:120,masteryXp:750,classId:'ranger'},session);
   assert.equal((await post({...purchase,ability:'firebolt'},session)).body.purchased,false);
-  assert.equal((await post({...purchase,ability:'energy_burst'},session)).body.purchased,false);
+  assert.equal((await post({...purchase,ability:'shrapnel_trap'},session)).body.purchased,false);
   const results=await Promise.all([post(purchase,session),post(purchase,session)]);
   assert.equal(results.filter(r=>r.body.purchased).length,1);
   profile=(await get(session)).body.account;assert.equal(profile.gold,470);assert.deepEqual(profile.unlocked,['arrowrain']);
@@ -196,15 +196,16 @@ test('account lifecycle, isolation, durable checkpoints and atomic ability purch
   assert.equal(voidResult.body.purchased,true);assert.equal(voidResult.body.account.gold,45);
   // Simulate an existing account which discovered both retired weapons.
   const path=join(dir,'.local-data','accounts.json'),old=JSON.parse(await readFile(path,'utf8'));
-  old.accounts[a].unlocked.push('warrior_maul','ranger_void_bow');
+  old.accounts[a].unlocked.push('warrior_maul','ranger_void_bow','energy_burst');
   old.accounts[a].mastery.equippedWeapons={warrior:'warrior_maul',ranger:'ranger_void_bow'};
   old.accounts[a].gold=1045;await writeFile(path,JSON.stringify(old));
   const converted=(await get(session)).body.account;
-  assert.ok(converted.unlocked.includes('rift'));assert.equal(converted.unlocked.filter(id=>id==='void_arrow').length,1);
+  assert.ok(converted.unlocked.includes('rift'));assert.ok(converted.unlocked.includes('shrapnel_trap'));assert.ok(!converted.unlocked.includes('energy_burst'));assert.equal(converted.unlocked.filter(id=>id==='void_arrow').length,1);
   assert.ok(!converted.unlocked.includes('warrior_maul')&&!converted.unlocked.includes('ranger_void_bow'));
   assert.ok(!('equippedWeapons' in converted.mastery));
   assert.equal((await post({...purchase,ability:'rift'},session)).body.purchased,false);
   assert.equal((await post(voidPurchase,session)).body.purchased,false);
+  assert.equal((await post({...purchase,ability:'shrapnel_trap'},session)).body.purchased,false);
   assert.equal((await get(session)).body.account.gold,1045);
   for(const action of ['equipWeapon','weaponReward','collectWeapon'])assert.equal((await post({action,accountId:a,weaponId:'warrior_maul'},session)).status,400);
   assert.equal((await post({action:'logout'},session)).status,200);assert.equal((await get(session)).body.account,null);

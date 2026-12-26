@@ -293,9 +293,12 @@ body #abilityPreviewDescription{font-size:13px!important;color:#f0dfc7}
 body #abilityPreviewMeta{color:#edc28b}
 </style><style>.ability-icon{display:inline-grid;place-items:center;width:24px;height:24px;margin-right:5px;background:#39232d;border:1px solid #80523f;color:#edc28b;font-size:17px;vertical-align:middle;line-height:1}.shared-skill-title strong{display:flex;align-items:center;gap:3px}.ability-icon{flex:none}</style><style>
 html body #abilityOffers .skill-origin-group{grid-template-columns:repeat(auto-fill,minmax(min(100%,92px),1fr));gap:7px}
-html body #abilityOffers .ability-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;height:82px;padding:5px;border:2px solid #80523f;background:#211b25;color:#edc28b;cursor:pointer;font: bold 11px/1.2 "Courier New",monospace;text-align:center}
+html body #abilityOffers .ability-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:104px;padding:6px 4px;border:2px solid #80523f;background:#211b25;color:#edc28b;cursor:pointer;font: bold 11px/1.2 "Courier New",monospace;text-align:center}
 .ability-tile .ability-icon{width:32px;height:32px;font-size:22px;margin:0}
 .ability-tile-name{overflow-wrap:anywhere}
+.ability-tile-level{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;padding:2px 5px;border:1px solid #8f744c;background:#332a24;color:#edc28b;font:bold 10px/1.1 "Courier New",monospace;white-space:nowrap}
+.ability-tile[data-state="level-locked"] .ability-tile-level{color:#ffaaaa;border-color:#a85f62;background:#42272e}
+.ability-tile[data-owned="true"] .ability-tile-level{color:#b8dfa9;border-color:#74986d;background:#263529}
 html body #abilityOffers .ability-tile[data-owned=false]{color:#aaa2a7;border-color:#594f58;background:#25232a}
 .ability-tile[data-owned=false] .ability-icon{filter:grayscale(1);opacity:.65}
 html body #abilityOffers .ability-tile[aria-pressed=true]{border-color:#edc28b;box-shadow:inset 0 0 0 1px #edc28b}
@@ -408,11 +411,11 @@ import {drawGraveMist} from './grave-mist.js';
 import {GRASP} from './grasp-of-the-dead.js';
 import {drawGraspGround,drawGraspVines,drawGraspBindBack,drawGraspBind} from './grasp-art.js?v=ghastlyVines1';
 import {AEGIS_VFX,drawAegis,drawAegisGround} from './aegis-art.js';
-import {drawVoidArrow,drawBlackHole} from './void-art.js';
+import {drawVoidArrow,drawBlackHole} from './void-art.js?v=singularity2';
 import {drawRiftWaves} from './rift-art.js';
 import {ARROW_RAIN_VFX,arrowRainImpactTime,drawArrowRainGround,drawArrowRainFlight,drawArrowRainLaunch} from './arrow-rain-art.js';
 import {drawKnockbackGround,drawKnockbackWave} from './knockback-art.js';
-import {drawEnergyPulse} from './energy-burst-art.js';
+import {SHRAPNEL,drawShrapnelTrap} from './shrapnel-trap.js';
 import {createNecromancerAudio} from './necromancer-audio.js?v=graveMist1';
 import {drawNecromancer,drawSkeleton,drawGhostBolt} from './necromancer-animation.js?v=reanimate1';
 import {drawSorcerer} from './sorcerer-animation.js?v=arcaneEchoUpgrade1';
@@ -422,8 +425,8 @@ import {drawArchon} from './archon-arena.js?v=seraphicSweep1';
 import {drawFamiliarSprite} from './familiar-art.js?v=lootOnly1';
 import {drawFireball,drawFireballBurst,drawFireballLaunch,drawFireballGather,drawFireballBurn} from './fireball-art.js';
 import {drawArcaneOrbField,previewArcaneOrbs} from './orb-art.js';
-import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=noWeapons1';
-import {sharedAbilities,meetsAbilityRequirement,classAttackId} from './ability-catalog.js?v=noWeapons1';
+import {makeSpellBuffers,makeMaulBuffers,rewardTone,spellGain,createStormAudio,previewCues} from './ability-audio.js?v=rangerArsenal1';
+import {sharedAbilities,meetsAbilityRequirement,classAttackId} from './ability-catalog.js?v=rangerArsenal1';
 import {characterProgress,CHARACTER_LEVEL_CAP,CHARACTER_LEVEL_XP,masteryUsefulRankCap,masteryBonus} from './mastery-ledger.js?v=classCap20b';
 import { familiarEquipped,equipFamiliar,getAccount,readProgress,lifetimeKills,necromancerUnlocked,buyAbility,initProgress,attachSaveStatus,progressBlocked,buyCosmetic,equippedCosmetic,equipCosmetic } from './progression.js';
 import {skins,skinTiers} from './cosmetics.js';
@@ -559,9 +562,9 @@ function renderShop(){
   for(const a of offers){
    const owned=p.unlocked.includes(a.id),trained=meetsAbilityRequirement(a,ledger),shortfall=Math.max(0,a.cost-p.gold),xpNeeded=Math.max(0,(a.requiredLevel-1)*CHARACTER_LEVEL_XP-progress.xp);
    const state=owned?'owned':!trained?'level-locked':shortfall?'unaffordable':'available';
-   const tile=document.createElement('button');tile.type='button';tile.className='ability-tile';tile.dataset.owned=String(owned);tile.setAttribute('aria-pressed',String(previewId===a.id));tile.setAttribute('aria-label',a.name+(owned?', unlocked':', locked, preview available'));
+   const tile=document.createElement('button');tile.type='button';tile.className='ability-tile';tile.dataset.owned=String(owned);tile.dataset.state=state;tile.setAttribute('aria-pressed',String(previewId===a.id));tile.setAttribute('aria-label',a.name+', '+options[id].name+' level '+a.requiredLevel+' required'+(owned?', unlocked':trained?', level reached, preview available':', level locked, preview available'));
    const icon=document.createElement('span');icon.className='ability-icon';icon.textContent=a.icon||'✦';icon.setAttribute('aria-hidden','true');
-   const name=document.createElement('span');name.className='ability-tile-name';name.textContent=a.name;tile.append(icon,name);
+   const name=document.createElement('span');name.className='ability-tile-name';name.textContent=a.name;const gate=document.createElement('span');gate.className='ability-tile-level';gate.textContent='LV '+a.requiredLevel;gate.setAttribute('aria-hidden','true');tile.append(icon,name,gate);
    tile.addEventListener('click',()=>{stopPreviewAudio();preparePreviewAudio();previewId=a.id;previewStart=performance.now();document.getElementById('abilityPreviewMessage').textContent='';document.getElementById('abilityPreview').hidden=false;renderShop();if(matchMedia('(max-width:800px)').matches)document.querySelector('.preview').scrollIntoView({block:'start',behavior:'smooth'});});group.append(tile);
   }
   target.append(group);
@@ -687,14 +690,14 @@ function paintAbility(now){
    }
    hero();drawArrowRainLaunch(ctx,z);drawArrowRainFlight(ctx,z);
  }else if(previewId==='void_arrow'){
-   ctx.translate(-75,12);p.turn=0;
-   for(const [x,y] of [[142,-19],[160,17],[185,-4]]){
-    const age=t-1.03,pull=age>0?Math.min(.48,age*.25):0;
-    drawEnemy(ctx,{x:x+(150-x)*pull,y:y*(1-pull),r:13,kind:'infernal',facing:Math.PI,moving:false,animClock:now/100,hp:age>0?60:100,maxHp:100,flash:age>=0&&age<.12?.12:0},now/1000);
+   ctx.scale(.85,.85);p.x=-125;p.turn=0;
+   const age=t-.78,life=2.1,pull=age>0?Math.min(.94,age*.49):0;
+   if(age>=0)drawBlackHole(ctx,78,0,100,age,life);
+   for(const [x,y] of [[45,-62],[140,30],[124,-48],[65,48]]){
+    const e={x:x+(78-x)*pull,y:y*(1-pull),r:13,kind:'infernal',facing:Math.PI,moving:age>0,animClock:now/100,hp:Math.max(1,100-Math.floor(Math.max(0,age)/.4)*17),maxHp:100,flash:age>=0&&age%.4<.1?.12:0};drawEnemy(ctx,e,now/1000);
    }
    hero();
-   if(t>=.48&&t<1.03)drawVoidArrow(ctx,18+(t-.48)/.55*132,0,0);
-   if(t>=1.03)drawBlackHole(ctx,150,0,70,t-1.03,2.4);
+   if(t>=.34&&t<.78)drawVoidArrow(ctx,p.x+18+(t-.34)/.44*185,0,0,t);
  }else if(previewId==='rift'){
    ctx.scale(.75,.75);p.x=-120;p.turn=0;const age=t-.6;
    if(age>=0&&age<.65)g.riftCast={t:age,angle:0};
@@ -716,10 +719,13 @@ function paintAbility(now){
    const age=t-.3,active=age>=0;drawGraveMist(ctx,p,{radius:120,age:Math.max(0,age),remaining:active?Math.min(3.5,3-t):0});
    for(let i=0;i<4;i++){const a=i*Math.PI/2+.6,d=112-t*8;drawEnemy(ctx,{x:Math.cos(a)*d,y:Math.sin(a)*d,r:13,kind:'infernal',facing:a+Math.PI,moving:true,animClock:now/(active?230:130),hp:active?100-Math.floor(age/.5)*8:100,maxHp:100,flash:active&&age%.5<.1?.08:0},now/1000);}
    hero();
- }else if(previewId==='energy_burst'){
-   const age=t-.8;
-   for(let i=0;i<5;i++){const a=i*Math.PI*2/5+.3,d=72+i*9;drawEnemy(ctx,{x:Math.cos(a)*d,y:Math.sin(a)*d,r:13,kind:'infernal',facing:a+Math.PI,moving:false,animClock:now/100,hp:age>=0?35:100,maxHp:100,flash:age>=0&&age<.15?.12:0},now/1000);}
-   drawEnergyPulse(ctx,{x:0,y:0,r:120,t:age});hero();
+ }else if(previewId==='shrapnel_trap'){
+   ctx.scale(.86,.86);p.x=-120;p.turn=0;
+   const age=t-.5,impact=SHRAPNEL.flight+SHRAPNEL.arm;
+   for(const [x,y] of [[48,-40],[115,19],[82,42],[135,-42]]){
+    drawEnemy(ctx,{x,y,r:13,kind:'infernal',facing:Math.PI,moving:false,animClock:now/100,hp:age>=impact?20:100,maxHp:100,flash:age>=impact&&age<impact+.14?.16:0},now/1000);
+   }
+   hero();drawShrapnelTrap(ctx,{ox:p.x,oy:0,x:75,y:0,r:SHRAPNEL.radius,t:age});
  }else if(previewId==='aegis'){
    // Two incoming bolts demonstrate absorption, cracks and the final shatter.
    g.time=t;const hit1=1.18,hit2=1.90,age=t-.4;
