@@ -1,3 +1,4 @@
+import {gameDependencies} from './game-test-context.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -53,37 +54,39 @@ test('Half-health enrages the Warden and shortens later damage windows',()=>{
 test('Gatebreaker opens a portal but never awards the realm clear; a living player must defeat the chamber boss',()=>{
  const src=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
  const kill=src.slice(src.indexOf('function killEnemy('),src.indexOf('function advanceAegis('));
- const game={kills:0,bossKills:0,masteryPending:0,portal:null,player:{x:500,y:500,turn:0},screenShake:0};
- let clear=0,rolls=0;
- const ctx=vm.createContext({game,beginGuardianPhaseTwo,developerMode:false,rollBossWeapon:()=>{rolls++;},newParticle(){},playEnemyDeath(){},dropLoot(){},markThresholdCleared:()=>{clear++;}});
+ const game={kills:0,bossKills:0,masteryPending:0,portal:null,player:{x:500,y:500,turn:0},screenShake:0,ashDeaths:[],drops:[],time:0};
+ let clear=0,loot=0;
+ const ctx=vm.createContext({...gameDependencies(),game,beginGuardianPhaseTwo,developerMode:false,newParticle(){},playEnemyDeath(){},dropLoot(){loot++;},markThresholdCleared:()=>{clear++;}});
  vm.runInContext(kill,ctx);
- ctx.killEnemy({boss:true,bossIndex:3,hp:0,x:0,y:0});assert.ok(game.portal);assert.equal(clear,0);assert.equal(rolls,1);
+ ctx.killEnemy({boss:true,bossIndex:3,hp:0,x:0,y:0});assert.ok(game.portal);assert.equal(clear,0);assert.equal(loot,1);
  enterGuardianArena(game);const guardian=game.guardianArena.boss;
  ctx.killEnemy(guardian);assert.equal(game.guardianArena.defeated,false);
  guardian.phase='exposed';guardian.hp=0;ctx.killEnemy(guardian);assert.equal(game.guardianArena.defeated,false);assert.equal(guardian.form,2);assert.equal(guardian.hp,WAR_MACHINE_HP);assert.equal(game.kills,1);
- guardian.phase='maneuver';guardian.hp=0;ctx.killEnemy(guardian);assert.equal(game.guardianArena.defeated,true);assert.equal(game.kills,2);assert.equal(rolls,1);
+ guardian.phase='maneuver';guardian.hp=0;ctx.killEnemy(guardian);assert.equal(game.guardianArena.defeated,true);assert.equal(game.kills,2);assert.equal(loot,1);
  const complete=src.slice(src.indexOf('  if(p.hp<=0){updateHud();endRun();return;}'),src.indexOf('  if(g.xp>=g.xpRequired)'));
  assert.match(complete,/if\(g\.guardianArena\?\.defeated\)[\s\S]*?markThresholdCleared/);
  assert.equal((src.match(/markThresholdCleared\(\)/g)||[]).length,1);
- const finish=vm.runInContext('(function(g,p){'+complete+'})',vm.createContext({developerMode:false,markThresholdCleared:()=>{clear++;},settleRunMastery(){},updateHud(){},endRun(){}}));
+ let opens=0;const finish=vm.runInContext('(function(g,p){'+complete+'})',vm.createContext({developerMode:false,ashenRealm:false,openMegaChest:(g,chest)=>{opens++;chest.opened=true;},markThresholdCleared:()=>{clear++;},settleRunMastery(){},updateHud(){},endRun(){}}));
  finish(game,{hp:0});assert.equal(clear,0);
+ finish(game,{hp:20,x:300,y:300,r:15});assert.equal(clear,0);assert.equal(opens,0);
+ finish(game,{hp:20,x:game.megaChest.x,y:game.megaChest.y,r:15});assert.equal(opens,1);assert.equal(clear,0);
  finish(game,{hp:20});assert.equal(clear,1);assert.equal(game.completed,true);
 });
 
 
 test('Direct Warden playtest uses a disposable prepared build and real class-appropriate skills',()=>{
  const src=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
- const catalog=vm.runInNewContext(src.slice(src.indexOf('const rarities='),src.indexOf('const RUN_ABILITY_LIMIT='))+';upgrades');
  const cases=[['warrior','warrior_sword','whirlwind'],['warrior','warrior_maul','whirlwind'],['ranger','ranger_bow','arrowrain'],['ranger','ranger_void_bow','arrowrain'],['sorcerer','sorcerer_staff','arcane_beam']];
  for(const [classId,weaponId,weaponSkill] of cases){
   const g={player:{weaponId,hp:1,r:15},passives:{damage:99,armor:99,heal:99,xp:99},enemies:[],gold:999,runMasteryXp:500};
+  const catalog=vm.runInNewContext(src.slice(src.indexOf('const rarities='),src.indexOf('const RUN_ABILITY_LIMIT='))+';upgrades',gameDependencies(classId));
   prepareGuardianPlaytest(g,classId,catalog);
-  assert.equal(g.guardianArena.boss.hp,32000);assert.equal(g.guardianArena.boss.shellClosed,true);
+  assert.equal(g.guardianArena.boss.hp,42000);assert.equal(g.guardianArena.boss.shellClosed,true);
   assert.equal(g.player.hp,280);assert.equal(g.level,35);assert.equal(g.runGold,0);assert.equal(g.runMasteryXp,0);
   assert.deepEqual([...g.runAbilities],[weaponSkill,'firebolt','aegis']);assert.equal(g.passives.armor,0);
  }
  assert.match(src,/const developerMode=wardenTest\|\|/);
- assert.match(src,/const ready=wardenTest\|\|await initProgress\(\)/);
+ assert.match(src,/const ready=developerMode\|\|await initProgress\(\)/);
  assert.match(src,/if\(!developerMode\)beginProgressRun\(classId\)/);
  assert.match(src,/if\(developerMode\)\{startingRun=false;return;\}/);
 });
@@ -148,43 +151,51 @@ function overloadBoss(enraged=false){
  const p={x:330,y:330,r:15};advance(b,p,enraged?1:2.1);
  assert.equal(b.tell.type,'overload');return {b,p};
 }
-test('Magnetic overload gives a warning, three outside-only pulses, and then a separate charged slam',()=>{
- const {b,p}=overloadBoss();const hits=[];
- const hit=d=>hits.push(d);
- advance(b,p,1.8,hit);assert.deepEqual(hits,[]);assert.equal(b.tell.active,false);
- advance(b,p,.8,hit);assert.equal(b.tell.active,true);assert.deepEqual(hits,[42]);
- advance(b,p,2.1,hit);assert.deepEqual(hits,[42,42,42]);
- advance(b,p,1.0,hit);assert.equal(b.tell.type,'chargedSlam');assert.deepEqual(hits,[42,42,42]);
- const t=b.tell;assert.equal(t.radius,270);assert.equal(t.damage,118);assert.ok(t.duration<1.2);assert.ok(t.safeSpot);
- p.x=b.x-100;p.y=b.y;
- if(!guardianAttackHits(t,p)){p.x=b.x+100;p.y=b.y;}
- advance(b,p,t.remaining-.1,hit);assert.deepEqual(hits,[42,42,42]);
- advance(b,p,.2,hit);assert.deepEqual(hits,[42,42,42,118]);assert.equal(b.phase,'recover');
- advance(b,p,1,hit);assert.deepEqual(hits,[42,42,42,118]);
+// Wait until the real state machine crosses a boundary, but assert a
+// strict time budget so a stuck/instant phase cannot accidentally pass.
+function until(b,p,predicate,hit=()=>{},move=()=>{},max=5){
+ let elapsed=0;while(!predicate()&&elapsed<max){move(.01);advanceGuardian(b,p,.01,hit);elapsed+=.01;}
+ assert.ok(predicate(),'expected boss state transition within '+max+'s');return elapsed;
+}
+test('Magnetic overload warns while launching dodgeable missiles, then gives exactly three outside-only pulses and a charged slam',()=>{
+ const {b,p}=overloadBoss(),hits=[],hit=d=>hits.push(d);
+ const warning=b.tell.remaining;
+ const warningElapsed=until(b,p,()=>b.tell?.active,hit,()=>{},warning+.05);
+ assert.ok(warningElapsed>=warning-.02);
+ // A stationary player is deliberately hit by the four telegraphed missiles,
+ // but the overload itself cannot damage them before its active phase.
+ assert.deepEqual(hits,[58,58,58,58,42]);assert.equal(b.tell.pulse,1);
+ const activeElapsed=until(b,p,()=>b.tell?.type==='chargedSlam',hit,()=>{},1.85);
+ assert.ok(activeElapsed>=1.75);assert.deepEqual(hits,[58,58,58,58,42,42,42]);
+ const t=b.tell;assert.equal(t.radius,270);assert.equal(t.damage,118);assert.ok(t.duration<1.2&&t.safeSpot);
+ p.x=b.x-100;p.y=b.y;if(!guardianAttackHits(t,p)){p.x=b.x+100;p.y=b.y;}
+ advance(b,p,t.remaining-.10,hit);assert.deepEqual(hits,[58,58,58,58,42,42,42]);
+ until(b,p,()=>b.phase==='recover',hit,()=>{},.2);assert.deepEqual(hits,[58,58,58,58,42,42,42,118]);
+ advance(b,p,1,hit);assert.deepEqual(hits,[58,58,58,58,42,42,42,118]);
 });
-test('Both stages are avoidable by moving inside, then entering the small fixed refuge; enraged still has a safe ring',()=>{
+test('Missiles and both overload stages are avoidable with continuous base-speed movement, including enraged',()=>{
  for(const enraged of [false,true]){
-  const {b,p}=overloadBoss(enraged);const hits=[];
-  const warning=b.tell.remaining,r=b.tell.radius;
+  const {b,p}=overloadBoss(enraged),hits=[],hit=d=>hits.push(d),r=b.tell.radius;
   assert.ok(r>b.r+p.r+10);
-  p.x=b.x+100;p.y=b.y;
-  assert.equal(guardianAttackHits(b.tell,p),false);
+  p.x=b.x+100;p.y=b.y;assert.equal(guardianAttackHits(b.tell,p),false);
   p.x=b.x+r+10;assert.equal(guardianAttackHits(b.tell,p),true);
-  p.x=b.x+100;
-  advance(b,p,warning+3.02,d=>hits.push(d));assert.equal(b.tell.type,'chargedSlam');
+  // A circular route within the safe ring outruns the targeted missiles
+  // at realistic movement speed. No teleporting between missile snapshots.
+  let angle=0;p.x=b.x+100;p.y=b.y;
+  const move=dt=>{angle+=210*dt/100;p.x=b.x+Math.cos(angle)*100;p.y=b.y+Math.sin(angle)*100;constrainGuardianPlayer(p,b);};
+  until(b,p,()=>b.tell?.type==='chargedSlam',hit,move,4.1);
   assert.deepEqual(hits,[]);
   const t=b.tell,spot={...t.safeSpot};
-  assert.ok(t.duration<=1.12);
-  assert.ok(Math.hypot(spot.x-b.x,spot.y-b.y)>b.r+p.r);
-  assert.ok(Math.hypot(spot.x-b.x,spot.y-b.y)+spot.radius<t.radius);
-  assert.ok(spot.radius<r/3);
+  assert.ok(t.duration<=1.12);assert.ok(Math.hypot(spot.x-b.x,spot.y-b.y)>b.r+p.r);
+  assert.ok(Math.hypot(spot.x-b.x,spot.y-b.y)+spot.radius<t.radius);assert.ok(spot.radius<r/3);
   assert.equal(guardianAttackHits(t,{...p,x:spot.x,y:spot.y}),false);
   assert.equal(guardianAttackHits(t,{...p,x:spot.x+spot.radius,y:spot.y}),true);
   assert.equal(guardianAttackHits(t,{...p,x:b.x+300,y:b.y}),false);
-  p.x=spot.x;p.y=spot.y;
-  advance(b,p,t.remaining/2,d=>hits.push(d));assert.deepEqual(t.safeSpot,spot);
-  advance(b,p,t.remaining+.06,d=>hits.push(d));
-  assert.deepEqual(hits,[]);assert.equal(b.phase,'recover');
+  const walk=dt=>{const dx=spot.x-p.x,dy=spot.y-p.y,d=Math.hypot(dx,dy),step=Math.min(d,210*dt);if(d>0){p.x+=dx/d*step;p.y+=dy/d*step;}constrainGuardianPlayer(p,b);};
+  until(b,p,()=>!guardianAttackHits(t,p),hit,walk,t.remaining-.02);
+  assert.deepEqual(t.safeSpot,spot);
+  until(b,p,()=>b.phase==='recover',hit,walk,t.remaining+.05);
+  assert.deepEqual(hits,[]);
  }
 });
 test('Overload and charged slam render through their entire sequence without mutating simulation',async()=>{
@@ -204,10 +215,10 @@ test('Small slam refuge is reachable at base Sorcerer speed from every direction
  for(const enraged of [false,true])for(let i=0;i<32;i++)for(const dist of [81,100,enraged?125:139]){
   const {b,p}=overloadBoss(enraged),a=i*Math.PI/16;
   p.x=b.x+Math.cos(a)*dist;p.y=b.y+Math.sin(a)*dist;
-  advance(b,p,b.tell.remaining+3.02);assert.equal(b.tell.type,'chargedSlam');
+  until(b,p,()=>b.tell?.type==='chargedSlam',()=>{},()=>{},4.1);
   const t=b.tell;let elapsed=0;
   while(elapsed<t.remaining&&guardianAttackHits(t,p)){
-   const dx=t.safeSpot.x-p.x,dy=t.safeSpot.y-p.y,d=Math.hypot(dx,dy),step=Math.min(d,205*.02);
+   const dx=t.safeSpot.x-p.x,dy=t.safeSpot.y-p.y,d=Math.hypot(dx,dy),step=Math.min(d,210*.02);
    if(d>0){p.x+=dx/d*step;p.y+=dy/d*step;}
    constrainGuardianPlayer(p,b);elapsed+=.02;
   }

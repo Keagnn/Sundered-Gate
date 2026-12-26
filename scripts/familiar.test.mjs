@@ -37,7 +37,7 @@ test('familiar stays nearby at high movement speed, and repositions without phan
 });
 test('loot shares the player reward path, and no legacy bleed attack remains',()=>{
  const game=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
- assert.match(game,/if\(dist<p\.r\+drop\.r\+5\|\|familiarCollectsDrop\(g\.familiar,drop\)\)/);
+ assert.match(game,/if\(\(drop\.magnetized\?Math\.hypot\(drop\.x-p\.x,drop\.y-p\.y\):dist\)<p\.r\+drop\.r\+5\|\|\(!drop\.magnetized&&familiarCollectsDrop\(g\.familiar,drop\)\)\)/);
  assert.match(game,/goldPickedUp\+=drop\.value/);assert.match(game,/g\.xp\+=gained/);
  assert.doesNotMatch(game,/ashwingBleed|rollFamiliar\(/);
 });

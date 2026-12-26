@@ -25,7 +25,7 @@ test('All existing title-screen actions and audio controls are preserved', async
     assert.match(html,new RegExp('id="'+id+'"'));
   assert.match(html,/href="\/classes\.html"/);
   assert.match(html,/data-open="scores"/);
-  assert.match(html,/data-open="character"/);
+  assert.match(html,/<a[^>]*href="\/account\.html"[^>]*>\s*<span id="accountMenuLabel">/);
   assert.match(html,/creativecommons\.org\/licenses\/by\/4\.0\//);
   assert.match(html,/src="\/home\.js(?:\?[^"]*)?"/);
 });

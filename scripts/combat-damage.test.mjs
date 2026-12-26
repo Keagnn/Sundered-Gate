@@ -1,3 +1,4 @@
+import {gameDependencies} from './game-test-context.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -20,10 +21,10 @@ function combat(ranger=false,rank=0,options={}){
   const sorcerer=options.classId==='sorcerer',classId=sorcerer?'sorcerer':ranger?'ranger':'warrior';
   const ranks={projectileBlock:options.projectileBlockRank||0,reach:0,arc:0,damage:rank,arrowPower:rank,haste:0,drawSpeed:0,health:0,pickup:0,arrowReach:0,armor:0};
   const noop=()=>{};
-  const ctx=vm.createContext({createShrapnel,advanceShrapnel,ARROW_RAIN_VFX,arrowRainImpactTime,KNOCKBACK_VFX,ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,tickArcaneOrbs,ranger,sorcerer,ranged:ranger||sorcerer,classId,URLSearchParams,location:{search:options.weapon?'?weapon='+options.weapon:''},developerMode:false,equippedWeapon:()=>options.weapon,availableAbilityIds,abilities,classAttackId,classSignatureSkill,characterProgress,warriorBlockPercent,
-    game:null,runToken:null,mastery:()=>({ranks}),readProgress:()=>({unlocked:options.unlocked||[],gold:0}),
+  const ctx=vm.createContext({...gameDependencies(classId),createShrapnel,advanceShrapnel,ARROW_RAIN_VFX,arrowRainImpactTime,KNOCKBACK_VFX,ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,tickArcaneOrbs,ranger,sorcerer,ranged:ranger||sorcerer,classId,URLSearchParams,location:{search:options.weapon?'?weapon='+options.weapon:''},developerMode:false,equippedWeapon:()=>options.weapon,availableAbilityIds,abilities,classAttackId,classSignatureSkill,characterProgress,warriorBlockPercent,
+    window:{matchMedia:()=>({matches:false})},setRunBuildOpen:noop,familiarTest:false,equippedFamiliarId:()=>null,devGod:false,game:null,runToken:null,mastery:()=>({ranks}),readProgress:()=>({unlocked:options.unlocked||[],gold:0}),
     equippedCosmetic:()=> 'default',familiarEquipped:()=>false,stormAudio:null,random:(a,b)=>(a+b)/2,updateHud:noop,
-    newParticle:noop,damageNumber:noop,killEnemy:noop,playSwordAttack:noop,playBowAttack:noop,playMaulImpact:noop,playSpellSound:noop,combatAudio:null,
+    newParticle:noop,damageNumber:noop,killEnemy:noop,playSwordAttack:noop,playBowAttack:noop,playMaulImpact:noop,playSpellSound:noop,playPlayerHurt:noop,necromancerAudio:null,combatAudio:null,
     d2:(x,y,a,b)=>(x-a)**2+(y-b)**2});
   vm.runInContext([
     section('const rarities=','function resetGame()'),
@@ -31,7 +32,7 @@ function combat(ranger=false,rank=0,options={}){
     section('const ARROW_SPEED=','function drawArrowRain'),
     section('function openVoid','function addBoundedDrop'),
     section('function riftTarget','function drawRifts'),
-    section('function advanceAegis','function damagePlayer'),
+    section('function advanceAegis','function riftTarget'),
     'resetGame();globalThis.upgrade=(id,m=1)=>upgrades.find(u=>u.id===id).apply(game,m);',
     'globalThis.state=game;globalThis.pool=()=>eligibleUpgrades(game).map(u=>u.id);'
   ].join('\n'),ctx);
@@ -96,11 +97,11 @@ test('Ranger mastery and basic arrow cards cannot increase Arrow Rain or Void Ar
 
 function frostCombat(){
   let hits=0;const notices=[];
-  const c=vm.createContext({
+  const c=vm.createContext({...gameDependencies(),
     game:{wave:10,time:0,nextEliteAt:Infinity,enemies:[],hostileShots:[],floaters:[],player:{x:0,y:0,hp:150,invulnerable:0,frostSlow:0}},
     viewWidth:800,viewHeight:550,random:(a,b)=>(a+b)/2,
     d2:(x,y,a,b)=>(x-a)**2+(y-b)**2,
-    damagePlayer:(g,n)=>{g.player.hp-=n;},playFreezeHit:()=>{hits++;},freezeSounds:()=>hits,newParticle:()=>{},damageNumber:(_p,text)=>notices.push(text),notices
+    damagePlayer:(g,n)=>{g.player.hp-=n;},playFreezeHit:()=>{hits++;},playPlayerHurt(){},freezeSounds:()=>hits,newParticle:()=>{},damageNumber:(_p,text)=>notices.push(text),notices
   });
   vm.runInContext(section('const wavePools=','function newParticle')+'\nMath.random=()=>0;',c);
   return c;
@@ -213,7 +214,7 @@ test('Warrior base weapon damage is increased independently of ranged and shared
  const {warriorPose}=await import('../public/warrior-animation.js');
  const c=combat(),g=c.state,p=g.player;
  near(g.basicAttackDamage,63);near(combat(true).state.basicAttackDamage,38);
- near(combat(false,0,{classId:'sorcerer'}).state.basicAttackDamage,44);
+ near(combat(false,0,{classId:'sorcerer'}).state.basicAttackDamage,45);
  const maul=combat(false,0,{weapon:'warrior_maul',unlocked:['warrior_maul']});
  near(maul.state.basicAttackDamage,63);
  g.attackCooldown=.13;p.moving=true;p.turn=0;

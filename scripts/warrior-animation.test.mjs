@@ -10,7 +10,7 @@ const game = () => ({attackState:null,skillState:null,modeIsOver:false});
 test('Warrior idles and runs using continuous animation clock', () => {
   const p=player(),g=game();
   assert.equal(warriorPose(p,g).name,'idle');
-  assert.equal(warriorPose(p,g).progress,2.4);
+  assert.equal(warriorPose(p,g).progress,2.4/(2*Math.PI));
   p.moving=true;
   assert.equal(warriorPose(p,g).name,'run');
 });
@@ -38,9 +38,9 @@ test('Hurt and death poses have predictable priority', () => {
   assert.equal(warriorPose(p,g).name,'death');
 });
 
-test('Three-view sprite atlas faces correctly in all cardinal directions', () => {
-  assert.deepEqual(warriorView(Math.PI/2),{column:0,mirror:false});
-  assert.deepEqual(warriorView(-Math.PI/2),{column:2,mirror:false});
-  assert.deepEqual(warriorView(0),{column:1,mirror:false});
-  assert.deepEqual(warriorView(Math.PI),{column:1,mirror:true});
+test('Eight-view sprite atlas faces correctly in all cardinal directions', () => {
+  assert.deepEqual(warriorView(Math.PI/2),{column:2,mirror:false});
+  assert.deepEqual(warriorView(-Math.PI/2),{column:6,mirror:false});
+  assert.deepEqual(warriorView(0),{column:0,mirror:false});
+  assert.deepEqual(warriorView(Math.PI),{column:4,mirror:false});
 });

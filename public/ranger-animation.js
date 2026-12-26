@@ -61,7 +61,17 @@ function frameFor(dir,name,frame,outfit='default',voidBow=false){
    facet(18,28,5,7);facet(30,28,5,7);rect(20,27,8,2,facetShadow);rect(23,27,3,2,spark);
  }
  // Quiver and visible fletching, worn across the back.
- if(back||side){line(17,29,29,10,ink,6);line(17,28,28,12,leather,4);for(let i=0;i<3;i++){line(26+i*2,13,29+i*2,6,gold);rect(28+i*2,5,2,3,light);}}
+ if(back||side){
+   if(elf){line(17,29,29,10,ink,6);line(17,28,28,12,leather,4);for(let i=0;i<3;i++){line(26+i*2,13,29+i*2,6,gold);rect(28+i*2,5,2,3,light);}}
+   else{
+     // Shoulder-mounted quiver, angled away from the hood and below its crown.
+     const q=side?-Math.sign(dx):1,top=24+q*12,bottom=24+q*5;
+     line(bottom,30,top,16,ink,6);line(bottom,29,top,16,leather,4);
+     line(bottom+q,28,top+q,18,'#a08053',1);
+     for(let i=0;i<3;i++){const x=top+q*(i-1)*2;line(x-q,16,x+q,9+i*2,'#a98c60');rect(x+q-1,9+i*2,2,3,'#c8bd95');}
+     line(top-2,15,top+2,16,ink,3);line(top-2,15,top+2,16,'#96754f',1);
+   }
+ }
  const weaponStart=out.length;
  const ease=q=>q*q*(3-2*q);
  const draw=attack?(t<.55?ease(t/.55):t<.64?1:Math.max(0,1-ease((t-.64)/.36))):0;
@@ -96,11 +106,39 @@ function frameFor(dir,name,frame,outfit='default',voidBow=false){
    for(const sign of [-1,1]){if(side&&sign===Math.sign(dx))continue;rect(24+sign*7-1,9,3,4,ink);rect(24+sign*8,9,2,2,ink);rect(24+sign*7,10,2,2,skin);rect(24+sign*6,12,2,2,skin);}
    rect(20,6,8,2,spark);rect(20,8,8,1,facetShadow);rect(23,7,3,3,crystal);rect(24,7,1,2,spark);rect(20,18,8,2,facetShadow);
  }else{
- // Hood and directional face.
- block(19,5,10,3,dark);block(16,7,16,13,green);rect(19,8,10,2,light);
- rect(21,3,6,2,dark);rect(23,2,3,2,'#667b4a');rect(18,6,3,5,'#738554');rect(27,7,3,4,'#52633d');rect(17,11,2,6,'#34452f');rect(29,11,2,7,'#34452f');
- if(!back){const x=side?24+dx*4:24+dx*2;rect(x-5,12,10,5,ink);rect(x-3,13,6,3,skin);rect(x-3,13,2,1,'#f0d7a0');if(!side)rect(x+1,13,2,1,'#f0d7a0');}else{rect(23,9,2,8,dark);}
- rect(19,18,10,2,leather);rect(21,18,6,1,'#a68c58');rect(23,19,2,2,'#d2b275');
+ // A single tailored forest-green hood, with a soft crown and tapered cowl.
+ // The crown is one continuous silhouette rather than a stack of hat-like blocks.
+ const lean=side?-Math.sign(dx):-Math.round(dx);
+ const hoodRows=[[22,26],[20,28],[18,30],[17,31],[16,31],[16,31],[16,31],[16,31],[16,31],[16,31],[17,30],[17,30],[18,29],[18,29],[19,28]];
+ for(let i=0;i<hoodRows.length;i++){
+   const [l,r]=hoodRows[i],shift=i<5?lean:0,y=5+i;
+   rect(l+shift,y,r-l+1,1,ink);
+   if(i>0&&i<hoodRows.length-1)rect(l+shift+1,y,r-l-1,1,i<5?'#536b45':green);
+ }
+ // Cloth folds follow the crown into the shoulder, with no separate top decoration.
+ line(21+lean,7,18,12,'#738554',1);line(18,12,18,16,'#60754a',1);
+ line(27+lean,7,29,12,'#354733',1);line(29,12,28,17,'#34452f',2);
+ if(back){
+   line(24+lean,8,24,17,'#364c36',1);line(23+lean,9,23,15,'#62784b',1);
+   line(20,14,22,17,'#526840',1);line(27,14,26,17,'#2d412e',1);
+ }else{
+   const faceX=side?24+Math.sign(dx)*4:24+Math.round(dx*2);
+   // Recessed brow, shadowed eye line, angular cheek and dark cloth scarf.
+   rect(faceX-4,10,9,2,'#26352b');
+   rect(faceX-5,12,10,4,ink);
+   rect(faceX-3,12,side?6:7,5,skin);
+   rect(faceX-3,12,side?6:7,1,'#917354');
+   rect(faceX-2,13,1,1,'#29241e');
+   if(!side)rect(faceX+2,13,1,1,'#29241e');
+   else rect(faceX+Math.sign(dx)*3,14,1,1,'#d4b28e');
+   rect(faceX-2,15,side?3:4,1,'#a88162');
+   rect(faceX-1,16,side?2:3,1,'#80634e');
+   rect(faceX-4,17,8,1,'#34453a');
+ }
+ // The hood falls naturally into a layered mantle at the neckline.
+ line(18,17,23,20,'#293c2e',2);line(29,17,25,20,'#293c2e',2);
+ line(19,17,23,19,'#788b51',1);line(28,17,25,19,'#536b45',1);
+ rect(23,19,2,2,'#a68c58');
  }
  const entry=makePixelFrame(out,c=>name==='hurt'&&frame<2&&c===green?'#d5a48c':c);
  cache.set(key,entry);if(cache.size>160)cache.delete(cache.keys().next().value);return entry;

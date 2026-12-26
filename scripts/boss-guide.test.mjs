@@ -34,6 +34,6 @@ test('guardian uses the same guide and disappears on death or approaching the pl
   assert.equal(position(warden,p,390,844),null);
 });
 test('render selects a live boss before off-screen culling and draws after the world',()=>{
-  assert.match(source,/if\(e\.boss&&e\.hp>0&&!e\.dead\)guideBoss=e;\s*const margin=/);
-  assert.match(source,/drawPortalGuide\(ctx,game,w,h\);\s*drawBossGuide\(ctx,guideBoss,player,w,h\);/);
+  assert.match(source,/if\(\(e\.boss\|\|e\.miniBoss\)&&e\.hp>0&&!e\.dead\)guideBoss=e;\s*const margin=/);
+  assert.match(source,/drawPortalGuide\(ctx,game,w,h\);\s*drawItemGuides\(ctx,game,player,w,h\);\s*drawBossGuide\(ctx,guideBoss,player,w,h\);/);
 });

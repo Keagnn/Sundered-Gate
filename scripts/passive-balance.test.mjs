@@ -1,3 +1,4 @@
+import {gameDependencies} from './game-test-context.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -6,10 +7,10 @@ import {runInNewContext} from 'node:vm';
 import {masteryRankCap,masteryUsefulRankCap,masteryBonus,recoveryBonus,globalSkills} from '../public/mastery-ledger.js';
 const source=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
 const section=source.slice(source.indexOf('const rarities='),source.indexOf('function resetGame()'));
-const {cards,eligible,roll,abilityDamage,averageSpinInterval}=runInNewContext(section+';({cards:upgrades,eligible:eligibleUpgrades,roll:rollUpgrades,abilityDamage,averageSpinInterval})',{ranger:false,sorcerer:false,ranged:false,ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText});
+const {cards,eligible,roll,abilityDamage,averageSpinInterval}=runInNewContext(section+';({cards:upgrades,eligible:eligibleUpgrades,roll:rollUpgrades,abilityDamage,averageSpinInterval})',gameDependencies());
 const byId=id=>cards.find(c=>c.id===id);
 function fresh(){
- const g={player:{weaponId:'warrior_sword',speed:210,maxHp:150,hp:75},basicAttackDamage:63,attackCooldown:.65,performanceAttackFloor:.025,meleeRange:100,cleaveAngle:Math.PI*2/3,pickupRange:90,arrowPierce:1,arrowCount:1,blastRadius:48,level:1,abilityDamageMultiplier:1,runAbilities:new Set(),unlockedAbilities:[]};
+ const g={player:{weaponId:'warrior_sword',speed:210,maxHp:150,hp:75},basicAttackDamage:63,attackCooldown:.65,performanceAttackFloor:.025,meleeRange:100,cleaveAngle:Math.PI*2/3,pickupRange:90,arrowPierce:1,arrowCount:1,blastRadius:48,level:1,abilityDamageMultiplier:1,runAbilities:new Set(),runPassiveIds:new Set(),runPassiveBase:new Map(),runSkillBase:new Map(),unlockedAbilities:[]};
  for(const c of cards.filter(c=>c.ability)){c.apply(g,1);g.runAbilities.add(c.id);g.unlockedAbilities.push(c.id);}
  return g;
 }
@@ -23,7 +24,7 @@ test('Every passive card has a positive, finite, nonzero display and applies a r
  }
 });
 test('Near-cap upgrades advertise actual remaining bonuses and stop rolling at their cap',()=>{
- const cases=[['damage','basicAttackDamage',999999900,1000000000],['arcane_range','meleeRange',1499,1500],['arrow_range','meleeRange',1498,1500],['arcane_blast','blastRadius',319,320],['range','pickupRange',1199.9,1200],['speed','player.speed',849.99,850],['firebolt_damage','firebolt.damage',999999999,1000000000],['shrapnel_radius','shrapnel.radius',359.7,360],['whirlwind_radius','whirlwind.radius',499,500],['arrowrain_radius','arrowrain.radius',499,500],['aegis_capacity','aegis.capacity',999999999,1000000000],['pierce','meleeRange',499.5,500],['void_power','voidArrow.damage',999999999,1000000000]];
+ const cases=[['damage','basicAttackDamage',999999900,1000000000],['arcane_range','meleeRange',1499,1500],['arrow_range','meleeRange',1498,1500],['arcane_blast','blastRadius',319,320],['range','pickupRange',1199.9,1200],['speed','player.speed',649.99,650],['firebolt_damage','firebolt.damage',999999999,1000000000],['shrapnel_radius','shrapnel.radius',359.7,360],['whirlwind_radius','whirlwind.radius',499,500],['arrowrain_radius','arrowrain.radius',499,500],['aegis_capacity','aegis.capacity',999999999,1000000000],['pierce','meleeRange',499.5,500],['void_power','voidArrow.damage',999999999,1000000000]];
  for(const [id,path,old,cap] of cases){
   const g=fresh(),keys=path.split('.'),key=keys.pop(),obj=keys.reduce((o,k)=>o[k],g);
   obj[key]=old;const c=byId(id);
@@ -54,8 +55,8 @@ test('Vital Core heals the gained maximum health, and Extended Blade has meaning
 test('Fixed count upgrades cannot masquerade as high rarity and new skills have no rarity class',()=>{
  for(const id of ['stormcaller_count','arcane_orbs_count','arcane_pierce','arrow_pierce'])assert.equal(byId(id).fixedRarity,'Common');
  assert.equal(byId('arrow_volley').fixedRarity,'Uncommon');
- const rangerRoll=runInNewContext(section+';rollUpgrades',{ORB_SPEC,createArcaneOrbs,recordOrbUpgrade,orbUpgradeText,ranger:true,sorcerer:false,ranged:true,Math:Object.assign(Object.create(Math),{random:()=>0})});
- const g={player:{weaponId:'ranger_bow'},runAbilities:new Set(),unlockedAbilities:[],arrowCount:1,arrowPierce:16,level:1};
+ const rangerRoll=runInNewContext(section+';rollUpgrades',{...gameDependencies('ranger'),Math:Object.assign(Object.create(Math),{random:()=>0})});
+ const g={player:{weaponId:'ranger_bow'},runAbilities:new Set(),runPassiveIds:new Set(),runPassiveBase:new Map(),runSkillBase:new Map(),unlockedAbilities:[],arrowCount:1,arrowPierce:16,level:1};
  const choice=rangerRoll(g).find(c=>c.upgrade.id==='arrow_volley');
  assert.ok(choice);assert.equal(choice.rarity.name,'Uncommon');assert.equal(choice.rarity.mult,1);
  choice.upgrade.apply(g,choice.rarity.mult);assert.equal(g.arrowCount,2);
@@ -68,7 +69,7 @@ test('The card renderer creates a crimson new-skill card without rarity or rarit
  const makeNode=()=>({children:[],textContent:'',className:'',style:{setProperty(){}},append(...n){this.children.push(...n);},replaceChildren(){this.children=[];},setAttribute(){},addEventListener(){}});
  const target=makeNode(),nodes=new Map([['upgradeOptions',target]]);
  const begin=source.indexOf('function triggerUpgrade('),end=source.indexOf('function updateHud()',begin);
- const context={game:fresh(),mode:'playing',stormAudio:null,$:id=>{if(!nodes.has(id))nodes.set(id,makeNode());return nodes.get(id);},document:{createElement:makeNode},
+ const context={game:fresh(),upgrades:cards,RUN_PASSIVE_LIMIT:3,isRunPassive:u=>!u.ability&&!u.abilityId,mode:'playing',stormAudio:null,$:id=>{if(!nodes.has(id))nodes.set(id,makeNode());return nodes.get(id);},document:{createElement:makeNode},
   rollUpgrades:()=>[{upgrade:byId('whirlwind'),rarity:{name:'Skill',mult:1}},{upgrade:byId('damage'),rarity:{name:'Rare',mult:2}}],abilities:[],showOnlyOverlay(){}};
  runInNewContext(source.slice(begin,end)+';triggerUpgrade();',context);
  const [skill,passive]=target.children;assert.equal(skill.className,'upgrade-card skill-unlock');

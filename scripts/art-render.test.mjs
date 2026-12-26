@@ -33,10 +33,11 @@ test('All factions and boss render without mutating combat state',()=>{
 test('Warrior rendering remains cosmetic and works with no loaded image',()=>{
   const p={x:0,y:0,turn:0,invulnerable:0,moving:true,animationClock:2,
     hp:150,hurtTimer:0};
-  const g={attackState:{t:.2,angle:0},skillState:null,modeIsOver:false,
+  const g={attackState:{t:.2,angle:0,duration:.36},skillState:null,modeIsOver:false,
     cleaveAngle:Math.PI*2/3,meleeRange:100};
   const pBefore={...p},gBefore={...g};
-  assert.doesNotThrow(()=>drawWarrior(mockCanvas(),p,g,null,4));
+  const old=globalThis.OffscreenCanvas;globalThis.OffscreenCanvas=class{getContext(){return mockCanvas();}};
+  try{assert.doesNotThrow(()=>drawWarrior(mockCanvas(),p,g,null,4));}finally{if(old===undefined)delete globalThis.OffscreenCanvas;else globalThis.OffscreenCanvas=old;}
   assert.deepEqual(p,pBefore);
   assert.deepEqual(g,gBefore);
 });

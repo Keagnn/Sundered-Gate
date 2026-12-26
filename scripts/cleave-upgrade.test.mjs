@@ -1,10 +1,11 @@
+import {gameDependencies} from './game-test-context.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 const source=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
 const section=source.slice(source.indexOf('const rarities='),source.indexOf('function resetGame()'));
-const card=runInNewContext(section+";upgrades.find(u=>u.id==='multi')",{ranger:false,sorcerer:false,ranged:false});
+const card=runInNewContext(section+";upgrades.find(u=>u.id==='multi')",gameDependencies());
 const radians=degrees=>degrees*Math.PI/180;
 function close(actual,expected){assert.ok(Math.abs(actual-expected)<1e-8,`${actual} != ${expected}`);}
 test('Wide Cleave displays and applies each rarity accurately',()=>{
